@@ -1,7 +1,7 @@
 extends SceneTree
 # Turns tools/*.py output (build/*.bin) into Godot resources. Run headless.
 func _init() -> void:
-	for n in ["noise", "cobble"]:
+	for n in ["noise", "cobble", "ashlar"]:
 		var img := Image.load_from_file("res://build/%s.png" % n)
 		img.generate_mipmaps()
 		ResourceSaver.save(ImageTexture.create_from_image(img), "res://build/%s.res" % n)
@@ -31,7 +31,7 @@ func pack(name: String) -> void:
 			C[i] = Color(sqrt(c[i * 4]), sqrt(c[i * 4 + 1]), sqrt(c[i * 4 + 2]), sqrt(minf(c[i * 4 + 3], 4.0) / 4.0))
 			U[i] = Vector2(u[i * 2], u[i * 2 + 1]); W[i] = Vector2(w[i * 2], w[i * 2 + 1])
 		# cut into tiles so what is behind you isn't drawn
-		var cell := 1000.0 if name != "town" else (28.0 if part != "shore" else 160.0)
+		var cell := 1000.0 if name != "town" else (40.0 if not part.begins_with("shore") else 160.0)
 		var bins := {}
 		for t in range(0, idx.size(), 3):
 			var m := V[idx[t]]
@@ -49,7 +49,10 @@ func pack(name: String) -> void:
 					remap[q] = vv.size(); vv.append(V[q]); vn.append(N[q]); vc.append(C[q]); vu.append(U[q]); vw.append(W[q])
 				ni.append(remap[q])
 			a[Mesh.ARRAY_VERTEX] = vv; a[Mesh.ARRAY_NORMAL] = vn; a[Mesh.ARRAY_COLOR] = vc; a[Mesh.ARRAY_TEX_UV] = vu; a[Mesh.ARRAY_TEX_UV2] = vw; a[Mesh.ARRAY_INDEX] = ni
-			var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); meshes.append(one)
+			if part == "ground" or ni.size() < 900:
+				var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); meshes.append(one)
+			else:
+				var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(25.0, 60.0, []); meshes.append(im.get_mesh())
 		var i := 0
 		for one in meshes:
 			ResourceSaver.save(one, "res://build/%s.%s.%d.res" % [name, part, i], ResourceSaver.FLAG_COMPRESS); i += 1

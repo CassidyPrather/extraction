@@ -23,3 +23,18 @@ gx, gy = np.gradient(h, axis=1) * 9, np.gradient(h, axis=0) * 9
 tone = r.random(len(pts))[o[0]]
 np.clip(gx, -.5, .5, gx); np.clip(gy, -.5, .5, gy)
 Image.fromarray((np.stack([.5 - gx, .5 - gy, np.clip(h * (.75 + .35 * tone), 0, 1), tone], -1) * 255).astype('uint8'), 'RGBA').save('build/cobble.png')
+# coursed stone: uneven rows of uneven blocks, one texture = 4 m square
+def course(seed, rows=9):
+    q = np.random.default_rng(seed); ys = np.cumsum(np.r_[0, q.uniform(.7, 1.3, rows)]); ys /= ys[-1]
+    H, T = np.zeros((N, N)), np.zeros((N, N))
+    wob = (n[..., 0] - .5) * .012; Y, X = (y + wob) % 1, (x + (n[..., 1] - .5) * .010) % 1
+    for a, b in zip(ys, ys[1:]):
+        k = q.integers(4, 7); xs = np.cumsum(np.r_[0, q.uniform(.6, 1.5, k)]); xs = xs / xs[-1]; off = q.random()
+        for c, d in zip(xs, xs[1:]):
+            u = (X - c - off) % 1; m = (Y >= a) & (Y < b) & (u < d - c)
+            e = np.minimum(np.minimum(Y - a, b - Y), np.minimum(u, d - c - u)) * N / 11
+            H[m] = np.clip(e[m], 0, 1) ** .5 * q.uniform(.75, 1); T[m] = q.random()
+    return H, T
+h, tone = course(3); h = np.fft.ifft2(np.fft.fft2(h + .22 * n[..., 1] + .1 * n[..., 2]) * np.exp(-(F / 110) ** 2)).real
+gx, gy = np.clip(np.gradient(h, axis=1) * 5, -.5, .5), np.clip(np.gradient(h, axis=0) * 5, -.5, .5)
+Image.fromarray((np.stack([.5 - gx, .5 - gy, np.clip(h * .85, 0, 1), tone], -1) * 255).astype('uint8'), 'RGBA').save('build/ashlar.png')

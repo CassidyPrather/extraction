@@ -6,6 +6,9 @@ const FULL := 0.0
 const LOW := -27.4
 
 var marks: Dictionary
+# street height -> what its pools can see
+const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.0: ["lite_square", "lite_low"]}
+
 var evening := 0.0
 var water := FULL
 var wet := FULL
@@ -16,11 +19,13 @@ var paint: ShaderMaterial
 var mirror: ShaderMaterial
 var depth: ShaderMaterial
 var mirrored: Array[MeshInstance3D] = []
+var pool_mat: ShaderMaterial
+var pooled := []
 
 # keys: evening -> colours (linear)
 const KEYS := [
-	[0.00, {zen = Color(0.10, 0.25, 0.46), mid = Color(0.42, 0.48, 0.56), hor = Color(0.98, 0.66, 0.40), glow = Color(1.10, 0.50, 0.17), cloud = Color(0.44, 0.36, 0.46), amb = Color(0.38, 0.47, 0.66), bounce = Color(1.25, 0.72, 0.38), sun = Color(1.0, 0.66, 0.36), deep = Color(0.010, 0.085, 0.095), power = 3.4, elev = 15.0, night = 0.0, mist = 0.35}],
-	[0.45, {zen = Color(0.10, 0.13, 0.34), mid = Color(0.42, 0.28, 0.45), hor = Color(0.95, 0.42, 0.30), glow = Color(1.15, 0.30, 0.12), cloud = Color(0.33, 0.20, 0.36), amb = Color(0.33, 0.30, 0.52), bounce = Color(0.95, 0.38, 0.24), sun = Color(1.0, 0.40, 0.20), deep = Color(0.012, 0.050, 0.075), power = 2.1, elev = 7.0, night = 0.0, mist = 0.6}],
+	[0.00, {zen = Color(0.10, 0.25, 0.46), mid = Color(0.42, 0.48, 0.56), hor = Color(0.98, 0.66, 0.40), glow = Color(1.10, 0.50, 0.17), cloud = Color(0.44, 0.36, 0.46), amb = Color(0.44, 0.53, 0.72), bounce = Color(1.25, 0.72, 0.38), sun = Color(1.0, 0.66, 0.36), deep = Color(0.010, 0.085, 0.095), power = 3.4, elev = 15.0, night = 0.0, mist = 0.35}],
+	[0.45, {zen = Color(0.10, 0.13, 0.34), mid = Color(0.42, 0.28, 0.45), hor = Color(0.95, 0.42, 0.30), glow = Color(1.15, 0.30, 0.12), cloud = Color(0.33, 0.20, 0.36), amb = Color(0.42, 0.37, 0.58), bounce = Color(0.95, 0.38, 0.24), sun = Color(1.0, 0.40, 0.20), deep = Color(0.012, 0.050, 0.075), power = 2.1, elev = 7.0, night = 0.0, mist = 0.6}],
 	[0.72, {zen = Color(0.030, 0.050, 0.150), mid = Color(0.12, 0.13, 0.29), hor = Color(0.46, 0.26, 0.33), glow = Color(0.45, 0.13, 0.12), cloud = Color(0.09, 0.08, 0.17), amb = Color(0.13, 0.16, 0.33), bounce = Color(0.10, 0.06, 0.08), sun = Color(0.5, 0.25, 0.3), deep = Color(0.006, 0.025, 0.045), power = 0.15, elev = 2.0, night = 0.35, mist = 0.8}],
 	[1.00, {zen = Color(0.010, 0.020, 0.062), mid = Color(0.032, 0.055, 0.125), hor = Color(0.105, 0.130, 0.215), glow = Color(0.055, 0.030, 0.050), cloud = Color(0.022, 0.030, 0.062), amb = Color(0.060, 0.090, 0.190), bounce = Color(0.0, 0.0, 0.0), sun = Color(0.45, 0.6, 1.0), deep = Color(0.002, 0.010, 0.022), power = 0.0, elev = 2.0, night = 1.0, mist = 0.9}],
 ]
@@ -39,10 +44,12 @@ func _ready() -> void:
 			var b := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = r; b.add_child(c); b.name = f.replace(".", "_"); add_child(b)
 		else:
 			var part: String = f.split(".")[1]
-			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = paint; add_child(m)
-			if part == "shore": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var top: float = r.get_aabb().end.y
-			if top > 0.1 and part in ["shore", "civic", "boathouse"]: reflect(r)
+			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = paint; m.name = part; add_child(m, true)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part == "ground" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part.begins_with("lite"):          # the light version of the town: shadows, and what the pools see
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				for street in POOLS: if part in POOLS[street]: pool(r, street)
+			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: reflect(r)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.22
@@ -67,8 +74,17 @@ func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:
 	(at if at else self).add_child(r); mirrored.append(r)
 	return r
 
+func pool(m: Mesh, street: float) -> void:
+	if pool_mat == null:
+		var b: ShaderMaterial = mirror.duplicate(); b.set_shader_parameter("pools", true)
+		pool_mat = depth.duplicate(); pool_mat.set_shader_parameter("pools", true); pool_mat.next_pass = b
+	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat
+	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 30.0
+	add_child(r); r.set_instance_shader_parameter("level", street + 0.05); pooled.append([r, street])
+
 func set_water(y: float) -> void:
 	water = y; wet = maxf(wet, y); lake.position.y = y
+	for p in pooled: p[0].visible = y < p[1]
 	RenderingServer.global_shader_parameter_set("g_water", y); RenderingServer.global_shader_parameter_set("g_wet", wet)
 
 func set_wet(y: float) -> void:

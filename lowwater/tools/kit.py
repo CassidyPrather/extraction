@@ -9,7 +9,7 @@ uv2 = (material kind, sway).
 import json, math, struct
 import numpy as np
 
-PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH = range(12)
+PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR = range(13)
 SUN = np.array([-0.88, 0.27, 0.39]); SUN = SUN / np.linalg.norm(SUN)   # towards the sun
 
 
@@ -288,6 +288,13 @@ class Mesh:
                     lip = [r0[k] - n * 0.05, r0[k + 1] - n * 0.05]
                     P += [[lip[0], lip[1], r0[k + 1]], [lip[0], r0[k + 1], r0[k]]]; N += [[-up] * 3] * 2; C += [[tint * 0.7] * 3] * 2
         self.tris(P, N, np.array(C), TILE, 0, False)
+        if holes:                                    # boards under the tiles, with the same holes
+            k, l = max(4, round(L / .8)), max(4, round(H / .8))
+            for i in range(k):
+                for j in range(l):
+                    if any(((i + .5) / k - hu) ** 2 * (L / H) ** 2 + ((j + .5) / l - hv) ** 2 < hr ** 2 for hu, hv, hr in holes): continue
+                    q = [a + (b - a) * u + (d - a) * v - n * .02 for u, v in ((i / k, j / l), ((i + 1) / k, j / l), ((i + 1) / k, (j + 1) / l), (i / k, (j + 1) / l))]
+                    self.quad(*q, base * .7, WOOD, n, solid=False); self.quad(*(x - n * .03 for x in q[::-1]), '#7c5a3e', WOOD, -n, solid=False)
 
     # ---- shaping ----
     def warp(self, fn, start=0):

@@ -108,8 +108,8 @@ def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=Fals
     P, N, S, C = [], [], [], []
     root, big = None, 1.0
     for b in range(n):
-        if b % 9 == 0: root, big = pts[rng.integers(len(pts))], rng.uniform(.5, 1.15)
-        p = root + rng.normal(0, 0.10, 3) * (1, 0.0, 1)
+        if b % 14 == 0: root, big = pts[rng.integers(len(pts))], rng.uniform(.5, 1.15)
+        p = root + rng.normal(0, 0.13, 3) * (1, 0.0, 1)
         L = rng.uniform(*length) * big; a = rng.uniform(0, 6.28); w = width * rng.uniform(0.6, 1.4)
         side = np.array([math.cos(a), 0, math.sin(a)]); lean = np.array([-math.sin(a), 0, math.cos(a)]) * rng.uniform(-0.5, 0.5)
         tint = (rgb(color) * (1 - (t := rng.random() * 0.8)) + rgb(WEEDL) * t) * rng.uniform(0.7, 1.2)
@@ -122,7 +122,7 @@ def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=Fals
         for i in range(k):
             a0, b0, s0 = pr[i]; a1, b1, s1 = pr[i + 1]
             for tri, s in (((a0, b0, b1), (s0, s0, s1)), ((a0, b1, a1), (s0, s1, s1))):
-                P.append(tri); S.append(s); N.append([nn] * 3); C.append([tint * (0.55 + 0.45 * q) for q in s])
+                P.append(tri); S.append([v * L * (-1 if hang else 1) for v in s]); N.append([nn] * 3); C.append([tint * (0.55 + 0.45 * q) for q in s])
     if P: m.tris(P, N, np.array(C), WEED, np.array(S), False)
 
 
@@ -251,8 +251,8 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 hs = [h for h in holes if h[3] == sz]
                 m.tiles(a, b, c, e, roof, rng, holes=[h[:3] for h in hs])
                 nrm = (0, math.cos(pitch), sz * math.sin(pitch))
-                if not hs: m.quad(a, b, c, e, WOODD, WOOD, nrm)
-                if not hs or inside: m.quad(*(np.array(q) - np.array(nrm) * .1 for q in (b, a, e, c)), WOODC, WOOD, -np.array(nrm), solid=False)
+                if not hs: m.quad(a, b, c, e, np.asarray(rgb(roof)) * .7, WOOD, nrm)
+                if not hs: m.quad(*(np.array(q) - np.array(nrm) * .1 for q in (b, a, e, c)), WOODC, WOOD, -np.array(nrm), solid=False)
                 k = int(L // .75)
                 for i in range(k + 1):              # rafters show at the eaves, and through the holes
                     rx = -L / 2 + i * L / k
@@ -431,12 +431,12 @@ def dead_tree(m, x, y, z, s=1.0, seed=0, color='#8d7d6c', weedy=True):
         if weedy: weeds(m, tips, rng, 420, (.4, 1.9), .032, hang=True)
 
 
-def leaf_tree(m, x, y, z, s, seed, cols, tall=False):
+def leaf_tree(m, x, y, z, s, seed, cols, tall=False, blobs=11):
     """A shore tree: overlapping clumps, lighter on top."""
     rng = np.random.default_rng(seed)
     with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
         m.tube([(0, -.3, 0), (.05, 1.2, 0), (0, 2.6, .05)], [.22, .15, .1], WOODD, WOOD, 7, solid=False)
-        n = 9 if tall else 11
+        n = min(blobs, 8) if tall else blobs
         for i in range(n):
             if tall: q = i / (n - 1); p = (rng.normal(0, .12), 1.0 + q * 6.2, rng.normal(0, .12)); r = 1.0 * math.sin(min(1, .25 + q * .9) * math.pi) ** .7 + .28
             else: a = rng.random() * 6.28; k = rng.random(); p = (math.cos(a) * 1.25 * k, 2.6 + rng.random() * 1.9, math.sin(a) * 1.25 * k); r = rng.uniform(.75, 1.25)
@@ -462,7 +462,7 @@ def ground():
         x = X[np.round(u * (len(X) - 1)).astype(int)]; z = Z[np.round(v * (len(Z) - 1)).astype(int)]
         y = height(x, z)
         k = (np.abs(x) < 60) & (z < 52) & (z > -60)
-        return np.stack([x, y + np.where(k, (fbm(np.stack([x, x * 0, z], -1) * .5) - .5) * .12, 0), z], -1)
+        return np.stack([x, y + np.where(k, (fbm(np.stack([x, x * 0, z], -1) * .5) - .5) * .07 * smooth(8, 13, np.hypot(x - 2, z - 1)), 0), z], -1)
     def col(V):
         x, y, z = V[..., 0], V[..., 1], V[..., 2]
         n = fbm(np.stack([x * .09, y * .1, z * .09], -1))[..., None]; n2 = fbm(np.stack([x * .4, y * .1 + 9, z * .4], -1))[..., None]
@@ -485,6 +485,14 @@ def ground():
     p = np.stack([rng.uniform(-75, 75, 5200), np.zeros(5200), rng.uniform(-80, 82, 5200)], 1)
     keep = (paved(p[:, 0], p[:, 2]) < .1) & (fbm(p * .11 + 4) > .5); p = p[keep]; p[:, 1] = height(p[:, 0], p[:, 2])
     weeds(m, p[p[:, 1] < -1], rng, 9000, (.3, 1.1), .035)
+    # and where the current left it in the town: along walls, in corners, over the drifts
+    q = []
+    for zc, w in ((-22.4, .8), (15.4, .8), (18.6, .8), (34.6, .8), (37.4, .8), (49.4, .8), (-10.6, 1.0), (-46.6, .8), (-37.4, .8), (27.2, .8)):
+        n = 70; a = rng.uniform(-35, 43, n); q.append(np.stack([a, a * 0, zc + rng.normal(0, w * .5, n)], 1))
+    for xc in (-45.4, -36.8): n = 60; a = rng.uniform(-48, 48, n); q.append(np.stack([xc + rng.normal(0, .4, n), a * 0, a], 1))
+    a = rng.uniform((-36, 0, -22), (43, 0, 50), (900, 3)); q.append(a[(paved(a[:, 0], a[:, 2]) < .35)])
+    q = np.concatenate(q); q = q[(np.abs(q[:, 0] - 14.2) > 3)]; q[:, 1] = height(q[:, 0], q[:, 2]) - .03
+    weeds(m, q, rng, 9500, (.25, 1.0), .034)
     for i in range(170):
         x, z = rng.uniform(-110, 110), rng.uniform(-100, 110)
         if paved(x, z) > .05 or (-60 < x < 46 and -60 < z < 50): continue
@@ -517,7 +525,7 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
         if arches:
             k = max(1, int(L // 4.6)); holes = [(L * (i + .5) / k - 1.25, 0, L * (i + .5) / k + 1.25, min(3.0, H - .5), 1.1) for i in range(k)]
         with m.at((a, lo, z)):
-            m.wall(L, H, holes, 1.1, STN2, DARK, STONE, STONE)
+            m.wall(L, H, holes, 1.1, STN, DARK, ASHLAR, STONE)
             for o in holes:
                 c = (o[0] + o[2]) / 2
                 m.quad((o[0], 0, -1.1), (o[2], 0, -1.1), (o[2], o[3], -1.1), (o[0], o[3], -1.1), '#4a443c', STONE, (0, 0, 1))
@@ -529,7 +537,7 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
                 x = .3 + (r % 2) * .4
                 while x < L - .5:
                     bw = rng.uniform(.5, 1.0)
-                    if rng.random() < .34 and x + bw < L and not any(o[0] - .5 < x + bw and x < o[2] + .5 and y < o[3] + .4 for o in holes):
+                    if rng.random() < .07 and x + bw < L and not any(o[0] - .5 < x + bw and x < o[2] + .5 and y < o[3] + .4 for o in holes):
                         m.box((bw, .4, .16), STN if rng.random() < .4 else STN2, STONE, .05, pos=(x + bw / 2, y + .1, rng.uniform(-.02, .03)), solid=False)
                     x += bw + .04
                 y += .46; r += 1
@@ -661,7 +669,7 @@ def nave(m, x, z, rng):
             a, b, c, e = (-L / 2, H - .4, sz * (D / 2 + .6)), (L / 2 + .4, H - .4, sz * (D / 2 + .6)), (L / 2 + .4, H + rise + .05, 0), (-L / 2, H + rise + .05, 0)
             if sz < 0: a, b, c, e = b, a, e, c
             m.tiles(a, b, c, e, TERRA2, rng, .34, .46, holes=hs)
-            if not hs: m.quad(a, b, c, e, WOODD, WOOD); m.quad(b, a, e, c, WOODC, WOOD)
+            if not hs: m.quad(a, b, c, e, np.asarray(rgb(TERRA2)) * .7, WOOD); m.quad(b, a, e, c, WOODC, WOOD)
         for i in range(8):
             x0 = -L / 2 + .6 + i * L / 7.4
             for sz in (-1, 1):
@@ -691,11 +699,11 @@ def walls():
     retaining(m, -36, 45, 17.1, LOWER, SQUARE, rng, gaps=[(12.2, 16.2)], arches=True)
     retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)])
     # side walls of the Long Hill, wherever it stands off the terrace beside it
-    zs = np.arange(-23, 50, 2.0)
+    zs = np.arange(-37, 50, 2.0)
     for z in zs:
         r, t = float(height(-37, z + 1)), float(terrace(z + 1)); lo, hi = min(r, t), max(r, t)
         if hi - lo < .5: continue
-        m.box((1.1, hi - lo + 1.3 + .8, 2.0), STN2, STONE, .05, pos=(-35.55, (lo + hi + .8 - 1.3) / 2, z + 1)); m.box((1.25, .16, 2.02), STN, STONE, .05, pos=(-35.55, hi + .88, z + 1), solid=False)
+        m.box((1.1, hi - lo + 1.3 + .8, 2.0), STN, ASHLAR, .01, pos=(-35.55, (lo + hi + .8 - 1.3) / 2, z + 1)); m.box((1.25, .16, 2.02), STN, STONE, .05, pos=(-35.55, hi + .88, z + 1), solid=False)
     z = steps(m, 14.2, -23.6, UPPER, SQUARE, 4.0, rng); z = steps(m, 14.2, 16.2, SQUARE, LOWER, 3.8, rng); steps(m, 14.2, 35.2, LOWER, QUAY, 3.8, rng)
     # an arch over the head of the great stair
     with m.at((11.6, UPPER, -25.2)):
@@ -709,7 +717,7 @@ def walls():
         m.wall(L, 3.6, [(2.5, 0, 9.8, 2.9, 2.7), (12.2, 0, 19.5, 2.9, 2.7)], 5.4, STN2, STN2, STONE, STONE) if False else None
         for s in (-1, 1):
             with m.at((-L / 2, -3.6, s * 2.6)):
-                with m.at((0, 0, 0) if s > 0 else (L, 0, 0), yaw=0 if s > 0 else 180): m.wall(L, 4.4, [(1.5, 0, 9.6, 3.3, 3.1), (12.4, 0, 20.5, 3.3, 3.1)], .6, STN2, STN2, STONE, STONE)
+                with m.at((0, 0, 0) if s > 0 else (L, 0, 0), yaw=0 if s > 0 else 180): m.wall(L, 4.4, [(1.5, 0, 9.6, 3.3, 3.1), (12.4, 0, 20.5, 3.3, 3.1)], .6, STN, STN2, ASHLAR, STONE)
         m.box((L, .5, 5.2), STN2, STONE, .05, pos=(0, -.25 + .12, 0)); m.box((1.6, 3.4, 5.2), STN2, STONE, .05, pos=(0, -2, 0))
         for i in range(15):
             for s in (-1, 1): m.box((L / 15 - .03, .2, .72), STN, STONE, .05, pos=(-L / 2 + (i + .5) * L / 15, .9, s * 2.35), solid=False)
@@ -754,7 +762,6 @@ def houses(which):
         west=[
             dict(x=-51.5, z=-44, base=float(hill(-44)) + .3, w=9, d=8, n=2, yaw=90, wall=CHALK, shut=GREEN, seed=40, door=.5),
             dict(x=-51.5, z=-33.5, base=float(hill(-33.5)) + .2, w=8.4, d=8, n=2, yaw=90, wall=ROSE, shut=BLUE, seed=41, door=.6, ridge='z'),
-            dict(x=-51.5, z=-22.6, base=float(hill(-22.6)) + .2, w=9, d=8, n=2, yaw=90, wall=OCHRE, shut=PLUM, seed=42, door=.4, holes=[(.5, .5, .2, 1)]),
             dict(x=-51.5, z=-11.6, base=float(hill(-11.6)) + .2, w=8.6, d=8, n=2, yaw=90, wall=SAGE, shut=CHALK, seed=43, door=.5, balcony=True),
             dict(x=-51.5, z=0, base=float(hill(0)) + .2, w=9.4, d=8, n=3, yaw=90, wall=CREAM, shut=GREEN, seed=44, door=.4, roof=TERRA2),
             dict(x=-51.5, z=11.4, base=float(hill(11.4)) + .2, w=8.4, d=8, n=2, yaw=90, wall=SKY, shut=MUST, seed=45, door=.5, ridge='z'),
@@ -781,18 +788,19 @@ def props():
     for q in range(8):                                   # a round bench under it
         with m.at((-19, SQUARE, 3.5), yaw=q * 45): m.box((1.5, .08, .5), WOODL, WOOD, pos=(0, .46, 2.15)); m.box((.14, .44, .4), STN, STONE, pos=(.6, .22, 2.15))
     bandstand(m, 19.5, SQUARE, 3.6, rng)
+    dead_tree(m, -51, float(hill(-22.6)) + .1, -22.6, 1.2, 9)      # a gap in the west row, so the low sun gets into the hill
     for rad, w, c in ((1.5, 1.5, CREAM), (4.6, .55, STN), (5.6, .3, CREAM), (9.4, .55, STN)):   # paving round where the boat comes down
         k = int(rad * 7); 
         for i in range(k):
             a = 2 * math.pi * i / k; s = 2 * math.pi * rad / k * .96
             if rad > 9 and (abs(math.sin(a)) > .93 or rng.random() < .12): continue
             x, z = 2 + rad * math.cos(a), 1 + rad * math.sin(a)
-            with m.at((x, SQUARE + rng.normal(.0, .006), z), yaw=-math.degrees(a)): m.box((w, .09, s), np.asarray(rgb(c)) * rng.uniform(.82, 1.08), STONE, .025, solid=False)
+            with m.at((x, SQUARE - .015 + rng.normal(.0, .005), z), yaw=-math.degrees(a)): m.box((w, .09, s), np.asarray(rgb(c)) * rng.uniform(.82, 1.08), STONE, .025, solid=False)
     for i in range(16):                                      # spokes
         a = math.radians(i * 22.5); n = 3
         for j in range(n):
             q = 2.7 + j * .62
-            with m.at((2 + q * math.cos(a), SQUARE, 1 + q * math.sin(a)), yaw=-math.degrees(a)): m.box((.58, .08, .3 + j * .1), np.asarray(rgb([CREAM, '#b9887a'][i % 2])) * rng.uniform(.85, 1.05), STONE, .025, solid=False)
+            with m.at((2 + q * math.cos(a), SQUARE - .012, 1 + q * math.sin(a)), yaw=-math.degrees(a)): m.box((.58, .08, .3 + j * .1), np.asarray(rgb([CREAM, '#b9887a'][i % 2])) * rng.uniform(.85, 1.05), STONE, .025, solid=False)
     with m.at((22, LOWER, 23)):                              # the well
         m.lathe([(1.25, 0), (1.25, .2), (1.1, .22), (1.1, .85), (1.2, .88), (1.2, 1.02), (.8, 1.02), (.8, 0)], STN, STONE, 18)
         m.lathe([(0, .3), (.8, .3)], '#1d3a40', GLASS, 18, solid=False)
@@ -884,16 +892,16 @@ def shore():
     m = Mesh(); rng = np.random.default_rng(31)
     m.solid = False
     gold, olive, rust = ['#d9a441', '#c98a35', '#e0b75a'], ['#7f8c45', '#94994e', '#6a7b45'], ['#b9623a', '#c9793f', '#a5553a']
-    for i in range(430):
+    for i in range(1500):
         side = rng.random()
         if side < .42: x, z = rng.uniform(-260, 260), rng.uniform(-150, -84)
         else: x, z = rng.uniform(-360, 330), rng.uniform(215, 345)
         y = float(height(x, z))
         if y < 1.2 or (abs(x) < 13 and -130 < z < -80): continue
-        if fbm(np.array([[x * .03, 1, z * .03]]))[0] < .44: continue
+        if fbm(np.array([[x * .03, 1, z * .03]]))[0] < (.56 if z > 0 else .52): continue
         far = z > 0
         cols = [gold, olive, olive, rust][int(rng.integers(4))]
-        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.35 if far else 1), i, cols, tall=rng.random() < .35)
+        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.6 if far else 1), i, cols, tall=rng.random() < .22, blobs=5 if far else 11)
     m.solid = True
     # far cottages; five of them are the people you write to
     homes = []
@@ -908,7 +916,7 @@ def shore():
     MARKS['homes'] = homes
     # the dam: a curved wall, buttresses and a walkway, far enough to be a presence
     P = lambda t, y, o=0: np.stack([np.asarray(300 + 46 * np.cos(np.radians(t)) - 46 + o + y * 0), np.asarray(y, float) + 0 * t, 58 + np.asarray(t) * 3.9], -1)
-    m.grid(lambda u, v: P(-48 + u * 96, -40 + v * 47, -(1 - v) * 12), 48, 8, '#b9b2a2', STONE, solid=False)
+    m.grid(lambda u, v: P(-48 + u * 96, -40 + v * 47, -(1 - v) * 12), 48, 8, '#c9bfaa', ASHLAR, solid=False)
     m.N[-1] = np.where((m.N[-1][..., :1] > 0), -m.N[-1], m.N[-1])
     m.grid(lambda u, v: P(-48 + u * 96, 7 + v * 0, v * 7), 48, 1, '#cfc8b6', STONE, solid=False); m.N[-1][:] = (0, 1, 0)
     for i in range(25):
@@ -1004,6 +1012,22 @@ CHUNKS = dict(ground=ground, civic=civic, walls=walls, props=props, shore=shore,
               **{f'h_{k}': (lambda k=k: houses(k)) for k in ('upper', 'middle', 'square', 'lower', 'west', 'quay')})
 
 
+def lite(built):
+    """The town without tiles, trim or weed: what casts shadows and shows in the pools."""
+    for part, names in dict(square=('civic', 'h_square', 'h_middle', 'props', 'walls'), low=('h_lower', 'h_quay', 'h_upper', 'h_west', 'boathouse')).items():
+        m = Mesh()
+        for n, src, _ in built:
+            if n not in names: continue
+            P, N, C, K, S = src.soup()
+            a = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / 2
+            # every face of a small thing goes together, so nothing is left with holes
+            piece = np.repeat(np.arange(len(src.P)), [len(p) for p in src.P])
+            size = np.bincount(piece, a)[piece]
+            k = (K != WEED) & (K != TILE) & (size > .45) & (a > 6e-3)
+            for l, x in (('P', P), ('N', N), ('C', C), ('K', K), ('S', S)): getattr(m, l).append(x[k])
+        yield 'lite_' + part, m
+
+
 def make(name):
     m = CHUNKS[name](); MARKS.setdefault('x', None)
     return name, m, dict(MARKS)
@@ -1012,6 +1036,7 @@ def make(name):
 def bake(job):
     name, m, P, C, lamps, rays = job
     sc = Scene(P, C, lamps)
+    if name.startswith('lite'): return name, finish(m, sc, 6.0, 12)
     lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore') else 1.5
     d = finish(m, sc, lim, rays if name not in ('shore',) else 24)
     if m.col: d['col'] = np.concatenate(m.col).reshape(-1, 3)
@@ -1037,7 +1062,7 @@ if __name__ == '__main__':
         occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
         occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
         lamps = [(l, 1.5) for l in marks['lamps']]
-        res = dict(pool.imap_unordered(bake, [(n, m, occP, occC, lamps, rays) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))], chunksize=1))
+        res = dict(pool.imap_unordered(bake, [(n, m, occP, occC, lamps, rays) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, occP, occC, lamps, 12) for n, m in lite(built)], chunksize=1))
         for n, d in res.items(): pickle.dump(d, open(f'../build/cache/{n}.bake', 'wb'))
         for n in CHUNKS:
             if n not in res: res[n] = pickle.load(open(f'../build/cache/{n}.bake', 'rb'))

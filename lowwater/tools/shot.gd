@@ -3,6 +3,10 @@ extends Node3D
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args(); var dir := args[0]; var only := args.slice(1)
 	var w := World.new(); add_child(w)
+	for h in OS.get_environment("HIDE").split(",", false):        # HIDE=lake,mirror,ground: what makes that mark on the picture?
+		if h == "lake": w.lake.visible = false
+		elif h == "mirror": for m in w.mirrored: m.visible = false
+		else: for c in w.get_children(): if c.name.begins_with(h): c.visible = false
 	var cam := Camera3D.new(); cam.near = 0.05; cam.far = 1500; add_child(cam); cam.make_current()
 	var views: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/views.json"))
 	var stage: Node = null

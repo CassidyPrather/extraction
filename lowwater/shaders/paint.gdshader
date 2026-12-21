@@ -7,11 +7,16 @@ varying vec3 wp; varying vec3 wn;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	if (UV2.y > 0.001) {
-		float under = smoothstep(0.3, -0.5, wp.y - g_water);
+	// UV2.y: how far along a weed this is, in metres. Under water weed stands up
+	// and sways; the lake leaves it limp. Negative means it hangs from above.
+	if (abs(UV2.y) > 0.001) {
+		float q = abs(UV2.y), under = smoothstep(0.1, -0.7, wp.y - g_water);
 		float t = TIME * mix(1.4, 0.7, under) + wp.x * 0.7 + wp.z * 0.5;
-		vec3 s = vec3(sin(t), 0.0, cos(t * 0.83)) * UV2.y * UV2.y * mix(0.05, 0.28, under);
-		s.y = UV2.y * under * 0.25;
+		vec3 s = vec3(sin(t), 0.0, cos(t * 0.83)) * q * mix(0.03, 0.22, under);
+		if (UV2.x < 6.5) {
+			if (UV2.y > 0.0) { float limp = (1.0 - under) * 0.86; s.y -= q * 0.8 * limp; s.xz += normalize(wn.xz + 1e-4) * q * 0.55 * limp; }
+			else s.y += q * 1.7 * under;
+		}
 		VERTEX += (inverse(MODEL_MATRIX) * vec4(s, 0.0)).xyz; wp += s;
 	}
 }
