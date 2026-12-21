@@ -22,9 +22,10 @@ void vertex() {
 void fragment() {
 	if (cut < 0.03) discard;
 	float hold = 1.0;
+	if (!pools && in_boat((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * vec3(1.0, 0.0, 1.0) + vec3(0.0, g_water + 0.02, 0.0))) discard;
 	if (pools) {
 		vec3 q = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		hold = smoothstep(0.012, -0.008, basin(q.xz, level));
+		float low = basin(q.xz, level), fw = min(fwidth(low), 0.05); hold = smoothstep(0.012 + fw, -0.008 - fw, low);
 		if (hold < 0.02 || g_water > level) discard;
 	}
 	if (depth_only) { ALBEDO = vec3(0.0); ALPHA = 0.0; FOG = vec4(0.0); } else {

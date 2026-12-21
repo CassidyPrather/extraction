@@ -24,7 +24,7 @@ def hill(z): return UPPER - (z + 40) * 0.1726
 
 def terrace(z):
     y = UPPER
-    for s, _, lo in STEPS: y = np.where(z > s + 0.5, lo, y)
+    for s, _, lo in STEPS: y = np.where(z > s + (-0.5 if lo == LOWER else 0.5), lo, y)       # the arches run back under the square
     return y
 
 
@@ -717,6 +717,8 @@ def walls():
     m = Mesh(); rng = np.random.default_rng(5)
     retaining(m, -36, 45, -22.9, SQUARE, UPPER, rng, gaps=[(12.0, 16.4)], arches=False)
     retaining(m, -36, 45, 17.1, LOWER, SQUARE, rng, gaps=[(12.2, 16.2)], arches=True)
+    for i in range(65):                                      # flagstones over the arches
+        for j in range(2): m.box((1.235, .16, 1.13), np.asarray(rgb(STN2)) * rng.uniform(.84, 1.08), STONE, .02, pos=(-36 + (i + .5) * 81 / 65, SQUARE - .055 + rng.normal(0, .004), 14.98 + .57 + j * 1.145))
     retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)])
     # side walls of the Long Hill, wherever it stands off the terrace beside it
     zs = np.arange(-37, 50, 2.0)
@@ -895,12 +897,16 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
         y = keel + o + (sheer - keel - o) * np.abs(th) ** 2.3
         return np.stack([x, y, s * (L / 2 - o)], -1)
     m.grid(lambda u, v: sec(u, v), 20, 14, color, WOOD)
-    m.grid(lambda u, v: sec(u, 1 - v, .05), 20, 14, WOODL, WOOD)
+    m.grid(lambda u, v: sec(u, 1 - v, .05), 20, 14, lambda V: rgb(WOODL) * (.80 + .34 * ((np.floor(V[..., 1:2] / .1) * .381) % 1)), WOOD)
     for i, s in ((-2, 1), (-1, -1)):                 # planking faces out, lining faces in
         c = m.point((0, H * .9, 0)); R = m.stack[-1][0]; q = (m.P[i] - c) @ R * (1, 1, .05)
         m.N[i] = m.N[i] * np.sign(((m.N[i] @ R) * q).sum(-1, keepdims=True) + 1e-9) * s
     for v in (0.0, 1.0):
         u = np.linspace(0, 1, 21); p = sec(u, np.full(21, v)); m.tube(p, .05, trim, WOOD, 6, solid=False)
+    e = sec(np.zeros(17), np.linspace(0, 1, 17)); e[:, 1] = np.minimum(e[:, 1], H * 1.03); w = [q for q in e if q[1] < H * 1.02]        # the stern board
+    for dz, c, s in ((0, color, -1), (.05, WOODL, 1)):
+        for a, b in zip(e, e[1:]): m.tris([[a + (0, 0, dz), b + (0, 0, dz), (0, H * 1.03, e[0][2] + dz)]], [[(0, 0, s)] * 3], c, WOOD, solid=False)
+    m.box((e[:, 0].max() * 2, .06, .11), trim, WOOD, .015, pos=(0, H * 1.04, e[0][2] + .025), solid=False)
     for (v0) in (.1, .2, .8, .9):
         u = np.linspace(.02, .98, 21); p = sec(u, np.full(21, v0), -.01); m.tube(p, .022, color, WOOD, 5, solid=False)
     for z, y in ((-L * .27, .62), (L * .06, .62), (L * .3, .72)):
@@ -917,13 +923,24 @@ def shore():
     m = Mesh(); rng = np.random.default_rng(31)
     m.solid = False
     gold, olive, rust = ['#d9a441', '#c98a35', '#e0b75a'], ['#7f8c45', '#94994e', '#6a7b45'], ['#b9623a', '#c9793f', '#a5553a']
-    for i in range(1500):
+    rows = lambda v: (v * .618) % 1                       # field walls, in step with fields() in the shader
+    for v in range(-2, 14):
+        for t in np.arange(-420, 420, 4.4):
+            for along in (True, False):
+                if along: u, w = t / 44, v
+                else: u, w = round(t / 4.4) - rows(v), v + (rng.random() if abs(t) < 90 else 9)
+                if w > v + 1: continue
+                a, b = u * 44, (w + 6) * 30; x, z = a * .93 - b * .37, b * .93 + a * .37
+                if not (-330 < x < 320 and 216 < z < 340) or rng.random() < .16 or height(x, z) < 1.4: continue
+                s = rng.uniform(.8, 1.7); m.ball(1.0, rgb(rng.choice(['#66763c', '#7a7f42', '#8f7a3a', '#5b6b3c'])) * rng.uniform(.8, 1.1), WEED, (x, float(height(x, z)) + .5 * s, z), .8, 7, 5, solid=False)
+                j = len(m.P) - 1; o = np.array((x, float(height(x, z)), z)); m.P[j] = o + (m.P[j] - o) * (s * 1.5, s, s * 1.5)
+    for i in range(2300):
         side = rng.random()
         if side < .42: x, z = rng.uniform(-260, 260), rng.uniform(-150, -84)
         else: x, z = rng.uniform(-360, 330), rng.uniform(215, 345)
         y = float(height(x, z))
         if y < 1.2 or (abs(x) < 13 and -130 < z < -80): continue
-        if fbm(np.array([[x * .03, 1, z * .03]]))[0] < (.56 if z > 0 else .52): continue
+        if fbm(np.array([[x * .03, 1, z * .03]]))[0] < (.60 if z > 0 else .53): continue
         far = z > 0
         cols = [gold, olive, olive, rust][int(rng.integers(4))]
         leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.6 if far else 1), i, cols, tall=rng.random() < .22, blobs=5 if far else 11)
@@ -1106,7 +1123,7 @@ def bake(job):
     name, m, P, C, lamps, rays = job
     sc = Scene(P, C, lamps)
     if name.startswith('lite'): return name, finish(m, sc, 6.0, 12)
-    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore') else .7 if name == 'boathouse' else 1.5
+    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore') else .4 if name == 'boathouse' else 1.5
     d = finish(m, sc, lim, rays if name not in ('shore',) else 24)
     if m.col: d['col'] = np.concatenate(m.col).reshape(-1, 3)
     return name, d

@@ -5,6 +5,7 @@ uniform float rough = 0.35;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
+	if (in_boat(wp + vec3(0.0, 0.02, 0.0))) discard;
 	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;
 	vec3 v = eye - wp; float L = length(v); v /= L;
 	vec2 a = texture(g_noise, wp.xz * 0.021 + TIME * vec2(0.004, 0.002)).rg + texture(g_noise, wp.xz * 0.083 - TIME * vec2(0.007, 0.010)).gb - 1.0;

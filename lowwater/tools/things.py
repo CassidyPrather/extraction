@@ -245,14 +245,17 @@ def h_head(m):                 # a ship's lamp with a beak; looks along -z; orig
     m.box((.1, .06, .34), RED, METAL, .02, pos=(0, .31, -.18)); m.lathe([(0, 0)], IRON) if False else None
     for s in (-1, 1):
         with m.at((s * .27, .02, -.2), roll=90): m.lathe([(0, -.05), (.07, -.05), (.07, .05), (0, .05)], BRASS, METAL, 14)
-    for q in (0, 90):
-        with m.at((0, .02, -.455), roll=q): sweep(m, [(-.27, 0, .0), (-.15, 0, -.07), (0, 0, -.09), (.15, 0, -.07), (.27, 0, 0)], .011, IRON, seg=6)
 @part
 def h_beak(m):                 # one jaw, hinged at the origin, along -z; the other is turned over
     j = len(m.P); m.tube([(0, .0, .02), (0, .01, -.4), (0, -.005, -.8), (0, -.035, -1.12)], [.07, .055, .032, .006], IRON, METAL, 10); m.warp(lambda p: p * (.7, 1, 1), j); sweep(m, [(0, .055, -.05), (0, .06, -.4), (0, .035, -.75)], .015, RED, seg=6)
 @part
 def h_eye(m):                  # the lens
-    with m.at((0, .02, -.24), pitch=-90): m.lathe([(.245, .165), (.14, .2), (0, .215)], '#ffffff', GLOW, 24, crease=90)
+    with m.at((0, .02, -.24), pitch=-90): m.lathe([(.245, .165), (.15, .2)], '#d8842c', GLOW, 24, crease=90); m.lathe([(.15, .2), (.08, .211), (0, .215)], '#ffffff', GLOW, 24, crease=90)
+@part
+def h_lid(m):                  # the upper lid; turns about x at its origin, the middle of the eye
+    f = lambda R: lambda u, v: np.stack([R * np.cos(u * np.pi), R * np.sin(u * np.pi) * np.sin(v * 1.5), -R * np.sin(u * np.pi) * np.cos(v * 1.5)], -1)
+    m.grid(f(.335), 22, 10, ENAM, METAL, True); j = m.N[-1]
+    sweep(m, [(.337 * math.cos(a), 0, -.337 * math.sin(a)) for a in np.linspace(0, math.pi, 21)], .014, RED, seg=7)
 @part
 def h_eye_dead(m):
     with m.at((0, .02, -.24), pitch=-90): m.lathe([(.245, .165), (.14, .09), (0, .10)], '#1a1f22', GLASS, 24, flip=False); 

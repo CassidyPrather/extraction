@@ -387,8 +387,11 @@ class Scene:
             m = d < 14
             if not m.any(): continue
             vm = v[m] / d[m][:, None]; c = np.clip((n[m] * vm).sum(1) * 0.8 + 0.2, 0, 1)
-            occ = np.asarray(self.s.run(o[m].astype(np.float32), vm.astype(np.float32), query='OCCLUDED', dists=np.maximum(d[m] - 0.25, 0.01).astype(np.float32)))
-            lamp[m] += np.where(occ >= 0, 0.0, 1.0) * c * power / (0.6 + d[m] ** 2) * np.clip(1 - d[m] / 14, 0, 1)
+            seen = np.zeros(m.sum())                            # a lamp has a size, so its shadows have soft edges
+            for q in ((0, 0, 0), (.3, 0, 0), (-.3, 0, 0), (0, 0, .3), (0, 0, -.3), (.2, -.2, .2), (-.2, -.2, -.2), (0, -.35, 0)):
+                w = v[m] + q; e = np.linalg.norm(w, axis=1)
+                seen += np.asarray(self.s.run(o[m].astype(np.float32), (w / e[:, None]).astype(np.float32), query='OCCLUDED', dists=np.maximum(e - 0.25, 0.01).astype(np.float32))) < 0
+            lamp[m] += seen / 8 * c * power / (0.6 + d[m] ** 2) * np.clip(1 - d[m] / 14, 0, 1)
         return sky, bounce, lamp
 
 

@@ -25,6 +25,9 @@ var head := Node3D.new()
 var jaw_a: MeshInstance3D
 var jaw_b: MeshInstance3D
 var lens: MeshInstance3D
+var lid: MeshInstance3D
+var lift := 0.4                  # how open the eye is
+var blink := 3.0
 var dead_lens: MeshInstance3D
 var legs := []                   # {thigh, shin, foot, at, from, to, k, knee}
 var lamp := SpotLight3D.new()
@@ -83,9 +86,10 @@ func _ready() -> void:
 	body = Node3D.new(); add_child(body); World.thing("h_body", body)
 	for i in 5: neck.append(World.thing("h_neck", self))
 	add_child(head); World.thing("h_head", head); lens = World.thing("h_eye", head); dead_lens = World.thing("h_eye_dead", head); dead_lens.visible = false
+	lid = World.thing("h_lid", head, Vector3(0, 0.02, -0.33))
 	jaw_a = World.thing("h_beak", head, Vector3(0, -0.20, -0.30)); jaw_b = World.thing("h_beak", head, Vector3(0, -0.24, -0.30)); jaw_b.scale.y = -1.0
 	for i in 3:
-		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, knee = null, hurt = false}
+		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, knee = null, hurt = false, blob = blot()}
 		l.knee = zone("knee%d" % i, 0.34); legs.append(l)
 	zone("eye", 0.36, head, Vector3(0, 0.02, -0.38)); zone("body", 0.75, body)
 	lamp.spot_range = 34.0; lamp.spot_angle = 17.0; lamp.spot_attenuation = 0.7; lamp.light_color = Color(1.0, 0.80, 0.48); lamp.position = Vector3(0, 0.02, -0.5); lamp.shadow_enabled = true; lamp.shadow_blur = 1.5; head.add_child(lamp)
@@ -290,6 +294,16 @@ func carry(d: float) -> void:
 	if v.length() > 0.3:
 		var b := Basis.looking_at(v.normalized(), Vector3.UP if absf(v.normalized().y) < 0.98 else global_basis.z); head.global_basis = Basis(head.global_basis.get_rotation_quaternion().slerp(b.get_rotation_quaternion(), 1.0 - exp(-(8.0 if state != STRIKE else 14.0) * d)))
 	var gape := 0.05 + (0.30 if state == STRIKE and t < 0.9 else 0.0) + (0.22 * absf(sin(t * 7.0)) if state == PICK and t > 1.4 and t < 3.4 else 0.0) + 0.10 * alarm
+	blink -= d
+	if blink < 0.0: blink = randf_range(2.5, 7.0)
+	var open := 0.42 + 0.05 * sin(sway * 0.8) + 0.55 * alarm                  # half asleep until it thinks it has seen you
+	if state in [HUNT, STRIKE]: open = 1.05
+	elif state == SEARCH: open = 0.75
+	elif state == PICK: open = 0.30
+	elif state == BLIND: open = 0.15
+	elif state == DOWN: open = -0.55
+	if blink < 0.16 and state not in [HUNT, STRIKE, DOWN]: open = -0.6
+	lift = lerpf(lift, open, 1.0 - exp(-(26.0 if blink < 0.3 or state == HUNT else 7.0) * d)); lid.rotation.x = lift
 	jaw_a.rotation.x = gape; jaw_b.rotation.x = -gape
 	var n0: Vector3 = body.global_transform * Vector3(0, 0.12, -0.98); var n3 := head.global_position + head.global_basis.z * 0.02
 	var span := n0.distance_to(n3); var n1 := n0 + (body.global_basis * Vector3(0, 0.75, -0.75)).normalized() * span * 0.55; var n2 := n3 + (head.global_basis.z * 0.75 + Vector3.DOWN * 0.6).normalized() * span * 0.45
@@ -302,10 +316,16 @@ func carry(d: float) -> void:
 		var out: Vector3 = (global_basis * REST[i]).normalized() + Vector3.UP * 0.85; out = (out - dir * out.dot(dir)).normalized()
 		var x := (L1 * L1 - L2 * L2 + dist * dist) / (2.0 * dist); var kn := hip + dir * x + out * sqrt(maxf(L1 * L1 - x * x, 0.0))
 		limb(l.thigh, hip, kn, L1 + 0.05, -1.0); limb(l.shin, kn, ank, L2, -1.0); l.foot.global_transform = Transform3D(global_basis, ank); l.knee.global_position = kn
+		var b: MeshInstance3D = l.blob; b.global_position = l.at + Vector3.UP * 0.035; b.visible = l.k >= 1.0 or l.k < 0.12
 	var e := World.it.evening; var on := 0.0 if blind or state == DOWN else 1.0; var hot := 1.0 if state in [HUNT, STRIKE] else smoothstep(0.1, 1.0, alarm) * 0.7
 	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; lamp.light_energy = on * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0
 	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot)); lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
 	if whine: whine.volume_db = lerpf(-60.0, -8.0, sqrt(alarm)) if on > 0 else -80.0; whine.pitch_scale = 0.7 + alarm * 0.7
+
+## The dark under a foot that is down.
+func blot() -> MeshInstance3D:
+	var q := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(1.9, 1.9); q.mesh = p; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.top_level = true
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/blot.gdshader"); q.material_override = m; add_child(q); return q
 
 ## Lay a part between two points. `s` is +1 if it is modelled up +y, -1 if down.
 func limb(m: Node3D, a: Vector3, b: Vector3, l: float, s: float) -> void:

@@ -6,6 +6,25 @@ global uniform float g_lamp; global uniform float g_water; global uniform float 
 global uniform sampler2D g_cobble : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_ashlar : repeat_enable, filter_linear_mipmap_anisotropic;
 
+global uniform vec4 g_boat;
+
+// Inside the ferry's hull: the lake stays out of it. Same curve as hull() in tools/town.py.
+bool in_boat(vec3 p) {
+	vec3 q = p - g_boat.xyz; float s = abs(q.z) / 2.9;
+	if (s > 0.985 || q.y < 0.03 || q.y > 1.2) return false;
+	return abs(q.x) < 1.075 * pow(1.0 - pow(s, 2.4) * (q.z > 0.0 ? 1.0 : 0.55), 0.75) * 0.955;
+}
+
+// Fields and their edges on the hills above the lake.
+vec3 fields(vec3 c, vec2 p, float soft) {
+	vec2 q = vec2(p.x * 0.93 + p.y * 0.37, p.y * 0.93 - p.x * 0.37) / vec2(44.0, 30.0); q.y -= 6.0;
+	float row = floor(q.y); q.x += fract(row * 0.618); vec2 f = fract(q); float id = fract(floor(q.x) * 0.381 + row * 0.729);
+	vec3 t = id < 0.3 ? vec3(0.80, 0.95, 0.62) : id < 0.55 ? vec3(1.32, 1.08, 0.66) : id < 0.75 ? vec3(1.05, 1.08, 0.82) : id < 0.9 ? vec3(0.72, 0.80, 0.60) : vec3(1.18, 0.86, 0.62);
+	float furrow = id > 0.3 && id < 0.9 ? sin(f.y * 190.0) * 0.07 * (1.0 - soft) : 0.0;
+	float e = min(min(f.x, 1.0 - f.x) * 44.0, min(f.y, 1.0 - f.y) * 30.0);
+	return c * mix(vec3(0.62, 0.66, 0.5), t * (1.0 + furrow), smoothstep(0.6, 2.6, e));
+}
+
 vec4 tri(sampler2D t, vec3 p, vec3 n) {
 	vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
 	return texture(t, p.zy) * w.x + texture(t, p.xz) * w.y + texture(t, p.xy) * w.z;
@@ -47,6 +66,7 @@ Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lak
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);
+		c = mix(c, fields(c, wp.xz, smoothstep(60.0, 220.0, distance(wp, eye))), smoothstep(1.2, 2.6, wp.y + broad.g) * smoothstep(110.0, 130.0, abs(wp.z - 55.0)));
 	} else if (k == 10) {
 		vec4 cb = texture(g_cobble, wp.xz * 0.275); vec3 sn;
 		vec3 mud = silt(c, wp, broad, fine, n, sn);
@@ -76,7 +96,7 @@ Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lak
 		o.wet = smoothstep(0.9, -0.9, wp.y - g_wet + (broad.r - 0.5) * 3.0);
 		if (k == 5 || k == 10) {                         // pools lie where the ground is low, and shrink for a while after the lake goes
 			float low = basin(wp.xz, wp.y);
-			pool = smoothstep(0.012, -0.008, low) * below * smoothstep(0.985, 0.997, k == 5 ? n.y : 1.0);
+			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.012 + fw, -0.008 - fw, low) * below * smoothstep(k == 5 ? 0.985 : 0.93, k == 5 ? 0.997 : 0.97, n.y);
 			o.wet = max(o.wet * 0.85, max(pool, below * smoothstep(0.11, 0.0, low) * 0.8));
 		}
 	}
@@ -113,7 +133,8 @@ float caustic(vec3 wp) {
 vec4 air(vec3 wp, vec3 eye) {
 	vec3 d = wp - eye; float L = length(d); d /= L;
 	float w = 0.0; vec3 wc = g_deep;
-	if (wp.y < g_water && eye.y > g_water) { w = 1.0 - exp(-L * (g_water - wp.y) / max(eye.y - wp.y, 0.01) * 0.105); }
+	if (in_boat(wp)) w = 0.0;
+	else if (wp.y < g_water && eye.y > g_water) { w = 1.0 - exp(-L * (g_water - wp.y) / max(eye.y - wp.y, 0.01) * 0.105); }
 	else if (eye.y <= g_water) w = 1.0 - exp(-L * 0.12);
 	float low = exp(-max(min(wp.y, eye.y) + 25.5, 0.0) * 0.10);
 	float f = 1.0 - exp(-max(L - 6.0, 0.0) * (0.0006 + 0.0042 * g_mist * low));
