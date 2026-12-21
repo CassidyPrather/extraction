@@ -1,0 +1,57 @@
+// One idea of the sky, used by the sky, the fog, the water and wet stone.
+global uniform vec3 g_zen; global uniform vec3 g_mid; global uniform vec3 g_hor; global uniform vec3 g_glow;
+global uniform vec3 g_cloud; global uniform vec3 g_sun; global uniform float g_night;
+global uniform sampler2D g_noise : repeat_enable, filter_linear_mipmap;
+
+vec3 sky_base(vec3 d) {
+	float h = max(d.y, 0.0);
+	vec3 c = mix(g_hor, g_mid, smoothstep(0.0, 0.24, h));
+	c = mix(c, g_zen, smoothstep(0.14, 0.8, h));
+	float a = clamp(dot(normalize(d.xz + 1e-5), normalize(g_sun.xz)) * 0.5 + 0.5, 0.0, 1.0);
+	c += g_glow * (pow(a, 4.0) * exp(-h * 4.5) * 0.75 + pow(a, 24.0) * exp(-h * 7.0) * 0.7);
+	return c;
+}
+
+float ridge(float az, float k, float s) {
+	float a = textureLod(g_noise, vec2(az * s, k), 2.0).a, b = textureLod(g_noise, vec2(az * s * 2.0, k + 0.31), 2.0).r;
+	return a * 0.62 + b * 0.38;
+}
+
+vec3 sky_color(vec3 d, float detail) {
+	vec3 c = sky_base(d);
+	float a = clamp(dot(normalize(d.xz + 1e-5), normalize(g_sun.xz)) * 0.5 + 0.5, 0.0, 1.0);
+	if (d.y > 0.0) {
+		// long brushed clouds, lit from below on the sun's side
+		vec2 q = d.xz / (d.y + 0.16);
+		vec2 w = vec2(dot(q, vec2(0.86, 0.5)), dot(q, vec2(-0.5, 0.86)));
+		float n1 = textureLod(g_noise, w * vec2(0.022, 0.085) + 0.13 + TIME * 0.0004, 1.0).r;
+		float n2 = textureLod(g_noise, w * vec2(0.055, 0.21) + 0.6, 1.0 + detail).r;
+		float n3 = textureLod(g_noise, w * vec2(0.12, 0.60) + 0.3, 2.0 + detail).g;
+		float n = n1 * 0.56 + n2 * 0.30 + n3 * 0.14;
+		float veil = smoothstep(0.02, 0.14, d.y) * (1.0 - smoothstep(0.5, 0.9, d.y));
+		float cov = smoothstep(0.50, 0.74, n) * veil;
+		float lit = smoothstep(0.54, 0.80, n);
+		vec3 cl = mix(g_cloud, g_glow * 1.05 + g_hor * 0.62, pow(clamp(a, 0.0, 1.0), 1.4) * (1.0 - lit * 0.6) * (1.0 - smoothstep(0.1, 0.8, d.y) * 0.5));
+		c = mix(c, cl, cov * 0.9);
+		if (g_night > 0.01) {
+			vec3 s = floor(d * 190.0); float r = fract(sin(dot(s, vec3(12.98, 78.23, 37.7))) * 43758.5);
+			float tw = 0.7 + 0.3 * sin(TIME * (1.0 + r * 40.0) + r * 90.0);
+			float dotp = smoothstep(0.42, 0.1, length(fract(d * 190.0) - 0.5));
+			c += vec3(0.8, 0.88, 1.0) * step(0.9965, r) * dotp * tw * g_night * (1.0 - cov) * smoothstep(0.08, 0.3, d.y) * 1.4;
+		}
+	}
+	float disc = dot(d, g_sun);
+	c += g_glow * smoothstep(0.99965, 0.99985, disc) * 9.0 * step(0.0, d.y + 0.05);
+	// three ridges of hills, each paler than the one in front
+	float az = atan(d.z, d.x) / 6.2831853;
+	for (int i = 0; i < 3; i++) {
+		float fi = float(i);
+		float top = (0.155 - fi * 0.043) * (0.35 + 1.15 * ridge(az, 0.17 + fi * 0.29, 1.0 + fi)) - 0.012;
+		float el = d.y / length(d.xz);
+		float m = smoothstep(top + 0.0016, top - 0.0016, el);
+		vec3 hc = mix(g_cloud * vec3(0.62, 0.72, 0.95), sky_base(vec3(d.x, 0.02, d.z)), 0.62 - fi * 0.2);
+		hc = mix(hc, sky_base(vec3(d.x, 0.0, d.z)), 0.55 * smoothstep(top, 0.0, el));      // haze in the valleys
+		c = mix(c, hc, m);
+	}
+	return c;
+}

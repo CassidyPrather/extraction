@@ -1,0 +1,91 @@
+// Vertex-painted surfaces: baked sky light, sun bounce and lamplight, plus what
+// the lake has done to them. Included by paint, mirror and held.
+#include "sky.gdshaderinc"
+global uniform vec3 g_amb; global uniform vec3 g_bounce; global uniform vec3 g_deep;
+global uniform float g_lamp; global uniform float g_water; global uniform float g_wet; global uniform float g_mist;
+global uniform sampler2D g_cobble : repeat_enable, filter_linear_mipmap_anisotropic;
+
+vec4 tri(sampler2D t, vec3 p, vec3 n) {
+	vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
+	return texture(t, p.zy) * w.x + texture(t, p.xz) * w.y + texture(t, p.xy) * w.z;
+}
+
+struct Paint { vec3 albedo; vec3 normal; float rough; vec3 emit; float wet; };
+
+Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lake) {
+	Paint o; int k = int(kind.x + 0.5);
+	vec3 c = col.rgb * col.rgb; float lamp = col.a * col.a * 4.0;
+	vec4 broad = tri(g_noise, wp * 0.11, n), fine = tri(g_noise, wp * 0.63, n);
+	float tint = 1.0; o.rough = 0.9; o.normal = n;
+	float up = smoothstep(0.55, 0.9, n.y);
+	if (k == 1) {                                   // plaster: clouded, streaked by rain
+		float streak = texture(g_noise, vec2((wp.x + wp.z) * 0.55, wp.y * 0.045)).b;
+		tint = 0.80 + 0.34 * broad.r + 0.10 * (fine.g - 0.5) - 0.20 * smoothstep(0.52, 0.8, streak);
+	} else if (k == 2) tint = 0.74 + 0.30 * broad.g + 0.36 * (fine.r - 0.5) + 0.12;
+	else if (k == 3) { tint = 0.80 + 0.42 * (tri(g_noise, wp * vec3(1.9, 0.5, 1.9), n).b - 0.3); o.rough = 0.75; }
+	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
+	else if (k == 5) {
+		tint = 0.70 + 0.55 * broad.r + 0.28 * (fine.b - 0.5);
+		o.normal = normalize(n + vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.5);
+	} else if (k == 10) {
+		vec4 cb = texture(g_cobble, wp.xz * 0.55);
+		o.normal = normalize(n + vec3(cb.r - 0.5, 0.0, cb.g - 0.5) * 1.1);
+		tint = (0.42 + 0.72 * cb.b) * (0.76 + 0.5 * broad.r); c *= mix(vec3(0.95, 0.97, 1.06), vec3(1.08, 1.0, 0.9), cb.a);
+	} else if (k == 7) { o.rough = 0.45; tint = 0.85 + 0.3 * fine.r; }
+	else if (k == 6) tint = 0.9 + 0.2 * fine.r;
+	c *= tint; o.wet = 0.0;
+	if (lake && wp.y < 2.0) {
+		float edge = wp.y + (broad.g - 0.5) * 1.6 + (fine.r - 0.5) * 0.5;
+		float below = smoothstep(0.35, -0.1, edge);
+		float bleach = below * smoothstep(-2.4, -0.4, edge);               // the pale ring round every lake that is drawn down
+		if (k != 6 && k != 9 && k != 8) {
+			c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.25, 1.2, 1.08) + 0.05, bleach * 0.5);
+			float moss = below * smoothstep(-1.6, -3.4, edge) * (1.0 - smoothstep(-13.0, -18.0, wp.y) * 0.5);
+			float grow = smoothstep(0.42, 0.92, broad.r * 0.55 + broad.b * 0.25 + fine.g * 0.20 + 0.12 * n.y + 0.22 * (1.0 - baked.x));
+			c = mix(c, vec3(0.055, 0.125, 0.055) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.62 : 0.8));
+			c = mix(c, c * vec3(0.62, 0.90, 0.92), smoothstep(-5.0, -26.0, wp.y) * 0.62);   // colour tells you depth
+			if (k != 10 && k != 5) c = mix(c, vec3(0.33, 0.27, 0.17) * (0.7 + 0.5 * fine.b), up * below * smoothstep(0.42, 0.6, broad.r * 0.5 + fine.b * 0.5) * 0.7);
+		}
+		o.wet = smoothstep(0.9, -0.9, wp.y - g_wet + (broad.r - 0.5) * 3.0);
+		if (k == 5 || k == 10) o.wet = max(o.wet * 0.9, smoothstep(0.52, 0.20, texture(g_noise, wp.xz * 0.05).r * 0.8 + fine.r * 0.2 + (k == 10 ? 0.03 : 0.0) - 0.10 * smoothstep(-20.0, -26.0, wp.y)) * below);
+	}
+	c *= mix(1.0, k == 6 ? 0.8 : 0.60, o.wet);
+	o.rough = mix(o.rough, 0.22, o.wet);
+	float puddle = o.wet * up * smoothstep(0.62, 0.95, o.wet) * float(k == 5 || k == 10);
+	o.normal = normalize(mix(o.normal, vec3(0.0, 1.0, 0.0), puddle * 0.86));
+	o.albedo = max(c, vec3(0.0));
+	// light that doesn't come straight from the sun
+	vec3 side = sky_base(normalize(vec3(o.normal.x, max(o.normal.y, 0.12), o.normal.z)));
+	vec3 amb = mix(g_amb, side, 0.42) * (0.80 + 0.20 * o.normal.y);
+	float sk = baked.x; 
+	vec3 e = c * (amb * sk * (0.35 + 0.65 * sk) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
+	vec3 v = normalize(eye - wp);
+	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0);
+	vec3 r = reflect(-v, o.normal); r.y = abs(r.y);
+	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.10 + 0.5 * fr : o.wet * (0.02 + mix(0.22, 0.60, puddle) * fr + puddle * 0.06);
+	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * shine * smoothstep(0.05, 0.55, sk);
+	if (k == 6) e += c * g_bounce * pow(clamp(dot(-v, g_sun), 0.0, 1.0), 3.0) * 1.6 * sk;    // light through leaves
+	if (k == 8) e = c * g_lamp * 5.0;
+	o.emit = e;
+	return o;
+}
+
+float caustic(vec3 wp) {
+	vec2 p = wp.xz * 0.23 + wp.y * 0.05;
+	float a = textureLod(g_noise, p + TIME * 0.02, 0.0).g, b = textureLod(g_noise, p * 1.13 - TIME * 0.017, 0.0).g;
+	return pow(1.0 - abs(a - b) * 2.0, 14.0);
+}
+
+// rgb and how much of it lies between the eye and the point: lake water, then air
+vec4 air(vec3 wp, vec3 eye) {
+	vec3 d = wp - eye; float L = length(d); d /= L;
+	float w = 0.0; vec3 wc = g_deep;
+	if (wp.y < g_water && eye.y > g_water) { w = 1.0 - exp(-L * (g_water - wp.y) / max(eye.y - wp.y, 0.01) * 0.105); }
+	else if (eye.y <= g_water) w = 1.0 - exp(-L * 0.12);
+	float low = exp(-max(min(wp.y, eye.y) + 25.5, 0.0) * 0.10);
+	float f = 1.0 - exp(-max(L - 6.0, 0.0) * (0.0009 + 0.0050 * g_mist * low));
+	vec3 fc = sky_base(normalize(vec3(d.x, 0.03, d.z)));
+	fc = mix(fc, g_amb, 0.25);
+	float t = 1.0 - (1.0 - w) * (1.0 - f);
+	return vec4((wc * w * (1.0 - f) + fc * f) / max(t, 1e-4), t);
+}

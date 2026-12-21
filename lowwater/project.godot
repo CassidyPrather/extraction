@@ -1,0 +1,44 @@
+; Low Water. See GOALS.md.
+config_version=5
+
+[application]
+config/name="Low Water"
+run/main_scene="res://game/main.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+
+[audio]
+buses/default_bus_layout=""
+
+[display]
+window/size/viewport_width=1600
+window/size/viewport_height=900
+
+[physics]
+common/physics_ticks_per_second=90
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+renderer/rendering_method="mobile"
+anti_aliasing/quality/msaa_3d=2
+textures/default_filters/anisotropic_filtering_level=3
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+
+[shader_globals]
+g_zen={"type":"vec3","value":Vector3(0.1,0.2,0.4)}
+g_mid={"type":"vec3","value":Vector3(0.4,0.4,0.5)}
+g_hor={"type":"vec3","value":Vector3(0.9,0.6,0.4)}
+g_glow={"type":"vec3","value":Vector3(1.0,0.5,0.2)}
+g_cloud={"type":"vec3","value":Vector3(0.5,0.4,0.5)}
+g_amb={"type":"vec3","value":Vector3(0.4,0.45,0.6)}
+g_bounce={"type":"vec3","value":Vector3(1.0,0.6,0.35)}
+g_deep={"type":"vec3","value":Vector3(0.01,0.08,0.1)}
+g_sun={"type":"vec3","value":Vector3(-0.88,0.27,0.39)}
+g_night={"type":"float","value":0.0}
+g_lamp={"type":"float","value":1.0}
+g_water={"type":"float","value":0.0}
+g_wet={"type":"float","value":0.0}
+g_mist={"type":"float","value":0.3}
+g_noise={"type":"sampler2D","value":"res://build/noise.res"}
+g_cobble={"type":"sampler2D","value":"res://build/cobble.res"}

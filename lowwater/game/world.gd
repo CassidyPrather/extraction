@@ -1,0 +1,96 @@
+class_name World extends Node3D
+## The town, the lake, the light. Everything here is a function of two numbers:
+## how late it is (`evening`, 0 gold to 1 night) and where the water stands.
+
+const FULL := 0.0
+const LOW := -27.4
+
+var marks: Dictionary
+var evening := 0.0
+var water := FULL
+var wet := FULL
+var sun: DirectionalLight3D
+var env: Environment
+var lake: MeshInstance3D
+var paint: ShaderMaterial
+var mirror: ShaderMaterial
+var depth: ShaderMaterial
+var mirrored: Array[MeshInstance3D] = []
+
+# keys: evening -> colours (linear)
+const KEYS := [
+	[0.00, {zen = Color(0.10, 0.25, 0.46), mid = Color(0.42, 0.48, 0.56), hor = Color(0.98, 0.66, 0.40), glow = Color(1.10, 0.50, 0.17), cloud = Color(0.44, 0.36, 0.46), amb = Color(0.38, 0.47, 0.66), bounce = Color(1.25, 0.72, 0.38), sun = Color(1.0, 0.66, 0.36), deep = Color(0.010, 0.085, 0.095), power = 3.4, elev = 15.0, night = 0.0, mist = 0.35}],
+	[0.45, {zen = Color(0.10, 0.13, 0.34), mid = Color(0.42, 0.28, 0.45), hor = Color(0.95, 0.42, 0.30), glow = Color(1.15, 0.30, 0.12), cloud = Color(0.33, 0.20, 0.36), amb = Color(0.33, 0.30, 0.52), bounce = Color(0.95, 0.38, 0.24), sun = Color(1.0, 0.40, 0.20), deep = Color(0.012, 0.050, 0.075), power = 2.1, elev = 7.0, night = 0.0, mist = 0.6}],
+	[0.72, {zen = Color(0.030, 0.050, 0.150), mid = Color(0.12, 0.13, 0.29), hor = Color(0.46, 0.26, 0.33), glow = Color(0.45, 0.13, 0.12), cloud = Color(0.09, 0.08, 0.17), amb = Color(0.13, 0.16, 0.33), bounce = Color(0.10, 0.06, 0.08), sun = Color(0.5, 0.25, 0.3), deep = Color(0.006, 0.025, 0.045), power = 0.15, elev = 2.0, night = 0.35, mist = 0.8}],
+	[1.00, {zen = Color(0.010, 0.020, 0.062), mid = Color(0.032, 0.055, 0.125), hor = Color(0.105, 0.130, 0.215), glow = Color(0.055, 0.030, 0.050), cloud = Color(0.022, 0.030, 0.062), amb = Color(0.060, 0.090, 0.190), bounce = Color(0.0, 0.0, 0.0), sun = Color(0.45, 0.6, 1.0), deep = Color(0.002, 0.010, 0.022), power = 0.0, elev = 2.0, night = 1.0, mist = 0.9}],
+]
+
+func _init() -> void: name = "World"
+
+func _ready() -> void:
+	marks = JSON.parse_string(FileAccess.get_file_as_string("res://build/town.json"))
+	paint = ShaderMaterial.new(); paint.shader = load("res://shaders/paint.gdshader")
+	mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); mirror.render_priority = 2; mirror.set_shader_parameter("depth_only", false)
+	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = 1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
+	for f in ResourceLoader.list_directory("res://build"):
+		if not f.begins_with("town.") or not f.ends_with(".res"): continue
+		var r := load("res://build/" + f)
+		if r is Shape3D:
+			var b := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = r; b.add_child(c); b.name = f.replace(".", "_"); add_child(b)
+		else:
+			var part: String = f.split(".")[1]
+			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = paint; add_child(m)
+			if part == "shore": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var top: float = r.get_aabb().end.y
+			if top > 0.1 and part in ["shore", "civic", "boathouse"]: reflect(r)
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.22
+	sun.shadow_blur = 1.6; sun.shadow_normal_bias = 1.4; sun.shadow_bias = 0.06
+	add_child(sun)
+	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = Sky.new()
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sky.gdshader"); env.sky.sky_material = sm
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 2.6; env.tonemap_exposure = 1.0
+	env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1
+	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
+	lake = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(1800, 1800); lake.mesh = pm
+	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/water.gdshader"); lake.material_override = wm
+	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(lake)
+	set_evening(0.0); set_water(FULL)
+
+func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:
+	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = depth
+	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 60.0
+	(at if at else self).add_child(r); mirrored.append(r)
+	return r
+
+func set_water(y: float) -> void:
+	water = y; wet = maxf(wet, y); lake.position.y = y
+	RenderingServer.global_shader_parameter_set("g_water", y); RenderingServer.global_shader_parameter_set("g_wet", wet)
+
+func set_wet(y: float) -> void:
+	wet = y; RenderingServer.global_shader_parameter_set("g_wet", y)
+
+func set_evening(e: float) -> void:
+	evening = clampf(e, 0, 1)
+	var a: Array = KEYS[0]; var b: Array = KEYS[-1]
+	for i in KEYS.size() - 1:
+		if evening >= KEYS[i][0]: a = KEYS[i]; b = KEYS[i + 1]
+	var t := clampf((evening - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0, 1)
+	var k := {}
+	for q in a[1]: k[q] = lerp(a[1][q], b[1][q], t)
+	for q in ["zen", "mid", "hor", "glow", "cloud", "amb", "bounce", "deep"]:
+		RenderingServer.global_shader_parameter_set("g_" + q, Vector3(k[q].r, k[q].g, k[q].b))
+	var el := deg_to_rad(float(k.elev)); var h := Vector2(-0.88, 0.39).normalized() * cos(el)
+	var d := Vector3(h.x, sin(el), h.y)
+	RenderingServer.global_shader_parameter_set("g_sun", d); RenderingServer.global_shader_parameter_set("g_night", float(k.night))
+	RenderingServer.global_shader_parameter_set("g_mist", float(k.mist))
+	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun.light_energy = k.power; sun.visible = k.power > 0.02
+
+func ground(p: Vector3) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 40)
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	return r.position if r else p
