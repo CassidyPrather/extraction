@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_schlick_ggx, cull_back;
 #include "paint.gdshaderinc"
 uniform bool lake = true;
+global uniform vec4 g_boat;
 instance uniform vec4 glow_add : source_color = vec4(0.0);
 varying vec3 wp; varying vec3 wn;
 void vertex() {
@@ -23,8 +24,10 @@ void vertex() {
 void fragment() {
 	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;
 	vec3 n = normalize(wn);
-	Paint p = paint(wp, n, eye, COLOR, UV, UV2, lake);
-	ALBEDO = p.albedo; ROUGHNESS = p.rough; SPECULAR = mix(0.25, 0.5, p.wet);
+	vec2 q = (wp.xz - g_boat.xz) / vec2(1.3, 3.2);              // the ferry keeps the sky off what it stands on
+	float under = smoothstep(1.4, 0.3, length(q)) * smoothstep(1.3, 0.0, abs(g_boat.y - wp.y)) * 0.85;
+	Paint p = paint(wp, n, eye, COLOR, UV * (1.0 - under), UV2, lake);
+	ALBEDO = p.albedo; ROUGHNESS = p.rough; SPECULAR = wp.y < g_water ? 0.0 : mix(0.25, 0.5, p.wet);
 	NORMAL = normalize((VIEW_MATRIX * vec4(p.normal, 0.0)).xyz);
 	EMISSION = p.emit + glow_add.rgb * glow_add.a;
 	if (wp.y < g_water) EMISSION += p.albedo * g_bounce * caustic(wp) * 0.7 * exp((wp.y - g_water) * 0.12) * smoothstep(0.1, 0.6, n.y + 0.3) * UV.x;

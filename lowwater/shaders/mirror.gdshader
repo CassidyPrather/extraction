@@ -17,7 +17,7 @@ void vertex() {
 	float t = he / (he + hp);
 	float d = length(m - eye);
 	vec3 q = mix(eye, m, t * (1.0 - 0.02 / (1.0 + d * 0.02)));
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(q, 1.0)).xyz;
+	VERTEX = eye.y < g + 0.05 ? vec3(0.0) : (inverse(MODEL_MATRIX) * vec4(q, 1.0)).xyz;      // nothing to see from below
 }
 void fragment() {
 	if (cut < 0.03) discard;

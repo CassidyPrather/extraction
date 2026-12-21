@@ -16,10 +16,13 @@ var plank_col: CollisionShape3D
 var visual := Node3D.new()
 var delta := Vector3.ZERO
 var length := A.distance_to(B)
+var by_hand := false             # tests
+var pull := [0.0, 0.0]; var at_z := [0.0, 0.0]; var had := [false, false]
 var pull_in := 0.0              # desk and bots
 var corks: MultiMeshInstance3D
 var lines: Array[MeshInstance3D] = []
 var buoy: MeshInstance3D
+var stays: Array[MeshInstance3D] = []
 var lap: AudioStreamPlayer3D
 var hook := Vector3(-0.28, 1.96, 1.35)
 var drift := 0.0
@@ -41,7 +44,7 @@ func _ready() -> void:
 	buoy = World.thing("buoy", get_parent()); World.it.reflect(buoy.mesh, buoy)
 	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var sp := SphereMesh.new(); sp.radius = 0.07; sp.height = 0.12; sp.radial_segments = 8; sp.rings = 4
 	mm.mesh = sp; mm.instance_count = 30; corks.multimesh = mm; corks.material_override = flat(Color(0.62, 0.40, 0.22)); get_parent().add_child(corks)
-	for i in 5: var l := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.016; c.bottom_radius = 0.016; c.height = 1; c.radial_segments = 6; l.mesh = c; l.material_override = flat(Color(0.75, 0.64, 0.42)); get_parent().add_child(l); lines.append(l)
+	for i in 7: var l := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.016; c.bottom_radius = 0.016; c.height = 1; c.radial_segments = 6; l.mesh = c; l.material_override = flat(Color(0.75, 0.64, 0.42)); get_parent().add_child(l); var to := lines if i < 5 else stays; to.append(l)
 	World.it.reflect(load("res://build/things.boat.0.res"), visual)
 	lap = Sound.loop("lap", self, -14.0, 3.0); place()
 
@@ -67,9 +70,13 @@ func _physics_process(d: float) -> void:
 	var p := global_transform.affine_inverse() * rig.global_position
 	aboard = absf(p.x) < 1.15 and absf(p.z) < 3.0 and p.y > -0.3 and p.y < 1.6
 	# hand over hand: the boat goes the other way to your hands
-	var want := 0.0; var held := false; var along := (B - A).normalized()
-	for h in rig.hands:
-		if h.rope: held = true; want = -(h.vel - along * speed).dot(along) * 1.9 if rig.vr else 0.0
+	var want := 0.0; var held := false
+	for i in 2:                                            # measured in the boat, so its own speed never counts
+		var h: Hand = rig.hands[i]; var z := (global_transform.affine_inverse() * h.global_position).z
+		pull[i] = lerpf(pull[i], (z - at_z[i]) / d if h.rope and had[i] else 0.0, 1.0 - exp(-25.0 * d)); at_z[i] = z; had[i] = h.rope
+		if h.rope:
+			held = true
+			if (rig.vr or by_hand) and absf(pull[i]) * 1.9 > absf(want): want = pull[i] * 1.9
 	if pull_in != 0.0 and aboard and can_go(): held = true; want = pull_in * 2.2
 	if held: speed = lerpf(speed, clampf(want, -3.2, 3.2), 1.0 - exp(-5.0 * d))
 	else: speed *= exp(-0.32 * d)
@@ -99,7 +106,11 @@ func _physics_process(d: float) -> void:
 
 func swing() -> void:
 	var tilt := -0.16 * (1.0 - plank_a * plank_a) + plank_a * plank_a * plank_down()
-	plank.rotation.x = tilt; plank_col.transform = Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, 0.80, 2.82)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.02, 1.3))
+	plank.rotation.x = tilt
+	for i in 2:                                            # the stays it hangs from
+		var x := 0.36 * (i * 2 - 1); var a := visual.global_transform * Vector3(x * 1.25, 1.72, 2.42); var b := plank.global_transform * Vector3(x, 0.03, 2.45)
+		stays[i].visible = plank_a < 0.6; span(stays[i], a, b)
+	plank_col.transform = Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, 0.80, 2.82)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.02, 1.3))
 
 func plank_down() -> float:
 	if s <= 0.0: return -asin(clampf((0.70 - (global_position.y + 0.80)) / 2.5, -0.5, 0.5))
@@ -112,7 +123,7 @@ func place() -> void:
 	if g and not aground and is_inside_tree() and Main.it and Main.it.started: grounded.emit(); Sound.at("thud", global_position, 2)
 	aground = g
 	global_position = Vector3(p.x, maxf(y, bed) if s > 0.9 else y, p.z)
-	drift += 0.011
+	drift += 0.011; RenderingServer.global_shader_parameter_set("g_boat", Vector4(p.x, global_position.y, p.z, 0))
 	var k := 0.0 if g else 1.0
 	visual.rotation = Vector3(sin(drift * 1.1) * 0.010, 0, sin(drift * 0.83) * 0.018) * k; visual.position.y = sin(drift * 1.4) * 0.015 * k
 	if buoy == null: return

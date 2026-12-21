@@ -1,5 +1,9 @@
 # Extraction
 
+> **December 2026: starting over.** The new game is [Low Water](lowwater/), in
+> its own folder with its own [goals](lowwater/GOALS.md). Everything below is
+> the first version, left as it was.
+
 A VR extraction shooter in the spirit of Into the Radius: scavenge a
 quarantined, fog-bound valley, keep out of the robots' way, and get across
 it to the truck. Nothing can be bought; everything is found.

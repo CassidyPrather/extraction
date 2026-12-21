@@ -91,8 +91,9 @@ trees, multiplayer, anomalies, procedural anything the player would notice.
 3. **It's forgiving.** Every grab, holster and loading contact is at least 12 cm
    across, and anything put away comes out again. Both are tested.
 4. **It's fast.** 90 Hz on an RTX 3080. This machine can't measure that, so the
-   budget is under 400 draw calls and 700,000 triangles a view until a headset
-   says otherwise.
+   budget is under 4 million triangles and 900 draw calls a view, counting
+   shadows and reflections, until a headset says otherwise. If a frame takes
+   too long the game drops street reflections, then resolution, by itself.
 5. **It's small.** Under 8,000 lines of code. These goals stay on two pages.
 
 ## Rules for the work

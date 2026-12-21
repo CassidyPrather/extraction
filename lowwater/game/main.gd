@@ -187,8 +187,10 @@ func _process(d: float) -> void:
 		var i := rig.pointed(); var held := rig.hands[0].item
 		hint.text = "Space  pull the rope" if boat.aboard and boat.can_go() and (boat.s < 1.0 if clock < 0.0 else boat.s > 0.0) else "E  " + i.title if i and i.title != "" and held == null else "E  put on the shelf" if held is Letters.Find and at_shelf() or rig.bag.size() and at_shelf() else "B  sleep" if at_bed() else ""
 	if vr:
+		var hz := (XRServer.primary_interface as OpenXRInterface).display_refresh_rate          # walking judders if the world steps at another rate than the headset
+		if hz > 40.0 and Engine.physics_ticks_per_second != roundi(hz): Engine.physics_ticks_per_second = roundi(hz)
 		slow = lerpf(slow, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.02)
-		if Engine.get_process_frames() % 180 == 179: quality(level + 1 if slow > 9.8 else level - 1 if slow < 5.5 else level)
+		if Engine.get_process_frames() % 180 == 179: quality(level + 1 if slow > 870.0 / Engine.physics_ticks_per_second else level - 1 if slow < 480.0 / Engine.physics_ticks_per_second else level)
 
 func quality(l: int) -> void:
 	l = clampi(l, 0, 4); if l == level: return

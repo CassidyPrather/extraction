@@ -5,11 +5,11 @@ const ALL := [
 		text = "To whoever has the boat now,\n\nMy mother's recipes are in a red tin on the bakery counter. The bakery is on the east side of the square, up the few steps.\n\nPeople keep asking me for the plum loaf and for six years I've said it's a secret. It isn't. I just don't have it.\n\nInes"},
 	{part = "bell", at = "school", home = 18, who = "Miss Adair", mass = 0.6, soft = "metal", hold = [Vector3(0.006, 0.0, 0.0), Vector3(0, 0, 0)],
 		text = "Dear ferry,\n\nThe school handbell, please. All the way up Long Hill, on my desk.\n\nI rang it for twenty-two years, so I can tell you it rings whether you want it to or not. Walk as if you were carrying soup.\n\nMiss Adair"},
-	{part = "clock", at = "blue", home = 8, who = "Tomas", mass = 0.9, soft = "wood", hold = [Vector3(-0.10, 0.0, -0.02), Vector3(0, PI, 0)],
+	{part = "clock", at = "blue", home = 8, who = "Tomas", mass = 0.9, soft = "wood", hold = [Vector3(-0.10, 0.02, -0.02), Vector3(-0.25, 0.2, 0)],
 		text = "Hello,\n\nThe clock from the front room. Lower street, blue door.\n\nIt never told the right time. Dad set it by the noon bus and the bus was always late. I'd like to be late like that again.\n\nTomas"},
 	{part = "cornet", at = "belfry", home = 22, who = "Bruno", mass = 0.8, soft = "metal", hold = [Vector3(-0.012, 0.035, 0.0), Vector3(0, 0, 0)],
 		text = "I left my cornet at the top of the church tower. I was going to play everyone out on the last night, and then I couldn't.\n\nIt's ninety-six steps. If there's a note left in it, play it once up there. I'll be listening.\n\nBruno"},
-	{part = "ironcat", at = "mill", home = 4, who = "Oskar", mass = 5.0, soft = "metal", hold = [Vector3(-0.07, 0.05, -0.02), Vector3(0, PI, 0)],
+	{part = "ironcat", at = "mill", home = 4, who = "Oskar", mass = 5.0, soft = "metal", hold = [Vector3(-0.07, 0.05, -0.02), Vector3(0, PI + 0.3, 0)],
 		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay, so it's the first to flood. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar"},
 ]
 const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake.\n\nOne horn later on: start back. Two: run. Miss the boat and you'll wake up here with an empty bag.\n\nThe Herons only see what their lamp touches. They hear everything. They leave the boat alone, I never found out why.\n\nBed's there when you're done.\n\nM."

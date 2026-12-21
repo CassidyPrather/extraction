@@ -185,3 +185,21 @@ func t_tower() -> void:                               # ninety-six steps, on foo
 			for i in m.rig.get_slide_collision_count(): var q := m.rig.get_slide_collision(i); print("  against ", (q.get_collider() as Node).name, " at ", (q.get_position() - c).snappedf(0.01), " normal ", q.get_normal().snappedf(0.01))
 			ok(false, "stuck at %s going to %s" % [(m.rig.global_position - c).snappedf(0.01), p]); return
 	m.rig.move_in = Vector2.ZERO; ok(m.rig.global_position.y > 0.0, "at the top, %.2f" % m.rig.global_position.y); var f: Item = m.letters.finds.cornet; await settle(0.2); look(f.global_position); await settle(0.4); m.rig.desk_take(); await settle(0.2); ok(f.where == "bag", "the cornet is in the bag")
+
+func t_rope() -> void:                                # out to the buoy hand over hand, as with real arms
+	await bake(); await aboard(); var r := m.rig; var b := m.boat; b.by_hand = true; r.set_process(false); r.move_in = Vector2.ZERO; await settle(0.3); var t := 0.0; var grabs := 0; var misses := 0; var top := 0.0
+	r.global_position = b.global_transform * Vector3(0.45, 0.3, 0.0); r.velocity = Vector3.ZERO
+	while b.s < 1.0 and t < 150.0:                      # each hand reaches forward, takes hold, draws back 60 cm, lets go
+		for i in 2:
+			var h := r.hands[i]; var c := fposmod(t / 1.1 + i * 0.5, 1.0); var pulling := c < 0.55; var k := c / 0.55 if pulling else 1.0 - (c - 0.55) / 0.45
+			var at := Vector3(Boat.RING.x + 0.04 * sin(t * 5.0), Boat.RING.y + (0.0 if pulling else 0.12), -0.38 + 0.62 * k)      # bow is -z
+			h.global_transform = Transform3D(b.global_basis, b.global_transform * at - b.global_basis * h.holder.position); var was := h.gripped; h.gripped = pulling
+			if pulling and not was:
+				r.grab(h); grabs += 1
+				if not h.rope: misses += 1
+			elif was and not pulling: r.let_go(h)
+			h.tick(1.0 / 90.0)
+		top = maxf(top, b.speed); await get_tree().physics_frame; t += 1.0 / 90.0
+	ok(b.s >= 1.0, "across in %.0f s, %d pulls, %d missed, fastest %.1f m/s, still aboard %s" % [t, grabs, misses, top, b.aboard]); ok(misses == 0, "every reach found the rope")
+	for h in r.hands: r.let_go(h)
+	r.set_process(true)

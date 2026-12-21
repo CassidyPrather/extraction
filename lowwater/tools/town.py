@@ -473,11 +473,11 @@ def ground():
         beach = rgb('#d9c39a'); c = c + (beach - c) * (np.exp(-((y - .1) / .8) ** 2) * .8)[..., None]
         st = paved(x, z)[..., None]
         return c + (rgb('#a99a83') * (.8 + .4 * n2) - c) * st
-    def kindy(P):
-        c = P.mean(1); return np.where(paved(c[:, 0], c[:, 2]) > .5, COBBLE, GROUND)
+    def kindy(P): return np.where(streets(P[..., 0], P[..., 2]).max(1) > .02, COBBLE, GROUND)
     # grid flips handedness (x, z), so face it up
     m.grid(f, len(X) - 1, len(Z) - 1, col, GROUND)
     m.N[0] = m.N[0] * np.sign(m.N[0][..., 1:2]); m.K[0] = kindy(m.P[0]).astype(float)
+    m.S[0] = np.where((m.K[0] == COBBLE)[:, None], 1 - paved(m.P[0][..., 0], m.P[0][..., 2]), 0.0)      # how deep in silt the stones are
     # collision only near the town
     c = m.col[0]; mid = c.mean(1); m.col = [c[(np.abs(mid[:, 0]) < 95) & (mid[:, 2] < 90) & (mid[:, 2] > -125)]]
     rng = np.random.default_rng(3)
@@ -508,11 +508,16 @@ def rock(m, x, y, z, s, seed, color='#93897a'):
         m.P[j] = m.P[j] + (m.P[j] - o) * d; m.col[-1] = m.P[j]
 
 
-def paved(x, z):
+def streets(x, z):
     x, z = np.asarray(x, float), np.asarray(z, float)
     r = lambda a, b, c, d: (np.minimum(smooth(a - .3, a + .3, x), 1 - smooth(b - .3, b + .3, x)) * np.minimum(smooth(c - .3, c + .3, z), 1 - smooth(d - .3, d + .3, z)))
-    drift = smooth(.50, .56, fbm(np.stack([x * .13 + 7, x * 0 + 2.2, z * .13], -1)) + .10 * (np.abs(z - 15) < 2.5) + .08 * (np.abs(z + 11) < 2) - .16 * np.exp(-((x - 2) ** 2 + (z - 1) ** 2) / 90))
-    return (1 - drift) * np.maximum.reduce([r(-46, -36, -52, 50), r(-36, 44, -46, -37), r(-36, 44, -23, 16), r(-36, 44, 18, 28), r(-36, 44, 36, 50), r(11, 17, -38, -22), r(-3, 3, -96, -46) * 0])
+    return np.maximum.reduce([r(-46, -36, -52, 50), r(-36, 44, -46, -37), r(-36, 44, -23, 16), r(-36, 44, 18, 28), r(-36, 44, 36, 50), r(11, 17, -38, -22)])
+
+
+def paved(x, z):
+    x, z = np.asarray(x, float), np.asarray(z, float)
+    drift = smooth(.46, .62, fbm(np.stack([x * .13 + 7, x * 0 + 2.2, z * .13], -1)) + .10 * (np.abs(z - 15) < 2.5) + .08 * (np.abs(z + 11) < 2) - .16 * np.exp(-((x - 2) ** 2 + (z - 1) ** 2) / 90))
+    return (1 - drift) * streets(x, z)
 
 
 def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
@@ -529,6 +534,12 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
             for o in holes:
                 c = (o[0] + o[2]) / 2
                 m.quad((o[0], 0, -1.1), (o[2], 0, -1.1), (o[2], o[3], -1.1), (o[0], o[3], -1.1), '#4a443c', STONE, (0, 0, 1))
+                if rng.random() < .65:                       # store doors, some of them left open
+                    dc = rng.choice(['#5d8790', '#7f9a72', '#b5735a', '#b9a57a'])
+                    for i in range(8):
+                        if i > 3 and rng.random() < .25: continue
+                        m.box((.29, o[3] - rng.uniform(0, .25), .06), np.asarray(rgb(dc)) * rng.uniform(.75, 1.1), WOOD, .012, pos=(o[0] + .16 + i * .305, o[3] / 2 - .1, -.62), solid=False)
+                    for y in (.55, 1.75): m.box((2.4, .16, .05), WOODD, WOOD, .01, pos=(c, y, -.56), solid=False)
                 for i in range(9):
                     an = math.radians(180 - (i + .5) * 20)
                     with m.at((c + 1.4 * math.cos(an), o[3] - 1.1 + 1.25 * math.sin(an), .02), roll=math.degrees(an) - 90): m.box((.47, .34, .3), STN, STONE, .04, solid=False)
@@ -538,7 +549,7 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
                 while x < L - .5:
                     bw = rng.uniform(.5, 1.0)
                     if rng.random() < .07 and x + bw < L and not any(o[0] - .5 < x + bw and x < o[2] + .5 and y < o[3] + .4 for o in holes):
-                        m.box((bw, .4, .16), STN if rng.random() < .4 else STN2, STONE, .05, pos=(x + bw / 2, y + .1, rng.uniform(-.02, .03)), solid=False)
+                        m.box((bw, .4, .16), STN if rng.random() < .4 else STN2, STONE, .05, pos=(x + bw / 2, y + .1, rng.uniform(-.055, -.02)), solid=False)
                     x += bw + .04
                 y += .46; r += 1
             if parapet:
@@ -660,6 +671,12 @@ def nave(m, x, z, rng):
         with m.at((0, 0, 0), yaw=90):
             with m.at((-D / 2, 0, L / 2)):
                 m.wall(D, H, [(D / 2 - 1, 0, D / 2 + 1, 3.4, 1.0)], .5, CREAM, CHALK)
+                if rng.random() < .65:                       # store doors, some of them left open
+                    dc = rng.choice(['#5d8790', '#7f9a72', '#b5735a', '#b9a57a'])
+                    for i in range(8):
+                        if i > 3 and rng.random() < .25: continue
+                        m.box((.29, o[3] - rng.uniform(0, .25), .06), np.asarray(rgb(dc)) * rng.uniform(.75, 1.1), WOOD, .012, pos=(o[0] + .16 + i * .305, o[3] / 2 - .1, -.62), solid=False)
+                    for y in (.55, 1.75): m.box((2.4, .16, .05), WOODD, WOOD, .01, pos=(c, y, -.56), solid=False)
                 for i in range(9):
                     an = math.radians(180 - (i + .5) * 20)
                     with m.at((D / 2 + 1.15 * math.cos(an), 2.4 + 1.15 * math.sin(an), .04), roll=math.degrees(an) - 90): m.box((.42, .3, .26), STN if i != 4 else CHALK, STONE, .03, solid=False)
@@ -801,6 +818,10 @@ def props():
         for i in range(k): wedge(r0, r1, (i + .5) * 2 * math.pi / k, 2 * math.pi / k, c, rng.normal(0, .002))
     for i in range(16):                                      # spokes
         for j in range(3): wedge(2.13 + j * .72, 2.82 + j * .72, i * math.pi / 8, .16 + .012 * (i % 2), [CREAM, '#b9887a'][i % 2])
+    for sx in (-1, 1):                                       # the cradle the ferry comes down in
+        for z in (-.1, 2.1):
+            m.box((.95, .1, .24), WOODD, WOOD, .015, pos=(2 + sx * .85, SQUARE + .07, z), solid=False); m.box((.16, .24, .2), WOODC, WOOD, .015, pos=(2 + sx * .92, SQUARE + .2, z), solid=False)
+            with m.at((2 + sx * .82, SQUARE + .30, z), roll=sx * 50): m.box((.42, .07, .34), WOODL, WOOD, .015, solid=False)
     with m.at((22, LOWER, 23)):                              # the well
         m.lathe([(1.25, 0), (1.25, .2), (1.1, .22), (1.1, .85), (1.2, .88), (1.2, 1.02), (.8, 1.02), (.8, 0)], STN, STONE, 18)
         m.lathe([(.8, .3), (0, .3)], '#1d3a40', GLASS, 18, solid=False)
@@ -853,11 +874,13 @@ def props():
         with m.at((0, 2.4, 4.0), yaw=30): furniture(m, 'crate', rng)
     # washing lines across the lower street, still up
     for (x, z0, z1) in ((-14, 17.4, 27.4), (-24.4, 17.4, 27.6), (20.2, 17.4, 27.4)):
+        z0, z1 = z0 + 1.1, z1 - .9
+        for z in (z0, z1): m.box((.12, 4.9, .12), WOODD, WOOD, .015, pos=(x, LOWER + 2.45, z)); m.box((.5, .08, .08), WOODD, WOOD, .01, pos=(x, LOWER + 4.4, z), solid=False); m.box((.5, .4, .5), STN, STONE, .05, pos=(x, LOWER + .15, z))
         q = np.linspace(0, 1, 12); pts = np.stack([np.full(12, x), LOWER + 4.4 - 1.0 * np.sin(q * np.pi) * .6, z0 + (z1 - z0) * q], 1)
         m.tube(pts, .012, '#5b5348', PLAIN, 4, solid=False)
         for i, c in zip((2, 4, 5, 7, 9), rng.permutation([CHALK, ROSE, SKY, MUST, CREAM])):
             p = pts[i]; w = rng.uniform(.5, .9); h = rng.uniform(.6, 1.1)
-            m.grid(lambda u, v: np.stack([p[0] + .06 * np.sin(u * 7 + v * 2) * v, p[1] - v * h, p[2] + (u - .5) * w], -1), 5, 5, c, CLOTH, True, sway=lambda u, v: v * .6, solid=False)
+            m.grid(lambda u, v: np.stack([p[0] + (.10 * np.sin(u * 8 + v * 2 + i) + .12 * v) * v, p[1] - v * h + .035 * np.sin(u * 9 + i) * v, p[2] + (u - .5) * w * (1 - .10 * np.sin(v * 3))], -1), 9, 7, c, CLOTH, True, sway=lambda u, v: v * .6, solid=False)
     return m
 
 
@@ -940,17 +963,22 @@ def boathouse():
     z0 = -92.0
     with m.at((0, 1.15, z0)):
         W, D, H = 8.0, 7.0, 3.1
-        for i in range(int(W / .25)): m.box((.24, .08, D), WOODL if i % 3 else WOODC, WOOD, .012, pos=(-W / 2 + .125 + i * .25, -.04, 0), solid=False)
+        for i in range(int(W / .25)):
+            z = -D / 2; cut = rng.uniform(1.2, 3.4)
+            while z < D / 2 - .05:
+                e = min(D / 2, z + cut); e = D / 2 if D / 2 - e < .7 else e
+                m.box((.246, .08, e - z - .004), np.asarray(rgb(['#c99a63', '#b9824f', '#d6ad78', '#a87447'][rng.integers(4)])) * rng.uniform(.85, 1.1), WOOD, .014, pos=(-W / 2 + .125 + i * .25, -.04, (z + e) / 2), solid=False)
+                z = e; cut = rng.uniform(1.8, 3.4)
         m.quad((-W / 2, -.02, D / 2), (W / 2, -.02, D / 2), (W / 2, -.02, -D / 2), (-W / 2, -.02, -D / 2), WOODC, WOOD, (0, 1, 0))
         def planks(L, h, holes, color):
             n = round(L / .22)
             for i in range(n):
                 x = (i + .5) * L / n; cuts = sorted([(o[1], o[3]) for o in holes if o[0] < x < o[2]]); y = 0
                 for a, b in cuts + [(h, h)]:
-                    if a - y > .05: m.box((L / n - .008, a - y, .06), np.asarray(rgb(color)) * rng.uniform(.82, 1.12), WOOD, .012, pos=(x, (a + y) / 2, -.03), solid=True)
+                    if a - y > .05: m.box((L / n, a - y, .06), np.asarray(rgb(color)) * rng.uniform(.82, 1.12), WOOD, .012, pos=(x, (a + y) / 2, -.03), solid=True)
                     y = b
         side = [(1.2, .95, 2.9, 2.25), (4.1, .95, 5.8, 2.25)]
-        for yw, off, L, holes in ((180, D / 2, W, [(1.4, 1.0, 2.7, 2.2)]), (90, W / 2, D, side), (-90, W / 2, D, side)):
+        for yw, off, L, holes in ((180, D / 2, W, []), (90, W / 2, D, side), (-90, W / 2, D, side)):
             with m.at((0, 0, 0), yaw=yw):
                 with m.at((-L / 2, 0, off)):
                     planks(L, H, holes, '#4f8a94')
@@ -1078,7 +1106,7 @@ def bake(job):
     name, m, P, C, lamps, rays = job
     sc = Scene(P, C, lamps)
     if name.startswith('lite'): return name, finish(m, sc, 6.0, 12)
-    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore') else 1.5
+    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore') else .7 if name == 'boathouse' else 1.5
     d = finish(m, sc, lim, rays if name not in ('shore',) else 24)
     if m.col: d['col'] = np.concatenate(m.col).reshape(-1, 3)
     return name, d
@@ -1102,7 +1130,7 @@ if __name__ == '__main__':
         # weeds don't block light; everything else does
         occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
         occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
-        lamps = [(l, 3.2) for l in marks['lamps']]
+        lamps = [(l, 4.4) for l in marks['lamps']]
         res = dict(pool.imap_unordered(bake, [(n, m, occP, occC, lamps, rays) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, occP, occC, lamps, 12) for n, m in lite(built)], chunksize=1))
         if not sys.argv[3:]:                          # a stack of slices, buried points borrowing from their brightest neighbour
             v = np.concatenate(pool.map(probe, [(k, occP, occC, lamps) for k in range(4)])); w = v.copy()

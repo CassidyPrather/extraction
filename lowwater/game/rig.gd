@@ -53,7 +53,7 @@ func _ready() -> void:
 	for m in [holster, satchel, pouch]: m.set_instance_shader_parameter("inside", 0.8); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# a shell round the eyes: fades, the dark after a blow, the red of a lamp on you
 	shade = MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = 0.3; q.height = 0.6; q.flip_faces = true; q.radial_segments = 24; q.rings = 16; shade.mesh = q
-	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/shade.gdshader"); shade.material_override = mat; shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(shade)
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/shade.gdshader"); mat.render_priority = 127; shade.material_override = mat; shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(shade)
 	if not vr: cam.position.y = eye_h
 	shade_to("dark", 0.0); shade_to("edge", 0.0); shade_to("lens", 0.0)
 

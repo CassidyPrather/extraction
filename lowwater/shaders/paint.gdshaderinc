@@ -17,7 +17,18 @@ float basin(vec2 p, float y) {
 	float low = texture(g_noise, p * 0.021 + 0.31).r * 0.74 + texture(g_noise, p * 0.13).g * 0.18 + texture(g_noise, p * 0.7).g * 0.03;
 	const vec3 at[7] = vec3[](vec3(1.0, -7.5, 5.0), vec3(8.5, 6.0, 3.6), vec3(-13.0, -3.0, 3.4), vec3(-14.0, 22.5, 3.2), vec3(4.0, 23.5, 3.6), vec3(-12.0, 41.5, 4.5), vec3(-41.0, -40.0, 2.6));
 	for (int i = 0; i < 7; i++) { vec2 d = (p - at[i].xy) / at[i].z; low -= 0.24 * exp(-dot(d, d)); }
+	low += (texture(g_cobble, p * 0.275).b - 0.5) * 0.026;             // water finds the joints first
 	return low - mix(0.33, 0.25, smoothstep(0.0, 9.0, y - g_wet));
+}
+
+// What the lake left: rippled mud with a pebble or a shell in it.
+vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
+	vec4 a = texture(g_noise, wp.xz * 2.1 + broad.rg * 0.4), b = texture(g_noise, wp.xz * vec2(6.3, 7.7)), pb = texture(g_cobble, wp.xz * 1.15 + 0.37);
+	float rip = texture(g_noise, vec2(wp.x * 0.35 + wp.z * 0.12, wp.z * 1.5 - wp.x * 0.5)).g;
+	float peb = step(0.80, pb.a) * smoothstep(0.35, 0.6, pb.b) * smoothstep(0.42, 0.62, broad.g * 0.6 + fine.b * 0.4);
+	nn = normalize(n + vec3(a.r - 0.5 + (b.r - 0.5) * 0.7, 0.0, a.g - 0.5 + (rip - 0.5) * 0.9) * 0.55 + vec3(pb.r - 0.5, 0.0, pb.g - 0.5) * peb);
+	c *= 0.62 + 0.50 * broad.r + 0.30 * (fine.b - 0.5) + 0.40 * (a.b - 0.5) + 0.35 * (b.g - 0.5) + 0.25 * (rip - 0.5);
+	return mix(c, mix(vec3(0.30, 0.27, 0.23), vec3(0.62, 0.56, 0.46), fract(pb.a * 13.0)), peb * 0.75);
 }
 
 struct Paint { vec3 albedo; vec3 normal; float rough; vec3 emit; float wet; };
@@ -35,12 +46,13 @@ Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lak
 	else if (k == 3) { tint = 0.80 + 0.42 * (tri(g_noise, wp * vec3(1.9, 0.5, 1.9), n).b - 0.3); o.rough = 0.75; }
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
-		tint = 0.70 + 0.55 * broad.r + 0.28 * (fine.b - 0.5);
-		o.normal = normalize(n + vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.5);
+		c = silt(c, wp, broad, fine, n, o.normal);
 	} else if (k == 10) {
-		vec4 cb = texture(g_cobble, wp.xz * 0.55);
-		o.normal = normalize(n + vec3(cb.r - 0.5, 0.0, cb.g - 0.5) * 1.1);
-		tint = (0.42 + 0.72 * cb.b) * (0.76 + 0.5 * broad.r); c *= mix(vec3(0.95, 0.97, 1.06), vec3(1.08, 1.0, 0.9), cb.a);
+		vec4 cb = texture(g_cobble, wp.xz * 0.275); vec3 sn;
+		vec3 mud = silt(c, wp, broad, fine, n, sn);
+		c = vec3(0.41, 0.335, 0.245) * (0.40 + 0.72 * cb.b) * (0.70 + 0.6 * broad.r) * (0.80 + 0.36 * cb.a) * mix(vec3(0.88, 0.96, 1.12), vec3(1.14, 1.0, 0.84), fract(cb.a * 7.3));
+		float fill = smoothstep(-0.16, 0.16, kind.y * 1.55 - 0.16 + (fine.r - 0.5) * 0.6 + (broad.b - 0.5) * 0.5 - cb.b);      // silt settles in the joints, then over the stones
+		c = mix(c, mud, fill); o.normal = normalize(mix(n + vec3(cb.r - 0.5, 0.0, cb.g - 0.5) * 1.1, sn, fill));
 	} else if (k == 12) {
 		bool side = abs(n.x) > abs(n.z); vec2 q = abs(n.y) > 0.7 ? wp.xz : vec2(side ? wp.z : wp.x, -wp.y);
 		vec4 st = texture(g_ashlar, q * 0.25); vec2 t = (st.rg - 0.5) * 1.5;

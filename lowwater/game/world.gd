@@ -69,7 +69,7 @@ func _ready() -> void:
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.22
-	sun.shadow_blur = 1.6; sun.shadow_normal_bias = 1.4; sun.shadow_bias = 0.06
+	sun.shadow_blur = 1.6; sun.shadow_normal_bias = 2.6; sun.shadow_bias = 0.10
 	add_child(sun)
 	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = Sky.new()
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY

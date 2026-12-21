@@ -11,16 +11,17 @@ n = np.stack([.65 * band(5, 1.0, 1) + .35 * band(18, 1.2, 2), .6 * band(9, .9, 3
 np.save('build/noise.npy', n)
 Image.fromarray((np.clip(n, 0, 1) * 255).astype('uint8'), 'RGBA').save('build/noise.png')
 # cobbles: jittered rows of rounded stones
-g = 12; pts = []
+from scipy.spatial import cKDTree
+g = 24; pts = []; M = N * 2; big = np.tile(n, (2, 2, 1))
 for j in range(g):
-    for i in range(g): pts.append(((i + .5 * (j % 2) + .5 + r.uniform(-.2, .2)) / g, (j + .5 + r.uniform(-.17, .17)) / g))
-pts = np.array(pts); y, x = np.mgrid[0:N, 0:N] / N
-d = np.stack([np.hypot((x - a + .5) % 1 - .5, ((y - b + .5) % 1 - .5) * 1.12) for a, b in pts])
-o = np.argsort(d, 0); d1, d2 = np.take_along_axis(d, o[:1], 0)[0], np.take_along_axis(d, o[1:2], 0)[0]
-e = np.clip((d2 - d1) * g * 1.9, 0, 1); h = 1 - (1 - e) ** 2.6; h += .10 * n[..., 1]
-h = np.fft.ifft2(np.fft.fft2(h) * np.exp(-(F / 90) ** 2)).real
+    for i in range(g): pts.append(((i + .5 * (j % 2) + .5 + r.uniform(-.30, .30)) / g % 1, (j + .5 + r.uniform(-.27, .27)) / g % 1))
+pts = np.array(pts); y, x = np.mgrid[0:M, 0:M] / M
+d, o = cKDTree(pts, boxsize=1).query(np.stack([x + (big[..., 0] - .5) * .006, y + (big[..., 1] - .5) * .006], -1) % 1, 7)
+d = d - (r.uniform(-.24, .24, len(pts)) / g)[o]; k = np.argsort(d, -1); d = np.take_along_axis(d, k, -1); o = np.take_along_axis(o, k, -1); d1, d2 = d[..., 0], d[..., 1]        # big stones crowd small ones
+e = np.clip((d2 - d1) * g * 1.9, 0, 1); h = 1 - (1 - e) ** 2.6; h += .10 * big[..., 1]
+f2 = np.fft.fftfreq(M) * M; h = np.fft.ifft2(np.fft.fft2(h) * np.exp(-(np.hypot(*np.meshgrid(f2, f2)) / 180) ** 2)).real
 gx, gy = np.gradient(h, axis=1) * 9, np.gradient(h, axis=0) * 9
-tone = r.random(len(pts))[o[0]]
+tone = r.random(len(pts))[o[..., 0]]; y, x = np.mgrid[0:N, 0:N] / N
 np.clip(gx, -.5, .5, gx); np.clip(gy, -.5, .5, gy)
 Image.fromarray((np.stack([.5 - gx, .5 - gy, np.clip(h * (.75 + .35 * tone), 0, 1), tone], -1) * 255).astype('uint8'), 'RGBA').save('build/cobble.png')
 # coursed stone: uneven rows of uneven blocks, one texture = 4 m square
