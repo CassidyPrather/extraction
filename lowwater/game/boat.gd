@@ -1,0 +1,131 @@
+class_name Boat extends AnimatableBody3D
+## The ferry. It hangs on a rope from the jetty to the middle of the square, and you
+## pull it along hand over hand. When the lake goes, it goes down with it.
+const A := Vector3(0, 0, -62.75)
+const B := Vector3(2, 0, 1)
+const DRAFT := 0.22
+const RING := Vector3(0.98, 0.96, 0)
+
+var s := 0.0                    # 0 at the jetty, 1 over the square
+var speed := 0.0
+var aboard := false
+var aground := false
+var plank: Node3D
+var plank_a := 0.0              # 0 up, 1 down
+var plank_col: CollisionShape3D
+var visual := Node3D.new()
+var delta := Vector3.ZERO
+var length := A.distance_to(B)
+var pull_in := 0.0              # desk and bots
+var corks: MultiMeshInstance3D
+var lines: Array[MeshInstance3D] = []
+var buoy: MeshInstance3D
+var lap: AudioStreamPlayer3D
+var hook := Vector3(-0.28, 1.96, 1.35)
+var drift := 0.0
+var creak := 3.0
+signal arrived
+signal grounded
+
+func _init() -> void: name = "Boat"
+func _ready() -> void:
+	sync_to_physics = false; collision_layer = 1; collision_mask = 0; add_child(visual); World.thing("boat", visual)
+	rotation.y = PI
+	var wall := func(a: Vector2, b: Vector2) -> void: var m := (a + b) * 0.5; box(Vector3(0.12, 1.3, a.distance_to(b) + 0.1), Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.y - a.y)), Vector3(m.x, 0.85, m.y)))
+	box(Vector3(1.9, 0.2, 5.0), Transform3D(Basis.IDENTITY, Vector3(0, 0.16, 0)))
+	var pts := [Vector2(0.5, 2.75), Vector2(0.98, 1.6), Vector2(1.05, 0.0), Vector2(0.85, -1.6), Vector2(0.0, -2.75)]
+	for i in 4: wall.call(pts[i], pts[i + 1]); wall.call(Vector2(-pts[i].x, pts[i].y), Vector2(-pts[i + 1].x, pts[i + 1].y))
+	box(Vector3(1.0, 0.1, 1.75), Transform3D(Basis(Vector3.RIGHT, -0.335), Vector3(0, 0.50, 2.02)))      # up the stern steps
+	plank = Node3D.new(); visual.add_child(plank); plank.position = Vector3(0, 0.80, 2.82); World.thing("plank", plank)
+	plank_col = CollisionShape3D.new(); var ps := BoxShape3D.new(); ps.size = Vector3(1.0, 0.08, 2.7); plank_col.shape = ps; add_child(plank_col)
+	buoy = World.thing("buoy", get_parent()); World.it.reflect(buoy.mesh, buoy)
+	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var sp := SphereMesh.new(); sp.radius = 0.07; sp.height = 0.12; sp.radial_segments = 8; sp.rings = 4
+	mm.mesh = sp; mm.instance_count = 30; corks.multimesh = mm; corks.material_override = flat(Color(0.62, 0.40, 0.22)); get_parent().add_child(corks)
+	for i in 5: var l := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.016; c.bottom_radius = 0.016; c.height = 1; c.radial_segments = 6; l.mesh = c; l.material_override = flat(Color(0.75, 0.64, 0.42)); get_parent().add_child(l); lines.append(l)
+	World.it.reflect(load("res://build/things.boat.0.res"), visual)
+	lap = Sound.loop("lap", self, -14.0, 3.0); place()
+
+static func flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9; m.emission_enabled = true; m.emission = c * 0.25; return m
+
+func box(size: Vector3, t: Transform3D) -> void:
+	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; c.shape = b; c.transform = t; add_child(c)
+
+func floats() -> bool: return World.it.water > World.it.marks_y - 0.1
+func can_go() -> bool: return World.it.water > -0.25 and Main.it.may_sail()
+func line_at(z: float) -> Vector3:                     # the rope over the rail, in the world
+	return global_transform * Vector3(RING.x, RING.y, z)
+
+func rope_near(h: Hand) -> bool:
+	if not aboard or not can_go(): return false
+	var p := global_transform.affine_inverse() * h.holder.global_position
+	return absf(p.x - RING.x) < 0.24 and absf(p.y - RING.y) < 0.26 and absf(p.z) < 1.7
+
+func _physics_process(d: float) -> void:
+	var rig := Main.it.rig; var w := World.it
+	var was := global_position
+	var p := global_transform.affine_inverse() * rig.global_position
+	aboard = absf(p.x) < 1.15 and absf(p.z) < 3.0 and p.y > -0.3 and p.y < 1.6
+	# hand over hand: the boat goes the other way to your hands
+	var want := 0.0; var held := false; var along := (B - A).normalized()
+	for h in rig.hands:
+		if h.rope: held = true; want = -(h.vel - along * speed).dot(along) * 1.9 if rig.vr else 0.0
+	if pull_in != 0.0 and aboard and can_go(): held = true; want = pull_in * 2.2
+	if held: speed = lerpf(speed, clampf(want, -3.2, 3.2), 1.0 - exp(-5.0 * d))
+	else: speed *= exp(-0.32 * d)
+	if held and absf(want) > 0.6 and randf() < d * 1.6: Sound.at("rope", line_at(0), -12)
+	if not can_go(): speed = 0.0
+	var s0 := s; s = clampf(s + speed * d / length, 0.0, 1.0)
+	if s in [0.0, 1.0]:
+		if absf(speed) > 0.15: Sound.at("wood", global_position, -6)
+		speed = 0.0
+	place()
+	delta = global_position - was; rig.carried = delta / d if aboard else Vector3.ZERO
+	if aboard and delta != Vector3.ZERO: rig.global_position += delta
+	for i: Item in get_tree().get_nodes_in_group("items"):       # loose things in the boat come along
+		if i.where == "" and not i.freeze:
+			var q := global_transform.affine_inverse() * i.global_position
+			if absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5: i.global_position += delta
+	if s >= 1.0 and s0 < 1.0: arrived.emit()
+	var down := (s <= 0.0) or aground
+	if (plank_a > 0.5) != down and absf(plank_a - (0.0 if down else 1.0)) < 0.01: Sound.at("creak", global_position, -8)
+	var a0 := plank_a; plank_a = move_toward(plank_a, 1.0 if down else 0.0, d * 1.1)
+	if a0 < 1.0 and plank_a >= 1.0: Sound.at("thud", plank.global_position, -4)
+	var tilt := -1.35 * (1.0 - plank_a * plank_a) + plank_a * plank_a * plank_down()
+	plank.rotation.x = tilt; plank_col.transform = Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, 0.80, 2.82)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.02, 1.3))
+	creak -= d
+	if creak < 0.0: creak = randf_range(5, 14); if floats() and aboard: Sound.at("creak", global_position, -20, 0.7)
+
+func plank_down() -> float:
+	if s <= 0.0: return -asin(clampf((0.70 - (global_position.y + 0.80)) / 2.5, -0.5, 0.5))
+	return asin(clampf(0.78 / 2.6, 0, 0.6))
+
+func place() -> void:
+	var w := World.it; var p := A.lerp(B, s); var y := w.water - DRAFT
+	var bed: float = w.marks_y + 0.03
+	var g := s > 0.9 and y <= bed
+	if g and not aground and is_inside_tree() and Main.it and Main.it.started: grounded.emit(); Sound.at("thud", global_position, 2)
+	aground = g
+	global_position = Vector3(p.x, maxf(y, bed) if s > 0.9 else y, p.z)
+	drift += 0.011
+	var k := 0.0 if g else 1.0
+	visual.rotation = Vector3(sin(drift * 1.1) * 0.010, 0, sin(drift * 0.83) * 0.018) * k; visual.position.y = sin(drift * 1.4) * 0.015 * k
+	if buoy == null: return
+	buoy.position = Vector3(B.x - 0.6, maxf(w.water, w.marks_y + 0.35), B.z + 4.2); buoy.rotation = Vector3(0.05 * sin(drift), 0, 0.05 * cos(drift * 0.8)) if w.water > w.marks_y + 0.4 else Vector3(1.2, 0.4, 0)
+	var show := w.water > -3.0; var dir := (B - A).normalized(); var wy := w.water + 0.02
+	corks.visible = show
+	for i in 30:
+		var q := A.lerp(B, i / 29.0) + Vector3(-RING.x, 0, 0); q.y = wy; var off := (q - global_position).dot(dir)
+		corks.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY if absf(off) > 5.4 else Basis.from_scale(Vector3.ONE * 0.001), q))
+	var r1 := visual.global_transform * Vector3(RING.x, RING.y, 1.0); var r0 := visual.global_transform * Vector3(RING.x, RING.y, -1.15)
+	var back := A + Vector3(-RING.x, 0, -4.2); back.y = wy + 0.7; var front := buoy.position + Vector3(0, 0.5, 0)
+	var d1 := r1 - dir * 4.4; d1.y = wy; var d0 := r0 + dir * 4.4; d0.y = wy
+	if (d1 - A).dot(dir) < -2.0: d1 = back
+	if (d0 - B).dot(dir) > 2.0: d0 = front
+	var pts := [back, d1, r1, r0, d0, front]
+	for i in 5: lines[i].visible = show; span(lines[i], pts[i], pts[i + 1])
+
+static func span(m: MeshInstance3D, a: Vector3, b: Vector3) -> void:
+	var v := b - a; var l := v.length(); m.visible = m.visible and l > 0.01
+	if l < 0.01: return
+	m.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, v / l)) * Basis.from_scale(Vector3(1, l, 1)), (a + b) * 0.5)

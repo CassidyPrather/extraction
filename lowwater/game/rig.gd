@@ -1,0 +1,282 @@
+class_name Rig extends CharacterBody3D
+## The player: a body that follows the head, two hands, a gun on the right hip,
+## a satchel on the left and rounds in front. Works in a headset or at a desk.
+const WALK := 2.3
+const RUN := 4.0
+const BAG := 4
+
+var vr := false
+var origin: XROrigin3D
+var cam: Camera3D
+var ctrl: Array[XRController3D] = []
+var grips: Array[XRController3D] = []
+var hands: Array[Hand] = []            # right, left
+var belt := Node3D.new()
+var holster: MeshInstance3D
+var satchel: MeshInstance3D
+var pouch: MeshInstance3D
+var holstered: Item = null
+var bag: Array[Item] = []
+var ammo := 18
+var carried := Vector3.ZERO            # how fast the thing under your feet is going
+var belt_yaw := 0.0
+var turned := false
+var steps := 0.0
+var fall := 0.0
+var busy := false                      # faded out
+var flat_yaw := PI
+var flat_pitch := 0.0
+var move_in := Vector2.ZERO            # flat and bots: x right, y forward
+var run_in := false
+var depth := 0.0                       # water over the feet
+var eye_h := 1.65
+var shade: MeshInstance3D
+var tired := 0.0
+var aim_at := Vector3.INF               # bots: point the right hand here
+var lens := 0.0                        # how much of a Heron's light is on you
+var button_was := [false, false, false, false]
+
+func _init(use_vr := false) -> void: vr = use_vr; name = "Rig"
+func _ready() -> void:
+	collision_layer = 8; collision_mask = 1; floor_max_angle = deg_to_rad(52); floor_snap_length = 0.4; platform_floor_layers = 0; platform_wall_layers = 0; safe_margin = 0.01
+	var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.2; s.height = 1.5; c.shape = s; c.position.y = 0.77; add_child(c)
+	origin = XROrigin3D.new(); add_child(origin)
+	cam = XRCamera3D.new() if vr else Camera3D.new(); cam.near = 0.04; cam.far = 1500; cam.fov = 78; origin.add_child(cam); cam.make_current()
+	for s2 in [1.0, -1.0]:
+		var h := Hand.new(s2); h.rig = self; hands.append(h); add_child(h)
+		if vr:
+			for pose in ["aim", "grip"]:
+				var x := XRController3D.new(); x.tracker = "right_hand" if s2 > 0 else "left_hand"; x.pose = pose; origin.add_child(x)
+				(ctrl if pose == "aim" else grips).append(x)
+	add_child(belt); holster = World.thing("holster", belt, Vector3(0.215, 0.0, 0.03)); satchel = World.thing("satchel", belt, Vector3(-0.24, -0.03, 0.04)); pouch = World.thing("cartridge_box", belt, Vector3(0.075, -0.05, -0.155))
+	pouch.rotation.x = 0.0
+	for m in [holster, satchel, pouch]: m.set_instance_shader_parameter("inside", 0.8); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# a shell round the eyes: fades, the dark after a blow, the red of a lamp on you
+	shade = MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = 0.3; q.height = 0.6; q.flip_faces = true; q.radial_segments = 24; q.rings = 16; shade.mesh = q
+	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/shade.gdshader"); shade.material_override = mat; shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(shade)
+	if not vr: cam.position.y = eye_h
+	shade_to("dark", 0.0); shade_to("edge", 0.0); shade_to("lens", 0.0)
+
+func shade_to(k: String, v: float) -> void:
+	(shade.material_override as ShaderMaterial).set_shader_parameter(k, v)
+	shade.visible = true
+
+func fade(to: float, sec: float) -> Tween:
+	var t := create_tween(); var from: float = (shade.material_override as ShaderMaterial).get_shader_parameter("dark")
+	t.tween_method(func(v: float) -> void: shade_to("dark", v), from, to, sec); return t
+
+func other(h: Hand) -> Hand: return hands[1] if h == hands[0] else hands[0]
+func head() -> Vector3: return cam.global_position
+func flat_dir(b: Basis) -> Vector3:                    # which way you face, even looking straight down at your belt
+	var f := -b.z; var v := Vector3(f.x, 0, f.z) - Vector3(b.y.x, 0, b.y.z) * f.y
+	return v.normalized() if v.length() > 0.01 else Vector3.FORWARD
+
+func place(p: Vector3, yaw: float) -> void:
+	global_position = p; velocity = Vector3.ZERO; flat_yaw = yaw; flat_pitch = 0.0
+	if vr:
+		var f := flat_dir(cam.global_basis); origin.rotate_y(wrapf(yaw - atan2(-f.x, -f.z), -PI, PI)); recentre()
+	belt_yaw = yaw
+	for h in hands: h.last = Transform3D.IDENTITY; h.hist.clear()
+
+func recentre() -> void:
+	var o := cam.global_position - global_position; origin.global_position -= Vector3(o.x, 0, o.z)
+
+func _physics_process(d: float) -> void:
+	if busy: return
+	if vr:                                                # the body goes where the head has gone, if it can
+		var o := cam.global_position - global_position; o.y = 0
+		var was := global_position; if o.length() > 0.002: move_and_collide(o)
+		var got := global_position - was; got.y = 0; origin.global_position -= got
+		if o.length() > 0.45: recentre()
+	var mv := move_in; var run := run_in
+	if vr:
+		var l := ctrl[1].get_vector2("primary"); mv = l if l.length() > 0.15 else Vector2.ZERO; run = ctrl[1].is_button_pressed("primary_click") or l.length() > 0.97
+		var r := ctrl[0].get_vector2("primary").x
+		if absf(r) > 0.6 and not turned: turned = true; turn(-signf(r) * PI / 6)
+		elif absf(r) < 0.35: turned = false
+	var f := flat_dir(cam.global_basis if vr else Basis(Vector3.UP, flat_yaw)); var side := f.cross(Vector3.UP)
+	var sp := RUN if run else WALK
+	for h in hands: if h.item and h.item.heavy: sp = minf(sp, 1.9)
+	depth = World.it.water - global_position.y; sp *= clampf(1.15 - depth * 0.55, 0.35, 1.0)
+	var go := (side * mv.x + f * mv.y).limit_length(1.0) * sp
+	velocity.x = lerpf(velocity.x, go.x, 1.0 - exp(-14.0 * d)); velocity.z = lerpf(velocity.z, go.z, 1.0 - exp(-14.0 * d))
+	velocity.y = 0.0 if is_on_floor() else velocity.y - 9.8 * d
+	if depth > 1.15 and Main.it.boat.aboard == false: velocity.y = clampf((depth - 1.15) * 2.0, -1.0, 1.4)     # afloat
+	var from := global_position; move_and_slide()
+	var went := Vector2(global_position.x - from.x, global_position.z - from.z).length()
+	if is_on_floor() and went > 0.002:
+		steps += went
+		if steps > (1.05 if run else 0.8): steps = 0.0; footstep(run)
+	if global_position.y < -45.0: place(World.it.ground(Vector3(2, -10, -4)), 0)
+
+func turn(a: float) -> void:
+	var p := cam.global_position; origin.global_transform = Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * origin.global_transform
+	origin.global_position += Vector3(p.x - cam.global_position.x, 0, p.z - cam.global_position.z)
+
+func footstep(run: bool) -> void:
+	var y := global_position.y; var k := "step_stone"
+	if depth > 0.04: k = "step_water"
+	elif Main.it.boat.aboard or (global_position.z < -64.0 and absf(global_position.x) < 4.5): k = "step_wood"
+	elif global_position.z < -64.0: k = "step_grass"
+	Sound.at(k, Vector3(global_position.x, y, global_position.z), -9.0 if run else -15.0)
+	if depth > 0.04: Fx.splash(global_position + Vector3.UP * depth, 0.4)
+	Main.it.noise(global_position, 13.0 if run else 5.0)
+
+func _process(d: float) -> void:
+	var a := [false, false]; var b := [false, false]
+	if vr:
+		for i in 2:
+			var g := grips[i].global_transform; var r := ctrl[i].global_basis.orthonormalized()
+			hands[i].global_transform = Transform3D(r, g.origin); hands[i].grip = maxf(ctrl[i].get_float("grip"), ctrl[i].get_float("grip_force")); hands[i].trigger = ctrl[i].get_float("trigger")
+			a[i] = ctrl[i].is_button_pressed("ax_button"); b[i] = ctrl[i].is_button_pressed("by_button")
+	else: flat_hands(d)
+	for i in 2:
+		var h := hands[i]
+		if vr: h.use_a = a[i] and not button_was[i]; h.use_b = b[i] and not button_was[i + 2]; button_was[i] = a[i]; button_was[i + 2] = b[i]
+		var was := h.gripped; h.gripped = h.grip > (0.35 if was else 0.55)
+		if not busy:
+			reach(h)
+			if h.gripped and not was: grab(h)
+			elif was and not h.gripped: let_go(h)
+		h.tick(d); h.use_a = false; h.use_b = false
+	# the belt hangs under the head and only comes round when you have really turned
+	var y := head().y - global_position.y
+	var f := flat_dir(cam.global_basis); var yaw := atan2(-f.x, -f.z); var off := wrapf(yaw - belt_yaw, -PI, PI)
+	if absf(off) > 0.6: belt_yaw = wrapf(belt_yaw + (off - signf(off) * 0.6), -PI, PI)
+	if Vector2(velocity.x, velocity.z).length() > 0.5: belt_yaw = lerp_angle(belt_yaw, yaw, 1.0 - exp(-4.0 * d))
+	belt.global_transform = Transform3D(Basis(Vector3.UP, belt_yaw), Vector3(head().x, global_position.y + clampf(y * 0.56, 0.4, 1.1), head().z) + f * -0.02)
+	for h in hands:
+		var full := h.item != null
+		var hot := (h.global_position.distance_to(grip_of(holster)) < 0.22 and (holstered != null) != full)
+		holster.set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, 0.25 if hot or (hands[0].global_position.distance_to(grip_of(holster)) < 0.22) else 0.0))
+	var bagging := near_bag(hands[0]) or near_bag(hands[1])
+	satchel.set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, 0.18 if bagging else 0.0)); lay_out_bag(bagging, d)
+	tired = move_toward(tired, 0.0, d * 0.07); shade_to("edge", clampf(tired, 0, 1) * 0.9); shade_to("lens", lens)
+
+func grip_of(_n: Node3D) -> Vector3: return belt.global_transform * Vector3(0.215, 0.05, 0.05)
+func bag_mouth() -> Vector3: return belt.global_transform * Vector3(-0.24, 0.03, 0.04)
+func near_bag(h: Hand) -> bool: return h.global_position.distance_to(bag_mouth()) < 0.24
+func near_pouch(h: Hand) -> bool: return (h.global_transform * Vector3(0, 0, -0.03)).distance_to(pouch.global_position) < 0.16
+
+## What the bag holds fans out over its mouth when a hand comes near.
+func lay_out_bag(show: bool, d: float) -> void:
+	for i in bag.size():
+		var it := bag[i]; it.visible = true
+		var k: float = move_toward(it.get_meta("out", 0.0), 1.0 if show else 0.0, d * 5.0); it.set_meta("out", k)
+		var to := Vector3(-0.24 - 0.05 * k, lerpf(-0.10, 0.14, k), 0.04 + (i - (bag.size() - 1) * 0.5) * lerpf(0.05, 0.17, k))
+		it.transform = Transform3D(Basis.from_scale(Vector3.ONE * lerpf(0.4, 0.62, k)), to); it.visible = k > 0.03
+
+func reach(h: Hand) -> void:
+	h.near = null
+	if h.item or h.rope: return
+	var p := h.holder.global_position; var best := 1e9
+	for i: Item in get_tree().get_nodes_in_group("items"):
+		if i.where in ["hand", "creel"] or not i.is_inside_tree() or not i.visible: continue
+		if i.where == "bag" and i.get_meta("out", 0.0) < 0.5: continue
+		var c := i.global_position; var r := i.reach
+		if i.mesh and i.where != "holster": var bx := i.mesh.mesh.get_aabb(); var l := i.global_transform.affine_inverse() * p; c = i.global_transform * l.clamp(bx.position, bx.end)
+		if i.where == "holster": c = grip_of(holster); r = 0.20
+		if i.where == "bag": r = 0.13
+		var q := p.distance_to(c)
+		if q < r and q < best: best = q; h.near = i
+	if h.near == null and not vr and h.side > 0: h.near = pointed()
+
+## At a desk, what you look at within arm's length and a bit counts as in reach.
+func pointed() -> Item:
+	var best: Item = null; var score := 0.24
+	for i: Item in get_tree().get_nodes_in_group("items"):
+		if i.where not in ["", "shelf"]: continue
+		var v := i.global_position - cam.global_position; var l := v.length()
+		if l > 2.4: continue
+		var off := (v - -cam.global_basis.z * v.dot(-cam.global_basis.z)).length()
+		if v.dot(-cam.global_basis.z) > 0 and off < score: score = off; best = i
+	return best
+
+func grab(h: Hand) -> void:
+	if h.item: return
+	if Main.it.boat.rope_near(h): h.rope = true; h.buzz(0.4, 0.05); return
+	if near_pouch(h) and ammo > 0 and (h.near == null or h.near.where == "holster"): var n := mini(6, ammo); ammo -= n; h.take(Rounds.create(n)); return
+	if h.near: h.take(h.near)
+
+func let_go(h: Hand) -> void:
+	h.rope = false
+	if h.item == null: return
+	var i := h.item
+	if i is Rounds: ammo += (i as Rounds).n; h.item = null; i.queue_free(); return      # never spill rounds: they go back
+	if i is Revolver and (h.global_position.distance_to(grip_of(holster)) < 0.24): stow(h); return
+	if near_bag(h) and i.can_bag() and bag.size() < BAG and not i is Revolver: put_in_bag(h); return
+	if Main.it.shelve(h, i): return
+	h.drop()
+	if i is Revolver and holstered == null: holstered = null; get_tree().create_timer(6.0).timeout.connect(func() -> void: if is_instance_valid(i) and i.where == "" and not busy: holster_it(i))   # a lost gun finds its way back
+
+func stow(h: Hand) -> void:
+	var i := h.item; h.item = null; holster_it(i); h.buzz(0.4, 0.05)
+func holster_it(i: Item) -> void:
+	if i.hand: i.hand.item = null
+	i.taken(null); i.where = "holster"; holstered = i; i.reparent(belt, false); i.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2 + 0.12), Vector3(0.215, 0.05, 0.105)); Sound.at("cloth", global_position + Vector3.UP, -8)
+	if i is Revolver and (i as Revolver).opening: (i as Revolver).toggle()
+func put_in_bag(h: Hand) -> void:
+	var i := h.item; h.item = null; bag.append(i); i.hand = null; i.where = "bag"; i.reparent(belt, false); Sound.at("cloth", bag_mouth(), -6); h.buzz(0.4, 0.05)
+func forget(i: Item) -> void:
+	bag.erase(i); i.scale = Vector3.ONE
+	if holstered == i: holstered = null
+
+## ---- at a desk ----
+func flat_hands(d: float) -> void:
+	cam.rotation = Vector3(flat_pitch, flat_yaw, 0); cam.position.y = eye_h
+	for i in 2:
+		var h := hands[i]; var s := h.side; var at := Vector3(0.20 * s, -0.24, -0.46); var b := Basis(Vector3.UP, 0.06 * s)
+		if h.item is Revolver: at = Vector3(0.13 * s, -0.19, -0.50); b = Basis.IDENTITY
+		if h.item is Revolver and (h.item as Revolver).opening: at = Vector3(0.10 * s, -0.17, -0.36); b = Basis(Vector3.FORWARD, 0.3 * s) * Basis(Vector3.RIGHT, 0.5)
+		if h.item and h.item.has_method("desk"): at += h.item.desk()
+		var t := cam.global_transform * Transform3D(b, at)
+		if i == 0 and aim_at != Vector3.INF: t.basis = Basis.looking_at(aim_at - (t.origin + Vector3.UP * 0.078), Vector3.UP)
+		elif h.item is Revolver and not (h.item as Revolver).opening: t.basis = Basis.looking_at(cam.global_position - cam.global_basis.z * 30.0 - (t.origin + cam.global_basis.y * 0.078), Vector3.UP)
+		h.global_transform = h.global_transform.interpolate_with(t, 1.0 - exp(-22.0 * d)) if h.last != Transform3D.IDENTITY else t
+
+func desk_event(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: flat_yaw -= e.relative.x * 0.0022; flat_pitch = clampf(flat_pitch - e.relative.y * 0.0022, -1.4, 1.4)
+	var r := hands[0]
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_LEFT: r.trigger = 1.0 if e.pressed else 0.0
+		if e.pressed: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if e is InputEventKey and e.pressed and not e.echo:
+		match e.keycode:
+			KEY_E: desk_take()
+			KEY_1: desk_draw()
+			KEY_R: desk_reload()
+			KEY_G: if r.item: desk_put(r)
+			KEY_F: Main.it.lantern_to_hand()
+			KEY_ESCAPE: Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func desk_take() -> void:                              # E: pick up, or put away what's held
+	var r := hands[0]
+	if r.item and not r.item is Revolver: desk_put(r); return
+	reach(r); var i := pointed()
+	if i:
+		if r.item: stow(r)
+		if i.can_bag() and i.title != "" and bag.size() < BAG and i.where == "": r.take(i); put_in_bag(r)
+		else: r.take(i)
+		r.grip = 1.0; r.gripped = true
+	elif bag.size() > 0 and Main.it.at_shelf():
+		if r.item: stow(r)
+		var j: Item = bag[-1]; r.take(j); Main.it.shelve(r, j)
+func desk_put(h: Hand) -> void:
+	if h.item is Revolver: stow(h)
+	elif not Main.it.shelve(h, h.item):
+		if h.item.can_bag() and bag.size() < BAG: put_in_bag(h)
+		else: h.drop(false)
+	h.grip = 0.0; h.gripped = false
+func desk_draw() -> void:
+	var r := hands[0]
+	if r.item is Revolver: desk_put(r)
+	elif holstered and r.item == null: r.take(holstered); r.grip = 1.0; r.gripped = true
+func desk_reload() -> void:
+	var g := hands[0].item as Revolver
+	if g == null or g.opening: return
+	g.toggle(); await get_tree().create_timer(0.45).timeout
+	while ammo > 0 and g.live() < 6: g.load_one(); ammo -= 1; await get_tree().create_timer(0.12).timeout
+	g.toggle()
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not vr: desk_event(e)

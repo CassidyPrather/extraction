@@ -613,25 +613,28 @@ def tower(m, x, z, rng):
                 m.grid(lambda u, v: np.stack([-.45 - u * .45, (v - .5) * (.1 + .55 * u), np.sin(u * 5) * .04], -1), 5, 3, MUST, METAL, True, solid=False)
         # belfry floor with a stair well, and the bell frame
         fy = 17.65
-        for (a, b, c, d) in ((-2.1, 2.1, -2.1, .7), (-2.1, .6, .7, 2.1)): m.box((b - a, .2, d - c), WOODC, WOOD, .02, pos=((a + b) / 2, fy - .1, (c + d) / 2))
+        for (a, b, c, d) in ((-1.05, 2.1, -2.1, 1.05), (1.05, 2.1, 1.05, 2.1), (-2.1, -1.05, -2.1, -1.3)): m.box((b - a, .2, d - c), WOODC, WOOD, .02, pos=((a + b) / 2, fy - .1, (c + d) / 2))
+        for (a, b, c, d) in ((-1.05, -1.05, -1.25, 1.05), (-1.05, 1.05, 1.05, 1.05)):
+            m.box((max(b - a, .07), .07, max(d - c, .07)), WOODD, WOOD, .012, pos=((a + b) / 2, fy + .92, (c + d) / 2)); m.box((max(b - a, .05), .05, max(d - c, .05)), WOODD, WOOD, .01, pos=((a + b) / 2, fy + .5, (c + d) / 2))
+            for q in (0, 1): m.box((.08, .95, .08), WOODD, WOOD, .012, pos=(a + (b - a) * q, fy + .47, c + (d - c) * q))
         m.box((4.6, .3, .3), WOODD, WOOD, pos=(0, 21.2, 0))
         # a stone stair winds up the inside: 4 flights a storey
-        n, y0 = 96, .0
-        prev = None
+        n = 96
         for i in range(n):
-            t = i / n * 4 * 4 ; side = int(t) % 4; q = t - int(t)
-            with m.at((0, y0 + (i + 1) * fy / n, 0), yaw=side * 90):
-                m.box((.95, .14, .55), STN, STONE, .025, pos=(-1.55 + q * 3.1, -.07, -1.55), solid=False)
+            k, j = divmod(i, 6)
+            with m.at((0, (i + 1) * fy / n, 0), yaw=-(k % 4) * 90):
+                m.box((.39, .16, 1.0), STN, STONE, .02, pos=(-1.05 + (j + .5) * .35, -.08, -1.55), solid=False)
+                if j == 5: m.box((1.0, .16, 1.0), STN2, STONE, .02, pos=(1.55, -.08, -1.55), solid=False)
         # collision as ramps with corner landings
         def ring(t):
             side = int(t + 1e-6) % 4; q = t - int(t + 1e-6)
             R = rot(side * 90); return R, q
         for k in range(16):
-            R = rot((k % 4) * 90); ya, yb = fy * k / 16, fy * (k + 1) / 16
-            pts = [(-2.05, ya, -2.05), (-2.05, ya, -1.05), (-1.3, ya, -1.05), (-1.3, ya, -2.05), (1.3, yb, -2.05), (1.3, yb, -1.05), (2.05, yb, -1.05), (2.05, yb, -2.05)]
+            R = rot(-(k % 4) * 90); ya, yb = fy * k / 16, fy * (k + 1) / 16
+            pts = [(-2.05, ya, -2.05), (-2.05, ya, -1.05), (-1.05, ya, -1.05), (-1.05, ya, -2.05), (1.05, yb, -2.05), (1.05, yb, -1.05), (2.05, yb, -1.05), (2.05, yb, -2.05)]
             pts = [m.point(R @ np.array(p)) for p in pts]
             m.col.append(np.array([[pts[a] for a in t] for t in ((0, 1, 2), (0, 2, 3), (3, 2, 5), (3, 5, 4), (4, 5, 6), (4, 6, 7))]))
-        mark(m, 'finds', 'belfry', (-1.4, fy + .05, -1.0))
+        mark(m, 'finds', 'belfry', (.7, fy + .05, -.9))
         weeds(m, [(q, 17.2, W / 2 + .3) for q in np.linspace(-2.5, 2.5, 12)] + [(W / 2 + .3, 17.2, q) for q in np.linspace(-2.5, 2.5, 12)], rng, 200, (.5, 2.4), .032, hang=True)
 
 
@@ -1041,7 +1044,8 @@ def probe(job):
 
 
 def make(name):
-    m = CHUNKS[name](); MARKS.setdefault('x', None)
+    MARKS.clear(); MARKS.update(cupboards=[], finds={}, lamps=[], rooms={})       # a worker builds several
+    m = CHUNKS[name]()
     return name, m, dict(MARKS)
 
 

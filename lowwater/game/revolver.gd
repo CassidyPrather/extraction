@@ -1,0 +1,87 @@
+class_name Revolver extends Item
+## Break it open, drop the rounds in, flick it shut.
+const HINGE := Vector3(0, 0.034, -0.108)
+var barrel := Node3D.new()
+var cyl := Node3D.new()
+var hammer: MeshInstance3D
+var trig: MeshInstance3D
+var rounds: Array[Node3D] = []
+var chamber := PackedInt32Array([1, 1, 1, 1, 1, 1])      # 0 empty, 1 live, 2 spent
+var at := 0
+var open := 0.0
+var opening := false
+var pulled := false
+var kick := 0.0
+var feed := 0.0
+var turn := 0.0
+var flash: OmniLight3D
+var shots := 0
+
+static func create() -> Revolver:
+	var r := Revolver.new(); r.build("gun_frame", 0.9); r.setup(); return r
+
+func setup() -> void:
+	title = "revolver"; soft = "metal"; reach = 0.17; add_child(barrel); barrel.position = HINGE
+	World.thing("gun_barrel", barrel); barrel.add_child(cyl); cyl.position = Vector3(0, 0.044, 0.066)
+	World.thing("gun_cylinder", cyl); hammer = World.thing("gun_hammer", self, Vector3(0, 0.058, 0.026)); trig = World.thing("gun_trigger", self, Vector3(0, 0.026, -0.036))
+	for i in 6:
+		var n := Node3D.new(); cyl.add_child(n); var a := deg_to_rad(i * 60.0 + 30.0); n.position = Vector3(cos(a) * 0.0155, sin(a) * 0.0155, 0.0105)
+		World.thing("cartridge", n); World.thing("casing", n); rounds.append(n)
+	flash = OmniLight3D.new(); flash.omni_range = 9.0; flash.light_color = Color(1.0, 0.72, 0.4); flash.light_energy = 0.0; flash.position = Vector3(0, 0.078, -0.26); add_child(flash)
+	show_rounds()
+
+func show_rounds() -> void:
+	for i in 6: rounds[i].get_child(0).visible = chamber[i] == 1; rounds[i].get_child(1).visible = chamber[i] == 2
+
+func live() -> int: return chamber.count(1)
+func muzzle() -> Transform3D: return barrel.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.044, -0.12))
+func breech() -> Vector3: return cyl.global_position
+
+func toggle() -> void:
+	opening = not opening
+	Sound.at("open" if opening else "close", global_position, -8); if hand: hand.buzz(0.5, 0.05)
+
+func pull() -> void:
+	if opening or open > 0.1: return
+	at = (at + 1) % 6; turn += 1.0
+	if chamber[at] != 1: Sound.at("dry", global_position, -10); if hand: hand.buzz(0.25, 0.03); return
+	chamber[at] = 2; show_rounds(); shots += 1; kick = 1.0; flash.light_energy = 6.0
+	var m := muzzle(); Sound.at("shot", m.origin, 2.0, 0.92, 14.0); if hand: hand.buzz(1.0, 0.12)
+	Fx.smoke(m.origin, -m.basis.z); Main.it.noise(m.origin, 60.0)
+	var q := PhysicsRayQueryParameters3D.create(global_position, m.origin - m.basis.z * 160.0, 1 | 4); q.collide_with_areas = true
+	if hand: q.exclude = [hand.rig.get_rid()]
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	Fx.tracer(m.origin, h.position if h else m.origin - m.basis.z * 90.0)
+	if h:
+		if h.collider.has_meta("heron"): h.collider.get_meta("heron").shot(h.collider.get_meta("zone"), h.position)
+		else: Fx.puff(h.position, h.normal); Sound.at("hit_stone", h.position, 0, 1, 8)
+
+func load_one() -> bool:
+	for k in 6:
+		var i := (at + 1 + k) % 6
+		if chamber[i] == 0: chamber[i] = 1; show_rounds(); Sound.at("round", global_position, -9, 1.0 + 0.03 * live()); if hand: hand.buzz(0.3, 0.03); return true
+	return false
+
+func _process(d: float) -> void:
+	open = move_toward(open, 1.0 if opening else 0.0, d * (6.5 if opening else 9.0))
+	var e := open * open * (3.0 - 2.0 * open)
+	barrel.rotation.x = -e * 0.95
+	turn = move_toward(turn, 0.0, d * 12.0); cyl.rotation.z = -(at - turn) * TAU / 6.0
+	kick = move_toward(kick, 0.0, d * 6.0); flash.light_energy = move_toward(flash.light_energy, 0.0, d * 90.0)
+	hammer.rotation.x = 0.75 * (hand.trigger if hand and not opening and not pulled else 0.0) ; trig.rotation.x = -0.35 * (hand.trigger if hand else 0.0)
+	if open > 0.75 and chamber.has(2):
+		for i in 6: if chamber[i] == 2: chamber[i] = 0; Fx.casing(rounds[i].global_transform, global_basis * Vector3(randf_range(-0.4, 0.4), 1.5, 0.9))
+		show_rounds()
+
+func tick(h: Hand, d: float) -> void:
+	transform = hold if h.side > 0 else Transform3D(Basis.FLIP_X, Vector3.ZERO) * hold * Transform3D(Basis.FLIP_X, Vector3.ZERO)
+	var k := kick * kick; transform = Transform3D(Basis(Vector3.RIGHT, k * 0.36), Vector3(0, k * 0.012, k * 0.05)) * transform
+	if h.use_a or h.use_b: toggle()
+	if opening and open > 0.95 and (h.spin.dot(global_basis.x) > 5.5): toggle()          # a flick up shuts it
+	if h.trigger > 0.55 and not pulled: pulled = true; pull()
+	elif h.trigger < 0.35: pulled = false
+	feed -= d
+	if open > 0.8 and feed <= 0.0 and live() < 6:
+		var o := h.rig.other(h)
+		if o.item is Rounds and o.item.global_position.distance_to(breech()) < 0.16: if o.item.spend(self): feed = 0.11
+		elif h.rig.ammo > 0 and breech().distance_to(h.rig.pouch.global_position) < 0.19: if load_one(): h.rig.ammo -= 1; feed = 0.16   # or push the open gun into the pouch

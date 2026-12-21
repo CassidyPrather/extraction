@@ -34,6 +34,7 @@ def boat(m):
     for i in range(6): sweep(m, ring(.25 - .012 * i, 21, 'xz', (.34, .28 + i * .035, -1.35)), .02, '#c8b487', CLOTH, 6, solid=False)
     for s in (-1, 1): sweep(m, [(s * .5, .2, .15), (s * .62, .62, -.2), (s * .75, .8, -1.6)][:2], .02, WOODC, WOOD, 6, solid=False)
     m.box((.5, .02, .34), CREAM, CLOTH, .008, pos=(0, .465, .02), solid=False)
+    for z, y, w in ((1.72, .42, 1.1), (2.28, .60, .95)): m.box((w, .04, .5), WOODL, WOOD, .012, pos=(0, y, z)); m.box((w - .06, .12, .04), WOODC, WOOD, .01, pos=(0, y - .07, z - .22))
 
 @part
 def plank(m):       # hinged at the stern, hangs towards +z

@@ -6,6 +6,7 @@ const FULL := 0.0
 const LOW := -27.4
 
 var marks: Dictionary
+var marks_y := -17.5              # where the boat comes to rest
 # street height -> what its pools can see
 const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.0: ["lite_square", "lite_low"]}
 

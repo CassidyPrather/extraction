@@ -1,0 +1,14 @@
+shader_type spatial;
+// Lamplight hanging in damp air: a cone that thins with distance and at its edge.
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+global uniform sampler2D g_noise : repeat_enable, filter_linear_mipmap;
+uniform vec3 tint = vec3(0.3, 0.2, 0.1);
+varying vec3 wp; varying float k; varying vec3 wn;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz); k = 0.5 - VERTEX.y / 24.0; }
+void fragment() {
+	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz; vec3 v = normalize(eye - wp);
+	float rim = pow(abs(dot(normalize(wn), v)), 1.6);
+	float n = texture(g_noise, wp.xz * 0.05 + vec2(TIME * 0.01, wp.y * 0.06)).r;
+	float near = smoothstep(0.2, 2.5, distance(eye, wp));
+	ALBEDO = tint * rim * pow(1.0 - k, 2.2) * (0.55 + 0.9 * n) * near; ALPHA = 1.0;
+}
