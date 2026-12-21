@@ -661,7 +661,7 @@ def nave(m, x, z, rng):
                     an = math.radians(180 - (i + .5) * 20)
                     with m.at((D / 2 + 1.15 * math.cos(an), 2.4 + 1.15 * math.sin(an), .04), roll=math.degrees(an) - 90): m.box((.42, .3, .26), STN if i != 4 else CHALK, STONE, .03, solid=False)
                 for s in (-1, 1): m.box((.3, 2.4, .26), STN, STONE, .03, pos=(D / 2 + s * 1.15, 1.2, .04), solid=False)
-                with m.at((D / 2, 5.3, .05), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)], STN, STONE, 20, solid=False); m.lathe([(0, .03), (.6, .03)], '#26363c', GLASS, 20, solid=False)
+                with m.at((D / 2, 5.3, .05), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)], STN, STONE, 20, solid=False); m.lathe([(.6, .03), (0, .03)], '#26363c', GLASS, 20, solid=False)
         rise = D / 2 * math.tan(math.radians(34))
         m.tris([[(L / 2, H, -D / 2), (L / 2, H, D / 2), (L / 2, H + rise, 0)]], [[(1, 0, 0)] * 3], CREAM, PLASTER); m.tris([[(L / 2 - .5, H, D / 2), (L / 2 - .5, H, -D / 2), (L / 2 - .5, H + rise, 0)]], [[(-1, 0, 0)] * 3], CHALK, PLASTER)
         # the south slope has fallen in: light falls on the pews
@@ -793,7 +793,6 @@ def props():
         k = int(rad * 7); 
         for i in range(k):
             a = 2 * math.pi * i / k; s = 2 * math.pi * rad / k * .96
-            if rad > 9 and (abs(math.sin(a)) > .93 or rng.random() < .12): continue
             x, z = 2 + rad * math.cos(a), 1 + rad * math.sin(a)
             with m.at((x, SQUARE - .015 + rng.normal(.0, .005), z), yaw=-math.degrees(a)): m.box((w, .09, s), np.asarray(rgb(c)) * rng.uniform(.82, 1.08), STONE, .025, solid=False)
     for i in range(16):                                      # spokes
@@ -803,7 +802,7 @@ def props():
             with m.at((2 + q * math.cos(a), SQUARE - .012, 1 + q * math.sin(a)), yaw=-math.degrees(a)): m.box((.58, .08, .3 + j * .1), np.asarray(rgb([CREAM, '#b9887a'][i % 2])) * rng.uniform(.85, 1.05), STONE, .025, solid=False)
     with m.at((22, LOWER, 23)):                              # the well
         m.lathe([(1.25, 0), (1.25, .2), (1.1, .22), (1.1, .85), (1.2, .88), (1.2, 1.02), (.8, 1.02), (.8, 0)], STN, STONE, 18)
-        m.lathe([(0, .3), (.8, .3)], '#1d3a40', GLASS, 18, solid=False)
+        m.lathe([(.8, .3), (0, .3)], '#1d3a40', GLASS, 18, solid=False)
         for s in (-1, 1): m.box((.16, 2.6, .16), WOODC, WOOD, pos=(s * 1.0, 1.3, 0))
         m.tube([(-1.05, 2.1, 0), (1.25, 2.1, 0)], .09, WOODD, WOOD, 8, solid=False)
         for sz in (-1, 1):
@@ -872,8 +871,10 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
         y = keel + o + (sheer - keel - o) * np.abs(th) ** 2.3
         return np.stack([x, y, s * (L / 2 - o)], -1)
     m.grid(lambda u, v: sec(u, v), 20, 14, color, WOOD)
-    m.N[-1] = m.N[-1] * 1
     m.grid(lambda u, v: sec(u, 1 - v, .05), 20, 14, WOODL, WOOD)
+    for i, s in ((-2, 1), (-1, -1)):                 # planking faces out, lining faces in
+        c = m.point((0, H * .9, 0)); R = m.stack[-1][0]; q = (m.P[i] - c) @ R * (1, 1, .05)
+        m.N[i] = m.N[i] * np.sign(((m.N[i] @ R) * q).sum(-1, keepdims=True) + 1e-9) * s
     for v in (0.0, 1.0):
         u = np.linspace(0, 1, 21); p = sec(u, np.full(21, v)); m.tube(p, .05, trim, WOOD, 6, solid=False)
     for (v0) in (.1, .2, .8, .9):
@@ -1028,6 +1029,17 @@ def lite(built):
         yield 'lite_' + part, m
 
 
+PROBE = dict(lo=(-61, -28.5, -100), step=(2.0, 1.5, 2.0), n=(56, 24, 82))
+
+def probe(job):
+    """Light at points in the air, for things that move."""
+    k, P, C, lamps = job; n, lo, st = PROBE['n'], np.array(PROBE['lo']), np.array(PROBE['step'])
+    y, z, x = np.meshgrid(np.arange(k * n[1] // 4, (k + 1) * n[1] // 4), np.arange(n[2]), np.arange(n[0]), indexing='ij')
+    p = (np.stack([x, y, z], -1).reshape(-1, 3) + .5) * st + lo
+    s, b, l = Scene(P, C, lamps).bake(p, np.broadcast_to([0, 1.0, 0], p.shape).copy(), 24, 30)
+    return np.stack([s, np.clip(b, 0, 1), np.clip(l, 0, 1)], -1).reshape(-1, n[2], n[0], 3)
+
+
 def make(name):
     m = CHUNKS[name](); MARKS.setdefault('x', None)
     return name, m, dict(MARKS)
@@ -1063,8 +1075,16 @@ if __name__ == '__main__':
         occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
         lamps = [(l, 1.5) for l in marks['lamps']]
         res = dict(pool.imap_unordered(bake, [(n, m, occP, occC, lamps, rays) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, occP, occC, lamps, 12) for n, m in lite(built)], chunksize=1))
+        if not sys.argv[3:]:                          # a stack of slices, buried points borrowing from their brightest neighbour
+            v = np.concatenate(pool.map(probe, [(k, occP, occC, lamps) for k in range(4)])); w = v.copy()
+            for ax in range(3):
+                for s in (-1, 1): w = np.maximum(w, np.roll(v, s, ax))
+            v = np.where(v[..., :1] < .02, w * .8, v)
+            from PIL import Image
+            Image.fromarray((np.clip(v, 0, 1).reshape(-1, v.shape[2], 3) ** .5 * 255).astype('uint8'), 'RGB').save('../build/probe.png')
         for n, d in res.items(): pickle.dump(d, open(f'../build/cache/{n}.bake', 'wb'))
         for n in CHUNKS:
             if n not in res: res[n] = pickle.load(open(f'../build/cache/{n}.bake', 'rb'))
+    marks['probe'] = PROBE
     write(out, res, marks)
     print('done %.1fs' % (time.time() - t), {n: (len(d['p']), len(d['i'])) for n, d in res.items()}, os.path.getsize(out) // 1000, 'kB')

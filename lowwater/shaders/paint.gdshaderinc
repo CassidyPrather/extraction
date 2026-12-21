@@ -83,8 +83,8 @@ Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lak
 	vec3 v = normalize(eye - wp);
 	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0);
 	vec3 r = reflect(-v, o.normal); r.y = abs(r.y);
-	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.10 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
-	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * shine * smoothstep(0.05, 0.55, sk);
+	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
+	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * (k == 7 ? mix(vec3(1.0), c * 2.4, 0.7) : vec3(1.0)) * shine * smoothstep(0.05, 0.55, sk);
 	if (k == 6) e += c * g_bounce * pow(clamp(dot(-v, g_sun), 0.0, 1.0), 3.0) * 1.6 * sk;    // light through leaves
 	if (k == 8) e = c * g_lamp * 5.0;
 	o.emit = e;

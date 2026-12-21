@@ -1,10 +1,28 @@
 extends SceneTree
 # Turns tools/*.py output (build/*.bin) into Godot resources. Run headless.
+const LOOPS := ["roar", "lap", "lens", "tick", "wind", "night", "day"]
+const OLD := {"step_stone": "footsteps/concrete", "step_wood": "footsteps/wood", "step_water": "footsteps/water", "step_grass": "footsteps/gravel", "wind": "ambience/wind_mountain", "night": "ambience/insects_night", "day": "ambience/rural",
+	"shot": "guns/pistol_shot", "far_shot": "guns/distant_shot", "dry": "guns/dry_fire", "round": "guns/shell_insert", "open": "guns/shotgun_open", "close": "guns/shotgun_close", "casing": "guns/casing", "hit_stone": "impacts/concrete", "hit_metal": "impacts/metal", "hit_wood": "impacts/wood", "ricochet": "impacts/ricochet",
+	"clank": "machines/clank", "groan": "machines/groan", "servo": "machines/servo", "cloth": "physical/cloth", "catch": "physical/catch", "glass": "physical/glass_break", "wood": "physical/drop_wood", "metal": "physical/drop_metal", "tin": "physical/handle_metal", "whoosh": "physical/whoosh", "creak": "physical/door_creak", "paper": "physical/handle_plastic", "hurt": "physical/body_hit"}
+
 func _init() -> void:
 	for n in ["noise", "cobble", "ashlar"]:
 		var img := Image.load_from_file("res://build/%s.png" % n)
 		img.generate_mipmaps()
 		ResourceSaver.save(ImageTexture.create_from_image(img), "res://build/%s.res" % n)
+	ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")       # headless Godot can't save 3D textures; world.gd slices it
+	DirAccess.make_dir_recursive_absolute("res://build/snd")
+	for f in DirAccess.get_files_at("res://build/snd"):
+		if not f.ends_with(".wav"): continue
+		var w := AudioStreamWAV.load_from_file("res://build/snd/" + f, {"compress/mode": 2})
+		if f.get_basename() in LOOPS: w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = int(w.get_length() * w.mix_rate)
+		ResourceSaver.save(w, "res://build/snd/%s.res" % f.get_basename(), ResourceSaver.FLAG_COMPRESS)
+	for k in OLD:                                     # from the first game's CC0 library
+		for i in range(1, 9):
+			var p: String = "../assets/audio/%s_%d.ogg" % [OLD[k], i]
+			if not FileAccess.file_exists(p): break
+			var o := AudioStreamOggVorbis.load_from_file(p); o.loop = k in LOOPS
+			ResourceSaver.save(o, "res://build/snd/%s_%d.res" % [k, i])
 	for f in DirAccess.get_files_at("res://build"):
 		if f.ends_with(".bin"): pack(f.get_basename())
 	quit()
@@ -35,7 +53,7 @@ func pack(name: String) -> void:
 		var bins := {}
 		for t in range(0, idx.size(), 3):
 			var m := V[idx[t]]
-			var key := Vector2i(int(floor(m.x / cell)), int(floor(m.z / cell)))
+			var key := Vector2i(int(floor(m.x / cell)), int(floor(m.z / cell))) if name == "town" else Vector2i.ZERO
 			if not bins.has(key): bins[key] = PackedInt32Array()
 			bins[key].append_array(idx.slice(t, t + 3))
 		var am := ArrayMesh.new()

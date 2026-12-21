@@ -19,6 +19,7 @@ var paint: ShaderMaterial
 var mirror: ShaderMaterial
 var depth: ShaderMaterial
 var mirrored: Array[MeshInstance3D] = []
+var held: ShaderMaterial
 var pool_mat: ShaderMaterial
 var pooled := []
 
@@ -30,11 +31,25 @@ const KEYS := [
 	[1.00, {zen = Color(0.010, 0.020, 0.062), mid = Color(0.032, 0.055, 0.125), hor = Color(0.105, 0.130, 0.215), glow = Color(0.055, 0.030, 0.050), cloud = Color(0.022, 0.030, 0.062), amb = Color(0.060, 0.090, 0.190), bounce = Color(0.0, 0.0, 0.0), sun = Color(0.45, 0.6, 1.0), deep = Color(0.002, 0.010, 0.022), power = 0.0, elev = 2.0, night = 1.0, mist = 0.9}],
 ]
 
+static var it: World
+
+## A part from tools/things.py, lit by the town around it.
+static func thing(part: String, parent: Node = null, at := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new(); m.mesh = load("res://build/things.%s.0.res" % part); m.material_override = it.held; m.name = part
+	if parent: parent.add_child(m); m.position = at
+	return m
+
 func _init() -> void: name = "World"
 
 func _ready() -> void:
 	marks = JSON.parse_string(FileAccess.get_file_as_string("res://build/town.json"))
 	paint = ShaderMaterial.new(); paint.shader = load("res://shaders/paint.gdshader")
+	held = ShaderMaterial.new(); held.shader = load("res://shaders/held.gdshader"); 
+	var g: Dictionary = marks.probe; var atlas: Image = load("res://build/probe.res"); var slices: Array[Image] = []; var h := atlas.get_height() / int(g.n[1])
+	for i in int(g.n[1]): slices.append(atlas.get_region(Rect2i(0, i * h, atlas.get_width(), h)))
+	var vol := ImageTexture3D.new(); vol.create(atlas.get_format(), atlas.get_width(), h, slices.size(), false, slices); held.set_shader_parameter("probe", vol)
+	held.set_shader_parameter("probe_lo", Vector3(g.lo[0], g.lo[1], g.lo[2])); held.set_shader_parameter("probe_size", Vector3(g.step[0] * g.n[0], g.step[1] * g.n[1], g.step[2] * g.n[2]))
+	it = self
 	mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); mirror.render_priority = 2; mirror.set_shader_parameter("depth_only", false)
 	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = 1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
 	for f in ResourceLoader.list_directory("res://build"):
