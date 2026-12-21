@@ -48,7 +48,7 @@ func _ready() -> void:
 			for pose in ["aim", "grip"]:
 				var x := XRController3D.new(); x.tracker = "right_hand" if s2 > 0 else "left_hand"; x.pose = pose; origin.add_child(x)
 				(ctrl if pose == "aim" else grips).append(x)
-	add_child(belt); holster = World.thing("holster", belt, Vector3(0.215, 0.0, 0.03)); satchel = World.thing("satchel", belt, Vector3(-0.24, -0.03, 0.04)); pouch = World.thing("cartridge_box", belt, Vector3(0.075, -0.05, -0.155))
+	add_child(belt); var strap := World.thing("belt", belt); strap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; strap.set_instance_shader_parameter("inside", 0.8); holster = World.thing("holster", belt, Vector3(0.215, 0.0, 0.03)); satchel = World.thing("satchel", belt, Vector3(-0.24, -0.03, 0.04)); pouch = World.thing("cartridge_box", belt, Vector3(0.075, -0.05, -0.155))
 	pouch.rotation.x = 0.0
 	for m in [holster, satchel, pouch]: m.set_instance_shader_parameter("inside", 0.8); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# a shell round the eyes: fades, the dark after a blow, the red of a lamp on you

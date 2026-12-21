@@ -7,16 +7,18 @@ func _ready() -> void:
 	for l in m.letters.windows.values(): l.visible = false
 	for h in OS.get_environment("HIDE").split(",", false):        # HIDE=lake,mirror,ground: what makes that mark on the picture?
 		if h == "lake": w.lake.visible = false
-		elif h == "mirror": for m in w.mirrored: m.visible = false
+		elif h == "mirror": for q in w.mirrored: q.visible = false
 		else: for c in w.get_children(): if c.name.begins_with(h): c.visible = false
 	var cam := Camera3D.new(); cam.near = 0.05; cam.far = 1500; add_child(cam); cam.make_current()
 	var views: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/views.json"))
 	await get_tree().physics_frame; await get_tree().physics_frame
+	print("ready ", Time.get_ticks_msec())
 	for n in views:
 		if only.size() and not only.has(n): continue
 		var v: Dictionary = views[n]
 		w.set_evening(v.evening); w.wet = -100; w.set_water(v.water); w.set_wet(v.get("wet", v.water))
-		m.boat.s = v.get("boat", 1.0 if v.water < -0.5 else 0.0); m.boat.place(); m.boat.set_physics_process(false); m.boat.plank_a = 1.0 if m.boat.aground else 0.0
+		m.boat.s = v.get("boat", 1.0 if v.water < -0.5 else 0.0); m.boat.place(); m.boat.set_physics_process(false); m.boat.plank_a = 1.0 if m.boat.aground or m.boat.s <= 0.0 else 0.0; m.boat.swing()
+		for l in m.letters.windows.values(): l.visible = v.get("lit", false)
 		m.life.falling = v.get("falling", false); m.life.alarm = v.get("falling", false)
 		for f in m.life.fish: f.n.visible = false
 		if v.water < -20: m.life.strand()

@@ -1,0 +1,28 @@
+extends Node3D
+# What the player sees of their own hands.  xvfb-run godot --path . res://tools/fp.tscn -- --bot out_dir pose ...
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args(); var dir := a[1]; var m := Main.new(); m.saving = false; add_child(m); await m.woke; m.hint.get_parent().hide(); var r := m.rig
+	for n in a.slice(2):
+		var side := n.ends_with("+"); var k := n.trim_suffix("+"); r.place(m.world.ground(Vector3(-0.4, 1.4, -84.1)), PI - 0.5); r.flat_pitch = -0.18; r.cam.fov = 62
+		for h in r.hands:
+			if h.item is Revolver: r.stow(h)
+			elif h.item: r.let_go(h)
+		match k:
+			"gun": r.desk_draw()
+			"open": r.desk_draw(); await wait(3); m.gun.toggle(); r.hands[1].take(Rounds.create(6))
+			"letter": r.hands[0].take(m.letters.board[1])
+			"note": r.hands[0].take(m.letters.board[0])
+			"lantern": m.lantern_to_hand()
+			"belt": r.flat_pitch = -1.15
+			"empty": pass
+			_: r.hands[0].take(m.letters.finds[k])
+		for h in r.hands: h.gripped = h.item != null; h.grip = 1.0 if h.item else 0.0
+		await wait(12)
+		if side:                                      # and from the side, close
+			var c := Camera3D.new(); c.near = 0.01; c.fov = 28; add_child(c); c.make_current(); var p := r.hands[0].holder.global_position; var b := r.hands[0].global_basis; c.look_at_from_position(p + b * Vector3(-0.42, 0.12, 0.10), p); await shot(dir, k + "_side"); c.look_at_from_position(p + b * Vector3(0.36, 0.2, -0.22), p); await shot(dir, k + "_far"); r.cam.make_current(); c.queue_free()
+		await shot(dir, k)
+	get_tree().quit()
+func wait(n: int) -> void: for i in n: await get_tree().process_frame
+func shot(dir: String, k: String) -> void:
+	for i in 3: await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, k])

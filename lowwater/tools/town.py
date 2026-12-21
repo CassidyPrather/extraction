@@ -603,7 +603,7 @@ def tower(m, x, z, rng):
         cs = [(math.cos(math.radians(22.5 + 45 * i)), math.sin(math.radians(22.5 + 45 * i))) for i in range(9)]
         for i in range(8):
             a, b = cs[i], cs[i + 1]; r0, r1 = s0 * 1.05, .28
-            m.tiles((b[0] * r0, 22.2, b[1] * r0), (a[0] * r0, 22.2, a[1] * r0), (a[0] * r1, 22.2 + sh, a[1] * r1), (b[0] * r1, 22.2 + sh, b[1] * r1), SLATE if i % 2 else '#66747d', rng, .42, .5, holes=[(.5, .42, .16)] if i == 2 else [])
+            m.tiles((b[0] * r0, 22.2, b[1] * r0), (a[0] * r0, 22.2, a[1] * r0), (a[0] * r1, 22.2 + sh, a[1] * r1), (b[0] * r1, 22.2 + sh, b[1] * r1), SLATE if i % 2 else '#66747d', rng, .42, .5)
             m.quad((b[0] * r0, 22.2, b[1] * r0), (a[0] * r0, 22.2, a[1] * r0), (a[0] * r1, 22.2 + sh, a[1] * r1), (b[0] * r1, 22.2 + sh, b[1] * r1), '#3d4348', WOOD)
         m.quad((-s0, 22.25, s0), (s0, 22.25, s0), (s0, 22.25, -s0), (-s0, 22.25, -s0), WOODD, WOOD, (0, -1, 0))
         with m.at((0, 22.2 + sh, 0)):
@@ -792,17 +792,15 @@ def props():
         with m.at((-19, SQUARE, 3.5), yaw=q * 45): m.box((1.5, .08, .5), WOODL, WOOD, pos=(0, .46, 2.15)); m.box((.14, .44, .4), STN, STONE, pos=(.6, .22, 2.15))
     bandstand(m, 19.5, SQUARE, 3.6, rng)
     dead_tree(m, -51, float(hill(-22.6)) + .1, -22.6, 1.2, 9)      # a gap in the west row, so the low sun gets into the hill
-    for rad, w, c in ((1.5, 1.5, CREAM), (4.6, .55, STN), (5.6, .3, CREAM), (9.4, .55, STN)):   # paving round where the boat comes down
-        k = int(rad * 7); 
-        for i in range(k):
-            a = 2 * math.pi * i / k; s = 2 * math.pi * rad / k * .96
-            x, z = 2 + rad * math.cos(a), 1 + rad * math.sin(a)
-            with m.at((x, SQUARE - .015 + rng.normal(.0, .005), z), yaw=-math.degrees(a)): m.box((w, .09, s), np.asarray(rgb(c)) * rng.uniform(.82, 1.08), STONE, .025, solid=False)
+    def wedge(r0, r1, a, da, c, y=0.0):                   # a slab cut to fit a round
+        j = len(m.P); m.box((r1 - r0, .09, 1.0), np.asarray(rgb(c)) * rng.uniform(.82, 1.08), STONE, .02, pos=((r0 + r1) / 2, 0, 0), solid=False)
+        def bend(p):
+            r = p[:, 0]; t = a + p[:, 2] * (da - .03 / np.maximum(r, .3)); return np.stack([2 + r * np.cos(t), SQUARE - .018 + y + p[:, 1], 1 + r * np.sin(t)], 1)
+        m.warp(bend, j)
+    for r0, r1, k, c in ((.05, .7, 4, STN), (.73, 1.7, 8, CREAM), (1.73, 2.1, 16, STN2), (4.3, 4.85, 32, STN), (4.88, 5.2, 48, CREAM), (9.1, 9.65, 64, STN)):   # paving round where the boat comes down
+        for i in range(k): wedge(r0, r1, (i + .5) * 2 * math.pi / k, 2 * math.pi / k, c, rng.normal(0, .002))
     for i in range(16):                                      # spokes
-        a = math.radians(i * 22.5); n = 3
-        for j in range(n):
-            q = 2.7 + j * .62
-            with m.at((2 + q * math.cos(a), SQUARE - .012, 1 + q * math.sin(a)), yaw=-math.degrees(a)): m.box((.58, .08, .3 + j * .1), np.asarray(rgb([CREAM, '#b9887a'][i % 2])) * rng.uniform(.85, 1.05), STONE, .025, solid=False)
+        for j in range(3): wedge(2.13 + j * .72, 2.82 + j * .72, i * math.pi / 8, .16 + .012 * (i % 2), [CREAM, '#b9887a'][i % 2])
     with m.at((22, LOWER, 23)):                              # the well
         m.lathe([(1.25, 0), (1.25, .2), (1.1, .22), (1.1, .85), (1.2, .88), (1.2, 1.02), (.8, 1.02), (.8, 0)], STN, STONE, 18)
         m.lathe([(.8, .3), (0, .3)], '#1d3a40', GLASS, 18, solid=False)
@@ -943,7 +941,7 @@ def boathouse():
     with m.at((0, 1.15, z0)):
         W, D, H = 8.0, 7.0, 3.1
         for i in range(int(W / .25)): m.box((.24, .08, D), WOODL if i % 3 else WOODC, WOOD, .012, pos=(-W / 2 + .125 + i * .25, -.04, 0), solid=False)
-        m.quad((-W / 2, 0, D / 2), (W / 2, 0, D / 2), (W / 2, 0, -D / 2), (-W / 2, 0, -D / 2), WOODC, WOOD, (0, 1, 0))
+        m.quad((-W / 2, -.02, D / 2), (W / 2, -.02, D / 2), (W / 2, -.02, -D / 2), (-W / 2, -.02, -D / 2), WOODC, WOOD, (0, 1, 0))
         def planks(L, h, holes, color):
             n = round(L / .22)
             for i in range(n):
@@ -985,13 +983,40 @@ def boathouse():
         with m.at((-W / 2 + .75, 0, .4), yaw=0): furniture(m, 'bed', rng)
         with m.at((-W / 2 + .5, 0, 2.6)): furniture(m, 'barrel', rng)
         m.box((1.7, 1.15, .05), '#b08a5a', CLOTH, .01, pos=(-1.5, 1.6, -D / 2 + .05)) if False else None
-        with m.at((W / 2 - .06, 1.62, -1.9), yaw=-90):     # letter board
+        with m.at((-1.55, 1.62, -D / 2 + .06)):            # letter board, first thing you see
             m.box((1.5, 1.0, .05), '#b48c5e', CLOTH, .01); m.box((1.62, .07, .08), WOODC, WOOD, pos=(0, .53, 0)); m.box((1.62, .07, .08), WOODC, WOOD, pos=(0, -.53, 0))
+            for sx in (-1, 1): m.box((.07, 1.13, .08), WOODC, WOOD, pos=(sx * .78, 0, 0))
             mark(m, 'rooms', 'letters', (0, 0, .04))
+        # somebody lives here
+        for i, (c, L) in enumerate((('#b5533f', 1.0), ('#ead9b0', .86), ('#3f6f86', .72), ('#ead9b0', .52), ('#b5533f', .40))):
+            m.box((2.5 * (.4 + .6 * L), .012, 1.7 * L), c, CLOTH, .004, pos=(.35, .006 + i * .004, -.7), solid=False)
+        with m.at((2.75, 0, -.1), yaw=78): furniture(m, 'chair', rng)
+        with m.at((W / 2 - .5, .945, .3), yaw=-90):         # the bench: a lamp's reach of mess
+            m.lathe([(0, 0), (.045, 0), (.047, .1), (.042, .1), (.04, .02), (0, .02)], '#c8553d', PLAIN, 12, solid=False)
+            for j, (x, z, a, c) in enumerate(((-.5, .05, 8, CREAM), (-.47, .06, -5, SKY), (-.52, .04, 14, OCHRE))):
+                with m.at((x, .018 + j * .036, z), yaw=a): m.box((.24, .034, .17), c, CLOTH, .008, solid=False)
+            with m.at((.55, .02, .05), yaw=20): m.box((.5, .01, .36), '#e9dcbb', PLAIN, .001, solid=False); m.box((.02, .012, .3), WOODC, WOOD, .003, pos=(.05, .01, 0), solid=False)
+            m.lathe([(0, 0), (.06, .0), (.075, .05), (.06, .13), (.035, .17), (.04, .2), (.032, .2), (0, .16)], SKY, PLAIN, 14, solid=False) if False else None
+        for y, n, hi in ((1.475, 9, .30), (1.975, 7, .34), (0.30, 0, 0)):      # what's on the other shelves
+            x = .35
+            while n and x < 3.45:
+                k = rng.integers(0, 4); c = rng.choice(['#c8553d', '#3f6f86', '#e0a93f', '#7c9a6d', '#ead9b0'])
+                with m.at((x + .1, y, -D / 2 + .28)):
+                    if k == 0: m.lathe([(0, 0), (.06, 0), (.07, .02), (.07, .15), (.05, .18), (.055, .19), (.055, .21), (0, .215)], c, GLASS, 14, solid=False)
+                    elif k == 1:
+                        for j in range(int(rng.integers(2, 5))): h = rng.uniform(.16, .27); m.box((.04, h, .17), rng.choice(['#c8553d', '#3f6f86', '#e0a93f', '#7c9a6d']), CLOTH, .006, pos=(j * .044, h / 2, 0), solid=False)
+                        x += .12
+                    elif k == 2: m.lathe([(0, 0), (.09, 0), (.105, .16), (.1, .165), (0, .165)], c, METAL, 14, solid=False); m.lathe([(0, .165), (.108, .165), (.108, .185), (0, .2)], CREAM, METAL, 14, solid=False)
+                    else:
+                        with m.at((0, .09, 0), pitch=90): m.tube([(.085 * math.cos(t), .085 * math.sin(t), rng.uniform(-.02, .02)) for t in np.linspace(0, 18.0, 46)], .013, '#d0b070', CLOTH, 5, solid=False)
+                x += rng.uniform(.24, .5)
+        for i, (x, c) in enumerate(((-3.2, '#3f6f86'), (-2.75, '#e0a93f'))):           # coats on pegs by the bed
+            with m.at((x, 1.72, -D / 2 + .1)):
+                m.box((.05, .05, .14), WOODC, WOOD, .01, solid=False); m.grid(lambda u, v, x=x: np.stack([(u - .5) * (.18 + .30 * v ** .5), -.92 * v, .10 + .05 * np.sin(u * 14 + x) * v + .07 * np.sin(u * 3.14)], -1), 14, 8, c, CLOTH, True, solid=False)
         for p in ((-1.2, 2.55, 0), (1.8, 2.55, 1.2)):
             m.tube([(p[0], H, p[2]), (p[0], p[1] + .16, p[2])], .012, '#3a4147', METAL, 5, solid=False)
             with m.at(p): m.lathe([(.02, .2), (.2, .06), (.2, .03), (.05, .16)], GREEN, METAL, 12, solid=False); m.ball(.055, '#ffdc9a', GLOW, (0, .04, 0), solid=False)
-            MARKS['lamps'].append([*map(float, m.point(p))])
+            MARKS['lamps'].append([*map(float, m.point((p[0], p[1] - .06, p[2])))])        # below the bulb, or the bulb hides it
         # life preserver, oars, coil, net floats
         with m.at((-W / 2 + .1, 1.7, 2.9), yaw=90): m.tube([(.36 * math.cos(t), .36 * math.sin(t), .05) for t in np.linspace(0, 6.2832, 21)], .075, CHALK, CLOTH, 8, solid=False)
         for i in range(2): m.tube([(-W / 2 + .3 + i * .14, 0, 3.2), (-W / 2 + .12 + i * .14, 2.7, 3.3)], .025, WOODL, WOOD, 6, solid=False)
@@ -1007,7 +1032,7 @@ def boathouse():
             with m.at((sx * 1.36, 0, z)): m.lathe([(.12, y - .4), (.11, t), (.07, t + .05), (0, t + .05)], WOODD, WOOD, 8)
     with m.at((-1.36, .75, -66.2)):
         m.tube([(0, 0, 0), (0, 2.6, 0), (.1, 2.9, 0), (.5, 3.0, 0)], .05, '#3a4147', METAL, 7, solid=False)
-        with m.at((.5, 2.72, 0)): m.lathe([(.02, .28), (.17, .14), (.17, .1), (.05, .2)], GREEN, METAL, 10, solid=False); m.ball(.06, '#ffdc9a', GLOW, (0, .1, 0), solid=False); MARKS['lamps'].append([*map(float, m.point((0, .05, 0)))])
+        with m.at((.5, 2.72, 0)): m.lathe([(.02, .28), (.17, .14), (.17, .1), (.05, .2)], GREEN, METAL, 10, solid=False); m.ball(.06, '#ffdc9a', GLOW, (0, .1, 0), solid=False); MARKS['lamps'].append([*map(float, m.point((0, .0, 0)))])
     weeds(m, [(sx * 1.6, .35, z) for sx in (-1, 1) for z in np.arange(-92, -84, .4)], rng, 220, (.5, 1.2), .03, '#9a9a4a')
     return m
 
@@ -1063,7 +1088,7 @@ if __name__ == '__main__':
     import time
     import pickle
     t = time.time(); out = sys.argv[1]; rays = int(sys.argv[2]); only = sys.argv[3:] or list(CHUNKS)    # name chunks to rebuild just those
-    os.makedirs('../build/cache', exist_ok=True)
+    os.makedirs('../build/cache', exist_ok=True); open('../build/cache/.gdignore', 'w').close()
     with Pool(4) as pool:
         fresh = pool.map(make, only, chunksize=1)
         for b in fresh: pickle.dump(b, open(f'../build/cache/{b[0]}.mesh', 'wb'))
@@ -1077,7 +1102,7 @@ if __name__ == '__main__':
         # weeds don't block light; everything else does
         occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
         occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
-        lamps = [(l, 1.5) for l in marks['lamps']]
+        lamps = [(l, 3.2) for l in marks['lamps']]
         res = dict(pool.imap_unordered(bake, [(n, m, occP, occC, lamps, rays) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, occP, occC, lamps, 12) for n, m in lite(built)], chunksize=1))
         if not sys.argv[3:]:                          # a stack of slices, buried points borrowing from their brightest neighbour
             v = np.concatenate(pool.map(probe, [(k, occP, occC, lamps) for k in range(4)])); w = v.copy()

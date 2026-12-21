@@ -5,8 +5,12 @@
  "square": {"eye": [12, -17.5, 11], "look": [-9, -11.0, -16], "evening": 0.25, "water": -27.0, "wet": -15.5, "stand": true, "fov": 75, "herons": [[-6, 9, 150, 6, -17.4, 13]]},
  "hill": {"eye": [-41, -11.5, -34], "look": [-41, -19.5, 20], "evening": 0.3, "water": -27.0, "wet": -18.5, "stand": true, "herons": [[-41, -6, 0, -41, -15, -28]]},
  "stair": {"eye": [14.2, -17.5, -4], "look": [14, -11.5, -26], "evening": 0.25, "water": -27.0, "wet": -16.5, "stand": true, "fov": 70},
- "lower": {"eye": [-30, -21.5, 23], "look": [20, -19.0, 24], "evening": 0.4, "water": -27.0, "wet": -19.5, "stand": true, "fov": 70, "herons": [[12, 22.5, 95, -14, -21.4, 22]]},
- "quay": {"eye": [-24, -24.5, 42], "look": [30, -21.5, 45], "evening": 0.5, "water": -25.9, "wet": -22.5, "stand": true, "fov": 70, "herons": [[6, 42, 100, -12, -24.8, 43]]},
- "west": {"eye": [8, -17.5, -2], "look": [-60, -13.5, 12], "evening": 0.45, "water": -27.0, "wet": -17.5, "stand": true, "fov": 70, "herons": [[-24, 8, -70, -6, -17.4, 3]]},
- "over": {"eye": [62, 11.5, 74], "look": [-8, -17.5, -8], "evening": 0.15, "water": -27.0, "wet": -16.5, "fov": 60}
+ "lower": {"eye": [-30, -21.5, 23], "look": [20, -19.0, 24], "evening": 0.4, "water": -27.0, "wet": -19.5, "stand": true, "fov": 70, "herons": [[-6, 22.8, 95, -24, -21.4, 22]]},
+ "quay": {"eye": [-24, -24.5, 42], "look": [30, -21.5, 45], "evening": 0.5, "water": -25.9, "wet": -22.5, "stand": true, "fov": 70, "herons": [[-6, 42.5, 100, -18, -24.8, 42.5]]},
+ "west": {"eye": [8, -17.5, -2], "look": [-60, -13.5, 12], "evening": 0.45, "water": -27.0, "wet": -17.5, "stand": true, "fov": 70, "herons": [[-13, 9, -60, 0, -17.4, 0]]},
+ "over": {"eye": [62, 11.5, 74], "look": [-8, -17.5, -8], "evening": 0.15, "water": -27.0, "wet": -16.5, "fov": 60},
+ "boat": {"eye": [6.5, -16, -3.8], "look": [1.8, -17, 0.6], "evening": 0.22, "water": -27.0, "wet": -15, "fov": 60},
+ "ride": {"eye": [2.1, -5.5, 2.2], "look": [-7, -7.5, -12], "evening": 0.17, "water": -7.2, "fov": 80, "falling": true},
+ "shelf": {"eye": [-1.5, 2.8, -88.6], "look": [0.7, 2.05, -95], "evening": 0.05, "water": 0.0, "fov": 72},
+ "home": {"eye": [-1.0, 2.75, -94.4], "look": [1.2, 2.0, -88], "evening": 0.9, "water": 0.0, "boat": 0.02, "fov": 78, "lit": true}
 }

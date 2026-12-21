@@ -91,10 +91,15 @@ func _physics_process(d: float) -> void:
 	if (plank_a > 0.5) != down and absf(plank_a - (0.0 if down else 1.0)) < 0.01: Sound.at("creak", global_position, -8)
 	var a0 := plank_a; plank_a = move_toward(plank_a, 1.0 if down else 0.0, d * 1.1)
 	if a0 < 1.0 and plank_a >= 1.0: Sound.at("thud", plank.global_position, -4)
-	var tilt := -1.35 * (1.0 - plank_a * plank_a) + plank_a * plank_a * plank_down()
-	plank.rotation.x = tilt; plank_col.transform = Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, 0.80, 2.82)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.02, 1.3))
+	swing()
 	creak -= d
-	if creak < 0.0: creak = randf_range(5, 14); if floats() and aboard: Sound.at("creak", global_position, -20, 0.7)
+	if creak < 0.0:
+		creak = randf_range(5, 14)
+		if floats() and aboard: Sound.at("creak", global_position, -20, 0.7)
+
+func swing() -> void:
+	var tilt := -0.16 * (1.0 - plank_a * plank_a) + plank_a * plank_a * plank_down()
+	plank.rotation.x = tilt; plank_col.transform = Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, 0.80, 2.82)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.02, 1.3))
 
 func plank_down() -> float:
 	if s <= 0.0: return -asin(clampf((0.70 - (global_position.y + 0.80)) / 2.5, -0.5, 0.5))

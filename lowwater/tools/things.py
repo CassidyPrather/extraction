@@ -10,7 +10,16 @@ from town import hull, CREAM, ROSE, OCHRE, CHALK, SAGE, SKY, STN, STN2, WOODC, W
 IRON, IRON2, BRASS, RED, ENAM = '#3b4247', '#59636a', '#c9973f', '#b8322a', '#efe6d0'
 PARTS = {}
 def part(f): PARTS[f.__name__] = f; return f
-def sweep(m, pts, r, c, k=METAL, seg=10, **q): m.tube(pts, r, c, k, seg, **q)
+def sweep(m, pts, r, c, k=METAL, seg=10, **q):
+    pts = np.asarray(pts, float); r = np.broadcast_to(np.asarray(r, float), len(pts))
+    if 2 < len(pts) < 12:                                  # a curve through the points, not a bent wire
+        X = np.c_[pts, r]; X = np.vstack([2 * X[0] - X[1], X, 2 * X[-1] - X[-2]]); out = []
+        for i in range(1, len(X) - 2):
+            a, b, c_, d = X[i - 1:i + 3]
+            for t in np.arange(5) / 5: out.append(.5 * (2 * b + (c_ - a) * t + (2 * a - 5 * b + 4 * c_ - d) * t * t + (3 * b - a - 3 * c_ + d) * t ** 3))
+        X = np.vstack(out + [X[-2]]); pts, r = X[:, :3], np.maximum(X[:, 3], 1e-4)
+    m.tube(pts, r, c, k, max(seg, 14) if len(pts) > 2 else seg, **q)
+FINE = {'gun_frame', 'gun_barrel', 'palm', 'finger_a', 'finger_b', 'finger_c', 'thumb_a', 'thumb_b', 'cornet', 'bell', 'cartridge', 'lantern', 'holster', 'ironcat'}      # seen from 30 cm
 def ring(r, n=25, plane='xz', c=(0, 0, 0), a0=0, a1=360):
     a = np.radians(np.linspace(a0, a1, n)); z = a * 0
     P = dict(xz=(r * np.cos(a), z, r * np.sin(a)), xy=(r * np.cos(a), r * np.sin(a), z), yz=(z, r * np.cos(a), r * np.sin(a)))[plane]
@@ -65,7 +74,7 @@ def gun_frame(m):
     pts = [(0, -.085, .042), (0, -.055, .03), (0, -.02, .016), (0, .018, .012), (0, .045, .02)]      # the grip, fat at the heel
     j = len(m.P); sweep(m, pts, [.024, .0235, .021, .0195, .017], '#8a4b2c', WOOD, 14, flat=1.0); m.warp(lambda p: p * (1.0, 1, 1) + np.stack([p[:, 0] * -.12, p[:, 1] * 0, (p[:, 2] - .02) * .18], 1), j)
     m.lathe([(0, 0)], IRON) if False else None
-    with m.at((0, -.09, .044), pitch=-18): m.lathe([(0, -.006), (.02, -.006), (.025, .0), (.021, .008), (0, .008)], BRASS, METAL, 14)
+    with m.at((0, -.09, .044), pitch=-18): m.lathe([(0, -.008), (.022, -.008), (.0275, -.002), (.0275, .006), (.024, .011), (0, .011)], BRASS, METAL, 14)
     j = len(m.P); m.ball(.03, IRON, METAL, (0, 0, 0), 1, 18, 12); m.warp(lambda p: p * (.43, .95, .95) + (0, .06, .018), j)
     with m.at((0, Y, -.004), pitch=-90): m.lathe([(0, -.012), (.02, -.012), (.0275, -.004), (.0275, .002), (0, .002)], IRON, METAL, 24)
     sweep(m, [(0, .05, .012), (0, .04, -.02), (0, .036, -.06), (0, .036, -.108)], [.016, .0125, .0115, .0125], IRON, seg=14)
@@ -130,7 +139,7 @@ def palm(m):
         o[:, 1] *= 1 - .16 * np.clip(o[:, 2] / .049, 0, 1); return o
     m.warp(shape, j)
     with m.at((0, 0, .05), pitch=90): 
-        j = len(m.P); m.lathe([(.031, -.012), (.034, 0), (.036, .05), (.041, .075), (.043, .08), (.038, .08), (.032, .05), (0, .045)], CUFF, CLOTH, 20); m.lathe([(.0375, .058), (.041, .061), (.0395, .067)], MUST, CLOTH, 20); m.warp(lambda p: p * (.8, 1, 1) + (0, 0, 0), j)
+        j = len(m.P); m.lathe([(.031, -.012), (.034, 0), (.036, .05), (.041, .075), (.043, .08), (.038, .08), (.036, .075)], CUFF, CLOTH, 20); m.lathe([(.036, .06), (.0375, .09), (.043, .15), (.046, .20), (.043, .215), (.03, .225), (0, .228)], '#2f4a5c', CLOTH, 20); m.lathe([(.0375, .058), (.041, .061), (.0395, .067)], MUST, CLOTH, 20); m.warp(lambda p: p * (.8, 1, 1) + (0, 0, 0), j)
     for k in range(3): sweep(m, [(.0172, -.02 + k * .02, .02), (.0186, -.02 + k * .021, -.005), (.0178, -.02 + k * .022, -.03)], .0013, CUFF, CLOTH, 5)
 def _seg(m, r0, r1, L, tip=False):
     a = [(r0 * math.sin(t), -r0 * math.cos(t)) for t in np.linspace(.01, 1.45, 5)]
@@ -148,6 +157,13 @@ def finger_c(m): _seg(m, .0093, .0080, .019, True)
 def thumb_a(m): _seg(m, .0135, .0118, .036)
 @part
 def thumb_b(m): _seg(m, .0118, .0092, .025, True)
+@part
+def belt(m):                   # hangs round where your hips would be
+    r = np.array([(.185 * math.cos(a), .135 * math.sin(a)) for a in np.linspace(0, 2 * np.pi, 49)])
+    f = lambda u, v: np.stack([np.interp(u, np.linspace(0, 1, 49), r[:, 0]), .024 - v * .048, np.interp(u, np.linspace(0, 1, 49), r[:, 1])], -1)
+    m.grid(f, 48, 1, '#6a3f22', CLOTH, True); m.grid(lambda u, v: f(u, v) * (.965, 1, .955), 48, 1, '#4d2d18', CLOTH, True)
+    m.grid(lambda u, v: np.stack([np.interp(u, np.linspace(0, 1, 49), r[:, 0]) * (.965 + .035 * v), v * 0 + .024, np.interp(u, np.linspace(0, 1, 49), r[:, 1]) * (.955 + .045 * v)], -1), 48, 1, '#8a5a34', CLOTH, True)
+    m.box((.05, .058, .008), BRASS, METAL, .002, pos=(-.045, 0, -.134)); m.box((.03, .036, .010), '#4d2d18', CLOTH, .001, pos=(-.045, 0, -.134))
 @part
 def satchel(m):                # on the left hip; origin at the middle of its open mouth
     m.box((.1, .24, .3), '#8a5a34', CLOTH, .03, pos=(0, -.13, 0)); m.box((.085, .02, .27), '#2a1c12', CLOTH, .004, pos=(0, -.004, 0)); m.box((.018, .15, .27), '#754a2a', CLOTH, .008, pos=(-.056, -.09, 0))
@@ -215,7 +231,7 @@ def h_body(m):                 # origin at the hips' centre
     with m.at((0, -.32, .05)): m.lathe([(0, -.2), (.34, -.2), (.44, -.1), (.46, .05), (.3, .12), (0, .12)], IRON, METAL, 18); m.lathe([(.465, -.06), (.475, -.02), (.465, .02)], BRASS, METAL, 18)
     sweep(m, [(0, .2, 1.3), (0, .3, 1.55), (0, .26, 1.75)], [.07, .05, .02], IRON)
     # a wicker creel on its back, for what it has picked up
-    with m.at((0, .55, .75)):
+    with m.at((0, .28, .72)):
         m.lathe([(.26, 0), (.36, .5), (.39, .52), (.36, .54), (.3, .1), (0, .06)], '#a5814d', CLOTH, 16)
         for y in (.12, .24, .36, .46): sweep(m, ring(.272 + y * .2, 21, 'xz', (0, y, 0)), .02, '#8a6a3c', CLOTH, 5)
 @part
@@ -277,7 +293,9 @@ def paperboat(m):              # a floating lantern, for the last night
 
 
 def one(n):
-    m = Mesh(); PARTS[n](m); P, N, C, K, S = m.soup(); d = finish(m, Scene(P, C), 9.0, 48, 2e-5)
+    m = Mesh()
+    if n in FINE: turn = m.lathe; m.lathe = lambda prof, color, kind=PLAIN, seg=12, **q: turn(prof, color, kind, max(seg, 26), **q)
+    PARTS[n](m); P, N, C, K, S = m.soup(); d = finish(m, Scene(P, C), 9.0, 48, 2e-5)
     d['bounce'] = np.full(len(d['bounce']), .10); d['col'] = np.concatenate(m.col).reshape(-1, 3) if n == 'boat' and m.col else np.zeros((0, 3))
     if n != 'boat': del d['col']
     return n, d

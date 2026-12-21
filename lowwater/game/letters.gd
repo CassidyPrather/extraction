@@ -24,6 +24,7 @@ class Letter extends Item:
 	var slot := Transform3D.IDENTITY
 	func desk() -> Vector3: return Vector3(-0.20, 0.13, 0.13)
 	func can_bag() -> bool: return true
+	func inside(k: float) -> void: super(k); glow(0.30 if k >= 1.0 else 0.08, Color(0.95, 0.86, 0.68))
 
 class Find extends Item:
 	var ring := 0.0
@@ -85,8 +86,8 @@ func lit(part: String) -> void:
 
 func pin(text: String, i: int) -> void:
 	var l := Letter.new(); l.build("letter", 0.05); l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.055, 0.105, -0.05)); add_child(l)
-	var t := Label3D.new(); t.text = text; t.font = font; t.font_size = 64; t.pixel_size = 0.0068 / 64; t.width = 0.130 / t.pixel_size; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.modulate = Color(0.10, 0.12, 0.2); t.outline_size = 0
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.position.z = 0.0014; t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
+	var t := Label3D.new(); t.text = text; t.font = font; t.font_size = 64; t.pixel_size = 0.0086 / 64; t.line_spacing = -6; t.width = 0.130 / t.pixel_size; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.modulate = Color(0.10, 0.12, 0.2); t.outline_size = 0
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.position = Vector3(-0.065, 0, 0.0014); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
 	var m: Array = World.it.marks.rooms.letters; var b := Basis(Vector3.UP, deg_to_rad(m[3])); var row := i / 3; var col := i % 3
 	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.22 - row * 0.40, 0.012 + 0.002 * i)); board.append(l); hang(l)
 
@@ -99,6 +100,6 @@ func window(a: Dictionary) -> void:
 	var h: Array = World.it.marks.homes[a.home]; var n := Node3D.new(); add_child(n); n.position = Vector3(h[0], h[1], h[2]); n.visible = false; windows[a.part] = n
 	var to := Vector3(0, 2, -70) - n.position; n.rotation.y = atan2(to.x, to.z)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q in [Vector2(-1.3, -1.6), Vector2(1.3, 1.6), Vector2(1.3, -1.6), Vector2(-1.3, -1.6), Vector2(-1.3, 1.6), Vector2(1.3, 1.6)]: st.set_color(Color(1.0, 0.86, 0.58, 1)); st.set_normal(Vector3.BACK); st.set_uv(Vector2.ONE); st.set_uv2(Vector2(8, 0)); st.add_vertex(Vector3(q.x, q.y, 0.8))
+	for q in [Vector2(-1.7, -2.0), Vector2(1.7, 2.0), Vector2(1.7, -2.0), Vector2(-1.7, -2.0), Vector2(-1.7, 2.0), Vector2(1.7, 2.0)]: st.set_color(Color(1.0, 0.86, 0.58, 1)); st.set_normal(Vector3.BACK); st.set_uv(Vector2.ONE); st.set_uv2(Vector2(8, 0)); st.add_vertex(Vector3(q.x, q.y, 0.8))
 	var mesh := st.commit(); var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = World.it.paint; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); World.it.reflect(mesh, n)
-	n.add_child(Life.halo(Color(1.0, 0.66, 0.28), 15.0, 0.55))
+	n.add_child(Life.halo(Color(1.0, 0.60, 0.22), 24.0, 0.8))
