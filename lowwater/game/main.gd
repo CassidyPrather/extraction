@@ -42,7 +42,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args(); var xr := XRServer.find_interface("OpenXR")
 	vr = xr != null and xr.is_initialized() and not "--desk" in args
 	add_child(Sound.new()); world = World.new(); add_child(world); add_child(Fx.new())
-	if vr: get_viewport().use_xr = true; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.physics_ticks_per_second = 90
+	if vr: get_viewport().use_xr = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.physics_ticks_per_second = 90
 	rig = Rig.new(vr); add_child(rig); boat = Boat.new(); add_child(boat); life = Life.new(); add_child(life); add_child(letters)
 	boat.arrived.connect(func() -> void: if clock < 0.0 and wait < 0.0: wait = 3.0)
 	boat.grounded.connect(func() -> void: life.strand(); Sound.at("descent", boat.global_position, -8, 1, 30))

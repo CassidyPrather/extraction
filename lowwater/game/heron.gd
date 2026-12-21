@@ -92,6 +92,8 @@ func _ready() -> void:
 	beam = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.24; c.bottom_radius = 7.2; c.height = 24.0; c.radial_segments = 28; c.rings = 6; c.cap_top = false; c.cap_bottom = false; beam.mesh = c
 	beam_mat = ShaderMaterial.new(); beam_mat.shader = load("res://shaders/beam.gdshader"); beam.material_override = beam_mat; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.rotation.x = PI / 2; beam.position = Vector3(0, 0.02, -12.45); head.add_child(beam)
+	for q in find_children("*", "MeshInstance3D", true, false): q.layers = 2        # its own beak must not shade its lamp
+	lamp.shadow_caster_mask = 0xFFFFF & ~2; lamp.shadow_normal_bias = 1.5
 	whine = Sound.loop("lens", head, -80, 5.0)
 	lens.set_instance_shader_parameter("glow", Color(1, 0.75, 0.4, 1))
 	set_physics_process(true)
@@ -140,7 +142,7 @@ func shot(z: String, p: Vector3) -> void:
 		if not blind and state != HUNT and state != STRIKE: last_seen = Main.it.rig.global_position; enter(SEARCH)
 
 func hear(p: Vector3, r: float) -> void:
-	if state in [DOWN, LEAVE, STRIKE]: return
+	if state in [DOWN, LEAVE, STRIKE] or (Main.it.boat.aboard and r < 30.0): return
 	var d := p.distance_to(global_position)
 	if d > r: return
 	heard = p
@@ -155,7 +157,9 @@ func head_rest() -> Vector3: return body.global_transform * Vector3(0, 1.45, -1.
 
 func look_for(d: float) -> void:
 	sees = false
-	if blind or state in [DOWN, LEAVE] or Main.it.rig.busy: alarm = move_toward(alarm, 0, d); return
+	if blind or state in [DOWN, LEAVE] or Main.it.rig.busy or Main.it.boat.aboard:       # they leave the boat alone
+		alarm = move_toward(alarm, 0, d); if state == HUNT and Main.it.boat.aboard: enter(SEARCH)
+		return
 	var rig := Main.it.rig; var eye := lamp.global_position; var f := -lamp.global_basis.z
 	for p in [rig.head(), rig.global_position + Vector3.UP * 0.9]:
 		var v: Vector3 = p - eye; var l := v.length()
@@ -174,12 +178,12 @@ func _physics_process(d: float) -> void:
 			if path.size():
 				var n := spot(path[0]); to = n; want = 1.35 if state == WALK else 2.2
 				if flat.call(global_position, n) < 1.0: path.pop_front(); if state == WALK and randf() < 0.45: enter(PICK if randf() < 0.4 else LOOK)
-			look_yaw = sin(sway * 0.55 + phase) * 0.75
+			look_yaw = curious() + sin(sway * 0.55 + phase) * 0.75
 			gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * (9.0 + 3.0 * sin(sway * 0.23)), d, 2.0)
 			if alarm > 0.35 and state == WALK: enter(SEARCH)
 			if voice < 0: voice = randf_range(14, 34); Sound.at("heron_idle", head.global_position, -6, 1, 10)
 		LOOK:
-			look_yaw = sin(t * 1.0) * 1.35; gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * 10.0, d, 2.0)
+			look_yaw = curious() + sin(t * 1.0) * 1.35; gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * 10.0, d, 2.0)
 			if alarm > 0.35: enter(SEARCH)
 			elif t > 6.0: enter(WALK)
 		PICK:
@@ -202,7 +206,7 @@ func _physics_process(d: float) -> void:
 			gaze_to(strike_at, d, 9.0); face(strike_at, d, 2.0)
 			if t > 0.92 and not struck:
 				struck = true; Sound.at("clank", strike_at, 4, 0.8, 9); Fx.puff(strike_at, Vector3.UP); if World.it.water > strike_at.y - 0.1: Fx.splash(strike_at, 2.0)
-				if flat.call(rig.global_position, strike_at) < 1.15 and absf(rig.global_position.y - strike_at.y) < 2.0: Main.it.hurt(self)
+				if not Main.it.boat.aboard and flat.call(rig.global_position, strike_at) < 1.15 and absf(rig.global_position.y - strike_at.y) < 2.0: Main.it.hurt(self)
 			if t > 2.3: enter(SEARCH if blind or lost > 1 else HUNT); lost = 0.0
 		BLIND:
 			if path.is_empty(): path = route(nearest(global_position), beat[randi() % beat.size()])
@@ -222,6 +226,12 @@ func way(to: Vector3) -> Vector3:
 	var a := spot(r[0]); if r.size() > 1 and Vector2(a.x - global_position.x, a.z - global_position.z).length() < 1.6: a = spot(r[1])
 	elif r.size() > 1 and Vector2(spot(r[1]).x - global_position.x, spot(r[1]).z - global_position.z).length() < a.distance_to(spot(r[1])): a = spot(r[1])
 	return a
+
+## Within earshot it leans a little towards you without knowing why. Keeps a quiet street from staying quiet.
+func curious() -> float:
+	var v := Main.it.rig.global_position - global_position; var l := Vector2(v.x, v.z).length()
+	if l > 30.0 or Main.it.boat.aboard: return 0.0
+	return clampf(wrapf(atan2(-v.x, -v.z) - rotation.y, -PI, PI), -1.3, 1.3) * 0.55 * smoothstep(30.0, 12.0, l)
 
 func open_air() -> bool:
 	var p := Main.it.rig.head(); return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.UP * 9.0, 1)).is_empty()
@@ -293,8 +303,8 @@ func carry(d: float) -> void:
 		var x := (L1 * L1 - L2 * L2 + dist * dist) / (2.0 * dist); var kn := hip + dir * x + out * sqrt(maxf(L1 * L1 - x * x, 0.0))
 		limb(l.thigh, hip, kn, L1 + 0.05, -1.0); limb(l.shin, kn, ank, L2, -1.0); l.foot.global_transform = Transform3D(global_basis, ank); l.knee.global_position = kn
 	var e := World.it.evening; var on := 0.0 if blind or state == DOWN else 1.0; var hot := 1.0 if state in [HUNT, STRIKE] else smoothstep(0.1, 1.0, alarm) * 0.7
-	var c := Color(1.0, 0.80, 0.48).lerp(Color(1.0, 0.22, 0.10), hot); lamp.light_color = c; lamp.light_energy = on * lerpf(5.0, 11.0, e); lamp.visible = on > 0
-	beam.visible = on > 0; beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.10, 0.30, smoothstep(0.1, 0.8, e)) * (1.0 + hot)); lens.set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, 2.2))
+	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; lamp.light_energy = on * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0
+	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot)); lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
 	if whine: whine.volume_db = lerpf(-60.0, -8.0, sqrt(alarm)) if on > 0 else -80.0; whine.pitch_scale = 0.7 + alarm * 0.7
 
 ## Lay a part between two points. `s` is +1 if it is modelled up +y, -1 if down.

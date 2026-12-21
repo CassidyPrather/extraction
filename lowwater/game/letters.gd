@@ -12,7 +12,7 @@ const ALL := [
 	{part = "ironcat", at = "mill", home = 4, who = "Oskar", mass = 5.0, soft = "metal", hold = [Vector3(-0.07, 0.05, -0.02), Vector3(0, PI, 0)],
 		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay, so it's the first to flood. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar"},
 ]
-const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake.\n\nOne horn later on: start back. Two: run. Miss the boat and you'll wake up here with an empty bag.\n\nThe Herons only see what their lamp touches. They hear everything.\n\nBed's there when you're done.\n\nM."
+const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake.\n\nOne horn later on: start back. Two: run. Miss the boat and you'll wake up here with an empty bag.\n\nThe Herons only see what their lamp touches. They hear everything. They leave the boat alone, I never found out why.\n\nBed's there when you're done.\n\nM."
 
 var back: Array[String] = []          # what has come home, in order
 var finds := {}                       # part -> Item
