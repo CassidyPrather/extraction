@@ -18,6 +18,16 @@ SHOW.update(bench2=(p.workbench, 3.4), tins=(lambda m, r: [m.at((i * .22, 0, 0))
             ring=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.life_ring(m, r), m.stack.pop()), 1.4), rug=(p.rug, 3.4), yard=(p.yard_lamp, 4.0), loaf=(p.loaf, .6), plate=(p.plate, .5), mug=(p.mug, .4), candle=(p.candle, .5),
             picture=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.picture(m, r), m.stack.pop()), 1.0), mortar=(p.mortar, .5), ladder=(p.ladder, 3.6), globe=(p.globe, .7), satchel=(lambda m, r: m.at((0, .78, 0)).__enter__() and (p.satchel(m, r), m.stack.pop()), 1.1),
             candlestick=(p.candlestick, 1.1), peel=(p.peel, 2.4), frame=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.shutter(m, 1, .5, 1.2, '#4f8a94', r), m.stack.pop()), 2.2))
+def patch(a, b, c):
+    def f(m, r):
+        with m.at((0, 1, 0)): m.box((2.4, 1.9, .1), c, town.PLASTER, 0, pos=(0, 0, -.05)); p.fallen(m, c, r, a, b)
+    return f
+def hung(what, w, h):
+    def f(m, r):
+        with m.at((0, .5, 0)): p.picture(m, r, w, h, what)
+    return f
+SHOW.update(oil1=(hung('valley', .55, .42), .9), oil2=(hung('boat', .5, .38), .9), oil3=(hung('flowers', .40, .50), .9), oil4=(hung('cat', .30, .38), .9))
+SHOW.update(fallen=(patch(.5, .32, '#d9a441'), 2.2), fallen2=(patch(.34, .22, '#c9c0ae'), 1.8))
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):

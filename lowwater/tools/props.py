@@ -62,8 +62,8 @@ def band(m, f, y0, y1, color=IRONB, seg=24, th=.006, lap=0.0, solid=False):
             with m.at((0, 0, f(ym) + th)): nail(m, (0, 0, 0), 2, 1, .009)
 
 def ropecoil(m, r, turns, t, rng, color=ROPE, solid=False):
-    a = np.linspace(0, TAU * turns, int(turns * 18)); w = rng.normal(0, .006, len(a))
-    lay = np.floor(a / TAU) % 3; m.tube(np.stack([(r - lay * t * .9 + w) * np.cos(a), t + a / TAU * t * .62 + w * .4, (r - lay * t * .9 + w) * np.sin(a)], 1), t, color, CLOTH, 6, solid=solid)
+    a = np.linspace(0, TAU * turns, int(turns * 26)); w = np.interp(a, np.linspace(0, TAU * turns, int(turns * 9)), rng.normal(0, .006, int(turns * 9)))
+    lay = np.floor(a / TAU) % 3; m.tube(np.stack([(r - lay * t * .9 + w) * np.cos(a), t + a / TAU * t * .62 + w * .4, (r - lay * t * .9 + w) * np.sin(a)], 1), t, color, CLOTH, 9, solid=solid)
 
 
 # ---- the cooper ----
@@ -106,22 +106,61 @@ def drop(m):
     m.proxy.append((len(m.P) - 1, [getattr(m, k).pop() for k in 'PNCKSG']))
 
 
+def within(E, x0, y0, x1, y1):
+    """What of outline E lies in a box."""
+    Q = [tuple(p) for p in E]
+    for ax, at, s in ((0, x0, 1), (0, x1, -1), (1, y0, 1), (1, y1, -1)):
+        R = []
+        for p, q in zip(Q, Q[1:] + Q[:1]):
+            a, b = (p[ax] - at) * s, (q[ax] - at) * s
+            if a >= 0: R.append(p)
+            if a * b < 0: t = a / (a - b); R.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        Q = R
+        if len(Q) < 3: return []
+    return [p for k, p in enumerate(Q) if math.dist(p, Q[k - 1]) > .002]
+
+
+def ears(Q):
+    """Triangles of an outline that goes round anticlockwise."""
+    Q, out = list(Q), []; turn = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    while len(Q) > 3:
+        for k in range(len(Q)):
+            a, b, c = Q[k - 1], Q[k], Q[(k + 1) % len(Q)]
+            if turn(a, b, c) > 0 and not any(p not in (a, b, c) and turn(a, b, p) >= 0 and turn(b, c, p) >= 0 and turn(c, a, p) >= 0 for p in Q): break
+        else: k = 0
+        out.append((Q[k - 1], Q[k], Q[(k + 1) % len(Q)])); Q.pop(k)
+    return out + [tuple(Q)] if len(Q) == 3 else out
+
+
 def fallen(m, wall, rng, a=.5, b=.3):
-    """Where plaster has come away: the broken edge stands a little proud, and the bricks lie behind it. In the xy plane, facing +z."""
-    n = 26; t = np.arange(n) * TAU / n; f = 1 + .16 * np.sin(t * 2 + rng.uniform(0, 6)) + .12 * np.sin(t * 3 + rng.uniform(0, 6)) + rng.normal(0, .06, n)
-    E = np.stack([a * f * np.cos(t), b * f * np.sin(t)], 1); q = np.roll(E, -1, 0); O = E * (1 + .07 / np.linalg.norm(E, axis=1, keepdims=True)); oq = np.roll(O, -1, 0); on = lambda p, z: np.column_stack([p, np.full(len(p), z)]); up = np.tile((0., 0., 1.), (n, 3, 1))
-    m.tris(np.stack([on(E * 0, .014), on(E, .014), on(q, .014)], 1), up, '#93836e', STONE, solid=False)                      # mortar
-    e = norm(np.column_stack([O, np.zeros(n)])); w = norm(e * .25 + (0, 0, 1)); w2 = np.roll(w, -1, 0); z = np.tile((0., 0., 1.), (n, 1))
-    m.tris(np.concatenate([np.stack([on(E, .033), on(O, -.006), on(oq, -.006)], 1), np.stack([on(E, .033), on(oq, -.006), on(q, .033)], 1)]), np.concatenate([np.stack([w, z, z], 1), np.stack([w, z, w2], 1)]), wall, PLASTER, solid=False)
-    m.tris(np.concatenate([np.stack([on(E, .014), on(E, .033), on(q, .033)], 1), np.stack([on(E, .014), on(q, .033), on(q, .014)], 1)]), np.tile(-e[:, None], (2, 3, 1)), rgb(wall) * .82 if isinstance(wall, str) else np.asarray(wall) * .82, PLASTER, solid=False)
-    def chord(y):
-        X = [p[0] + (y - p[1]) / (r_[1] - p[1]) * (r_[0] - p[0]) for p, r_ in zip(E, q) if (p[1] - y) * (r_[1] - y) < 0]; return (min(X), max(X)) if X else (0, 0)
+    """Where plaster has come away: a swollen, broken lip, a ledge of the rough coat that was under it, then bare brick. Cracks run on into the wall. In the xy plane, facing +z."""
+    n = 46; t = np.arange(n) * TAU / n + rng.normal(0, .025, n); wall = rgb(wall) if isinstance(wall, str) else np.asarray(wall); wave = lambda k, s: s * np.sin(t * k + rng.uniform(0, TAU))
+    f = 1 + wave(2, .15) + wave(3, .13) + wave(5, .09) + wave(9, .05) + rng.normal(0, .035, n)
+    E = np.stack([a * f * np.cos(t), b * f * np.sin(t)], 1); g = np.clip(.80 + wave(2, .11) + wave(5, .08) + wave(11, .03) + rng.normal(0, .02, n), .55, .965); F = E * g[:, None]
+    O = E * (1 + .11 / np.linalg.norm(E, axis=1, keepdims=True)); on = lambda p, z: np.column_stack([p, np.full(len(p), z)]); roll = lambda q: np.roll(q, -1, 0)
+    face = lambda ring: norm(np.column_stack([(d := roll(ring) - ring)[:, 1], -d[:, 0], np.zeros(n)]))
+    def band(p, zp, q, zq, N, M, c, kind):                     # between two outlines, p nearer the middle
+        A, B, C, D = on(p, zp), on(q, zq), on(roll(q), zq), on(roll(p), zp)
+        m.tris(np.concatenate([np.stack([A, B, C], 1), np.stack([A, C, D], 1)]), np.concatenate([np.stack([N, M, roll(M)], 1), np.stack([N, roll(M), roll(N)], 1)]), c, kind, solid=False)
+    z = np.tile((0., 0., 1.), (n, 1)); lip = norm(np.column_stack([E * .5 / np.linalg.norm(E, axis=1, keepdims=True), np.ones(n)])); coat = wall * .35 + rgb('#a08d75') * .5
+    band(E, .036, O, -.006, lip, z, wall, PLASTER); band(E, .024, E, .036, -face(E), -face(E), wall * .86, PLASTER)
+    band(F, .027, E, .024, z, z, coat, STONE); band(F, .012, F, .027, -face(F), -face(F), coat * .8, STONE)
+    m.tris(np.stack([on(F * 0, .012), on(F, .012), on(roll(F), .012)], 1), z[:, None].repeat(3, 1), '#8d7e6a', STONE, solid=False)          # mortar
     H, L = .083, .245
-    for i in range(int(np.floor(E[:, 1].min() / H)), int(np.ceil(E[:, 1].max() / H))):
-        lo, hi = [chord(i * H + g) for g in (.004, H - .010)]; x0, x1 = max(lo[0], hi[0]) + .004, min(lo[1], hi[1]) - .004
-        for j in range(int(np.floor(x0 / L)) - 1, int(np.ceil(x1 / L)) + 1):
-            u, v = max(x0, (j + (i % 2) * .5) * L + .005), min(x1, (j + 1 + (i % 2) * .5) * L - .005)
-            if v - u > .03 and rng.random() > .05: d = rng.uniform(.005, .012); m.box((v - u, H - .012, d), tint(rng.choice(['#a8634a', '#b06a4c', '#98553f', '#b57a58']), rng, .85, 1.1), STONE, 0, pos=((u + v) / 2, (i + .5) * H - .003, .014 + d / 2), solid=False)
+    for i in range(int(np.floor(F[:, 1].min() / H)), int(np.ceil(F[:, 1].max() / H))):
+        for j in range(int(np.floor(F[:, 0].min() / L)) - 1, int(np.ceil(F[:, 0].max() / L)) + 1):
+            x = (j + (i % 2) * .5) * L; Q = within(F, x + .005, i * H + .003, x + L - .005, (i + 1) * H - .009)
+            if len(Q) < 3 or rng.random() < .05 or np.ptp(np.array(Q), 0).min() < .012: continue
+            c, y = tint(rng.choice(['#a8634a', '#b06a4c', '#98553f', '#b57a58']), rng, .82, 1.1), .012 + rng.uniform(.004, .011); T = ears(Q); m.tris([[(*p, y) for p in q] for q in T], np.tile((0., 0., 1.), (len(T), 3, 1)), c, STONE, solid=False)
+            P, N = [], []
+            for p, q in zip(Q, Q[1:] + Q[:1]): P += [[(*p, y), (*p, .012), (*q, .012)], [(*p, y), (*q, .012), (*q, y)]]; N += [[norm(np.array([q[1] - p[1], p[0] - q[0], 0.]))] * 3] * 2
+            m.tris(P, N, c * .85, STONE, solid=False)
+    for k in rng.choice(n, 3, replace=False):                  # cracks
+        p, zp = E[k], .037; d = norm(E[k]); w = .006; P = []
+        for _ in range(int(rng.integers(4, 8))):
+            q = p + d * (.13 if zp > .03 else rng.uniform(.035, .075)); s_ = np.array([-d[1], d[0]]); v = w * .75; A, B, C, D = (*(p - s_ * w / 2), zp), (*(q - s_ * v / 2), .004), (*(q + s_ * v / 2), .004), (*(p + s_ * w / 2), zp)
+            P += [[A, B, C], [A, C, D]]; p, w, zp = q, v, .004; d = norm(d + rng.normal(0, .55, 2))
+        m.tris(P, np.tile((0., 0., 1.), (len(P), 3, 1)), wall * .42, PLASTER, solid=False)
 
 
 def shutter(m, sx, w, h, c, rng):
@@ -299,7 +338,7 @@ def jar(m, rng, big=1.0):
     k = int(rng.integers(3)); c = rng.choice(['#c7cdb4', '#b9d0cf', '#d9c08c', '#86a7a0', '#b98a5a']); s = big * rng.uniform(.85, 1.15)
     with m.at(scale=s, yaw=rng.uniform(-30, 30)):
         if k == 0:                                            # chemist's jar with a label
-            m.lathe([(0, 0), (.040, 0), (.046, .006), (.046, .115), (.040, .128), (.033, .134), (.033, .142)], c, GLASS, 14, solid=False); turned(m, [(.036, .142), (.036, .150), (.026, .156), (.010, .160), (.014, .172), (.009, .182), (0, .184)], CREAM, 12, PLAIN, False)
+            m.lathe([(0, 0), (.040, 0), (.046, .006), (.046, .115), (.040, .128), (.033, .134), (.033, .142)], c, GLASS, 22, solid=False); turned(m, [(.036, .142), (.036, .150), (.026, .156), (.010, .160), (.014, .172), (.009, .182), (0, .184)], CREAM, 12, PLAIN, False)
             m.grid(lambda u, v: np.stack([.0472 * np.sin((u - .5) * 1.5), .04 + .05 * v, .0472 * np.cos((u - .5) * 1.5)], -1), 5, 1, '#efe4c8', PLAIN, solid=False); m.grid(lambda u, v: np.stack([.0478 * np.sin((u - .5) * 1.0), .061 + .006 * v, .0478 * np.cos((u - .5) * 1.0)], -1), 4, 1, INK, PLAIN, solid=False)
         elif k == 1: m.lathe([(0, 0), (.030, 0), (.034, .006), (.034, .11), (.028, .13), (.012, .145), (.012, .17), (.016, .172), (.016, .18), (.012, .181)], rng.choice(['#50745c', '#6b4a2c', '#4b6f86']), GLASS, 12, solid=False); turned(m, [(.010, .178), (.012, .19), (0, .192)], '#a88159', 8, solid=False)
         else: m.lathe([(0, 0), (.042, 0), (.058, .03), (.062, .07), (.052, .11), (.036, .125), (.042, .14), (.036, .14), (.031, .125), (.046, .108), (.054, .07), (.050, .034), (.034, .012), (0, .010)], rng.choice(['#b9694a', '#c9bfa4', '#6f8f98']), PLAIN, 16, solid=False); m.lathe([(.0625, .062), (.0625, .068)], CREAM, PLAIN, 16, solid=False)
@@ -1018,14 +1057,59 @@ def candle(m, rng, h=.16, lit=False):
     a = np.linspace(0, TAU, 21); m.tube(np.stack([.0765 + .0165 * np.cos(a), .016 + .0165 * np.sin(a), a * 0], 1), .0032, BRASS, METAL, 8, flat=1.0, **o)
     wax(m, .0108, .010, h, rng)
 
-def picture(m, rng, w=.5, h=.38):
-    """Somebody's painting of the valley before the water, hung on z = 0."""
-    P = lambda pts, c, z: [m.tris([[(*pts[0], z), (*pts[i], z), (*pts[i + 1], z)]], [[(0, 0, 1)] * 3], c, PLAIN, solid=False) for i in range(1, len(pts) - 1)]
+def subject(what, X, Y, rng):
+    """What a picture is of: colours at X, Y in -1..1."""
+    C = np.zeros((*X.shape, 3)); put = lambda k, c: C.__setitem__(k, (rgb(c) * np.ones((*X.shape, 3)))[k] if isinstance(c, str) else c[k]); mix = lambda a, b, t: rgb(a) * (1 - np.clip(t, 0, 1))[..., None] + rgb(b) * np.clip(t, 0, 1)[..., None]
+    n = fbm(np.stack([X * 1.3 + rng.uniform(0, 50), Y * 2.6, X * 0], -1).reshape(-1, 3), 3).reshape(X.shape); oval = lambda x, y, a, b: ((X - x) / a) ** 2 + ((Y - y) / b) ** 2; r = rng.uniform(0, 6)
+    if what in ('valley', 'boat'):
+        put(X < 9, mix('#e8c58c', '#6f9fb8', (Y + .1) * 1.1)); put((n > .55) & (Y > .15), mix('#f0dcc0', '#fff4e2', (n - .5) * 5))
+    if what == 'valley':                                       # as it was, before the water
+        for y, a, c, d in ((.12, .16, '#8aa0ad', '#a9b4b2'), (-.08, .12, '#6f8f6c', '#93a765'), (-.30, .08, '#7c9245', '#b3a748')):
+            top = y + a * np.sin(X * 2.6 + r + y * 9); put(Y < top, mix(d, c, (top - Y) * 3 + n - .5))
+        k = -.42 - (Y + .34) * 1.5; x = .35 * np.sin(Y * 7 + 1) * (.2 + np.clip(-.2 - Y, 0, 1)) + .15; put((Y < -.26) & (np.abs(X - x) < .02 + .22 * np.clip(-.26 - Y, 0, 1)), mix('#dfe6da', '#7fb0bd', n * 1.6 - .3))
+        put((np.abs(X + .38) < .075) & (Y > -.36) & (Y < .22), mix('#d8c49f', '#fff3d6', (X + .46) * 8)); put((Y >= .22) & (Y < .22 + .30 * (1 - np.abs(X + .38) / .095)), '#a34a35')
+        put((X > -.31) & (X < .02) & (Y > -.36) & (Y < -.16), '#ecd6ae'); put((X > -.34) & (X < .05) & (Y >= -.17) & (Y < -.02), '#b9573b')
+        for x, h in ((-.62, .5), (-.74, .38), (.62, .62), (.74, .45)): put(oval(x, -.42 + h / 2, .055, h / 2) < 1, mix('#32513c', '#5d7a42', (X - x) * 9 + .5))
+    elif what == 'boat':
+        put(Y < -.12, mix('#93b9bd', '#2f6276', -(Y + .12) * 1.4)); put((Y < -.12) & (np.sin(Y * 46 + n * 14) > .72), '#cfdcd2'); put((Y < -.12) & (np.abs(X - .55) < .05 + n * .22) & (np.sin(Y * 38) > .0), '#f4cf86')
+        put(oval(.55, .16, .11, .15) < 1, '#fbe3a4'); put((Y < -.06 + .07 * np.sin(X * 3 + r)) & (Y > -.13), '#6d8794')
+        put((X > -.36) & (X < -.36 + .62 * (.82 - Y) / .98) & (Y > -.16) & (Y < .82), mix('#d9703f', '#efb060', (Y + X) * 1.1)); put((X < -.40) & (X > -.40 - .32 * (.6 - Y) / .7) & (Y > -.10) & (Y < .6), '#f3e7cd')
+        put(np.abs(X + .38) < .014 + 0 * Y if False else (np.abs(X + .38) < .016) & (Y > -.2) & (Y < .88), '#54382a'); put((Y < -.18) & (Y > -.40 + .5 * (X + .22) ** 2) & (np.abs(X + .22) < .56), mix('#27485c', '#b8483a', (Y + .27) * 20))
+    elif what == 'flowers':
+        put(X < 9, mix('#274a4c', '#4f7a72', n * 1.6 - .3 + X * .25)); put(Y < -.55, mix('#8a5a34', '#c08a4e', n + X * .4)); put(oval(.20, -.66, .62, .10) < 1, '#5a3a26')
+        put(oval(0, -.42, .27, .33) < 1, mix('#f1e7d2', '#6f96a8', (X + .1) * 2.6)); put((np.abs(X) < .15) & (Y > -.24) & (Y < .0), mix('#f1e7d2', '#6f96a8', (X + .06) * 5)); put(np.abs(Y + .42) < .03 + 0 * X if False else (np.abs(Y + .42) < .035) & (oval(0, -.42, .27, .33) < 1), '#2f5d86')
+        for x, y in ((-.42, .12), (.40, .06), (-.12, .02), (.2, .3), (-.3, .45)): put(oval(x, y - .06, .20, .10) < 1, mix('#3f6338', '#7f9a4a', n * 1.8 - .4))
+        for x, y, q in ((-.40, .34, .23), (.02, .52, .27), (.42, .36, .23), (.16, .13, .19), (-.20, .16, .17)):
+            an = np.arctan2((Y - y) * .8, X - x); put(oval(x, y, q, q * 1.25) < .78 + .30 * np.cos(an * 9), mix('#d98a1f', '#f7cf4a', oval(x, y, q, q) * .7 + n - .4)); put(oval(x, y, q * .42, q * .52) < 1, '#5b3320')
+    elif what == 'cat':
+        put(X < 9, mix('#c98f4a', '#e6bd74', n * 1.5 - .2 + Y * .3)); put(Y < -.45, mix('#7e2f35', '#b34a45', n * 1.4)); k = '#1d2226'; hi = mix('#15181b', '#48545c', (X * -1.2 + Y * .5 + n - .35))
+        for q in (oval(.02, -.36, .40, .46), oval(-.04, .02, .27, .36), oval(-.08, .40, .25, .22), oval(.42, -.62, .36, .10)): put(q < 1, hi)
+        for x in (-.24, .08): put((np.abs(X - x) < .085 * (.80 - Y) / .28) & (Y > .50) & (Y < .80), hi)
+        for x in (-.18, .02): put(oval(x, .42, .055, .05) < 1, '#e8c63e'); put(oval(x, .42, .012, .045) < 1, k)
+        put(oval(-.08, .33, .03, .022) < 1, '#c98a80'); put((np.abs(Y - .19 + .02 * X) < .035) & (np.abs(X + .07) < .20), '#b8433a')
+    return C
+
+
+def picture(m, rng, w=.5, h=.38, what='valley'):
+    """An oil in a frame, hung on z = 0. Laid on in dabs, big ones first, then smaller where it isn't yet right."""
+    k = 150 / max(w, h); nx, ny = int(w * k), int(h * k); X, Y = np.meshgrid((np.arange(nx) + .5) / nx * 2 - 1, (np.arange(ny) + .5) / ny * 2 - 1, indexing='ij')
+    want = subject(what, X, Y, rng); have = np.ones_like(want) * rgb('#8d7350'); gx, gy = np.gradient(want.mean(2)); px, py = X * w / 2, Y * h / 2; P, C = [], []; z = .008
+    eye = lambda c: np.sqrt(np.clip(c, 0, 1)); cover = [(x, y) for y in np.arange(-h / 2 + .006, h / 2, .017) for x in np.arange(-w / 2 + .01, w / 2, .042)]; rng.shuffle(cover)
+    for size, most, off in ((.032, len(cover), 0), (.017, 260, .10), (.0085, 620, .13)):
+        for g in range(most):
+            if not off: q = np.ravel_multi_index((int(np.clip((cover[g][0] / w + .5 + rng.normal(0, .02)) * nx, 0, nx - 1)), int(np.clip((cover[g][1] / h + .5) * ny, 0, ny - 1))), (nx, ny))
+            else:
+                q = rng.integers(0, nx * ny, 24); e = np.abs(eye(want.reshape(-1, 3)[q]) - eye(have.reshape(-1, 3)[q])).sum(1); q = q[e.argmax()]
+                if e.max() < off: continue
+            a = math.atan2(gx.flat[q], -gy.flat[q]) if abs(gx.flat[q]) + abs(gy.flat[q]) > .004 else rng.normal(.25, .35); a += rng.normal(0, .22); d, o = np.array([math.cos(a), math.sin(a)]), np.array([px.flat[q], py.flat[q]])
+            L, W = size * rng.uniform(1.1, 1.9), size * rng.uniform(.36, .55); c = np.clip(want.reshape(-1, 3)[q] * rng.uniform(.91, 1.09) + rng.normal(0, .010, 3), .004, 1); u = (px - o[0]) * d[0] + (py - o[1]) * d[1]; v = (py - o[1]) * d[0] - (px - o[0]) * d[1]
+            have[(np.abs(u) < L * .8) & (np.abs(v) < W * .9)] = c; z += .000012
+            R = [np.clip(o + d * x * L + np.array([-d[1], d[0]]) * y * W, (-w / 2, -h / 2), (w / 2, h / 2)) for x, y in ((-1, rng.normal(0, .3)), (-.7, -1), (.72, -1), (1, rng.normal(0, .5)), (.72, 1), (-.7, 1))]
+            for i in range(1, 5): P.append([(*R[0], z), (*R[i], z), (*R[i + 1], z)]); C.append([c * .93, c, c * 1.05])
     with m.at(roll=rng.normal(0, 1.8)):
-        P([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], '#d9c08c', .006); q = np.linspace(-w / 2, w / 2, 9)
-        for k, (y, a, c) in enumerate(((.02, .05, '#8b9a86'), (-.03, .035, '#6f8650'), (-.08, .02, '#4f6b45'))): b = rng.uniform(0, 6); top = h * (y / .38) + a * np.sin(q * 9 + b); [m.quad((q[i], -h / 2, .008 + k * .002), (q[i + 1], -h / 2, .008 + k * .002), (q[i + 1], top[i + 1], .008 + k * .002), (q[i], top[i], .008 + k * .002), c, PLAIN, (0, 0, 1), solid=False) for i in range(8)]
-        x = rng.uniform(-w * .25, w * .25); P([(x, -h * .30), (x + .05, -h * .30), (x + .05, -h * .05), (x + .025, h * .06), (x, -h * .05)], CREAM, .016); P([(x + .05, -h * .30), (x + .13, -h * .30), (x + .13, -h * .17), (x + .05, -h * .17)], TERRA, .0155)
-        frame(m, w, h, WOODC, .035, .028)
+        m.quad((-w / 2, -h / 2, .006), (w / 2, -h / 2, .006), (w / 2, h / 2, .006), (-w / 2, h / 2, .006), '#8d7350', PLAIN, solid=False)
+        P = np.array(P); keep = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) > 1e-7; m.tris(P[keep], np.tile((0., 0., 1.), (keep.sum(), 3, 1)), np.array(C)[keep], PLAIN, solid=False)
+        frame(m, w, h, WOODC, .035, .034); frame(m, w - .004, h - .004, BRASS, .012, .037)
 
 def dresser(m, rng, W=1.25):
     """Cupboard below, plate rack above."""

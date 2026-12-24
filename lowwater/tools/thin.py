@@ -38,6 +38,14 @@ def leaves(i, p):
     r = np.argsort(np.argsort(-area * np.random.default_rng(5).uniform(.4, 1, len(area)))) / len(area); return r[l]
 
 
+def delicate(i, p, kind):
+    """Which triangles belong to something small, or finely made (1), and which to a detail on it (2)?"""
+    T = i.reshape(-1, 3).astype(np.int64); q = np.unique(np.round(p * 1e4), axis=0, return_inverse=True)[1].reshape(-1)[T]; n = q.max() + 1
+    _, l = connected_components(coo_matrix((np.ones(len(q) * 2), (np.r_[q[:, 0], q[:, 1]], np.r_[q[:, 1], q[:, 2]])), (n, n)), directed=False); l = l[q[:, 0]]; c = p[T]; m = l.max() + 1
+    lo, hi = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo, l, c.min(1)); np.maximum.at(hi, l, c.max(1)); edge = np.bincount(l, np.linalg.norm(c - np.roll(c, 1, 1), axis=2).mean(1), m) / np.maximum(np.bincount(l, minlength=m), 1)
+    k = np.floor(kind[T[:, 0]] + .5); far = np.linalg.norm(hi - lo, axis=1); return (((far < .5) | (edge < .035)).astype(int) + ((far < .2) & (edge < .02)))[l] * ~np.isin(k, (WEED, TILE))
+
+
 def tidy(I, count):
     out = np.zeros(len(I), np.uint32); mo.optimize_vertex_cache(out, I.astype(np.uint32), len(I), count); return out
 
@@ -60,7 +68,8 @@ def thin(job):
         # how much of each may change: a mistake of `err` metres is as bad as this much turn, tint, light
         w = lambda err, turn, tint: err / size * np.array([1 / turn] * 3 + [1 / tint] * 6 + [4.] * 2)
         if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .03)
-        elif part not in ('ground', 'meadow'): i = fewer(i, p, a, w(.0015, .05, .012), .0015)
+        elif part not in ('ground', 'meadow'):               # a hair off a wall is nothing, but it's more than the thickness of a label on a tin
+            fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e) for k, e in ((fine == 0, .0015), (fine == 1, .0004), (fine == 2, .00012)) if k.any()])
         lods = []
         if part != 'ground' and not small and len(i) > 900:
             last = len(i); kind = np.floor(a[i[::3], 9] + .5); twig, roof, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, (kind != WEED) & (kind != TILE))); r = leaves(twig, p) if len(twig) else None
@@ -69,7 +78,7 @@ def thin(job):
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02))]          # tiles get plainer but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
-                if len(j) < last * .8 and len(j): lods.append((e * 1.6, j)); last = len(j)
+                if len(j) < last * .8 and len(j): lods.append((e * 1.45, j)); last = len(j)
         keep, _ = np.unique(i, return_inverse=True); new = np.zeros(len(use), np.int32); new[keep] = np.arange(len(keep)); src = use[keep]
         d = dict(p=P[src], n=N[src], c=C[src], uv=U[src], uv2=W[src], i=tidy(new[i], len(keep)).astype('<i4'))
         for n, (e, j) in enumerate(lods): d[f'l{n}'] = tidy(new[j], len(keep)).astype('<i4')

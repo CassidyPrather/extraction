@@ -211,7 +211,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             with m.at((0, H, 0), yaw=0 if ridge == 'x' else 90):        # and a timber up each rake
                 l_, d_ = (w, d) if ridge == 'x' else (d, w); r_ = d_ / 2 * math.tan(math.radians(31))
                 for sx in (-1, 1):
-                    for sz in (-1, 1): pr.beam(m, (sx * (l_ / 2 - T - .04), -.06, sz * (d_ / 2 - .05)), (sx * (l_ / 2 - T - .04), r_ - .06, 0), .16, .30, WOODD, rng, .012, .1)
+                    for sz in (-1, 1): pr.beam(m, (sx * (l_ / 2 - T - .08), -.06, sz * (d_ / 2 - .05)), (sx * (l_ / 2 - T - .08), r_ - .06, 0), .16, .30, WOODD, rng, .012, .1)
         if inside: rooms(m, w, d, n, sh, inside, rng)
         # roof
         over, pitch = .5, math.radians(31)
@@ -328,7 +328,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         with m.at((.55, .996, .5)): pr.basket(m, rng, .19, .13)
         for x in (-2.6, -1.8, 0): sit('herbs', x, beamy, -1.4)
         with m.at((0, sh + .08, 0)): f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .6, -idp + .6, y=.002); sit('mug', .3, .806, -idp + .6); sit('candle', .75, .806, -idp + .5); stand(m, 'chair', .6, .002, -idp + 1.35, 172, rng)
-        with wall(.6, sh + 1.7): pr.picture(m, rng)
+        with wall(.6, sh + 1.7): pr.picture(m, rng, .40, .50, 'flowers')
         with m.at((0, sh + .08, 0)):
             for x, z, l in ((2.15, -idp + .34, 0), (2.75, -idp + .32, 0), (2.42, -idp + .85, 0)): sit('sack', x, .002, z, 50 * x, lying=l)
             f('shelf', -iw + 2.35, -idp + .27, y=.002, books=.7); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
@@ -338,7 +338,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         for x, z in ((-.85, .30), (-.15, .62), (-.5, .16)): sit('plate', x, .826, z)
         sit('mug', -.62, .829, .58, 40); sit('mug', -1.02, .829, .52, 200, c='#3a5f73'); sit('candle', -.52, .829, .40)
         with wall(-iw + 2.35, 1.55): pr.picture(m, rng, .55, .42)
-        with wall(-iw + 3.25, 1.62): pr.picture(m, rng, .30, .38)
+        with wall(-iw + 3.25, 1.62): pr.picture(m, rng, .36, .44, 'cat')
         with m.at((-.5, .034, .45)): pr.rug(m, rng, 2.6, 1.9)
         with wall(-iw + 3.05, 1.18): pr.pegs(m, rng, .9, 4)
         f('crate', -iw + 1.45, -idp + .42, lid=False)
@@ -346,7 +346,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         with m.at((0, sh + .08, 0)): f('bed', -iw + .75, -idp + 1.2, y=.002); f('crate', iw - 1.8, -idp + .5, y=.002, lid=True); mark(m, 'finds', 'blue_up', (iw - 1.8, .638, -idp + .5))
         with m.at((-.9, sh + .092, -idp + 1.35), yaw=4): pr.rug(m, rng, 1.7, 1.15)
         with m.at((.35, sh + .082, -idp + .26)): pr.dresser(m, rng, 1.1)
-        with m.at((-.75, sh + 1.63, -idp + .06)): pr.picture(m, rng, .44, .34)
+        with m.at((-.75, sh + 1.63, -idp + .06)): pr.picture(m, rng, .50, .38, 'boat')
         with m.at((iw - .55, sh + 1.63, -idp + .06)): pr.pegs(m, rng, .8, 4)
         with m.at((iw - .72, sh + 1.58, -idp + .14)): pr.coat(m, rng, '#8c4a38', .8)
     elif kind == 'school':
@@ -370,7 +370,7 @@ def rooms(m, w, d, n, sh, kind, rng):
                 with m.at((.42 + j * .006, .809 + j * .036, -idp + .62), yaw=14 - j * 11): pr.bookflat(m, rng, .23 - j * .01, .034, .16)
             f('shelf', -iw + 2.4, -idp + .2, y=.002, books=.95); f('shelf', iw - 1.0, -idp + .2, y=.002, books=.8); f('crate', iw - 2.2, -idp + .45, y=.002, lid=False)
             with m.at((-iw + 1.9, .012, -idp + 1.9), yaw=3): pr.rug(m, rng, 1.8, 1.2)
-        with wall(.5, sh + 1.95): pr.picture(m, rng, .62, .44)
+        with wall(.5, sh + 1.95): pr.picture(m, rng, .62, .46, 'boat')
     elif kind == 'apothecary':
         f('counter', 0, .3)
         for q in (-iw + .80, -iw + 2.40, -iw + 4.0, -iw + 5.6): f('shelf', q, -idp + .2, books=.10)
@@ -386,7 +386,7 @@ def rooms(m, w, d, n, sh, kind, rng):
                 q = np.linspace(0, 1, 21); y = 2.12 - .16 * np.sin(q * np.pi); m.tube(np.stack([-iw + .05 + q * (iw * 2 - .1), y, np.full(21, z)], 1), .006, '#a08a62', CLOTH, 5, solid=False)
                 for t in np.arange(.08, .95, .075):
                     if rng.random() < .8: sit('herbs', -iw + .05 + t * (iw * 2 - .1), 2.12 - .16 * math.sin(t * math.pi) + .01, z, rng.uniform(0, 180))
-        with wall(-iw + 2.1, sh + 1.7): pr.picture(m, rng, .40, .50)
+        with wall(-iw + 2.1, sh + 1.7): pr.picture(m, rng, .40, .50, 'flowers')
     elif kind == 'mill':
         with m.at((-.6, 0, -.6)):
             m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 20); m.tube([(0, .9, 0), (0, H - .3, 0)], .13, WOODC, WOOD, 8)
@@ -1149,7 +1149,9 @@ def boathouse():
         with m.at((-W / 2 + .5, 0, 2.6)): furniture(m, 'barrel', rng)
         with m.at((-.92, 1.62, -D / 2 + .06)):            # letter board, first thing you see
             m.box((1.5, 1.0, .05), '#b48c5e', CLOTH, .01)
-            m.grid(lambda u, v: np.stack([(u - .5) * 1.499, (v - .5) * .999, u * 0 + .0262], -1), 60, 40, lambda V: rgb('#b48c5e') * (.70 + .42 * fbm(V * 5, 3) + .34 * (noise(V * 47) - .3))[..., None], CLOTH, solid=False)      # cork
+            k = 1300; c = np.column_stack([rng.uniform(-.735, .735, k), rng.uniform(-.485, .485, k), .0256 + np.arange(k) * 4e-7]); a = rng.uniform(0, 2 * math.pi, k)          # cork
+            q = [c + np.column_stack([np.cos(a + b), np.sin(a + b), a * 0]) * rng.uniform(.0035, .0105, (k, 1)) for b in (0, 1.7, 3.0, 4.6)]
+            m.tris(np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[0], q[2], q[3]], 1)]), np.tile((0., 0., 1.), (2 * k, 3, 1)), np.tile((rgb('#b48c5e') * rng.choice([.42, .62, .78, 1.22, 1.4], (k, 1), p=[.12, .25, .28, .2, .15]))[:, None], (2, 3, 1)), CLOTH, solid=False)
             with m.at((0, 0, -.005)): pr.frame(m, 1.5, 1.0, WOODC, .06, .055)
             mark(m, 'rooms', 'letters', (0, 0, .04))
             for i in range(6):                                # a pin for each letter; it stays when the letter goes
