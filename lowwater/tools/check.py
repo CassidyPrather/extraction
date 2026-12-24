@@ -25,6 +25,7 @@ P = np.concatenate(parts); LO, HI = P.min(1), P.max(1); own = np.concatenate(nam
 who = lambda k: ' '.join(things[k]) if k >= 0 else list(CHUNKS)[-1 - k]
 for k, (t, n) in enumerate(things):
     if t.startswith('house'): continue
+    hung = t in ('chandelier', 'herbs', 'waterwheel', 'millrace')
     me = P[own == k]
     if not len(me): continue
     lo, hi = me.min((0, 1)), me.max((0, 1)); near = (own != k) & (HI[:, 0] > lo[0] - .3) & (LO[:, 0] < hi[0] + .3); w = np.flatnonzero(near); near = w[((HI[w] > lo - .3) & (LO[w] < hi + .3)).all(1)]; c = (lo + hi) / 2
@@ -32,14 +33,14 @@ for k, (t, n) in enumerate(things):
     if not len(rest): print('ALONE', t, np.round(c, 1)); bad += 1; continue
     e = np.concatenate([me[:, [0, 1]], me[:, [1, 2]], me[:, [2, 0]]]); L = np.linalg.norm(e[:, 1] - e[:, 0], axis=1); e = e[(L > .02) & (e[..., 1].min(1) > lo[1] + .05)]; L = np.linalg.norm(e[:, 1] - e[:, 0], axis=1)
     sc = scene(rest); hit, far = cast(sc, e[:, 0], (e[:, 1] - e[:, 0]) / L[:, None]); h = (hit >= 0) & (far < L - .004) & (far > .004)
-    OK = dict(bollard=('ground', 'props'), wash_pole=('props',), stove=('house', 'boathouse'))
+    OK = dict(bollard=('ground', 'props'), wash_pole=('props',), stove=('house', 'boathouse'), herbs=('house',), waterwheel=('millrace',), millrace=('house', 'ground', 'waterwheel', 'props'))
     if h.sum() > 2 and not all(who(q).startswith(OK.get(t, ('-',))) for q in ro[hit[h]]):
         by = {}
         for q in ro[hit[h]]: by[who(q)] = by.get(who(q), 0) + 1
         print('THROUGH', t, np.round(c, 1), dict(sorted(by.items(), key=lambda x: -x[1])[:4])); bad += 1
     foot = me.reshape(-1, 3); foot = foot[foot[:, 1] < lo[1] + .012]; o = foot + (0, .30, 0)
     hit, far = cast(sc, o, np.broadcast_to([0, -1.0, 0], o.shape)); gap = np.where(hit >= 0, far - .30, 9)
-    if gap.min() > .02 and t != 'bollard': print('FLOATS', t, np.round(c, 1), 'by %.3f' % gap.min()); bad += 1
+    if gap.min() > .02 and t != 'bollard' and not hung: print('FLOATS', t, np.round(c, 1), 'by %.3f' % gap.min()); bad += 1
     if gap.max() < -.06 and t not in ('lamp', 'well', 'wash_pole', 'bollard'): print('SUNK', t, np.round(c, 1), 'by %.3f' % -gap.max()); bad += 1
 sc = scene(P); marks = json.load(open('../build/town.json'))
 for k, v in marks['finds'].items():

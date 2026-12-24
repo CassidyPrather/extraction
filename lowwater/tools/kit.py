@@ -400,41 +400,74 @@ def _fib(n):
     return np.stack([r * np.cos(a), r * np.sin(a), np.sqrt(1 - i / n)], 1)     # cosine-weighted
 
 
+class Glow:
+    """How bright every surface is, by 0.8 m cell and by which of six ways it faces, so light can
+    bounce more than once. Two sides of a wall face opposite ways, so nothing leaks through."""
+    CELL = .8
+    def __init__(self, lo, E): self.lo, self.E = np.asarray(lo, float), E
+
+    @staticmethod
+    def cells(lo, shape, p, n):
+        i = np.clip(((p - lo) / Glow.CELL).astype(np.int64), 0, np.array(shape[:3]) - 1); ax = np.abs(n).argmax(1); s = n[np.arange(len(n)), ax] > 0
+        return ((i[:, 0] * shape[1] + i[:, 1]) * shape[2] + i[:, 2]) * 6 + ax * 2 + s
+
+    def at(self, p, n): return self.E.reshape(-1, 3)[self.cells(self.lo, self.E.shape, p, n)]
+
+    @staticmethod
+    def build(lo, hi, p, n, direct, hits, albedo, rays, times=5):
+        """direct: (N,3) first light; hits: (N,rays) cell each ray lands in or -1; albedo likewise."""
+        shape = (*np.ceil((np.asarray(hi) - lo) / Glow.CELL).astype(int), 6, 3); m = int(np.prod(shape[:4])); own = Glow.cells(np.asarray(lo, float), shape, p, n); cnt = np.bincount(own, minlength=m)
+        def spread(v):
+            E = np.stack([np.bincount(own, v[:, k], minlength=m) for k in range(3)], 1) / np.maximum(cnt, 1)[:, None]; E = E.reshape(shape); w = (cnt > 0).reshape(shape[:4]).astype(float)
+            for _ in range(2):                                # cells no sample fell in take after their neighbours
+                a, b = np.zeros_like(E), np.zeros_like(w)
+                for ax in range(3):
+                    for s in (-1, 1): a += np.roll(E * w[..., None], s, ax); b += np.roll(w, s, ax)
+                E = np.where((w == 0)[..., None], a / np.maximum(b, 1)[..., None], E); w = np.where(w == 0, (b > 0) * 1.0, w)
+            return E.reshape(-1, 3)
+        E = spread(direct)
+        for _ in range(times): E = spread(direct + (np.where(hits >= 0, albedo, 0)[..., None] * E[np.maximum(hits, 0)]).sum(1) / rays)
+        return Glow(lo, E.reshape(shape).astype(np.float32))
+
+
 class Scene:
     """Occluders for the bake."""
-    def __init__(self, P, C, lamps=()):
+    def __init__(self, P, C, lamps=(), glow=None):
         from embreex import rtcore_scene as rs
         from embreex.mesh_construction import TriangleMesh
         self.P = P.astype(np.float32)
         self.s = rs.EmbreeScene(); TriangleMesh(self.s, self.P)
         self.n = norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]))
         self.a = C.mean(1) if C is not None else np.full((len(P), 3), 0.4)
-        self.lamps = lamps
+        self.lamps, self.glow = lamps, glow; self.re = np.clip(.18 + .72 * self.a.mean(1), 0, .85)      # how much a surface hands on
 
-    def bake(self, p, n, rays=96, reach=40.0):
-        """Per point: sky light, sun bounced once, lamp light."""
+    def bake(self, p, n, rays=96, reach=40.0, cells=None):
+        """Per point: sky light, sunlight off other things, lamp light. self.bad: points buried inside something.
+        cells: (lo, shape) to also return where each ray landed, for Glow.build."""
         D = _fib(rays)
         t = norm(np.cross(n, np.where(np.abs(n[:, 1:2]) < 0.9, [[0, 1.0, 0]], [[1.0, 0, 0]])))
         b = np.cross(n, t)
-        sky = np.zeros(len(p)); bounce = np.zeros(len(p))
+        sky = np.zeros(len(p)); bounce = np.zeros(len(p)); extra = np.zeros(len(p)); back = np.zeros(len(p)); land = np.full((len(p), rays), -1, np.int32); alb = np.zeros((len(p), rays), np.float32)
         o = p + n * 0.025
-        for d in D:
+        for j, d in enumerate(D):
             w = (t * d[0] + b * d[1] + n * d[2]).astype(np.float32)
             r = self.s.run(o.astype(np.float32), w, output=1, dists=np.full(len(p), reach, np.float32))
             hit = r['primID'] >= 0
             sky += np.where(hit, 0, 0.55 + 0.45 * np.clip(w[:, 1] * 1.5 + 0.25, 0, 1))
             if hit.any():
                 pid = r['primID'][hit]
-                hn = self.n[pid]; hn = hn * np.sign(-(hn * w[hit]).sum(1, keepdims=True))
+                hn = self.n[pid]; back[hit] += (hn * w[hit]).sum(1) > 0; hn = hn * np.sign(-(hn * w[hit]).sum(1, keepdims=True))
                 hp = o[hit] + w[hit] * r['tfar'][hit][:, None] + hn * 0.03
+                if self.glow is not None: e = self.glow.at(hp, hn) * self.re[pid][:, None]; sky[hit] += e[:, 0]; bounce[hit] += e[:, 1]; extra[hit] += e[:, 2]
+                if cells: land[hit, j] = Glow.cells(cells[0], cells[1], hp, hn); alb[hit, j] = self.re[pid]
                 c = np.clip(hn @ SUN, 0, 1)
                 lit = c > 0
                 if lit.any():
                     occ = self.s.run(hp[lit].astype(np.float32), np.broadcast_to(SUN, (lit.sum(), 3)).astype(np.float32), query='OCCLUDED')
                     v = np.zeros(len(pid)); v[lit] = np.where(np.asarray(occ) >= 0, 0, c[lit])
                     bounce[hit] += v * self.a[pid].mean(1) * 2.0
-        sky /= rays; bounce /= rays
-        lamp = np.zeros(len(p))
+        sky /= rays; bounce /= rays; self.bad = back > rays * .28
+        lamp = extra / rays
         for (lp, power) in self.lamps:
             v = np.asarray(lp) - o; d = np.linalg.norm(v, axis=1)
             m = d < 14
@@ -445,7 +478,7 @@ class Scene:
                 w = v[m] + q; e = np.linalg.norm(w, axis=1)
                 seen += np.asarray(self.s.run(o[m].astype(np.float32), (w / e[:, None]).astype(np.float32), query='OCCLUDED', dists=np.maximum(e - 0.25, 0.01).astype(np.float32))) < 0
             lamp[m] += seen / 8 * c * power / (0.6 + d[m] ** 2) * np.clip(1 - d[m] / 14, 0, 1)
-        return sky, bounce, lamp
+        return (sky, bounce, lamp, land, alb) if cells else (sky, bounce, lamp)
 
 
 def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0):
@@ -469,7 +502,13 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0):
     n = norm(v[:, 3:6])
     off = mid - v[:, :3]; off -= n * (off * n).sum(1, keepdims=True)
     p = v[:, :3] + off * np.minimum(1, 0.03 / np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-4))   # just inside the face, not on the seam
-    sky, bounce, lamp = scene.bake(p, n, rays)
+    sky, bounce, lamp = scene.bake(p, n, rays); bad = scene.bad
+    dim = np.flatnonzero((sky + bounce < .34) & ~bad) if soft else []         # where little light gets in, look harder for it: a few rays make blotches
+    if len(dim): more = scene.bake(p[dim], n[dim], 160); sky[dim], bounce[dim] = more[:2]; scene.bad = bad
+    if soft and bad.any() and not bad.all():              # a corner that ends inside another thing takes its light from the nearest one that doesn't
+        from scipy.spatial import cKDTree
+        d, j = cKDTree(np.concatenate([p, n * .7], 1)[~bad]).query(np.concatenate([p, n * .7], 1)[bad], 4, distance_upper_bound=1.6); ok = np.isfinite(d); w = ok / np.maximum(d, .02); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+        for a in (sky, bounce, lamp): g = a[~bad]; new = (g[np.where(ok, j, 0)] * w).sum(1); a[bad] = np.where(ok.any(1), new, a[bad])
     if soft:                                              # share light with neighbours on the same face, so boards don't each keep their own
         from scipy.spatial import cKDTree
         q = np.concatenate([p / soft, n * 3.0], 1); _, j = cKDTree(q).query(q, 24, distance_upper_bound=1.0, workers=1); ok = j < len(q); j = np.where(ok, j, 0)

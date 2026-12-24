@@ -33,6 +33,7 @@ var eye_h := 1.65
 var shade: MeshInstance3D
 var tired := 0.0
 var aim_at := Vector3.INF               # bots: point the right hand here
+var lag := 0.0                         # how far your eyes still have to rise after a step up
 var lens := 0.0                        # how much of a Heron's light is on you
 var button_was := [false, false, false, false]
 
@@ -102,12 +103,22 @@ func _physics_process(d: float) -> void:
 	velocity.x = lerpf(velocity.x, go.x, 1.0 - exp(-14.0 * d)); velocity.z = lerpf(velocity.z, go.z, 1.0 - exp(-14.0 * d))
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 9.8 * d
 	if depth > 1.15 and Main.it.boat.aboard == false: velocity.y = clampf((depth - 1.15) * 2.0, -1.0, 1.4)     # afloat
-	var from := global_position; move_and_slide()
+	var from := global_position; var stood := is_on_floor(); move_and_slide(); if stood and go.length() > 0.3: step_up(from, go, d)
+	lag = lerpf(lag, 0.0, 1.0 - exp(-11.0 * d)); origin.position.y = -lag
 	var went := Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	if is_on_floor() and went > 0.002:
 		steps += went
 		if steps > (1.05 if run else 0.8): steps = 0.0; footstep(run)
 	if global_position.y < -45.0: place(World.it.ground(Vector3(2, -10, -4)), 0)
+
+# A kerb, a sill, the side of the gangplank: anything up to a stair's height is stepped onto, not bumped into.
+func step_up(from: Vector3, go: Vector3, d: float) -> void:
+	var on := go.normalized(); if (global_position - from).dot(on) > go.length() * d * 0.4 or absf(global_position.y - from.y) > 0.02: return
+	var at := global_transform; var up := Vector3.UP * 0.30; if test_move(at, up): return
+	at.origin += up; var fwd := on * 0.13; if test_move(at, fwd): return
+	at.origin += fwd; var hit := KinematicCollision3D.new(); if not test_move(at, -up, hit): return
+	var rise := at.origin.y + hit.get_travel().y - global_position.y; if rise < 0.03 or hit.get_normal().y < 0.7: return
+	global_position = at.origin + hit.get_travel() + Vector3.UP * 0.005; lag += rise
 
 func turn(a: float) -> void:
 	var p := cam.global_position; origin.global_transform = Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * origin.global_transform

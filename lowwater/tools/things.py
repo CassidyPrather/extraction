@@ -6,6 +6,7 @@ import numpy as np
 from multiprocessing import Pool
 from kit import *
 from town import hull
+import props as pr
 
 IRON, IRON2, BRASS, RED, ENAM = '#3b4247', '#59636a', '#c9973f', '#b8322a', '#efe6d0'
 PARTS = {}
@@ -33,24 +34,38 @@ def blob(m, start, amp, f, seed=0):
 def boat(m):
     rng = np.random.default_rng(2); L, B, H = 5.8, 2.15, .72
     with m.at(yaw=180): hull(m, L, B, H, BLUE, rng, CREAM)
-    for i in range(7): m.box((.2, .035, 3.7 - .55 * abs(i - 3)), np.asarray(rgb(WOODL)) * rng.uniform(.8, 1.05), WOOD, .01, pos=(-.63 + i * .21, .24, 0))
+    for i in range(7): pr.plank(m, (.200, .032, 3.7 - .55 * abs(i - 3)), WOODL, (-.63 + i * .21, .24, 0), rng, .006, .12, solid=None)
+    for z in (-1.0, .0, 1.0): m.box((1.35, .05, .07), WOODD, WOOD, .008, pos=(0, .20, z), solid=False)
     for x, z in ((.98, 1.0), (.98, -1.15)):                       # the two iron fairleads the rope runs through
-        m.box((.1, .08, .3), IRON, METAL, .02, pos=(x, .8, z)); sweep(m, ring(.085, 17, 'xy', (x, .96, z)), .018, IRON, seg=6)
-    m.lathe([(.05, .15), (.05, 1.95), (.08, 1.98), (0, 2.0)], WOODC, WOOD, 9) if False else None
-    with m.at((-.6, .24, 1.35)): m.lathe([(.05, 0), (.045, 1.75), (.07, 1.8), (0, 1.82)], WOODC, WOOD, 9)
-    sweep(m, [(-.6, 1.95, 1.35), (-.5, 2.05, 1.35), (-.33, 2.05, 1.35), (-.28, 1.98, 1.35)], .016, IRON, seg=6)
-    m.box((.56, .3, .4), WOODC, WOOD, .02, pos=(-.32, .4, -1.2)); m.box((.62, .05, .46), WOODL, WOOD, .015, pos=(-.32, .57, -1.2)); m.box((.12, .1, .02), BRASS, METAL, .004, pos=(-.32, .49, -.99))
-    for i in range(6): sweep(m, ring(.25 - .012 * i, 21, 'xz', (.34, .28 + i * .035, -1.35)), .02, '#c8b487', CLOTH, 6, solid=False)
-    for s in (-1, 1): sweep(m, [(s * .5, .2, .15), (s * .62, .62, -.2), (s * .75, .8, -1.6)][:2], .02, WOODC, WOOD, 6, solid=False)
-    m.box((.5, .02, .34), CREAM, CLOTH, .008, pos=(0, .465, .02), solid=False)
+        m.box((.10, .035, .30), IRON, METAL, .008, pos=(x, .80, z), fine=True, solid=False)
+        with m.at((x, .96, z), pitch=90): m.lathe([(.070, -.028), (.085, -.034), (.104, -.020), (.104, .020), (.085, .034), (.070, .028), (.066, 0), (.070, -.028)], IRON, METAL, 26)
+        sweep(m, [(x - .055, .815, z), (x - .045, .845, z), (x - .035, .868, z)], .020, IRON, seg=8); sweep(m, [(x + .055, .815, z), (x + .045, .845, z), (x + .035, .868, z)], .020, IRON, seg=8)
+        for q in (-.11, .11): pr.nail(m, (x, .818, z + q), 1, 1, .011)
+    with m.at((-.6, .24, 1.35)):                                  # the lantern post
+        pr.turned(m, [(.052, 0), (.052, .10), (.044, .14), (.040, 1.62), (.050, 1.66), (.050, 1.72), (.036, 1.76), (.030, 1.80), (0, 1.82)], WOODC, 14); m.lathe([(.046, .52), (.052, .52), (.052, .57), (.046, .57)], IRON, METAL, 14, solid=False)
+    sweep(m, [(-.6, 1.95, 1.35), (-.57, 2.05, 1.35), (-.46, 2.095, 1.35), (-.34, 2.06, 1.35), (-.285, 1.99, 1.35), (-.30, 1.955, 1.35)], [.017, .016, .015, .013, .011, .008], IRON, seg=9); sweep(m, [(-.565, 1.80, 1.35), (-.50, 1.90, 1.35), (-.44, 2.085, 1.35)], .009, IRON, seg=7)
+    with m.at((-.32, .256, -1.2)):                                # a locker, lid on iron hinges
+        for y in range(2):
+            for s in (-1, 1): pr.plank(m, (.56, .142, .022), WOODC, (0, .075 + y * .147, s * .189), rng, .005, .08, solid=False); pr.plank(m, (.022, .142, .356), WOODC, (s * .269, .075 + y * .147, 0), rng, .005, .08, solid=False)
+        m.box((.56, .3, .4), WOODC, WOOD, pos=(0, .15, 0)); pr.drop(m)
+        for i in range(3): pr.plank(m, (.62, .026, .150), WOODL, (0, .313, -.153 + i * .153), rng, .006, .1, solid=False)
+        for x in (-.18, .18): m.box((.035, .006, .34), IRON, METAL, .002, pos=(x, .329, -.03), solid=False); [pr.nail(m, (x, .332, z_), 1, 1, .007) for z_ in (-.16, -.04, .10)]
+        m.box((.075, .095, .010), BRASS, METAL, .003, pos=(0, .215, .204), fine=True, solid=False); m.box((.012, .03, .004), '#1c1a17', PLAIN, 0, pos=(0, .205, .211), solid=False); sweep(m, [(-.03, .255, .21), (-.028, .225, .222), (0, .212, .226), (.028, .225, .222), (.03, .255, .21)], .005, BRASS, seg=7)
+    with m.at((.34, .256, -1.35)): pr.ropecoil(m, .22, 6, .019, rng)
+    with m.at((.50, .256, .62)): pr.bucket(m, rng)
+    for s in (-1, 1):                                             # knees under the middle seat, and an oar down each side
+        sweep(m, [(s * .52, .40, .30), (s * .66, .43, .30), (s * .78, .52, .30), (s * .84, .64, .30)], [.026, .030, .026, .016], WOODC, WOOD, 7, solid=False)
+    m.box((.50, .035, .34), CREAM, CLOTH, .014, pos=(0, .488, .02), fine=True, solid=False); [m.box((.505, .004, .016), RED, CLOTH, 0, pos=(0, .5065, -.10 + i * .24), solid=False) for i in (0, 1)]
     for s in (-1, 1):                                               # posts at the stern that the gangplank hangs from
-        with m.at((s * .45, .45, 2.42)): m.lathe([(.04, 0), (.035, 1.25), (.055, 1.28), (0, 1.32)], WOODC, WOOD, 9)
-    for z, y, w in ((1.72, .42, 1.1), (2.28, .60, .95)): m.box((w, .04, .5), WOODL, WOOD, .012, pos=(0, y, z)); m.box((w - .06, .12, .04), WOODC, WOOD, .01, pos=(0, y - .07, z - .22))
+        with m.at((s * .45, .45, 2.42)): pr.turned(m, [(.044, 0), (.044, .06), (.036, .09), (.033, 1.20), (.046, 1.23), (.046, 1.27), (.030, 1.31), (0, 1.32)], WOODC, 14)
+    for z, y, w in ((1.72, .42, 1.1), (2.28, .60, .95)): [pr.plank(m, (w, .034, .160), WOODL, (0, y, z - .167 + i_ * .167), rng, .007, .12) for i_ in range(3)]; m.box((w - .06, .12, .04), WOODC, WOOD, .01, pos=(0, y - .07, z - .22), fine=True)
 
 @part
 def plank(m):       # hinged at the stern, hangs towards +z
-    for i in range(3): m.box((.24, .045, 2.6), WOODL if i % 2 else WOODC, WOOD, .012, pos=(-.25 + i * .25, 0, 1.3))
-    for i in range(8): m.box((.7, .03, .05), WOODD, WOOD, .008, pos=(0, .035, .2 + i * .32), solid=False)
+    rng = np.random.default_rng(6)
+    for i in range(3): pr.plank(m, (.245, .040, 2.6), WOODL, (-.25 + i * .25, 0, 1.3), rng, .007, .15)
+    for i in range(8): pr.plank(m, (.70, .026, .050), WOODC, (0, .033, .2 + i * .32), rng, .006, .1, solid=False); [pr.nail(m, (x, .047, .2 + i * .32), 1, 1, .008) for x in (-.27, 0, .27)]
+    for z in (.10, 2.50): m.box((.76, .010, .07), IRON, METAL, .003, pos=(0, .024, z), solid=False)
 
 @part
 def buoy(m):
@@ -242,7 +257,7 @@ def h_neck(m):                 # one of five links, 0.42 long, along +y
 @part
 def h_head(m):                 # a ship's lamp with a beak; looks along -z; origin at the back of the skull
     with m.at((0, .02, -.24), pitch=-90): m.lathe([(0, -.3), (.12, -.28), (.23, -.16), (.27, 0), (.28, .12), (.31, .15), (.31, .2), (.27, .21), (.25, .17), (.12, .02), (0, 0)], ENAM, METAL, 24); m.lathe([(.285, .1), (.295, .115), (.285, .13)], RED, METAL, 24)
-    m.box((.1, .06, .34), RED, METAL, .02, pos=(0, .31, -.18)); m.lathe([(0, 0)], IRON) if False else None
+    m.box((.1, .06, .34), RED, METAL, .02, pos=(0, .31, -.18))
     for s in (-1, 1):
         with m.at((s * .27, .02, -.2), roll=90): m.lathe([(0, -.05), (.07, -.05), (.07, .05), (0, .05)], BRASS, METAL, 14)
 @part

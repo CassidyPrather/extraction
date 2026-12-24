@@ -6,6 +6,8 @@ const FULL := 0.0
 const LOW := -27.4
 
 var marks: Dictionary
+var air: Image; var eyes := 1.0     # baked light in the air, and how far your eyes have opened
+const EYES := 4.0
 var marks_y := -17.5              # where the boat comes to rest
 # street height -> what its pools can see
 const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.0: ["lite_square", "lite_low"]}
@@ -48,7 +50,7 @@ func _ready() -> void:
 	marks = JSON.parse_string(FileAccess.get_file_as_string("res://build/town.json"))
 	paint = ShaderMaterial.new(); paint.shader = load("res://shaders/paint.gdshader")
 	held = ShaderMaterial.new(); held.shader = load("res://shaders/held.gdshader"); 
-	var g: Dictionary = marks.probe; var atlas: Image = load("res://build/probe.res"); var slices: Array[Image] = []; var h := atlas.get_height() / int(g.n[1])
+	var g: Dictionary = marks.probe; var atlas: Image = load("res://build/probe.res"); air = atlas; var slices: Array[Image] = []; var h := atlas.get_height() / int(g.n[1])
 	for i in int(g.n[1]): slices.append(atlas.get_region(Rect2i(0, i * h, atlas.get_width(), h)))
 	var vol := ImageTexture3D.new(); vol.create(atlas.get_format(), atlas.get_width(), h, slices.size(), false, slices); held.set_shader_parameter("probe", vol)
 	held.set_shader_parameter("probe_lo", Vector3(g.lo[0], g.lo[1], g.lo[2])); held.set_shader_parameter("probe_size", Vector3(g.step[0] * g.n[0], g.step[1] * g.n[1], g.step[2] * g.n[2]))
@@ -72,7 +74,7 @@ func _ready() -> void:
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.22
-	sun.shadow_blur = 1.6; sun.shadow_normal_bias = 2.6; sun.shadow_bias = 0.10
+	sun.shadow_blur = 1.0; sun.shadow_normal_bias = 2.6; sun.shadow_bias = 0.10
 	add_child(sun)
 	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = Sky.new()
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -86,6 +88,18 @@ func _ready() -> void:
 	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/water.gdshader"); lake.material_override = wm
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(lake)
 	set_evening(0.0); set_water(FULL)
+
+# Eyes get used to the dark: how open to the sky is it here?
+func adapt(at: Vector3, dt: float) -> void:
+	var g: Dictionary = marks.probe; var q := (at - Vector3(g.lo[0], g.lo[1], g.lo[2])) / Vector3(g.step[0], g.step[1], g.step[2]) - Vector3.ONE * 0.5; var want := 1.0
+	if q.x > 0 and q.y > 0 and q.z > 0 and q.x < g.n[0] - 1 and q.y < g.n[1] - 1 and q.z < g.n[2] - 1:
+		var b := Vector3i(q.floor()); var f := q - Vector3(b); var s := 0.0
+		for i in 8:
+			var o := Vector3i(i & 1, (i >> 1) & 1, i >> 2); var c := air.get_pixel(b.x + o.x, (b.y + o.y) * int(g.n[2]) + b.z + o.z); var w := (f.x if o.x else 1.0 - f.x) * (f.y if o.y else 1.0 - f.y) * (f.z if o.z else 1.0 - f.z)
+			s += (c.r * c.r + 0.5 * c.g * c.g + c.b * c.b) * w
+		want = lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
+	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); env.tonemap_exposure = eyes
+	Main.it.lamp.light_energy = 1.6 * minf(1.0, 1.9 / eyes)            # the lantern shouldn't dazzle eyes that are used to the dark
 
 func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:
 	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = depth

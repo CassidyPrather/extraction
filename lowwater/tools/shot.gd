@@ -10,8 +10,9 @@ func _ready() -> void:
 		elif h == "mirror": for q in w.mirrored: q.visible = false
 		else: for c in w.get_children(): if c.name.begins_with(h): c.visible = false
 	var cam := Camera3D.new(); cam.near = 0.05; cam.far = 1500; add_child(cam); cam.make_current()
-	var views: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/views.json"))
+	var views: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("VIEWS") if OS.has_environment("VIEWS") else "res://tools/views.json"))
 	await get_tree().physics_frame; await get_tree().physics_frame
+	var lit := OmniLight3D.new(); add_child(lit); lit.omni_range = m.lamp.omni_range; lit.light_color = m.lamp.light_color; lit.light_energy = m.lamp.light_energy; lit.omni_attenuation = m.lamp.omni_attenuation; lit.visible = false      # the lantern you carry
 	print("ready ", Time.get_ticks_msec())
 	for n in views:
 		if only.size() and not only.has(n): continue
@@ -28,6 +29,7 @@ func _ready() -> void:
 			var h := Heron.new(); add_child(h); m.herons.append(h); Heron.NODES.STAGE = [q[0], q[1]]; h.start("STAGE"); h.rotation.y = deg_to_rad(q[2]); h.look_at_only = Vector3(q[3], q[4], q[5]); h.settle()
 		var p := Vector3(v.eye[0], v.eye[1], v.eye[2]); var t := Vector3(v.look[0], v.look[1], v.look[2])
 		if v.get("stand", false): p = w.ground(p) + Vector3.UP * 1.65
+		w.adapt(p, 0.0); lit.light_energy = m.lamp.light_energy; lit.visible = v.get("lantern", false); lit.position = p + (t - p).normalized() * 0.35 + (t - p).cross(Vector3.UP).normalized() * 0.3 - Vector3.UP * 0.35
 		cam.fov = v.get("fov", 62.0); cam.look_at_from_position(p, t)
 		for i in 4: await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, n])

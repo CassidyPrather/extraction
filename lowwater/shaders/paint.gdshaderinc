@@ -33,6 +33,8 @@ vec4 tri(sampler2D t, vec3 p, vec3 n) {
 // Below zero where a pool stands. Some are placed, the rest lie where the noise is low,
 // and all of them shrink for a while after the lake has gone.
 float basin(vec2 p, float y) {
+	const vec4 dry[7] = vec4[](vec4(36.5, -3.6, 4.2, 4.8), vec4(-20.6, -52.0, 4.8, 4.2), vec4(-18.8, 31.2, 4.8, 3.7), vec4(2.4, 31.2, 5.1, 3.7), vec4(31.0, 43.4, 4.2, 4.8), vec4(1.2, -17.6, 8.0, 4.7), vec4(-9.6, -17.2, 2.8, 2.8));      // no pools indoors
+	for (int i = 0; i < 7; i++) if (abs(p.x - dry[i].x) < dry[i].z && abs(p.y - dry[i].y) < dry[i].w) return 1.0;
 	float low = texture(g_noise, p * 0.021 + 0.31).r * 0.74 + texture(g_noise, p * 0.13).g * 0.18 + texture(g_noise, p * 0.7).g * 0.03;
 	const vec3 at[7] = vec3[](vec3(1.0, -7.5, 5.0), vec3(8.5, 6.0, 3.6), vec3(-13.0, -3.0, 3.4), vec3(-14.0, 22.5, 3.2), vec3(4.0, 23.5, 3.6), vec3(-12.0, 41.5, 4.5), vec3(-41.0, -40.0, 2.6));
 	for (int i = 0; i < 7; i++) { vec2 d = (p - at[i].xy) / at[i].z; low -= 0.24 * exp(-dot(d, d)); }
@@ -111,7 +113,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 			float grow = smoothstep(0.42, 0.92, broad.r * 0.55 + broad.b * 0.25 + fine.g * 0.20 + 0.12 * n.y + 0.22 * (1.0 - baked.x));
 			c = mix(c, vec3(0.055, 0.125, 0.055) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.62 : 0.8));
 			c = mix(c, c * vec3(0.62, 0.90, 0.92), smoothstep(-5.0, -26.0, wp.y) * 0.62);   // colour tells you depth
-			if (k != 10 && k != 5) c = mix(c, vec3(0.33, 0.27, 0.17) * (0.7 + 0.5 * fine.b), up * below * smoothstep(0.42, 0.6, broad.r * 0.5 + fine.b * 0.5) * 0.7);
+			if (k != 10 && k != 5) c = mix(c, vec3(0.33, 0.27, 0.17) * (0.7 + 0.5 * fine.b), up * below * smoothstep(0.38, 0.72, broad.r * 0.62 + fine.b * 0.38) * 0.62);
 		}
 		o.wet = smoothstep(0.9, -0.9, wp.y - g_wet + (broad.r - 0.5) * 3.0);
 		if (k == 5 || k == 10) {                         // pools lie where the ground is low, and shrink for a while after the lake goes
@@ -121,7 +123,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		}
 	}
 	c *= mix(1.0, k == 6 ? 0.8 : 0.60, o.wet);
-	o.rough = mix(o.rough, 0.22, o.wet);
+	o.rough = mix(o.rough, mix(0.52, 0.22, smoothstep(0.3, 0.8, abs(n.y))), o.wet);      // water runs off a wall; it isn't a mirror
 	float puddle = pool;
 	vec2 rip = texture(g_noise, wp.xz * 0.35 + TIME * 0.012).rg - 0.5;
 	o.normal = normalize(mix(o.normal, vec3(rip.x * 0.05, 1.0, rip.y * 0.05), puddle));
@@ -131,7 +133,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	vec3 side = sky_base(normalize(vec3(o.normal.x, max(o.normal.y, 0.12), o.normal.z)));
 	vec3 amb = mix(g_amb, side, 0.42) * (0.80 + 0.20 * o.normal.y);
 	float sk = baked.x; 
-	vec3 e = c * (amb * sk * (0.35 + 0.65 * sk) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
+	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.30 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
 	vec3 v = normalize(eye - wp);
 	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0);
 	vec3 r = reflect(-v, o.normal); r.y = abs(r.y);
