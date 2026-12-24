@@ -25,9 +25,9 @@ simplify = simplifier.lib.meshopt_simplifyWithAttributes; simplify.restype = Z  
 simplify.argtypes = [V, V, Z, V, Z, Z, V, Z, V, Z, V, Z, ctypes.c_float, ctypes.c_uint, V]
 
 
-def fewer(I, P, A, W, err, prune=False):
+def fewer(I, P, A, W, err, prune=False, edges=False):
     out, W = np.zeros(len(I), np.uint32), W.astype(np.float32)
-    n = simplify(out.ctypes.data, I.ctypes.data, len(I), P.ctypes.data, len(P), 12, A.ctypes.data, A.shape[1] * 4, W.ctypes.data, len(W), None, 0, err, OPT | (mo.SIMPLIFY_PRUNE if prune else 0), None)
+    n = simplify(out.ctypes.data, I.ctypes.data, len(I), P.ctypes.data, len(P), 12, A.ctypes.data, A.shape[1] * 4, W.ctypes.data, len(W), None, 0, err, OPT | (mo.SIMPLIFY_PRUNE if prune else 0) | (1 if edges else 0), None)
     return out[:n].copy()
 
 
@@ -71,14 +71,14 @@ def thin(job):
         elif part not in ('ground', 'meadow'):               # a hair off a wall is nothing, but it's more than the thickness of a label on a tin
             fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e) for k, e in ((fine == 0, .0015), (fine == 1, .0004), (fine == 2, .00012)) if k.any()])
         lods = []
-        if part != 'ground' and not small and len(i) > 900:
+        if not small and len(i) > 900:
             last = len(i); kind = np.floor(a[i[::3], 9] + .5); twig, roof, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, (kind != WEED) & (kind != TILE))); r = leaves(twig, p) if len(twig) else None
             for e, part_ in zip(STEPS, LEAVES):
-                j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1), e, True) if len(rest) else rest
+                j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1), e, part != 'ground', part == 'ground') if len(rest) else rest
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02))]          # tiles get plainer but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
-                if len(j) < last * .8 and len(j): lods.append((e * 1.45, j)); last = len(j)
+                if len(j) < last * .8 and len(j): lods.append((e * 1.2, j)); last = len(j)
         keep, _ = np.unique(i, return_inverse=True); new = np.zeros(len(use), np.int32); new[keep] = np.arange(len(keep)); src = use[keep]
         d = dict(p=P[src], n=N[src], c=C[src], uv=U[src], uv2=W[src], i=tidy(new[i], len(keep)).astype('<i4'))
         for n, (e, j) in enumerate(lods): d[f'l{n}'] = tidy(new[j], len(keep)).astype('<i4')

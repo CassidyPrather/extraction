@@ -9,7 +9,7 @@ void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// UV2.y: how far along a weed this is, in metres. Under water weed stands up
 	// and sways; the lake leaves it limp. Negative means it hangs from above.
-	if (abs(UV2.y) > 0.001 && abs(UV2.x - 10.0) > 0.5 && abs(UV2.x - 3.0) > 0.46 && abs(UV2.x - 14.0) > 1.46) {
+	if (abs(UV2.y) > 0.001 && abs(UV2.x - 10.0) > 0.5 && abs(UV2.x - 3.0) > 0.46 && abs(UV2.x - 13.5) > 1.96) {
 		float q = abs(UV2.y), under = smoothstep(0.1, -0.7, wp.y - g_water);
 		float t = TIME * mix(1.4, 0.7, under) + wp.x * 0.7 + wp.z * 0.5;
 		vec3 s = vec3(sin(t), 0.0, cos(t * 0.83)) * q * mix(0.03, 0.22, under);

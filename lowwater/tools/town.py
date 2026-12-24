@@ -1032,6 +1032,43 @@ def meadow():
     return m
 
 
+def drystone(m, A, B, rng, high=.95, thick=.62, step=1.25, gone=.16):
+    """A field wall from A to B (x, z) over the ground, years after anyone last put a stone back."""
+    A, B = np.asarray(A, float), np.asarray(B, float); n = max(2, int(np.linalg.norm(B - A) / step)); t = np.linspace(0, 1, n + 1)[:, None]; q = A + (B - A) * t; side = np.array([-(B - A)[1], (B - A)[0]]) / np.linalg.norm(B - A)
+    q = q + side * ((fbm(np.stack([q[:, 0] * .11, q[:, 0] * 0 + 3, q[:, 1] * .11], 1)) - .5) * 1.6)[:, None]
+    f = fbm(np.stack([q[:, 0] * .16, q[:, 0] * 0 + 21, q[:, 1] * .16], 1), 3); h = high * np.clip((f - gone) * 3.4, .10, 1) + rng.uniform(-.13, .10, n + 1); h = np.maximum(np.round(h / .16) * .16 if high > 1.5 else h, .08); w = thick / 2 * (1.5 - .5 * h / high); y = lies(q[:, 0], q[:, 1])
+    ring = lambda k, up: np.stack([q[:, 0] + side[0] * k, y + up, q[:, 1] + side[1] * k], 1)
+    j = lambda e: rng.uniform(-e, e, n + 1); R = [ring(-w * 1.25 + j(.05), -.35), ring(-w + j(.06), h * .55), ring(-w * .62 + j(.05), h + j(.05)), ring(w * .62 + j(.05), h + j(.05)), ring(w + j(.06), h * .55), ring(w * 1.25 + j(.05), -.35)]
+    P = []
+    for a, b in zip(R, R[1:]): P += [np.stack([a[:-1], b[:-1], b[1:]], 1), np.stack([a[:-1], b[1:], a[1:]], 1)]
+    P = np.concatenate(P); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); mid = np.stack([np.interp(P.mean(1) @ [B[0] - A[0], 0, B[1] - A[1]], q @ (B - A), v) for v in (q[:, 0], y, q[:, 1])], 1); turn = np.sum(N * (P.mean(1) - mid), 1) < 0
+    P[turn] = P[turn][:, ::-1]; N[turn] *= -1; m.tris(P, np.repeat(norm(N)[:, None], 3, 1), '#b3a68a', ASHLAR, 1.0, solid=bool(q[:, 1].min() < 95)); m.C[-1] = m.C[-1] * np.repeat(np.tile(rng.uniform(.88, 1.10, n), len(P) // n), 3).reshape(-1, 3, 1)
+    for k, d in ((0, -1), (-1, 1)):                              # its two ends
+        E = np.array([[R[0][k], R[i][k], R[i + 1][k]] for i in range(1, 5)]); o = np.array([(B - A)[0], 0, (B - A)[1]]) * d / np.linalg.norm(B - A); turn = np.cross(E[:, 1] - E[:, 0], E[:, 2] - E[:, 0]) @ o < 0; E[turn] = E[turn][:, ::-1]; m.tris(E, np.broadcast_to(o, E.shape), '#b3a68a', ASHLAR, 1.0, solid=False)
+
+
+def farm(m):
+    """What the lake took besides the town: the fields went on down to the river, with walls round them, an orchard, and two barns."""
+    rng = np.random.default_rng(1907); at = lambda a, b: np.array([a * .93 - b * .37, b * .93 + a * .37]); rows = lambda v: (v * .618) % 1          # in step with fields() in the shader
+    def wall_(p, q):
+        for k in range(k_ := max(1, int(np.linalg.norm(q - p) / 11))):
+            u, v = p + (q - p) * k / k_, p + (q - p) * (k + 1.02) / k_; c = (u + v) / 2; y = float(height(*c))
+            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05: drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2)
+    for v in range(-5, 3):
+        for u in range(-6, 9):
+            wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u + 1 - rows(v)) * 44, (v + 6) * 30)); wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u - rows(v)) * 44, (v + 7) * 30))
+            if ((u * .381) % 1 * 1 + (v * .729) % 1) % 1 > .30: continue
+            for a in np.arange(4, 42, 6.4):              # an orchard, sawn off before the water came
+                for b in np.arange(4, 28, 6.0):
+                    x, z = at((u - rows(v)) * 44 + a + rng.normal(0, .25), (v + 6) * 30 + b + rng.normal(0, .25)); y = float(lies(x, z))
+                    if z < 76 or abs(x) > 190 or y > -1 or rng.random() < .16: continue
+                    r = rng.uniform(.17, .30); h = rng.uniform(.35, .8)
+                    with m.at((x, y - .1, z), yaw=rng.uniform(0, 360), pitch=rng.normal(0, 5)): m.lathe([(r * 1.9, 0), (r * 1.25, .16), (r, .34), (r * .96, h), (0, h + .02)], rgb('#6f6352') * rng.uniform(.8, 1.15), DEAD, 9, solid=False)
+    for x, z, w, d, yaw in ((34, 92, 9, 5.5, 14), (-46, 121, 11, 6, -20)):
+        a = math.radians(yaw); g = lambda u, v: np.array([x + u * math.cos(a) + v * math.sin(a), z - u * math.sin(a) + v * math.cos(a)])
+        for p, q, h in ((g(-w / 2, d / 2), g(-1.0, d / 2), 2.3), (g(1.0, d / 2), g(w / 2, d / 2), 2.0), (g(w / 2, d / 2), g(w / 2, -d / 2), 3.3), (g(w / 2, -d / 2), g(-w / 2, -d / 2), 2.4), (g(-w / 2, -d / 2), g(-w / 2, d / 2), 3.1)): drystone(m, p - norm(q - p) * .2, q + norm(q - p) * .2, rng, h, .55, .5, .08)
+
+
 def shore():
     """The home shore (north) with the boathouse, the far shore (south), the dam."""
     m = Mesh(); rng = np.random.default_rng(31)
@@ -1064,7 +1101,7 @@ def shore():
     for i in range(17):
         x = -190 + i * 25 + rng.uniform(-7, 7); z = 232 + rng.uniform(-4, 22); y = float(height(x, z))
         with m.at((x, y + .15, z), yaw=180 + rng.uniform(-20, 20), scale=1.5): dam.cottage(m, i, rng, homes)
-    MARKS['homes'] = homes
+    MARKS['homes'] = homes; farm(m)
     dam.build(m, rng, dial, MARKS)
     return m
 

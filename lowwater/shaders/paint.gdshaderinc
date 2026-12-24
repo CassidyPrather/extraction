@@ -121,6 +121,14 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);
+		float drowned = smoothstep(0.7, -0.3, wp.y) * max(smoothstep(58.0, 74.0, wp.z), smoothstep(-60.0, -68.0, wp.z));
+		if (drowned > 0.0) {                             // every level the lake ever stood at cut its own small step, and left a line of shells on the lip
+			if (wp.z > 0.0) c = mix(c, fields(c, wp.xz, 1.0), 0.62 * drowned);
+			drowned *= smoothstep(0.05, 0.13, length(n.xz)); float ty = (wp.y + (broad.r - 0.5) * 0.24 + (texture(g_noise, wp.xz * 0.012).g - 0.5) * 1.3) / 1.25, id = fract(floor(ty) * 0.618), f = fract(ty), fw = fwidth(ty), near = smoothstep(0.55, 0.15, fw) * drowned * (0.45 + 0.55 * id);
+			vec3 down = vec3(n.x, 0.0, n.z) / max(length(n.xz), 0.02); float riser = smoothstep(0.0, 0.14 + fw, f) * smoothstep(0.32 + fw, 0.20, f), lip = smoothstep(0.24, 0.30, f) * smoothstep(0.46 + fw, 0.32, f) * smoothstep(0.30, 0.55, fine.g * 0.6 + broad.b * 0.4);
+			o.normal = normalize(o.normal + (down * 0.5 - vec3(0.0, 0.2, 0.0)) * riser * near);
+			c *= 1.0 - 0.24 * riser * near; c = mix(c, vec3(0.60, 0.53, 0.40), 0.50 * lip * near);
+		}
 		c = mix(c, fields(c, wp.xz, smoothstep(60.0, 220.0, distance(wp, eye))), smoothstep(1.2, 2.6, wp.y + broad.g) * smoothstep(110.0, 130.0, abs(wp.z - 55.0)));
 	} else if (k == 10) {
 		// read a little soft: joints a pixel wide crawl when you turn your head
@@ -131,7 +139,8 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		c = mix(c, mud, fill); o.normal = normalize(mix(n + vec3(cb.r - 0.5, 0.0, cb.g - 0.5) * 1.1, sn, fill));
 	} else if (k == 12) {
 		bool side = abs(n.x) > abs(n.z); vec2 q = abs(n.y) > 0.7 ? wp.xz : vec2(side ? wp.z : wp.x, -wp.y);
-		vec4 st = texture(g_ashlar, q * 0.25, 0.4); vec2 t = (st.rg - 0.5) * 1.5;
+		if (kind.y > 0.5) q = q * vec2(2.3, 2.7) + (fine.rg - 0.5) * 0.10;                    // a field wall: whatever stones there were
+		vec4 st = texture(g_ashlar, q * 0.25, 0.4); vec2 t = (st.rg - 0.5) * (kind.y > 0.5 ? 0.8 : 1.5);
 		o.normal = normalize(n + (abs(n.y) > 0.7 ? vec3(t.x, 0.0, t.y) : vec3(side ? 0.0 : t.x, -t.y, side ? t.x : 0.0)));
 		tint = (0.36 + 0.78 * smoothstep(0.1, 0.85, st.b)) * (0.72 + 0.36 * st.a + 0.22 * broad.r); c *= mix(vec3(0.93, 0.97, 1.05), vec3(1.10, 1.0, 0.86), fract(st.a * 5.3));
 	} else if (k == 7) { o.rough = lake ? 0.45 : 0.30 + 0.34 * fine.r; tint = lake ? 0.85 + 0.3 * fine.r : 0.80 + 0.20 * fine.g + 0.22 * broad.r; }
