@@ -128,7 +128,8 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	if (close > 0.0) {
 		vec3 w = pow(abs(on), vec3(6.0)); w /= w.x + w.y + w.z; vec3 g = op * 1.25;
 		vec4 a = texture(g_grit, g.zy), b = texture(g_grit, g.xz), d = texture(g_grit, g.xy + 0.4), all = a * w.x + b * w.y + d * w.z;
-		o.normal = normalize(o.normal + (vec3(0.0, a.g - 0.5, a.r - 0.5) * w.x + vec3(b.r - 0.5, 0.0, b.g - 0.5) * w.y + vec3(d.r - 0.5, d.g - 0.5, 0.0) * w.z) * 1.5 * rasp * close);
+		vec3 dent = (vec3(0.0, a.g - 0.5, a.r - 0.5) * w.x + vec3(b.r - 0.5, 0.0, b.g - 0.5) * w.y + vec3(d.r - 0.5, d.g - 0.5, 0.0) * w.z) * 1.5 * rasp * close;
+		o.normal = normalize(o.normal + dent * inversesqrt(1.0 + dot(dent, dent) * 5.0));          // never so steep that a wall in shadow glints
 		c *= mix(1.0, (k == 1 ? 1.0 : 0.45 + 0.90 * all.b) * (0.70 + 0.60 * all.a), sqrt(rasp) * close);
 	}
 	if (lake && wp.y < 2.0) {
@@ -152,6 +153,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	}
 	c *= mix(1.0, k == 6 ? 0.8 : 0.60, o.wet);
 	o.rough = mix(o.rough, mix(0.52, 0.22, smoothstep(0.3, 0.8, abs(n.y))), o.wet);      // water runs off a wall; it isn't a mirror
+	if (k == 11) o.rough = max(o.rough, 0.84);                                                    // and cloth never shines, wet or dry
 	float puddle = pool;
 	vec2 rip = texture(g_noise, wp.xz * 0.35 + TIME * 0.012).rg - 0.5;
 	o.normal = normalize(mix(o.normal, vec3(rip.x * 0.05, 1.0, rip.y * 0.05), puddle));

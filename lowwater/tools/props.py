@@ -72,6 +72,7 @@ def barrel(m, rng, lid=None, h=.92):
             r = R(np.clip(y, 0, h)) - np.where((u < .1) | (u > .9), .0065, 0); return np.stack([r * np.cos(a), y, r * np.sin(a)], -1)
         stain = lambda V, c=c: c * (1 - .30 * np.exp(-((V[..., 1:2] - .06) / .10) ** 2)) * (1 - .22 * np.exp(-((V[..., 1:2] - h + .03) / .07) ** 2))
         m.grid(f, 3, 9, stain, WOOD, solid=False); face_out(m)
+    m.lathe([(R(y) - .013, y) for y in np.r_[np.linspace(.01, h - .03, 5), h - .006]], '#1d140d', WOOD, 18, solid=False)          # dark behind the seams
     m.lathe([(R(h) - .004, h - .002), (R(h) - .034, h - .012), (R(h) - .040, h - .06)] + ([] if lid else [(float(R(y)) - .036, y) for y in (.7, .5, .3)]), WOODD, WOOD, 24, solid=False, flip=False)
     m.lathe([(R(0), .0), (R(.2), .2), (R(.45), .45), (R(.7), .7), (R(h), h)], WOODC, WOOD, 10); drop(m)     # what you bump into
     ri = R(h) - .038
@@ -80,7 +81,7 @@ def barrel(m, rng, lid=None, h=.92):
         for i in range(k):                                    # the head, in five boards
             x0, x1 = -ri + i * 2 * ri / k + .002, -ri + (i + 1) * 2 * ri / k - .002; q = np.linspace(x0, x1, 5); z = np.sqrt(np.maximum(ri ** 2 - q ** 2, 0)); c = tint(base, rng, .85, 1.12)
             for j in range(4): m.quad((q[j], y, z[j]), (q[j + 1], y, z[j + 1]), (q[j + 1], y, -z[j + 1]), (q[j], y, -z[j]), c, WOOD, (0, 1, 0), solid=False)
-        for sx in (-1, 1): m.box((.004, .002, ri * 1.5), DARK, PLAIN, 0, pos=(sx * ri / k, y + .001, 0), solid=False)
+        m.lathe([(ri + .004, y - .004), (0, y - .004)], '#1d140d', WOOD, 18, solid=False, flip=False); m.N[-1] = np.abs(m.N[-1])
         turned(m, [(.030, y), (.030, y + .012), (.024, y + .018), (0, y + .018)], WOODL, 10, solid=False)
         m.lathe([(ri + .01, y), (0, y)], WOODC, WOOD, 12, flip=False); drop(m)
     else: m.lathe([(ri + .02, h * .72), (0, h * .72)], '#22302c', GLASS, 20, solid=False)
@@ -273,7 +274,7 @@ def jar(m, rng, big=1.0):
             m.lathe([(0, 0), (.040, 0), (.046, .006), (.046, .115), (.040, .128), (.033, .134), (.033, .142)], c, GLASS, 14, solid=False); turned(m, [(.036, .142), (.036, .150), (.026, .156), (.010, .160), (.014, .172), (.009, .182), (0, .184)], CREAM, 12, PLAIN, False)
             m.grid(lambda u, v: np.stack([.0472 * np.sin((u - .5) * 1.5), .04 + .05 * v, .0472 * np.cos((u - .5) * 1.5)], -1), 5, 1, '#efe4c8', PLAIN, solid=False); m.grid(lambda u, v: np.stack([.0478 * np.sin((u - .5) * 1.0), .061 + .006 * v, .0478 * np.cos((u - .5) * 1.0)], -1), 4, 1, INK, PLAIN, solid=False)
         elif k == 1: m.lathe([(0, 0), (.030, 0), (.034, .006), (.034, .11), (.028, .13), (.012, .145), (.012, .17), (.016, .172), (.016, .18), (.012, .181)], rng.choice(['#50745c', '#6b4a2c', '#4b6f86']), GLASS, 12, solid=False); turned(m, [(.010, .178), (.012, .19), (0, .192)], '#a88159', 8, solid=False)
-        else: m.lathe([(0, 0), (.042, 0), (.058, .03), (.062, .07), (.052, .11), (.036, .125), (.042, .14), (.036, .14), (.03, .125)], rng.choice(['#b9694a', '#c9bfa4', '#6f8f98']), PLAIN, 16, solid=False); m.lathe([(.0625, .062), (.0625, .068)], CREAM, PLAIN, 16, solid=False)
+        else: m.lathe([(0, 0), (.042, 0), (.058, .03), (.062, .07), (.052, .11), (.036, .125), (.042, .14), (.036, .14), (.031, .125), (.046, .108), (.054, .07), (.050, .034), (.034, .012), (0, .010)], rng.choice(['#b9694a', '#c9bfa4', '#6f8f98']), PLAIN, 16, solid=False); m.lathe([(.0625, .062), (.0625, .068)], CREAM, PLAIN, 16, solid=False)
 
 def shelf(m, rng, books=.6, W=1.4, H=2.0, D=.30):
     for s in (-1, 1): plank(m, (.032, H - .06, D), WOODC, (s * (W / 2 - .016), H / 2 - .03, 0), rng, .005, 0)
@@ -337,6 +338,12 @@ def scales(m, rng):
     m.box((.34, .05, .16), WOODC, WOOD, .008, pos=(0, .025, 0), fine=True, solid=False); m.box((.10, .02, .012), WOODL, WOOD, 0, pos=(0, .025, .083), solid=False)
     turned(m, [(.035, .05), (.035, .058), (.014, .07), (.012, .16), (.020, .17), (.012, .18), (.010, .30), (.018, .31), (0, .325)], BRASS, 12, METAL, False)
     a = math.radians(6); d = np.array([C(a), -Sn(a), 0]); p = np.array([0, .295, 0]); rod(m, [p - d * .17 + (0, .012, 0), p - d * .08 + (0, -.004, 0), p, p + d * .08 + (0, -.004, 0), p + d * .17 + (0, .012, 0)], .006, BRASS)
+    for x in (-.14, .14):
+        for z in (-.058, .058): m.lathe([(.013, 0), (.015, .004), (.010, .010)], BRASS, METAL, 9, solid=False)  ; m.P[-1] = m.P[-1] + m.stack[-1][0] @ np.array([x, -.004, z])
+    m.lathe([(.024, .287), (.024, .303)], BRASS, METAL, 12, solid=False); m.tube([p + (0, -.006, .012), (.012, .175, .016)], .0022, IRONB, METAL, 4, solid=False)          # the pointer, and the plate it reads against
+    m.grid(lambda u, v: np.stack([(u - .5) * .062, .168 + .014 * v - .010 * ((u - .5) * 2) ** 2, u * 0 + .0145], -1), 8, 1, CREAM, METAL, True, solid=False)
+    for i, w in enumerate((.017, .0145, .012, .010, .008)):          # its weights, in a row along the front
+        with m.at((-.125 + i * .038, .05, .052)): turned(m, [(w, 0), (w, w * 1.5), (w * .82, w * 1.72), (w * .30, w * 1.85), (w * .30, w * 2.1), (w * .50, w * 2.3), (w * .42, w * 2.7), (0, w * 2.8)], BRASS, 10, METAL, False)
     for s in (-1, 1):
         q = p + d * .17 * s + (0, .008, 0)
         for t in (90, 210, 330): m.tube([q, q + (.065 * C(math.radians(t)), -.17, .065 * Sn(math.radians(t)))], .0016, BRASS, METAL, 4, solid=False)
@@ -420,7 +427,7 @@ def pew(m, rng, W=1.6):
 def lamp_post(m, x, y, z, seed=0, lit=False):
     g = '#33453f'; rng = np.random.default_rng(seed)
     with m.at((x, y, z), yaw=seed * 45 + 20, roll=(seed * 37 % 7 - 3) * .5):
-        m.lathe([(.25, 0), (.25, .10), (.235, .12)], STN2, STONE, 8, solid=True)
+        m.lathe([(.25, 0), (.25, .10), (.235, .12), (.14, .124)], STN2, STONE, 8, solid=True)
         m.lathe([(.19, .12), (.19, .16), (.165, .19), (.150, .21), (.150, .62), (.160, .635), (.160, .66), (.120, .70), (.085, .76), (.095, .785), (.095, .81), (.072, .835)], g, METAL, 8, crease=30)
         for i in range(8):                                    # a panel on each face of the foot
             with m.at((0, .41, 0), yaw=i * 45 + 22.5): m.box((.072, .30, .012), '#3f554e', METAL, .005, pos=(0, 0, .1405), fine=True, solid=False)
@@ -581,8 +588,48 @@ def basket(m, rng, r=.20, h=.17, fill=None):
     m.lathe([(r * .80, .012), (0, .012)], '#7d6238', CLOTH, 20, solid=False, flip=False)
     if fill:
         m.lathe([(r * .93, h * .55), (0, h * .62)], '#4a3a26', PLAIN, 14, solid=False, flip=False)
-        for i in range(13):
-            a, q = rng.uniform(0, TAU), math.sqrt(rng.random()) * r * .72; s = rng.uniform(.034, .042); m.ball(s, tint(fill, rng, .75, 1.12), PLAIN, (q * C(a), h * .82 + (r - q) * .22 + rng.uniform(0, .02), q * Sn(a)), .9, 8, 5, solid=False)
+        kind = {'#a8433a': 'apple', '#c98f34': 'onion', '#7d8c3e': 'cabbage'}[fill]; got = []
+        for i in range(dict(apple=17, onion=16, cabbage=4)[kind]):      # each one rolls to the lowest place it finds
+            sz = rng.uniform(.033, .040) * (2.05 if kind == 'cabbage' else 1); best = None
+            for _ in range(24):
+                a, q = rng.uniform(0, TAU), math.sqrt(rng.random()) * (r * .90 - sz); x, z = q * C(a), q * Sn(a); y = h * .60 + sz * .8
+                for X, Yy, Z, T in got:
+                    d2 = (x - X) ** 2 + (z - Z) ** 2; t = (sz + T) * .97
+                    if d2 < t * t: y = max(y, Yy + math.sqrt(t * t - d2) * .9)
+                if best is None or y < best[1]: best = (x, y, z, sz)
+            got.append(best)
+            with m.at(best[:3], yaw=rng.uniform(0, 360), pitch=rng.normal(0, 38 if kind != 'cabbage' else 14), roll=rng.normal(0, 38 if kind != 'cabbage' else 14), scale=sz): produce(m, kind, rng)
+
+def produce(m, kind, rng):
+    """An apple, an onion or a cabbage, about 1 across the middle from its centre."""
+    ph = rng.uniform(0, 6, 4); red = rng.uniform(.25, 1.0)
+    if kind == 'cabbage':
+        def head(u, v):
+            t, a = v * math.pi, u * TAU; k = 1 + .05 * np.sin(a * 5 + ph[0] + 3 * np.cos(t)) + .03 * np.sin(a * 11 + ph[1]) * np.sin(t); return np.stack([np.sin(t) * np.cos(a) * k, -np.cos(t) * .86, np.sin(t) * np.sin(a) * k], -1)
+        green = lambda V, c, w: c * (.80 + .34 * np.clip(V[..., 1:2] * .6 + .5, 0, 1)) + w * (np.abs(np.sin(np.arctan2(V[..., 2], V[..., 0]) * 8 + 2 * V[..., 1])) ** 14)[..., None]
+        m.grid(head, 18, 10, lambda V: green(V, tint('#b9c67c', np.random.default_rng(1), 1, 1), .12), PLAIN, solid=False); face_out(m)
+        for i in range(6):                                   # loose outer leaves, ribbed, curling at the edge
+            a0, wd, cu, c = i * TAU / 6 + rng.uniform(-.25, .25), rng.uniform(.66, .86), rng.uniform(.03, .16), tint('#7f9c4c' if i % 2 else '#6d8c45', rng, .85, 1.12)
+            def leaf(u, v, a0=a0, wd=wd, cu=cu):
+                x = (u - .5) * 2; t = math.pi * (.12 + (.60 - .20 * np.abs(x) ** 2.6 + .015 * np.sin(x * 13 + ph[i % 4])) * v); a = a0 + x * wd * (.45 + .75 * np.clip(v * 1.8, 0, 1)); k = 1.05 + cu * v ** 4 * 1.2 + .035 * np.sin(v * 7 + x * 8 + ph[i % 4]) * np.abs(x) * v + .035 * np.exp(-(x / .10) ** 2)
+                return np.stack([np.sin(t) * np.cos(a) * k, -np.cos(t) * .90 * k, np.sin(t) * np.sin(a) * k], -1)
+            vein = lambda V, c=c, a0=a0: c * (.86 + .22 * np.clip(V[..., 1:2] + .5, 0, 1.2)) + .16 * np.exp(-(((np.arctan2(V[..., 2], V[..., 0]) - a0 + math.pi) % TAU - math.pi) / .07) ** 2)[..., None]
+            m.grid(leaf, 8, 7, vein, PLAIN, True, solid=False)
+        return
+    if kind == 'apple':
+        def skin(u, v):
+            t, a = v * math.pi, u * TAU; r = np.sin(t) ** .9 * (1.02 - .12 * np.cos(t) * -1 * .9 * 0 + .07 * -np.cos(t)); y = -np.cos(t) * .88 - .46 * np.exp(-((math.pi - t) / .42) ** 2) + .20 * np.exp(-(t / .30) ** 2); k = 1 + .025 * np.cos(a * 5 + ph[0]) * (v < .5); return np.stack([r * np.cos(a) * k, y, r * np.sin(a) * k], -1)
+        A, B = np.asarray(rgb('#a92f2a')), np.asarray(rgb('#c9a545'))
+        def dye(V):
+            a = np.arctan2(V[..., 2], V[..., 0]); w = np.clip(red + .55 * np.cos(a - ph[1]) + .16 * np.sin(a * 17 + ph[2]) + .10 * np.sin(a * 31) - .5 * np.exp(-((1 - V[..., 1]) / .35) ** 2) * (np.hypot(V[..., 0], V[..., 2]) < .5), 0, 1)[..., None]; return (B + (A - B) * w) * (.92 + .10 * V[..., 1:2])
+        m.grid(skin, 14, 10, dye, PLAIN, solid=False); face_out(m)
+        m.tube([(0, .36, 0), (.03, .72, .01), (.12, 1.02, .03)], .045, '#5a4326', WOOD, 4, solid=False)
+    else:
+        def skin(u, v):
+            t, a = v * math.pi, u * TAU; r = np.where(v < .72, np.sin(np.minimum(t / .80, math.pi)) ** .8 * 1.0, 0); r = np.interp(v, [0, .06, .2, .4, .58, .74, .84, .92, 1], [0, .42, .86, 1.0, .90, .52, .20, .11, .15]); y = np.interp(v, [0, .06, .2, .4, .58, .74, .84, .92, 1], [-.84, -.80, -.55, -.05, .42, .78, .98, 1.22, 1.46]); return np.stack([r * np.cos(a) + .22 * np.maximum(0, y - .9) ** 1.5, y, r * np.sin(a)], -1)
+        c = tint(['#c48a3c', '#b9743a', '#d2a45a'][int(rng.integers(3))], rng, .9, 1.08)
+        m.grid(skin, 14, 11, lambda V: c * (.90 + .13 * np.sin(np.arctan2(V[..., 2], V[..., 0]) * 14 + ph[0]) - .25 * np.clip(V[..., 1] - .8, 0, 1) - .22 * np.clip(-V[..., 1] - .6, 0, 1))[..., None], PLAIN, solid=False); face_out(m)
+        for i in range(5): a = i * 1.3 + ph[1]; m.tube([(.10 * C(a), -.80, .10 * Sn(a)), (.22 * C(a), -.98, .22 * Sn(a))], .014, '#a89468', CLOTH, 3, solid=False)
 
 def stall(m, rng, color):
     """A market stall: counter on trestles, striped awning with a scalloped edge, still laid out."""
@@ -608,7 +655,7 @@ def stall(m, rng, color):
     m.tube([(-1.5, 2.505 - 1.94 * .2857, 1.02), (1.5, 2.505 - 1.94 * .2857, 1.02)], .012, WOODC, WOOD, 6, solid=False)
     x = -1.0
     for f in rng.permutation(['#a8433a', '#c98f34', '#7d8c3e', None]):
-        with m.at((x + rng.uniform(-.05, .05), .86, rng.uniform(-.1, .28)), yaw=rng.uniform(0, 90)): basket(m, rng, rng.uniform(.17, .215), rng.uniform(.13, .19), None if f is None else str(f))
+        with m.at((x + rng.uniform(-.05, .05), .86, rng.uniform(-.1, .28)), yaw=rng.uniform(0, 90)): basket(m, np.random.default_rng(int(abs(x) * 9999) + len(m.P)), rng.uniform(.17, .215), rng.uniform(.13, .19), None if f is None else str(f))
         x += rng.uniform(.48, .62)
 
 def well(m, rng):
@@ -790,7 +837,7 @@ def oar(m, rng, L=2.55, c=CHALK):
 
 def pendant(m, drop_, color=GREEN):
     """An enamelled shade on its flex, bulb at the origin, ceiling at drop_."""
-    m.tube([(0, .20, 0), (0, drop_, 0)], .005, INK, CLOTH, 6, solid=False); m.lathe([(.045, drop_ - .03), (.05, drop_ - .012), (.05, drop_)], CREAM, PLAIN, 14, solid=False)
+    m.tube([(0, .20, 0), (0, drop_, 0)], .005, INK, CLOTH, 6, solid=False); m.lathe([(.006, drop_ - .036), (.030, drop_ - .034), (.045, drop_ - .028), (.05, drop_ - .012), (.05, drop_)], CREAM, PLAIN, 14, solid=False)
     m.lathe([(.022, .215), (.026, .21), (.026, .14), (.045, .125), (.050, .105)], BRASS, METAL, 14, solid=False)
     m.lathe([(.048, .115), (.075, .105), (.135, .070), (.185, .022), (.192, .004), (.196, .0), (.196, -.006)], color, METAL, 24, solid=False); m.lathe([(.194, -.006), (.190, .002), (.130, .062), (.072, .097), (.045, .105)], '#efe7d6', METAL, 24, solid=False, flip=True); inward(m)
     m.lathe([(0, -.048), (.018, -.045), (.034, -.030), (.040, -.006), (.036, .016), (.022, .042), (.017, .058), (.017, .085)], '#ffdc9a', GLOW, 14, solid=False)
@@ -848,7 +895,8 @@ def sack(m, rng, c='#c6b48e', s=1.0, lying=False):
             y = y - .016 * np.sin(t * 5 + a * 2) * np.exp(-((v - .30) / .12) ** 2) + .020 * np.sin(t * 7 + a * 3) * (v > .95); r = r - .012 * np.maximum(0, np.sin(v * 26 + 3 * np.sin(t * 2 + a))) ** 3 * (v > .1) * (v < .6)
             return np.stack([r * np.cos(t) + lean[0] * v * v * 3, y, r * np.sin(t) + lean[1] * v * v * 3], -1)
         def weave(V): y = V[..., 1]; b = ((np.abs(y - .335) < .015) | (np.abs(y - .300) < .007)) * .62; k = c * (.86 + .20 * np.clip(y / .3, 0, 1) + .07 * np.sin(np.arctan2(V[..., 2], V[..., 0]) * 9 + a))[..., None]; return k + (rgb('#4d7690') - k) * b[..., None]
-        m.grid(lambda u, v: f(1 - u, v), 46, 44, weave, CLOTH, solid=False); m.grid(lambda u, v: f(u, .86 + v * .14) * (.985, 1, .985), 46, 5, c * .62, CLOTH, solid=False)
+        m.grid(lambda u, v: f(1 - u, v), 104, 46, weave, CLOTH, solid=False); m.grid(lambda u, v: f(u, .86 + v * .14) * (.985, 1, .985), 104, 6, c * .62, CLOTH, solid=False)
+        m.grid(lambda u, v: np.stack([(1 - v) * .058 * np.cos(-u * TAU) + lean[0] * 2.2, .572 - .035 * (1 - v) * np.abs(np.sin(u * TAU * 3.25 + a)) - .02 * v, (1 - v) * .058 * np.sin(-u * TAU) + lean[1] * 2.2], -1), 26, 3, '#2b2217', PLAIN, solid=False); m.N[-1] = m.N[-1] * np.sign(m.N[-1][..., 1:2] + 1e-9)       # gathered shut
         q = np.linspace(0, TAU * 2.6, 44); X = lean[:, None] * .86 ** 2 * 3; m.tube(np.stack([.060 * np.cos(q) + X[0], .560 + .010 * np.sin(q * .38), .060 * np.sin(q) + X[1]], 1), .0065, '#6d5a3c', CLOTH, 6, solid=False)
         for e in (.5, 1.1): m.tube(curve([(.060 * C(e) + X[0][0], .565, .060 * Sn(e) + X[1][0]), (.112 * C(e) + X[0][0], .560, .112 * Sn(e) + X[1][0]), (.178 * C(e + .1), .505, .178 * Sn(e + .1)), (.214 * C(e + .15), .43, .214 * Sn(e + .15))], 4), .0055, '#6d5a3c', CLOTH, 5, solid=False)
         m.lathe([(0, 0), (.20, .02), (.21, .3), (.12, .55)], c, CLOTH, 8); drop(m)
@@ -1213,7 +1261,11 @@ def bandstand_roof(m, rng, R=3.1, col='#4f7f7a'):
     for k in range(8):
         with m.at(yaw=k * 45 + 22.5):
             for y in range(4): m.box((.24, .03, .03), CREAM, METAL, .004, pos=(0, ht + .16 + y * .065, (rt - .10) * ap + .006), solid=False)
-    m.lathe([(.05, ht + 1.0), (.045, ht + 1.12), (.13, ht + 1.24), (.13, ht + 1.32), (.045, ht + 1.44), (.03, ht + 1.60), (.012, ht + 2.0), (0, ht + 2.02)], MUST, METAL, 12, solid=False)
+    m.lathe([(rt - .11, ht + .02), (rt - .12, ht + .40), (rt - .08, ht + .45), (.26, ht + .64), (.05, ht + .92), (0, ht + .92)], WOODC, WOOD, 8, solid=False, flip=False); inward(m)          # and its inside, boarded
+    for k in range(8):
+        a = k * TAU / 8; m.tube([(C(a) * (rt - .125), ht - .10, Sn(a) * (rt - .125)), (C(a) * (rt - .125), ht + .42, Sn(a) * (rt - .125)), (C(a) * .05, ht + .86, Sn(a) * .05)], .026, WOODD, WOOD, 5, solid=False)
+    m.lathe([(rt + .02, ht - .10), (rt - .10, ht - .06), (rt - .10, ht + .03)], WOODD, WOOD, 8, solid=False); inward(m)
+    m.lathe([(0, ht + .985), (.05, ht + 1.0), (.045, ht + 1.12), (.13, ht + 1.24), (.13, ht + 1.32), (.045, ht + 1.44), (.03, ht + 1.60), (.012, ht + 2.0), (0, ht + 2.02)], MUST, METAL, 12, solid=False)
     m.lathe([(0, ho + .35), (.20, ho + .42), (.24, ho + .52), (.16, ho + .62), (.05, ho + .70), (.04, ht + .1)], WOODC, WOOD, 12, solid=False)          # the boss the ribs meet at
 
 

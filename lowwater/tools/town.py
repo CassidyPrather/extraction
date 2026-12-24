@@ -530,7 +530,7 @@ def ground():
         x = X[np.round(u * (len(X) - 1)).astype(int)]; z = Z[np.round(v * (len(Z) - 1)).astype(int)]
         y = height(x, z)
         k = (np.abs(x) < 60) & (z < 52) & (z > -60)
-        return np.stack([x, y + np.where(k, (fbm(np.stack([x, x * 0, z], -1) * .5) - .5) * .07 * smooth(8, 13, np.hypot(x - 2, z - 1)), 0), z], -1)
+        return np.stack([x, y + np.where(k, (fbm(np.stack([x, x * 0, z], -1) * .5) - .5) * .07 * smooth(8, 13, np.hypot(x - 2, z - 1)) * smooth(0, 2, np.abs(z - 15)), 0), z], -1)
     def col(V):
         x, y, z = V[..., 0], V[..., 1], V[..., 2]
         n = fbm(np.stack([x * .09, y * .1, z * .09], -1))[..., None]; n2 = fbm(np.stack([x * .4, y * .1 + 9, z * .4], -1))[..., None]
@@ -544,7 +544,9 @@ def ground():
     def kindy(P): return np.where(streets(P[..., 0], P[..., 2]).max(1) > .02, COBBLE, GROUND)
     # grid flips handedness (x, z), so face it up
     m.grid(f, len(X) - 1, len(Z) - 1, col, GROUND)
-    m.N[0] = m.N[0] * np.sign(m.N[0][..., 1:2]); m.K[0] = kindy(m.P[0]).astype(float)
+    m.N[0] = m.N[0] * np.sign(m.N[0][..., 1:2]); t = m.P[0]; e = norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])); e *= np.sign(e[:, 1:2])
+    sharp = (e[:, None, 1] > .93) & (m.N[0][..., 1] < .88); m.N[0] = np.where(sharp[..., None], e[:, None], m.N[0])          # level ground stays level up to where a terrace drops away
+    m.K[0] = kindy(m.P[0]).astype(float)
     m.S[0] = np.where((m.K[0] == COBBLE)[:, None], 1 - paved(m.P[0][..., 0], m.P[0][..., 2]), 0.0)      # how deep in silt the stones are
     # collision only near the town
     c = m.col[0]; mid = c.mean(1); m.col = [c[(np.abs(mid[:, 0]) < 95) & (mid[:, 2] < 90) & (mid[:, 2] > -125)]]
@@ -805,6 +807,8 @@ def nave(m, x, z, rng):
                     for g0, g1 in gaps + [(1, 1)]:
                         if g0 > v + .02: v1 = min(g0 + (rng.uniform(-.03, .04) if g0 < 1 else 0), 1); m.quad(at(u1, v), at(u0, v), at(u0, v1), at(u1, v1), pr.tint(WOODC, rng, .8, 1.1), WOOD, solid=False)
                         v = max(v, g1)
+            sl = math.degrees(math.atan2(rise + .45, D / 2 + .6))          # a board closes the edge under the tiles
+            with m.at((L / 2 + .345, H + (rise - .35) / 2 - .035, sz * (D / 2 + .6) / 2), pitch=sl * sz): m.box((.05, .20, np.hypot(rise + .45, D / 2 + .6) - .02), WOODD, WOOD, .012, solid=False)
         for i in range(5):                                         # trusses stand over the buttresses, clear of the windows
             with m.at((np.clip(-L / 2 + L * i / 4, -L / 2 + .62, L / 2 - .72), 0, 0)): church.truss(m, D, H, rise, rng)
         for sz in (-1, 1):
@@ -846,7 +850,7 @@ def walls():
     retaining(m, -36, 45, -22.9, SQUARE, UPPER, rng, gaps=[(12.0, 16.4)], arches=False)
     retaining(m, -36, 45, 17.1, LOWER, SQUARE, rng, gaps=[(12.2, 16.2)], arches=True)
     for i in range(65):                                      # flagstones over the arches
-        for j in range(2): m.box((1.235, .16, 1.13), np.asarray(rgb(STN2)) * rng.uniform(.84, 1.08), STONE, .02, pos=(-36 + (i + .5) * 81 / 65, SQUARE - .055 + rng.normal(0, .004), 14.98 + .57 + j * 1.145))
+        for j, (z0, z1) in enumerate(((15.02, 16.115), (16.13, 17.26))): m.box((1.235, .16, z1 - z0), np.asarray(rgb(STN2)) * rng.uniform(.84, 1.08), STONE, .02, pos=(-36 + (i + .5) * 81 / 65, SQUARE - .055 + rng.normal(0, .004), (z0 + z1) / 2))
     retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)])
     # side walls of the Long Hill, wherever it stands off the terrace beside it
     zs = np.arange(-37, 50, 2.0)
@@ -958,8 +962,10 @@ def street():
     scatter('barrel', [(31.6, -8.6, 0), (30.9, -9.2, 30), (-30.6, -10, 0), (7.6, -11.6, 0)], SQUARE); scatter('crate', [(24.6, -9.6, 12), (24.2, -7.0, 50), (-26, 9.6, 8)], SQUARE)
     scatter('bench', [(-8, 14.4, 180), (3, 14.4, 180), (26, 14.4, 178)], SQUARE); scatter('bench', [(-24, -47, 0), (14, -47, 4)], UPPER); scatter('barrel', [(6.4, -46.85, 0), (-33.4, -46.5, 0), (27.6, -47.0, 0)], UPPER)
     scatter('crate', [(-23.6, 27, 5), (-4, 27.0, 40), (18, 19.0, 10)], LOWER); scatter('barrel', [(-25.7, 27.0, 0), (8, 27.1, 0), (28.3, 27.05, 0)], LOWER)
-    scatter('crate', [(-14, 47, 5), (-13.0, 47.8, 40), (-13.7, 46.0, 15), (12, 48, 10)], QUAY); scatter('barrel', [(-16, 47.4, 0), (-15.3, 47.9, 0), (-20, 38, 0), (24, 39, 0)], QUAY)
-    with m.at((-13.95, QUAY + .610, 46.9), yaw=20): furniture(m, 'crate', rng)
+    scatter('crate', [(-13.0, 47.8, 40), (-13.7, 46.0, 15), (12, 48, 10)], QUAY); scatter('barrel', [(-16, 47.4, 0), (-15.3, 47.9, 0), (-20, 38, 0), (24, 39, 0)], QUAY)
+    own = np.random.default_rng(12)                          # one on another: its height matters
+    with m.at((-14, QUAY, 47), yaw=5): furniture(m, 'crate', own, lid=True)
+    with m.at((-13.95, QUAY + .639, 46.9), yaw=20): furniture(m, 'crate', own, lid=True)
     stand(m, 'cart', -2, SQUARE, 6.5, 35, rng)
     # drowned boats on the quay side, a crane, mooring posts
     for (x, y, z, yw, rl, c) in ((-26, QUAY + .1, 45, 62, 24, BLUE), (4, RIVER + .2, 56.5, 100, -14, ROSE), (17, RIVER + .1, 58.5, 74, 20, SAGE), (-62, float(height(-62, 62)) + .2, 62, 30, 18, OCHRE)):
@@ -1240,7 +1246,7 @@ def probe(job):
     k, glow = job; n, lo, st = PROBE['n'], np.array(PROBE['lo']), np.array(PROBE['step'])
     y, z, x = np.meshgrid(np.arange(k * n[1] // 4, (k + 1) * n[1] // 4), np.arange(n[2]), np.arange(n[0]), indexing='ij')
     p = (np.stack([x, y, z], -1).reshape(-1, 3) + .5) * st + lo
-    s, b, l = town(load_glow(glow)).bake(p, np.broadcast_to([0, 1.0, 0], p.shape).copy(), 24, 30)
+    s, b, l = lit(load_glow(glow)).bake(p, np.broadcast_to([0, 1.0, 0], p.shape).copy(), 24, 30)
     return np.stack([s, np.clip(b, 0, 1), np.clip(l, 0, 1)], -1).reshape(-1, n[2], n[0], 3)
 
 
@@ -1250,11 +1256,11 @@ def load_glow(f): return Glow(ROOM[0], np.load(f, mmap_mode='r'))
 
 ALL = None                       # everything that stops light. Made once, before the workers start, so they share it: it's most of the memory
 
-def town(glow=None): s = copy.copy(ALL); s.glow = glow; return s
+def lit(glow=None): s = copy.copy(ALL); s.glow = glow; return s
 
 def first(job):
     """Light on surfaces picked at random, and what each of them sees."""
-    p, n, shape = job; return town().bake(p, n, 20, cells=(ROOM[0], shape))
+    p, n, shape = job; return lit().bake(p, n, 20, cells=(ROOM[0], shape))
 
 def glow(pool, P, N, f):
     lo, hi = ROOM; mid = P.mean(1); q = ((mid > lo) & (mid < hi)).all(1); T, M = P[q], N[q]; a = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1); rng = np.random.default_rng(1)
@@ -1273,7 +1279,7 @@ SMALL = [.05, .13, .35]          # across, in metres
 HALLS = [(36.5, -3.6, 5, 5.4), (-20.6, -52, 5.4, 5), (-18.8, 31.2, 5.4, 4.5), (2.4, 31.2, 5.7, 4.5), (31, 43.4, 5, 5.4), (1.2, -17.6, 8.6, 5.4), (-9.6, -17.2, 3.4, 3.4)]        # places with an inside: x, z, half sizes
 
 def bake(job):
-    name, m, rays, gl = job; sc = town(load_glow(gl))
+    name, m, rays, gl = job; sc = lit(load_glow(gl))
     if name.startswith('lite'): return name, {name: finish(m, sc, 6.0, 12)}
     lim = (lambda q: np.where((q[..., 0] > 235) & (np.abs(q[..., 2] - 58) < 40) & (q[..., 1] > 6), 2.6, np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40]))) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
     # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels

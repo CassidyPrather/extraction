@@ -216,7 +216,7 @@ def gate(m, W, D, rng, tiles=True):
     m.box((T * 2 + .28, .16, D + .34), STN, STONE, .05, pos=(0, top + .06, 0), solid=False); m.box((T * 2 + .14, .10, D + .18), STN2, STONE, .03, pos=(0, top - .06, 0), solid=False)
     rh = (D / 2 + .34) * .62; hw = T + .22; e = D / 2 + .34; y0 = top + .14
     for s in (1, -1):
-        a, b, c, d = (-hw * s, y0, s * e), (hw * s, y0, s * e), (hw * s, y0 + rh, 0), (-hw * s, y0 + rh, 0); m.tiles(a, b, c, d, TERRA2, rng, .30, .42); m.quad(a, b, c, d, '#5a3226', WOOD); 
+        a, b, c, d = (-hw * s, y0, s * e), (hw * s, y0, s * e), (hw * s, y0 + rh, 0), (-hw * s, y0 + rh, 0); m.tiles(a, b, c, d, TERRA2, rng, .30, .42); m.quad(a, b, c, d, '#5a3226', WOOD); m.quad(*(np.array(x) - (0, .03, 0) for x in (b, a, d, c)), '#5a3226', WOOD, (0, -.85, -.52 * s), solid=False)
         m.tris([[(s * (hw - .08), y0, e - .1), (s * (hw - .08), y0, -e + .1), (s * (hw - .08), y0 + rh - .06, 0)][::s]], [[(s, 0, 0)] * 3], '#c98a72', PLASTER)
     for i in range(int(hw * 2 / .34)):
         with m.at((-hw + (i + .5) * .34, y0 + rh - .02, 0), yaw=90, pitch=90): m.lathe([(.13, -.19), (.145, .19)], tint(TERRA2, rng, .85, 1.1), STONE, 8, arc=360, solid=False)

@@ -82,8 +82,8 @@ func _ready() -> void:
 			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r); seen.lod_bias = 0.35; seen.set_instance_shader_parameter("room", 0.10 if part == "shore" else 0.02); if part == "civic": seen.set_meta("civic", true)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.22
-	sun.shadow_blur = 1.0; sun.shadow_normal_bias = 2.6; sun.shadow_bias = 0.10
+	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.12
+	sun.shadow_blur = 1.0; sun.shadow_normal_bias = 1.2; sun.shadow_bias = 0.03          # any more and shadows start a hand away from the feet that cast them
 	add_child(sun)
 	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = Sky.new()
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
