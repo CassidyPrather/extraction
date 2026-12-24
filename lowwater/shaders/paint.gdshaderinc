@@ -136,7 +136,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	vec3 side = sky_base(normalize(vec3(o.normal.x, max(o.normal.y, 0.12), o.normal.z)));
 	vec3 amb = mix(g_amb, side, 0.42) * (0.80 + 0.20 * o.normal.y);
 	float sk = baked.x; 
-	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.30 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
+	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.42 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
 	vec3 v = normalize(eye - wp);
 	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0);
 	vec3 r = reflect(-v, o.normal); r.y = abs(r.y);
@@ -144,7 +144,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * (k == 7 ? mix(vec3(1.0), c * 2.4, 0.7) : vec3(1.0)) * shine * smoothstep(0.05, 0.55, sk);
 	if (k == 7 && !lake) {                              // bare metal in the hand shows you the sky more than itself
 		vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.02);
-		e = e * 0.50 + sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * hue * (0.10 + 0.75 * max(c.r, max(c.g, c.b))) * (0.42 + 0.55 * fr) * smoothstep(0.03, 0.5, sk) * (0.65 + 0.5 * fine.b);
+		e = e * 0.50 + sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * hue * (0.05 + 0.80 * max(c.r, max(c.g, c.b))) * (0.42 + 0.55 * fr) * smoothstep(0.03, 0.5, sk) * (0.65 + 0.5 * fine.b);
 	}
 	if (k == 6) e += c * g_bounce * pow(clamp(dot(-v, g_sun), 0.0, 1.0), 3.0) * 1.6 * sk;    // light through leaves
 	if (k == 8) e = c * g_lamp * 5.0;

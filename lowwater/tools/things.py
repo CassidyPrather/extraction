@@ -311,6 +311,31 @@ def bell(m):                   # school hand bell, held by the handle
     a = np.linspace(0, 6.28318, 145); m.tube(np.stack([(.0432 + .0010 * np.sin(a * 12)) * np.cos(a), -.1235 + .0035 * np.sin(a * 12), (.0432 + .0010 * np.sin(a * 12)) * np.sin(a)], 1), .0007, '#8c6420', METAL, 5)
     m.tube(ring(.0045, 17, 'xy', (0, -.0800, 0)), .0013, IRON, METAL, 7); m.tube([(0, -.0840, 0), (0, -.1100, 0), (.002, -.1550, 0)], [.0018, .0016, .0022], IRON, METAL, 9); m.ball(.0125, IRON2, METAL, (.002, -.1610, 0), 1.0, 22, 14)
 @part
+def churchbell(m):             # hangs from the origin and turns about x
+    V, G = '#7d7a4e', '#9a8a4c'
+    m.box((1.96, .24, .26), WOODD, WOOD, .03, pos=(0, .10, 0), fine=True); m.box((.70, .30, .24), WOODD, WOOD, .04, pos=(0, .34, 0), fine=True)
+    for s in (-1, 1):
+        m.tube([(s * .97, 0, 0), (s * 1.12, 0, 0)], .038, '#57504a', METAL, 16)
+        for x in (.17, .30, .88): m.box((.05, .30 if x > .5 else .62, .285), '#45403a', METAL, .006, pos=(s * x, .10 if x > .5 else .20, 0), fine=True)
+        for x in (.17, .30):
+            for z in (-.146, .146): m.ball(.018, '#57504a', METAL, (s * x, .42, z), .7, 10, 6)
+    for a in range(6):
+        with m.at((0, -.02, 0), yaw=a * 60 + 30): m.tube([(.05, -.19, 0), (.17, -.16, 0), (.19, -.07, 0), (.11, .00, 0), (.03, .01, 0)], .030, G, METAL, 9)
+    prof = [(0, -.155), (.16, -.158), (.235, -.175), (.285, -.215), (.312, -.275), (.326, -.40), (.342, -.55), (.372, -.70), (.425, -.84), (.505, -.96), (.592, -1.055), (.625, -1.105), (.622, -1.125), (.600, -1.130), (.560, -1.100), (.470, -.985), (.385, -.85), (.335, -.70), (.306, -.55), (.290, -.40), (.270, -.275), (.18, -.215), (0, -.205)]
+    m.lathe(prof, V, METAL, 56, flip=None)
+    for y, R in ((-.292, .3175), (-.318, .3195), (-.415, .331), (-.440, .3335), (-.800, .4095), (-.822, .4195), (-.985, .5305), (-1.010, .553)): m.lathe([(R - .004, y - .009), (R + .008, y - .006), (R + .008, y + .006), (R - .004, y + .009)], G, METAL, 56)
+    for k in range(18):                                       # a band of small fish, nose to tail
+        a = k * 2 * math.pi / 18; R = .332
+        with m.at((R * math.sin(a), -.367, R * math.cos(a)), yaw=math.degrees(a)):
+            m.ball(1.0, G, METAL, (0, 0, 0), 1, 10, 6); j = len(m.P) - 1; c = m.point((0, 0, 0)); Rt = m.stack[-1][0]; m.P[j] = c + ((m.P[j] - c) @ Rt * (.040, .013, .008)) @ Rt.T
+            t = [(-.034, 0, .004), (-.056, .015, .004), (-.056, -.015, .004)]; m.tris([t], [[(0, 0, 1)] * 3], G, METAL)
+    y = np.linspace(0, 2 * math.pi, 49)                       # the wheel the rope runs round
+    m.tube(np.stack([np.full(49, .70), .06 + .62 * np.cos(y), .62 * np.sin(y)], 1), .030, WOODC, WOOD, 9)
+    for k in range(6): a = k * math.pi / 3; m.tube([(.70, .06, 0), (.70, .06 + .61 * math.cos(a), .61 * math.sin(a))], .022, WOODC, WOOD, 7)
+@part
+def clapper(m):
+    m.tube([(0, 0, 0), (0, -.45, 0), (0, -.80, 0)], [.020, .017, .026], '#45403a', METAL, 10); m.ball(.088, '#57504a', METAL, (0, -.855, 0), 1.05, 20, 14); m.tube([(0, -.93, 0), (0, -1.02, 0)], .028, '#45403a', METAL, 10)
+@part
 def clock(m):                  # mantel clock
     W1, W2, INK = '#7a3f22', '#5a2c17', '#241c18'; arch = lambda w, y0, yc, r_: np.array([(-w, y0), (w, y0)] + [(w * math.cos(t), yc + r_ * math.sin(t)) for t in np.linspace(0, math.pi, 25)])
     base = lambda w, h, d, y, c: m.box((w, h, d), c, WOOD, min(h * .32, .006), pos=(0, y, 0), fine=True)

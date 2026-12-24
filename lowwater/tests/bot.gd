@@ -160,7 +160,7 @@ func t_bag() -> void:                                 # what goes in comes out, 
 
 func t_heron() -> void:                               # it sees you in its lamp, comes, strikes; shoot the lamp and it can't
 	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 210.0; m.rig.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.5)
-	var h := Heron.new(["L", "M", "P"]); m.add_child(h); h.start("P"); m.herons.append(h); h.rotation.y = PI; await settle(0.5); var c := [0.0]
+	var h := Heron.new(["L", "M", "P"]); m.add_child(h); h.start("P"); m.herons.append(h); h.rotation.y = PI; await settle(0.5); h.path = Heron.route("P", "M"); h.enter(Heron.WALK); var c := [0.0]       # its round brings it past me
 	var hunt := await until(func() -> bool: c[0] += 1.0 / 90; return h.state in [Heron.HUNT, Heron.STRIKE], 60); ok(hunt, "saw me after %.1f s from %.0f m" % [c[0], h.global_position.distance_to(m.rig.global_position)])
 	ok(await until(func() -> bool: return m.stats.hurt > 0, 40), "standing still in the open gets you hit"); var lowest := 9.0
 	for l in h.legs: lowest = minf(lowest, absf(l.at.y - h.ground_y))
@@ -195,6 +195,8 @@ func t_tower() -> void:                               # ninety-six steps, on foo
 			for i in m.rig.get_slide_collision_count(): var q := m.rig.get_slide_collision(i); print("  against ", (q.get_collider() as Node).name, " at ", (q.get_position() - c).snappedf(0.01), " normal ", q.get_normal().snappedf(0.01))
 			ok(false, "stuck at %s going to %s" % [(m.rig.global_position - c).snappedf(0.01), p]); return
 	m.rig.move_in = Vector2.ZERO; ok(m.rig.global_position.y > 0.0, "at the top, %.2f" % m.rig.global_position.y); var f: Item = m.letters.finds.cornet; await settle(0.2); look(f.global_position); await settle(0.4); m.rig.desk_take(); await settle(0.2); ok(f.where == "bag", "the cornet is in the bag")
+	var from := m.rig.head(); var q := PhysicsRayQueryParameters3D.create(from, from + (m.life.bell.global_position + Vector3.DOWN * 0.7 - from) * 1.2, 1); q.exclude = [m.rig.get_rid()]; var hit := m.get_world_3d().direct_space_state.intersect_ray(q)
+	ok(hit and hit.collider.has_meta("bell"), "the bell is there to be shot at"); m.life.toll(); await settle(0.7); ok(absf(m.life.bell.rotation.x) > 0.1, "and it swings, %.2f" % m.life.bell.rotation.x)
 
 func t_rope() -> void:                                # out to the buoy hand over hand, as with real arms
 	await bake(); await aboard(); var r := m.rig; var b := m.boat; b.by_hand = true; r.set_process(false); r.move_in = Vector2.ZERO; await settle(0.3); var t := 0.0; var grabs := 0; var misses := 0; var top := 0.0

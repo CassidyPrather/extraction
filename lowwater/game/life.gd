@@ -23,7 +23,17 @@ static func halo(c: Color, size: float, k := 0.6) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * size; m.mesh = q; var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; s.billboard_keep_scale = true; s.albedo_texture = glow_tex; s.albedo_color = Color(c.r, c.g, c.b, k); s.disable_fog = true; World.glows[s] = k; m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m
 
+var bell: Node3D; var clapper: Node3D; var swing := 0.0; var swing_t := 0.0
+func toll(hard := 1.0) -> void:                              # the bell in the tower: the lake rings it, or you do
+	swing = maxf(swing, 0.55 * hard); swing_t = 0.0; Sound.at("churchbell", bell.global_position, 2.0 if hard >= 1.0 else -3.0, 1, 40)
+
+func hang_bell() -> void:
+	var at: Array = World.it.marks.rooms.bell; bell = Node3D.new(); add_child(bell); bell.position = Vector3(at[0], at[1], at[2]); clapper = Node3D.new(); clapper.position.y = -0.21
+	World.thing("churchbell", bell); bell.add_child(clapper); World.thing("clapper", clapper)
+	var b := StaticBody3D.new(); b.set_meta("bell", true); var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = 0.48; s.height = 0.95; c.shape = s; c.position.y = -0.62; b.add_child(c); bell.add_child(b)
+
 func _ready() -> void:
+	hang_bell()
 	for i in 9:
 		var g := Node3D.new(); add_child(g); World.thing("gull", g); var a := World.thing("gull_wing", g); var b := World.thing("gull_wing", g); b.scale.x = -1.0
 		g.scale = Vector3.ONE * 1.25; gulls.append({n = g, l = b, r = a, phase = randf() * TAU, rad = randf_range(9, 26), y = randf_range(5, 15), w = randf_range(0.16, 0.3) * (1 if i % 3 else -1), mid = Vector3(randf_range(-22, 6), 0, randf_range(-28, 6))})
@@ -49,6 +59,7 @@ func boats_out() -> void:
 		var b := Node3D.new(); add_child(b); World.thing("paperboat", b); b.scale = Vector3.ONE * 1.8; b.add_child(halo(Color(1.0, 0.6, 0.25), 1.6, 0.5)); boats.append([b, Vector3(randf_range(-60, 60), 0, 60 + randf_range(0, 170)), randf() * TAU])
 
 func _process(d: float) -> void:
+	if swing > 0.0: swing_t += d; swing = maxf(swing - d * (0.02 + swing * 0.22), 0.0); bell.rotation.x = sin(swing_t * 2.5) * swing; clapper.rotation.x = -bell.rotation.x * 0.7 + sin(swing_t * 2.5 - 0.9) * swing * 0.5
 	t += d; var w := World.it; var e := w.evening; var night := smoothstep(0.6, 0.95, e)
 	for g in gulls:
 		var n: Node3D = g.n; n.visible = e < 0.8; if not n.visible: continue

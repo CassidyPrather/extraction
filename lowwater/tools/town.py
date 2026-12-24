@@ -302,6 +302,10 @@ def rooms(m, w, d, n, sh, kind, rng):
         for x in (-2.6, -1.8, 0): sit('herbs', x, beamy, -1.4)
         with m.at((0, sh + .08, 0)): f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .6, -idp + .6, y=.002); sit('mug', .3, .803, -idp + .6); sit('candle', .75, .803, -idp + .5); stand(m, 'chair', .6, .002, -idp + 1.35, 172, rng)
         with wall(.6, sh + 1.7): pr.picture(m, rng)
+        with m.at((0, sh + .08, 0)):
+            for x, z, l in ((2.15, -idp + .34, 0), (2.75, -idp + .32, 0), (2.42, -idp + .85, 0)): sit('sack', x, .002, z, 50 * x, lying=l)
+            f('shelf', -iw + 2.35, -idp + .27, y=.03, books=.7); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
+            with m.at((-.9, .012, -idp + 1.9), yaw=-5): pr.rug(m, rng, 1.7, 1.15)
     elif kind == 'blue':
         f('table', -.5, .4); f('chair', -.5, 1.05, 180); f('chair', .72, .4, -90); stand(m, 'chair', -.9, .235, -1.0, 30, rng) if False else None; f('stove', -iw + .6, -idp + .45, back=.47); stand(m, 'dresser', iw - 1.0, .03, -idp + .24, 0, rng)
         for x, z in ((-.85, .30), (-.15, .62), (-.5, .16)): sit('plate', x, .826, z)
@@ -333,6 +337,13 @@ def rooms(m, w, d, n, sh, kind, rng):
         for z in (1.82, 2.6):
             with m.at((-iw + .05, 1.47, z), yaw=90): pr.satchel(m, rng)
         f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
+        with m.at((0, sh + .08, 0)):                         # the teacher lived over the shop
+            f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .5, -idp + .67, y=.002); stand(m, 'chair', .5, .002, -idp + 1.36, 176, rng); sit('candle', .95, .803, -idp + .5); sit('globe', .0, .803, -idp + .5, 40)
+            for j in range(4):
+                with m.at((.42 + j * .006, .809 + j * .036, -idp + .62), yaw=14 - j * 11): pr.bookflat(m, rng, .23 - j * .01, .034, .16)
+            f('shelf', -iw + 2.4, -idp + .2, y=.002, books=.95); f('shelf', iw - 1.0, -idp + .2, y=.002, books=.8); f('crate', iw - 2.2, -idp + .45, y=.002, lid=False)
+            with m.at((-iw + 1.9, .012, -idp + 1.9), yaw=3): pr.rug(m, rng, 1.8, 1.2)
+        with wall(.5, sh + 1.95): pr.picture(m, rng, .62, .44)
     elif kind == 'apothecary':
         f('counter', 0, .3)
         for q in (-iw + .80, -iw + 2.40, -iw + 4.0, -iw + 5.6): f('shelf', q, -idp + .2, books=.10)
@@ -341,6 +352,14 @@ def rooms(m, w, d, n, sh, kind, rng):
         sit('mortar', .15, 1.008, .28)
         for x in (-1.1, -.98, .95, 1.1): sit('jar', x, 1.003, .2 + .1 * math.sin(x * 9), 0, 1.3)
         mark(m, 'finds', 'apothecary', (.7, .995, .3)); stand(m, 'scales', -.75, 1.008, .3, 0, rng); f('barrel', -iw + .5, idp - .5)
+        with m.at((0, sh + .08, 0)):                         # drying loft
+            f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .3, -idp + .62, y=.002); sit('mortar', .75, .806, -idp + .55, 30); f('shelf', 2.0, -idp + .22, y=-.018, books=.15); f('barrel', iw - .6, -idp + .6, y=.002); stand(m, 'chair', .3, .002, -idp + 1.34, 170, rng)
+            for x in (-.25, -.12, .05, .22, .38): sit('jar', x, .803, -idp + .52 + .07 * math.sin(x * 20), 0, 1.2)
+            for z in (-.75, -1.65):
+                q = np.linspace(0, 1, 21); y = 2.12 - .16 * np.sin(q * np.pi); m.tube(np.stack([-iw + .05 + q * (iw * 2 - .1), y, np.full(21, z)], 1), .006, '#a08a62', CLOTH, 5, solid=False)
+                for t in np.arange(.08, .95, .075):
+                    if rng.random() < .8: sit('herbs', -iw + .05 + t * (iw * 2 - .1), 2.12 - .16 * math.sin(t * math.pi) + .01, z, rng.uniform(0, 180))
+        with wall(-iw + 2.1, sh + 1.7): pr.picture(m, rng, .40, .50)
     elif kind == 'mill':
         with m.at((-.6, 0, -.6)):
             m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 20); m.tube([(0, .9, 0), (0, H - .3, 0)], .13, WOODC, WOOD, 8)
@@ -367,6 +386,10 @@ def rooms(m, w, d, n, sh, kind, rng):
         for q in ((-iw + .5, idp - .5), (-iw + 1.2, idp - .5), (-iw + .5, idp - 1.2)): f('barrel', *q)
         f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-.6 + .9, .893, -.6 + .3))
 
+        with m.at((0, sh + .08, 0)):                         # where the grain waited
+            for i, (x, z, y, l) in enumerate(((-iw + .40, -idp + .36, 0, 0), (-iw + .98, -idp + .34, 0, 0), (-iw + 1.58, -idp + .36, 0, 0), (-iw + .40, -idp + .92, 0, 0), (-iw + 1.02, -idp + .94, 0, 0), (-iw + .42, -idp + 1.52, 0, 0), (iw - .5, -idp + .4, 0, 0), (iw - 1.1, -idp + .42, 0, 0))): sit('sack', x, .002 + y, z, i * 47, lying=l)
+            f('crate', iw - 2.0, -idp + .5, y=.002, lid=True); f('barrel', iw - 2.9, -idp + .5, y=.002)
+            with m.at((iw - 1.6, .0, -idp + .16), pitch=-8): pr.ladder(m, rng, 2.3)
 
 def put(m, k, x, z, yaw, rng, y=.03, **q):
     with m.at((x, y, z), yaw=yaw + rng.normal(0, 2)): furniture(m, k, rng, **q)
@@ -639,11 +662,18 @@ def tower(m, x, z, rng):
                 m.grid(lambda u, v: np.stack([-.45 - u * .45, (v - .5) * (.1 + .55 * u), np.sin(u * 5) * .04], -1), 5, 3, MUST, METAL, True, solid=False)
         # belfry floor with a stair well, and the bell frame
         fy = 17.65
-        for (a, b, c, d) in ((-1.05, 2.1, -2.1, 1.05), (1.05, 2.1, 1.05, 2.1), (-2.1, -1.05, -2.1, -1.3)): m.box((b - a, .2, d - c), WOODC, WOOD, .02, pos=((a + b) / 2, fy - .1, (c + d) / 2))
+        for (a, b, c, d) in ((-1.05, 2.1, -2.1, 1.05), (1.05, 2.1, 1.05, 2.1), (-2.1, -1.05, -2.1, -1.3)):
+            m.box((b - a, .2, d - c), WOODC, WOOD, pos=((a + b) / 2, fy - .1, (c + d) / 2)); pr.drop(m); k = max(1, round((d - c) / .19)); m.box((b - a, .12, d - c - .02), WOODD, WOOD, .02, pos=((a + b) / 2, fy - .13, (c + d) / 2), solid=False)
+            for i in range(k): pr.plank(m, (b - a, .055, (d - c) / k - .006), WOODL if i % 3 else WOODC, ((a + b) / 2, fy - .0275, c + (i + .5) * (d - c) / k), rng, .008, .06, solid=False)
         for (a, b, c, d) in ((-1.05, -1.05, -1.25, 1.05), (-1.05, 1.05, 1.05, 1.05)):
             m.box((max(b - a, .07), .07, max(d - c, .07)), WOODD, WOOD, .012, pos=((a + b) / 2, fy + .92, (c + d) / 2)); m.box((max(b - a, .05), .05, max(d - c, .05)), WOODD, WOOD, .01, pos=((a + b) / 2, fy + .5, (c + d) / 2))
-            for q in (0, 1): m.box((.08, .95, .08), WOODD, WOOD, .012, pos=(a + (b - a) * q, fy + .47, c + (d - c) * q))
-        m.box((4.6, .3, .3), WOODD, WOOD, pos=(0, 21.2, 0))
+            for q in (0, 1): m.box((.09, 1.0, .09), WOODD, WOOD, .012, pos=(a + (b - a) * q, fy + .50, c + (d - c) * q))
+            for i in range(1, 11):
+                with m.at((a + (b - a) * i / 11, fy, c + (d - c) * i / 11)): m.box((.034, .92, .034), WOODC, WOOD, .006, pos=(0, .46, 0), solid=False, fine=True)
+        for s in (-1, 1):                                          # the frame the bell hangs in
+            m.box((.26, .30, 4.5), WOODD, WOOD, .025, pos=(s * 1.10, 21.24, 0), solid=False, fine=True); m.box((.30, .16, .34), WOODC, WOOD, .02, pos=(s * 1.10, 21.42, 0), solid=False, fine=True); m.box((.22, .10, .20), pr.IRONB, METAL, .012, pos=(s * 1.06, 21.50, 0), solid=False, fine=True)
+        for t in (-1, 1): m.box((2.0, .20, .20), WOODD, WOOD, .02, pos=(0, 21.24, t * 1.55), solid=False, fine=True)
+        m.tube([(.70, 21.48, .62), (.70, 19.6, .63), (.68, fy + .9, .64), (.70, fy + .02, .62)], .013, '#a08a62', CLOTH, 7, solid=False); mark(m, 'rooms', 'bell', (0, 21.45, 0))
         # a stone stair winds up the inside: 4 flights a storey
         n = 96
         for i in range(n):

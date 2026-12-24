@@ -55,6 +55,7 @@ func pull() -> void:
 	Fx.tracer(m.origin, h.position if h else m.origin - m.basis.z * 90.0)
 	if h:
 		if h.collider.has_meta("heron"): h.collider.get_meta("heron").shot(h.collider.get_meta("zone"), h.position)
+		elif h.collider.has_meta("bell"): Main.it.life.toll(0.6); Sound.at("hit_stone", h.position, -4, 1.6, 8); Main.it.noise(h.position, 70.0)
 		else: Fx.puff(h.position, h.normal); Sound.at("hit_stone", h.position, 0, 1, 8)
 
 func load_one() -> bool:

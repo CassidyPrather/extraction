@@ -16,8 +16,13 @@ def flags(m, L, D, rng, y=.04):
     for i in range(nx):
         for j in range(nz):
             mid = abs(j - nz // 2) <= 1; c = (['#e2d3b0', '#a58a70'][(i + j) % 2] if mid else '#c2b190'); d = rng.normal(0, .0035)
-            with m.at((-L / 2 + (i + .5) * l, y - .05 + d, -D / 2 + (j + .5) * w), pitch=rng.normal(0, .25), roll=rng.normal(0, .25)):
-                a, b = l / 2 - .004, w / 2 - .004; m.quad((-a, .05, b), (a, .05, b), (a, .05, -b), (-a, .05, -b), tint(c, rng, .86, 1.12), STONE, (0, 1, 0), solid=False)
+            with m.at((-L / 2 + (i + .5) * l, y - .05, -D / 2 + (j + .5) * w)):
+                X, Z = np.array([-l / 2, -l / 2 + .016, l / 2 - .016, l / 2]), np.array([-w / 2, -w / 2 + .016, w / 2 - .016, w / 2]); col = tint(c, rng, .86, 1.12); P = []; K = []
+                for u in range(3):
+                    for v in range(3):
+                        q = [(u, v + 1), (u + 1, v + 1), (u + 1, v), (u, v)]; p = [(X[s], .05 + d if s in (1, 2) and t in (1, 2) else .040, Z[t]) for s, t in q]; k = [col if s in (1, 2) and t in (1, 2) else col * .30 for s, t in q]
+                        P += [[p[0], p[1], p[2]], [p[0], p[2], p[3]]]; K += [[k[0], k[1], k[2]], [k[0], k[2], k[3]]]
+                m.tris(P, [[(0, 1, 0)] * 3] * 18, col, STONE, solid=False); m.C[-1] = np.array(K)
     m.quad((-L / 2, y, D / 2), (L / 2, y, D / 2), (L / 2, y, -D / 2), (-L / 2, y, -D / 2), STN, STONE, (0, 1, 0)); pr.drop(m)
 
 

@@ -99,7 +99,7 @@ func ending() -> void:
 	for i in 5: Sound.at("window_%d" % (i + 1), Vector3(-20 + i * 12, 4, 60), 8, 1, 80); await get_tree().create_timer(0.9).timeout
 
 func played(p: Vector3) -> void:                          # the cornet, at the top of the tower
-	if p.y > -2.0 and p.z > -30.0 and not blown.has("bruno"): blown.bruno = true; await get_tree().create_timer(1.6).timeout; Sound.at("churchbell", p + Vector3.UP * 3, 0, 1, 30)
+	if p.y > -2.0 and p.z > -30.0 and not blown.has("bruno"): blown.bruno = true; await get_tree().create_timer(1.6).timeout; life.toll()
 
 ## ---- what the rest asks for ----
 func may_sail() -> bool: return clock < 0.0 or clock >= 720.0
@@ -141,7 +141,7 @@ func _physics_process(d: float) -> void:
 		var was := clock; clock += d * pace; if was < 0.001: was = -1.0
 		for t in HORNS: if was < t and clock >= t: horn(HORNS[t])
 		var y0 := world.water; var y := along(TIDE, clock); world.set_water(y); world.set_evening(along(LATE, clock)); life.falling = y < y0 - 1e-5; life.alarm = clock < 200.0 or clock > 400.0 and clock < 722.0
-		if y0 >= -0.6 and y < -0.6 or y0 < -0.6 and y >= -0.6: Sound.at("churchbell", Vector3(-9.6, 3, -17), 2, 1, 40)
+		if y0 >= -0.6 and y < -0.6 or y0 < -0.6 and y >= -0.6: life.toll()
 		for i in mini(3, 1 + day): if was < 88.0 + i * 22.0 and clock >= 88.0 + i * 22.0: var h := Heron.new(BEATS[i]); add_child(h); h.start(DOORS[i]); herons.append(h)
 		if was < 560.0 and clock >= 560.0: for h in herons: if h.state != Heron.DOWN: h.path = Heron.route(Heron.nearest(h.global_position), "Z"); h.enter(Heron.LEAVE)
 		for h in herons.duplicate():
