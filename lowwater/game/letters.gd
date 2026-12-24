@@ -12,13 +12,14 @@ const ALL := [
 	{part = "ironcat", at = "mill", home = 4, who = "Oskar", mass = 5.0, soft = "metal", hold = [Vector3(-0.07, 0.05, -0.02), Vector3(0, PI + 0.3, 0)],
 		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay, so it's the first to flood. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar"},
 ]
-const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake.\n\nOne horn later on: start back. Two: run. Miss the boat and you'll wake up here with an empty bag.\n\nThe Herons only see what their lamp touches. They hear everything. They leave the boat alone, I never found out why.\n\nBed's there when you're done.\n\nM."
+const HANDS := [["Ink Free", 1.0, "1d2433"], ["Segoe Print", 1.0, "4a2a22"], ["Segoe Script", 1.0, "1f2c5c"], ["Bradley Hand ITC", 1.0, "20242c"], ["Ink Free", 1.0, "2b2a33"], ["Segoe Print", 1.0, "2a1c10"]]      # every writer has a hand and an ink
+const PITCH := 0.0095; const FIRST := 0.0645          # from line to line, and the first line: ruled so in tools/things.py
+const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake.\n\nOne horn later on: start back. Two: run. Miss the boat and you'll wake up here with an empty bag.\n\nThe Herons only see what their lamp touches. They hear everything. They leave the boat alone, I never found out why.\n\nNothing rots down there, don't ask me how. I had an apple off the stall once. It was fine.\n\nBed's there when you're done.\n\nM."
 
 var back: Array[String] = []          # what has come home, in order
 var finds := {}                       # part -> Item
 var board: Array[Letter] = []
 var windows := {}
-var font: Font
 
 class Letter extends Item:
 	var slot := Transform3D.IDENTITY
@@ -44,7 +45,6 @@ class Find extends Item:
 func _init() -> void: name = "Letters"
 
 func start(done: Array) -> void:
-	var sf := SystemFont.new(); sf.font_names = PackedStringArray(["Ink Free", "Segoe Print", "Bradley Hand", "Noteworthy", "Liberation Serif", "serif"]); sf.font_italic = false; font = sf
 	for k in done: back.append(k)
 	pin(NOTE, 0)
 	for i in ALL.size():
@@ -85,9 +85,17 @@ func lit(part: String) -> void:
 	if back.size() == ALL.size(): Main.it.ending()
 
 func pin(text: String, i: int) -> void:
-	var l := Letter.new(); l.build("letter", 0.05); l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.055, 0.105, -0.05)); add_child(l)
-	var t := Label3D.new(); t.text = text; t.font = font; t.font_size = 64; t.pixel_size = 0.0086 / 64; t.line_spacing = -6; t.width = 0.130 / t.pixel_size; t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.modulate = Color(0.10, 0.12, 0.2); t.outline_size = 0
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.position = Vector3(-0.065, 0, 0.0014); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
+	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.055, 0.105, -0.05)); add_child(l)
+	var t := Label3D.new(); var f := SystemFont.new(); f.font_names = PackedStringArray([HANDS[i][0], "Ink Free", "Segoe Print", "Bradley Hand", "Noteworthy", "Liberation Serif", "serif"]); t.font = f; t.font_size = 64
+	var left := -0.054 if i == 2 else -0.066; var right := 0.066; var room: int = [18, 17, 17, 16, 13, 16][i]       # Bruno needs the foot of the page for his tune
+	var parts := text.split("\n\n"); var line := ""
+	for k in parts.size(): line += ("" if k == 0 else "\n") + ("\u00a0".repeat(16) if k == parts.size() - 1 else "" if k == 0 else "\u00a0".repeat(5)) + parts[k]
+	var px := 0.0100 / 64
+	while px > 0.0055 / 64:                               # as large as the page allows
+		if f.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, (right - left) / px, 64).y <= f.get_height(64) * (room + 0.5): break
+		px *= 0.97
+	t.text = line; t.pixel_size = px; t.width = (right - left) / px; t.line_spacing = PITCH / px - f.get_height(64); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.autowrap_trim_flags = 0; t.modulate = Color(HANDS[i][2]); t.outline_size = 0
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.vertical_alignment = VERTICAL_ALIGNMENT_TOP; t.position = Vector3(left, FIRST + f.get_ascent(64) * px, 0.0016); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
 	var m: Array = World.it.marks.rooms.letters; var b := Basis(Vector3.UP, deg_to_rad(m[3])); var row := i / 3; var col := i % 3
 	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.22 - row * 0.40, 0.012 + 0.002 * i)); board.append(l); hang(l)
 

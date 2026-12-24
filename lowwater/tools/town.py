@@ -258,8 +258,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
         if sign:
             sx = (door - .5) * w + 1.5
             with m.at((sx, 2.75, d / 2)):
-                m.tube([(0, .32, 0), (0, .36, .5), (0, .3, 1.0)], .02, '#3a4147', METAL, 6, solid=False)
-                with m.at((0, 0, .58), roll=0): sign(m)
+                with m.at((0, .10, 0), yaw=-90, scale=1.2): sign(m)
         eave = [(q, H - .05, d / 2 + .42) for q in np.linspace(-w / 2, w / 2, 12)]
         weeds(m, eave, rng, 36, (.3, 1.3), .03, hang=True)
         weeds(m, [(q, .05, d / 2 + .25) for q in np.linspace(-w / 2, w / 2, 20)] + [(w / 2 + .2, .05, q) for q in np.linspace(-d / 2, d / 2, 20)], rng, 60, (.25, .9))
@@ -315,7 +314,7 @@ def rooms(m, w, d, n, sh, kind, rng):
     def sit(fn, x, y, z, yaw=0, *a, **q):
         j = len(m.P)
         with m.at((x, y, z), yaw=yaw), m.tag(fn): getattr(pr, fn)(m, rng, *a, **q)
-        pr.weather(m, j, float(rng.uniform(.22, .42)))            # sixty years at the bottom of a lake, though out of the sun
+        pr.weather(m, j, float(rng.uniform(.22, .42)))            # years at the bottom of a lake, though out of the sun
     if kind == 'bakery':
         f('counter', -.6, .5); stand(m, 'bread_rack', -iw + .75, .03, -idp + .30, 0, rng); f('shelf', -iw + 2.25, -idp + .2, books=.12)
         stand(m, 'oven', iw - 1.55, .03, -idp + .72, 0, rng)
@@ -419,14 +418,8 @@ def put(m, k, x, z, yaw, rng, y=.03, **q):
     with m.at((x, y, z), yaw=yaw + rng.normal(0, 2)): furniture(m, k, rng, **q)
 
 
-def sign_bread(m):
-    m.box((.06, .5, .8), WOODC, WOOD, pos=(0, 0, 0), solid=False)
-    m.tube([(.05, -.05, -.25), (.05, .03, 0), (.05, -.05, .25)], [.05, .1, .05], MUST, PLAIN, 8, solid=False, flat=.8)
-
-
-def sign_mortar(m):
-    m.box((.06, .6, .6), GREEN, WOOD, pos=(0, 0, 0), solid=False)
-    m.box((.09, .34, .1), CHALK, PLAIN, .01, solid=False); m.box((.09, .1, .34), CHALK, PLAIN, .01, solid=False)
+def sign_bread(m): pr.shop_sign(m, 'pretzel', '#6d3527', np.random.default_rng(3))
+def sign_mortar(m): pr.shop_sign(m, 'mortar', GREEN, np.random.default_rng(4))
 
 
 def bandstand(m, x, y, z, rng):
@@ -1152,7 +1145,7 @@ def boathouse():
             mark(m, 'rooms', 'letters', (0, 0, .04))
             for i in range(6):                                # a pin for each letter; it stays when the letter goes
                 x, y = (i % 3 - 1) * .40, .22 - i // 3 * .40 + .080; m.tube([(x, y, .02), (x, y, .062 + .002 * i)], .0016, pr.IRONL, METAL, 5, solid=False); 
-                with m.at((x, y, .056 + .002 * i), pitch=90): m.lathe([(0, 0), (.006, .001), (.0085, .005), (.006, .009), (0, .011)], [MUST, '#a8433a', '#3f6f86'][i % 3], METAL, 12, solid=False)
+                with m.at((x, y, .056 + .002 * i), pitch=90): m.lathe([(0, 0), (.006, .001), (.0085, .005), (.006, .009), (0, .011)], [MUST, '#a8433a', '#3f6f86'][i % 3], METAL, 22, solid=False)
         # somebody lives here
         with m.at((.35, .001, -.7)): pr.rug(m, rng)
         with m.at((2.75, 0, -.1), yaw=78): furniture(m, 'chair', rng)

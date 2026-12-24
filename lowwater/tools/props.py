@@ -549,12 +549,12 @@ def plank_door(m, x, y, w, h, color, ang, rng, solid=True):
     with m.at((x + .02, y, -.18), yaw=ang):
         n = 6; bw = w / n
         for i in range(n):
-            b = h - .03 - .012 * rng.random(); m.box((bw - .005, b, .034), tint(color, rng, .9, 1.06), WOOD, .007, pos=((i + .5) * bw, b / 2 + .015, 0), solid=False, fine=True)
-        m.box((w, h - .03, .05), color, WOOD, pos=(w / 2, h / 2, 0), solid=solid); drop(m)
-        for q in (.30, h * .52, h - .32): m.box((w - .08, .12, .026), tint(color, rng, .84, .98), WOOD, .006, pos=(w / 2, q, -.030), solid=False, fine=True)
+            b = h - .03 - .012 * rng.random(); m.box((bw - .005, b, .034), tint(color, rng, .9, 1.06), PAINT, .007, pos=((i + .5) * bw, b / 2 + .015, 0), solid=False, fine=True)
+        m.box((w, h - .03, .05), color, PAINT, pos=(w / 2, h / 2, 0), solid=solid); drop(m)
+        for q in (.30, h * .52, h - .32): m.box((w - .08, .12, .026), tint(color, rng, .84, .98), PAINT, .006, pos=(w / 2, q, -.030), solid=False, fine=True)
         for a, b in ((.30, h * .52), (h * .52, h - .32)):
             dy = b - a - .10; L = math.hypot(w - .2, dy)
-            with m.at((w / 2, (a + b) / 2, -.030), roll=math.degrees(math.atan2(dy, w - .2))): m.box((L - .06, .10, .024), tint(color, rng, .84, .98), WOOD, .006, solid=False, fine=True)
+            with m.at((w / 2, (a + b) / 2, -.030), roll=math.degrees(math.atan2(dy, w - .2))): m.box((L - .06, .10, .024), tint(color, rng, .84, .98), PAINT, .006, solid=False, fine=True)
         for q in (.30, h - .32):                              # strap hinges, tapering to a spearhead
             e = w * .78; T = [(0, .024), (.05, .021), (e - .10, .013), (e - .07, .026), (e - .045, .024), (e, .001)]
             for (a, ra), (b, rb) in zip(T, T[1:]): m.quad((a, q - ra, .0215), (b, q - rb, .0215), (b, q + rb, .0215), (a, q + ra, .0215), IRONB, METAL, (0, 0, 1), solid=False); m.quad((a, q - ra, .017), (b, q - rb, .017), (b, q - rb, .0215), (a, q - ra, .0215), IRONB, METAL, (0, -1, 0), solid=False)
@@ -1001,6 +1001,51 @@ def frame(m, w, h, color=WOODC, t=.055, d=.035):
             y = -b / 2; P = lambda x, yy, z: (x, yy, z); o = [(-a / 2 - t, y - t), (a / 2 + t, y - t), (a / 2, y), (-a / 2, y)]
             for (z0, z1, i0, i1) in ((d, d, 0, 1),): m.quad(*(P(*q, d) for q in o), color, WOOD, (0, 0, 1), solid=False)
             m.quad(P(*o[0], 0), P(*o[1], 0), P(*o[1], d), P(*o[0], d), color, WOOD, (0, -1, 0), solid=False); m.quad(P(*o[3], 0), P(*o[2], 0), P(*o[2], d), P(*o[3], d), color, WOOD, (0, 1, 0), solid=False)
+
+GILT = '#d6a03c'
+def shop_sign(m, what, color, rng):
+    """Hangs out over the street. The wall is at x = 0, the board runs along +x, a face to either side."""
+    W, H, x0 = .74, .62, .17; cx = x0 + W / 2; T = .020
+    m.box((.016, .52, .055), IRONB, METAL, .004, pos=(.008, .10, 0), solid=False, fine=True)                     # plate, bar, stay, scrolls
+    for y in (-.11, .31): nail(m, (.016, y, 0), 0, 1, .012)
+    m.tube([(0, .20, 0), (x0 + W + .06, .20, 0)], .0115, IRONB, METAL, 10, solid=False); m.ball(.021, IRONB, METAL, (x0 + W + .075, .20, 0), solid=False)
+    rod(m, [(.01, -.10, 0), (.05, .02, 0), (.16, .12, 0), (.32, .165, 0), (.44, .190, 0)], .0085, IRONB, METAL, 8)
+    def scroll(x, y, r, t0, t1, d=1):
+        t = np.linspace(0, 1, 34); a = np.radians(t0 + (t1 - t0) * t); q = r * (1 - .80 * t); m.tube(np.stack([x + d * q * np.cos(a), y + q * np.sin(a), a * 0], 1), np.interp(t, [0, .9, 1], [.0072, .0066, .010]), IRONB, METAL, 8, solid=False)
+    scroll(.115, .075, .062, 60, -560); scroll(.12, .285, .078, -90, 480); scroll(.31, .262, .055, 270, -300)
+    for x in (cx - W * .36, cx + W * .36):                    # rings
+        a = np.linspace(0, TAU, 17); m.tube(np.stack([a * 0 + x, .186 + .024 * np.cos(a), .024 * np.sin(a)], 1), .0042, IRONB, METAL, 6, solid=False); m.tube(np.stack([x + .017 * np.cos(a), .150 + .020 * np.sin(a), a * 0], 1), .0042, IRONB, METAL, 6, solid=False)
+    with m.at((cx, .128, 0), pitch=rng.normal(0, 2)):         # the board: a swept top, a gilt bead round the edge
+        n = 28; q = np.linspace(-1, 1, n); top = -.052 + .052 * np.abs(q) ** 3 * 0 + .034 * np.cos(q * math.pi); E = [(x * W / 2, y) for x, y in zip(q, top)]; E = E + [(W / 2, -H + .05), (W / 2 - .05, -H), (-W / 2 + .05, -H), (-W / 2, -H + .05)]
+        E = np.array(E); c0 = np.array([0, -H / 2]); L = len(E); nx = np.roll(E, -1, 0); F = lambda P, z: np.concatenate([P, np.full((len(P), 1), z)], 1); mid = np.tile(c0, (L, 1))
+        side = norm(np.stack([nx[:, 1] - E[:, 1], E[:, 0] - nx[:, 0]], 1)); side *= np.sign((side * (E - c0)).sum(1, keepdims=True)); col = tint(color, rng, .95, 1.03)
+        for s in (-1, 1):
+            m.tris(np.stack([F(mid, s * T), F(E, s * T), F(nx, s * T)], 1), np.tile((0., 0., s), (L, 3, 1)), col, PAINT, 0.0, False, (np.stack([mid[:, 0], E[:, 0], nx[:, 0]], 1), np.stack([mid[:, 1], E[:, 1], nx[:, 1]], 1)))
+            R = c0 + (E - c0) * np.array([1 - .10 * .62 / W, 1 - .10]); m.tube(F(np.concatenate([R, R[:1]]), s * (T + .001)), .0075, GILT, METAL, 7, solid=False)
+        N3 = np.concatenate([side, side[:, :1] * 0], 1)[:, None].repeat(3, 1); m.tris(np.stack([F(E, -T), F(nx, -T), F(nx, T)], 1), N3, col * .6, PLAIN, 0.0, False); m.tris(np.stack([F(E, -T), F(nx, T), F(E, T)], 1), N3, col * .6, PLAIN, 0.0, False)
+        for x in (-W * .36, W * .36): m.box((.030, .062, T * 2 + .012), IRONB, METAL, .003, pos=(x, -.034 + .034 * math.cos(x / (W / 2) * math.pi), 0), solid=False, fine=True); m.tube([(x, -.010 + .034 * math.cos(x / (W / 2) * math.pi), 0), (x, .008, 0)], .0045, IRONB, METAL, 6, solid=False)
+        for s in (0, 180):
+            with m.at((0, -H / 2 - .005, 0), yaw=s):
+                z = T + .004
+                if what == 'pretzel':
+                    K = curve([(-.112, -.098, .020), (-.080, -.050, .016), (-.020, .030, .022), (.055, .085, .0), (.110, .120, 0), (.158, .080, 0), (.150, -.010, 0), (.085, -.105, 0), (0, -.135, 0), (-.085, -.105, 0), (-.150, -.010, 0), (-.158, .080, 0), (-.110, .120, 0), (-.055, .085, .0), (.020, .030, .002), (.080, -.050, .012), (.112, -.098, .020)], 7); K = np.asarray(K) + (0, .012, z + .008)
+                    t = np.linspace(0, 1, len(K)); m.tube(K, .015 + .012 * np.sin(t * math.pi) ** .6, GILT, METAL, 12, solid=False)
+                    for i in range(9): j = int(len(K) * (.30 + .05 * i)); m.box((.010, .007, .007), '#f0dca0', METAL, .002, pos=tuple(K[j] + (0, 0, .026)), solid=False)
+                    for d in (-1, 1):                         # an ear of wheat either side
+                        stem = curve([(d * .045, -.205, z), (d * .16, -.175, z + .002), (d * .245, -.085, z + .002), (d * .275, .06, z)], 6); stem = np.asarray(stem); m.tube(stem, .0038, GILT, METAL, 6, solid=False)
+                        for i in range(9):
+                            k = len(stem) - 1 - int(i * 1.35); p_ = stem[k]; t_ = norm(stem[min(k + 1, len(stem) - 1)] - stem[k - 1]); w_ = np.array([-t_[1], t_[0], 0])
+                            for g in ((-1, 1) if i else (0,)): a_ = p_ + w_ * g * .004; b_ = a_ + t_ * .030 + w_ * g * .013 + (0, 0, .004); m.tube([a_, (a_ + b_) / 2 + (0, 0, .003), b_], [.002, .0072, .001], GILT, METAL, 7, solid=False)
+                else:
+                    B = [(.052, -.150), (.075, -.150), (.078, -.136), (.040, -.112), (.036, -.092), (.066, -.070), (.098, -.020), (.112, .040), (.128, .046), (.128, .060), (.104, .062)]
+                    with m.at((0, -.03, z - .012), scale=(1, 1, .34)): m.lathe(B, GILT, METAL, 26, solid=False); m.lathe([(.104, .055), (0, .050)], '#7a561e', METAL, 26, solid=False)
+                    m.tube([(-.012, .02, z + .004), (.052, .118, z + .010), (.085, .168, z + .010)], [.012, .0095, .016], GILT, METAL, 10, solid=False); m.ball(.019, GILT, METAL, (.090, .176, z + .010), solid=False)
+                    for d in (-1, 1):                         # a sprig either side
+                        stem = np.asarray(curve([(d * .13, -.175, z), (d * .205, -.10, z + .002), (d * .235, .01, z + .002), (d * .215, .115, z)], 6)); m.tube(stem, .0036, GILT, METAL, 6, solid=False)
+                        for i in range(1, 7):
+                            k = int(len(stem) * i / 7); t_ = norm(stem[min(k + 1, len(stem) - 1)] - stem[k - 1]); w_ = np.array([-t_[1], t_[0], 0])
+                            for g in (-1, 1): a_ = stem[k]; b_ = a_ + t_ * .030 + w_ * g * .040 + (0, 0, .003); v_ = norm(b_ - a_); q_ = np.array([-v_[1], v_[0], 0]) * .011; c_ = a_ + (b_ - a_) * .5 + (0, 0, .006); m.tris([[a_, c_ - q_, c_], [a_, c_, c_ + q_], [c_ - q_, b_, c_], [c_, b_, c_ + q_]], np.array([[norm(np.array([0, 0, 1.]) + sg * q_ * 40)] * 3 for sg in (-1, 1, -1, 1)]), GILT, METAL, 0.0, False)
+
 
 def chimney(m, wall, stone, slope, rng):
     """A stack through a roof that falls towards +z by `slope`; y = 0 is the tiles at its middle. Plastered, corbelled out in brick at the top, two pots, and mortar worked round where it meets the tiles."""

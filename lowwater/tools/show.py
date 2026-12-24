@@ -6,7 +6,7 @@ from town import *
 Y = 40.0
 def fur(k): return lambda m, r: furniture(m, k, r)
 SHOW = {k: (fur(k), d) for k, d in dict(crate=1.7, table=2.6, chair=2.0, bed=3.2, shelf=3.0, stove=2.6, counter=3.4, bench=2.6, pew=2.6).items()}
-SHOW.update(lamp=(lambda m, r: lamp_post(m, 0, 0, 0, 3), 5.0), door=(lambda m, r: plank_door(m, -.6, 0, 1.16, 2.22, '#4f8a94', 0, r), 3.0),
+SHOW.update(sign1=(lambda m, r: (m.at((-.5, 1.2, 0)).__enter__(), p.shop_sign(m, 'pretzel', '#6d3527', r), m.stack.pop()), 1.5), sign2=(lambda m, r: (m.at((-.5, 1.2, 0)).__enter__(), p.shop_sign(m, 'mortar', GREEN, r), m.stack.pop()), 1.5), lamp=(lambda m, r: lamp_post(m, 0, 0, 0, 3), 5.0), door=(lambda m, r: plank_door(m, -.6, 0, 1.16, 2.22, '#4f8a94', 0, r), 3.0),
             tree=(lambda m, r: dead_tree(m, 0, 0, 0, .8, 4), 8.0))
 p = town.pr
 SHOW.update(barrel=(lambda m, r: p.barrel(m, r, lid=True), 1.9), wash=(p.wash_pole, 6.0), bollard=(lambda m, r: p.bollard(m, r, down=.0, rope=True), 2.4), cart=(p.cart, 3.6), stall=(lambda m, r: p.stall(m, r, GREEN), 4.4), well=(p.well, 4.6),

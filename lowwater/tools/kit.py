@@ -10,7 +10,7 @@ the grain and the kind carries metres across it, in tenths (3.05 = WOOD, 0.5 m).
 import json, math, struct
 import numpy as np
 
-PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR, PAINT, DEAD = range(15)          # DEAD: timber the lake has had for sixty years, silver and split
+PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR, PAINT, DEAD = range(15)          # DEAD: timber the lake has had for years, silver and split
 GRAINED = WOOD, PAINT, DEAD
 SUN = np.array([-0.88, 0.27, 0.39]); SUN = SUN / np.linalg.norm(SUN)   # towards the sun
 

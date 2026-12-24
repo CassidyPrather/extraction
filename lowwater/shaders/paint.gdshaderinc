@@ -103,7 +103,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 			c = mix(c * (0.90 + 0.30 * (g.x - 0.74)) * (0.86 + 0.28 * broad.g), vec3(0.225, 0.175, 0.125) * g.x, off); tint = 1.0 - 0.5 * g.z * off; o.rough = mix(0.55, 0.85, off);
 		}
 	}
-	else if (k == 14) {                              // timber sixty years in the lake: silver outside, split along the grain, its fibres standing up
+	else if (k == 14) {                              // timber years in the lake: silver outside, split along the grain, its fibres standing up
 		vec2 q = vec2(kind.y, (kind.x - 14.0) * 10.0); vec4 w = texture(g_drift, q / vec2(2.4, 0.6));
 		vec3 px = dFdx(wp), py = dFdy(wp); vec2 qx = dFdx(q), qy = dFdy(q); float det = sign(qx.x * qy.y - qy.x * qx.y);          // which way the grain runs on this facet
 		vec3 al = (px * qy.y - py * qx.y) * det, ac = (py * qx.x - px * qy.x) * det; al -= n * dot(al, n); ac -= n * dot(ac, n);

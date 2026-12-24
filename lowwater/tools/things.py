@@ -23,7 +23,7 @@ def sweep(m, pts, r, c, k=METAL, seg=10, **q):
             for t in np.arange(5) / 5: out.append(.5 * (2 * b + (c_ - a) * t + (2 * a - 5 * b + 4 * c_ - d) * t * t + (3 * b - a - 3 * c_ + d) * t ** 3))
         X = np.vstack(out + [X[-2]]); pts, r = X[:, :3], np.maximum(X[:, 3], 1e-4)
     m.tube(pts, r, c, k, max(seg, 14) if len(pts) > 2 else seg, **q)
-FINE = {'gun_frame', 'gun_barrel', 'glove', 'satchel', 'tin', 'clock', 'belt', 'cartridge_box', 'casing', 'gun_cylinder', 'gun_hammer', 'gun_trigger', 'cornet', 'bell', 'cartridge', 'lantern', 'flame', 'holster', 'ironcat', 'letter'}      # seen from 30 cm
+FINE = {'gun_frame', 'gun_barrel', 'glove', 'satchel', 'tin', 'clock', 'belt', 'cartridge_box', 'casing', 'gun_cylinder', 'gun_hammer', 'gun_trigger', 'cornet', 'bell', 'cartridge', 'lantern', 'flame', 'holster', 'ironcat', *(f'letter{i}' for i in range(6))}      # seen from 30 cm
 def ring(r, n=25, plane='xz', c=(0, 0, 0), a0=0, a1=360):
     a = np.radians(np.linspace(a0, a1, n)); z = a * 0
     P = dict(xz=(r * np.cos(a), z, r * np.sin(a)), xy=(r * np.cos(a), r * np.sin(a), z), yz=(z, r * np.cos(a), r * np.sin(a)))[plane]
@@ -428,8 +428,78 @@ def ironcat(m):                # a sitting cat, 30 cm, black iron, one ear chipp
         with m.at((s * .0207, .1214, -.0801), pitch=-90): j = len(m.P); m.lathe([(0, .0006), (.0052, .0004), (.0056, -.0010)], '#14110c', PLAIN, 16); m.warp(lambda p, s=s: p * (1, 1, 1) + np.stack([(p[:, 0] - s * .0207) * -.62, p[:, 1] * 0, p[:, 2] * 0], 1), j)
         for k in range(3): m.tube([(s * .0170, .1040 - k * .0035, -.0790), (s * .0330, .1055 - k * .0055, -.0800), (s * .0480, .1045 - k * .0085, -.0740)], [.0008, .0006, .0003], '#8d8f8c', METAL, 5)
     m.ball(.0062, '#a8685c', PLAIN, (0, .1125, -.0850), .72, 14, 8); a = np.linspace(0, 6.28318, 49); m.tube(onto(lambda p: f(p) - .0008, np.stack([.050 * np.cos(a), .0660 + .006 * np.sin(a), -.026 + .050 * np.sin(a)], 1), 10), .0036, RED, CLOTH, 9); c = onto(f, np.array([[0, .058, -.09]]), 10)[0]; m.ball(.0088, BRASS, METAL, (0, c[1] - .004, c[2] - .006), 1, 20, 12); m.box((.0100, .0012, .0022), '#1b140a', PLAIN, 0, pos=(0, c[1] - .0085, c[2] - .0135))
-@part
-def letter(m): m.box((.15, .21, .0012), CREAM, PLAIN, 0)
+PITCH = .0095                                                  # from line to line; game/letters.gd writes on them
+def letter(who):
+    """A letter on whatever paper its writer had. Written on by the game from y = .0645 downwards."""
+    W, H = .075, .105; paper = ['#e9dcbc', '#f3e6c8', '#f2ecd9', '#d9e3e6', '#f0e5c9', '#c79f6b'][who]
+    torn = {0: ('top',), 5: ('top', 'right', 'bottom')}.get(who, ())
+    def sheet(m):
+        rng = np.random.default_rng(40 + who); c = rgb(paper); stains = []
+        if who == 0: stains = [(.034, -.072, .024, .0022, '#8a5a2c', .55)]                                     # the bottom of a mug
+        def edge(t, k): return (fbm(np.stack([t * 60 + k * 9, t * 0 + who, t * 0], -1), 3) - .5) * .009 + (fbm(np.stack([t * 420 + k * 5, t * 0, t * 0], -1), 1) - .5) * .0022
+        def lie(x, y):                                       # folded in three once, and a corner that won't stay down
+            q = np.clip((-y - .078) / .027, 0, 1) * np.clip((x + .02) / .095, 0, 1) if who % 2 == 0 else np.clip((-y - .078) / .027, 0, 1) * np.clip((-x + .02) / .095, 0, 1)
+            return .0006 * np.minimum(np.abs(y - .033), np.abs(y + .037)).clip(0, .004) / .004 + .010 * q ** 2 + .0011 * np.clip(np.abs(x) / W - .90, 0, 1) * 10 * np.sin(y * 70 + who)
+        def f(u, v, dz=0.0):
+            x, y = (u - .5) * 2 * W, H - v * 2 * H
+            if 'top' in torn: y = y - np.clip(1 - v * 6, 0, 1) * (.004 + edge(u, 1))
+            if 'bottom' in torn: y = y + np.clip(v * 6 - 5, 0, 1) * (.004 + edge(u, 2))
+            if 'right' in torn: x = x - np.clip(u * 6 - 5, 0, 1) * (.003 + edge(v, 3))
+            return np.stack([x, y, lie(x, y) + dz], -1)
+        def tone(V):
+            x, y = V[..., 0], V[..., 1]; n1 = fbm(np.stack([x * 30, y * 30, x * 0 + who * 7.], -1), 3); n2 = fbm(np.stack([x * 260, y * 260, x * 0 + who], -1), 2); rim = np.minimum(W - np.abs(x), H - np.abs(y))
+            k = 1 + .10 * (n1 - .5) + (.30 if who == 5 else .05) * (n2 - .5) - .16 * np.exp(-rim / .007) * (.4 + n1)
+            for yc in (.033, -.037): k = k - .13 * np.exp(-((y - yc - .0006) / .0011) ** 2) + .07 * np.exp(-((y - yc + .0016) / .0014) ** 2)
+            out = c * k[..., None]
+            for sx, sy, r, w, col, by in stains:
+                d = np.hypot(x - sx, y - sy); a = np.arctan2(y - sy, x - sx); g = np.exp(-((d - r) / w) ** 2) * by * np.clip(.55 + .6 * np.sin(a + 1), .1, 1) + .10 * by * (d < r); out = out * (1 - g[..., None] * (1 - rgb(col) / .75))
+            if who == 5:                                     # an oily thumb
+                for sx, sy in ((.052, -.072), (.044, .082)): d = np.hypot((x - sx) / .011, (y - sy) / .015); g = np.exp(-d ** 2) * (.55 + .45 * np.sin(d * 13)); out = out * (1 - .38 * g[..., None])
+            if who == 1:                                     # plum juice, and flour
+                for sx, sy, r in ((-.050, -.080, .008), (-.034, -.091, .0035), (-.060, -.063, .0026)): d = np.hypot(x - sx, y - sy) + (n2 - .5) * .003; g = np.clip((r - d) / .0012, 0, 1) * (.45 + .4 * np.exp(-((d - r + .0008) / .0009) ** 2)); out = out + (rgb('#7a2f4c') - out) * g[..., None] * .75
+            return out
+        m.grid(f, 74, 104, tone, PLAIN, True, solid=False)
+        def rule(x0, y0, x1, y1, w, col, by=1.0):            # printed lines follow the paper
+            n = 26; t = np.linspace(0, 1, n + 1); x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t; dx, dy = (0, w / 2) if abs(x1 - x0) > abs(y1 - y0) else (w / 2, 0); z = lie(x, y) + .00035
+            A, B = np.stack([x - dx, y - dy, z], 1), np.stack([x + dx, y + dy, z], 1); T = np.concatenate([np.stack([A[:-1], A[1:], B[1:]], 1), np.stack([A[:-1], B[1:], B[:-1]], 1)]); e = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] < 0; T[e] = T[e][:, ::-1]
+            m.tris(T, np.tile((0., 0., 1.), (len(T), 3, 1)), c + (rgb(col) - c) * by, PLAIN, 0.0, False)
+        L = [.0645 - .0012 - k * PITCH for k in range(18)]
+        if who in (0, 2):
+            for y in L: rule(-W + .001, y, W - (.001), y, .00042, '#6f93b4', .60)
+        if who == 0:                                         # out of the ferry's log: columns, and what the binding tore
+            for x in (.040, .057): rule(x, -.103, x, .088, .00045, '#b4604e', .55)
+            rule(-W + .001, .086, W - .001, .086, .0008, '#6f93b4', .7)
+        if who == 2: rule(-.058, -.103, -.058, .103, .0005, '#b4503e', .75)
+        if who == 3:                                         # airmail: stripes round the edge
+            for k in range(44):
+                q = k / 44 * (4 * (W + H)); w = .0052
+                for t0 in (0,):
+                    def at(q):
+                        q = q % (4 * (W + H))
+                        if q < 2 * W: return np.array([-W + q, H]), np.array([0, -1.])
+                        q -= 2 * W
+                        if q < 2 * H: return np.array([W, H - q]), np.array([-1., 0])
+                        q -= 2 * H
+                        if q < 2 * W: return np.array([W - q, -H]), np.array([0, 1.])
+                        return np.array([-W, -H + q - 2 * W]), np.array([1., 0])
+                    (a, na), (b, nb), (d, nd), (e, ne) = at(q), at(q + w), at(q + w + .0026), at(q + .0026)
+                    if (na != ne).any() or (nb != nd).any() or (na != nb).any(): continue
+                    P = np.array([a, b, d + nd * .0042, e + ne * .0042]); P = np.c_[P, lie(P[:, 0], P[:, 1]) + .0004]; T = P[[[0, 1, 2], [0, 2, 3]]]
+                    if np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0])[2] < 0: T = T[:, ::-1]
+                    m.tris(T, np.tile((0., 0., 1.), (2, 3, 1)), rgb(('#b5483c', '#3f6f9e')[k % 2]), PLAIN, 0.0, False)
+        if who == 4:                                         # manuscript paper: two staves at the foot, and the tune he never played
+            for y0 in (-.066, -.088):
+                for k in range(5): rule(-W + .006, y0 - k * .0024, W - .006, y0 - k * .0024, .00034, '#4a4030', .75)
+            for x in (-W + .006, W - .006):
+                for y0 in (-.066, -.088): rule(x, y0 - .0096, x, y0, .0006, '#4a4030', .8)
+            ink = rgb('#2b2a33')
+            for y0, tune in ((-.066, (0, 2, 4, 7, 4, 5, 2, 0)), (-.088, (4, 5, 7, 9, 7))):
+                for i, n in enumerate(tune):
+                    x, y = -.052 + i * .0145, y0 - .0096 + n * .0012; z = float(lie(np.array(x), np.array(y))) + .0005; t = np.linspace(0, 6.2832, 11); R = np.stack([x + .0019 * np.cos(t) + .0006 * np.sin(t), y + .0013 * np.sin(t), t * 0 + z], 1)
+                    m.tris(np.stack([np.tile([x, y, z], (10, 1)), R[:-1], R[1:]], 1), np.tile((0., 0., 1.), (10, 3, 1)), ink, PLAIN, 0.0, False); up = 1 if n < 5 else -1
+                    rule(x + up * .0018, y, x + up * .0018, y + up * .0088, .00036, '#2b2a33')
+    sheet.__name__ = f'letter{who}'; return sheet
+for who in range(6): part(letter(who))
 
 
 # ---- the Heron: about six metres to the lamp ----
