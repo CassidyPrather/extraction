@@ -167,6 +167,14 @@ func t_heron() -> void:                               # it sees you in its lamp,
 	for k in 3: h.shot("knee%d" % k, h.global_position); await settle(0.5)
 	ok(h.state == Heron.DOWN, "down on three knees"); await settle(3.0); ok(m.loose.size() == 2, "it dropped rounds")
 
+func t_open() -> void:                                # stand upright 5 m off the end of its beat, just out of reach: it has to leave the path to get you
+	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 210.0; m.rig.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.5)
+	ok(absf(m.world.ground(m.rig.global_position + Vector3.UP * 3).y - m.rig.global_position.y) < 0.2, "the ground under you is the ground, not the top of your head")
+	var h := Heron.new(["M"]); m.add_child(h); h.start("M"); m.herons.append(h); h.last_seen = m.rig.global_position; h.enter(Heron.HUNT)
+	ok(await until(func() -> bool: return m.stats.hurt > 0, 15), "it steps off the path and strikes")
+
+
+
 func t_paths() -> void:
 	await bake()
 	for q in [[Main.BED, Vector3(0, 1.1, -86)], [Main.BED, Vector3(1.9, 1.1, -94)], [Vector3(0, 1.1, -86), Vector3(0, .7, -66.6)], [Vector3(2, -17.4, -5), Vector3(-11, -13, -17)], [Vector3(2, -17.4, -5), Vector3(-11, 0.2, -18)]]: var p := path(q[0], q[1]); print(q, " -> ", p.size(), " ", p[-1] if p.size() else null)

@@ -140,6 +140,6 @@ func set_evening(e: float) -> void:
 	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun.light_energy = k.power; sun.visible = k.power > 0.02
 
 func ground(p: Vector3) -> Vector3:
-	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 40)
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 40, 1)      # the world only, not whoever is standing there
 	var r := get_world_3d().direct_space_state.intersect_ray(q)
 	return r.position if r else p

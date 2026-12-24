@@ -412,20 +412,42 @@ def dead_tree(m, x, y, z, s=1.0, seed=0, color='#8d7d6c', weedy=True):
         if weedy: weeds(m, [np.asarray(t) * s for t in tips], rng, 420, (.3 * s, 1.5 * s), .032, hang=True)
 
 
-def leaf_tree(m, x, y, z, s, seed, cols, tall=False, blobs=11):
-    """A shore tree: overlapping clumps, lighter on top."""
-    rng = np.random.default_rng(seed)
+def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1):
+    """A shore tree. The crown is one skin stretched over a heap of round clumps, so nothing hides
+    inside it and nothing comes loose; close to, leaves stand off it. detail: 0 far, 1, 2 by the house."""
+    rng = np.random.default_rng(seed); nu, nv = ((13, 9), (14, 9), (18, 12))[detail]
     with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
-        m.tube([(0, -.3, 0), (.05, 1.2, 0), (0, 2.6, .05)], [.22, .15, .1], WOODD, WOOD, 7, solid=False)
-        n = min(blobs, 8) if tall else blobs
-        for i in range(n):
-            if tall: q = i / (n - 1); p = (rng.normal(0, .12), 1.0 + q * 6.2, rng.normal(0, .12)); r = 1.0 * math.sin(min(1, .25 + q * .9) * math.pi) ** .7 + .28
-            else: a = rng.random() * 6.28; k = rng.random(); p = (math.cos(a) * 1.25 * k, 2.6 + rng.random() * 1.9, math.sin(a) * 1.25 * k); r = rng.uniform(.75, 1.25)
-            j = len(m.P)
-            c = rgb(cols[int(rng.integers(len(cols)))]) * rng.uniform(.85, 1.15)
-            m.ball(r, c, WEED, p, 1.25 if tall else .85, 7, 5, solid=False)
-            o = m.point(p)
-            m.P[j] = m.P[j] + (m.P[j] - o) * ((fbm(m.P[j] * 1.7 + seed, 2) - .5)[..., None] * 1.1)
+        base = rgb(cols[int(rng.integers(len(cols)))]) * rng.uniform(.88, 1.12)
+        if tall:
+            H = rng.uniform(6.2, 7.6); q = np.linspace(0, 1, 9); B = [((rng.normal(0, .10), .9 + t * H, rng.normal(0, .10)), .30 + .95 * math.sin(min(1, .16 + t * .92) * math.pi) ** .8) for t in q]
+            for _ in range(10): t = rng.uniform(.05, .8); a = rng.random() * 6.28; r = .6 * math.sin((.16 + t * .92) * math.pi) + .1; B.append(((math.cos(a) * r, .9 + t * H, math.sin(a) * r), rng.uniform(.40, .62)))
+            mid = np.array([0, .9 + H / 2, 0])
+        else:
+            lift = rng.uniform(2.6, 3.2); B = [((0, lift + .5, 0), 1.25)]
+            for k in range(rng.integers(9, 13)): a = k * 2.4 + rng.normal(0, .3); e = rng.uniform(-.25, 1.25); r = rng.uniform(1.0, 1.45); B.append(((math.cos(a) * math.cos(e) * r, lift + .45 + math.sin(e) * r * .95, math.sin(a) * math.cos(e) * r), rng.uniform(.62, .98)))
+            mid = np.array([0, lift + .45, 0])
+        bc, br = np.array([b[0] for b in B]), np.array([b[1] for b in B])
+        # trunk and the limbs that carry the crown
+        lean = rng.normal(0, .12, 2); fork = np.array([lean[0], (1.5 if not tall else 1.2), lean[1]]); m.tube([(0, -.4, 0), (0, .05, 0), tuple(fork * (.5, .55, .5)), tuple(fork), tuple(fork + (0, .9, 0))], [.30, .21, .165, .145, .09], '#6b5a48', WOOD, 5 + detail * 2, solid=False)
+        if detail:
+            for b in bc[1:1 + 3 * detail] if not tall else []: m.tube([tuple(fork - (0, .15, 0)), tuple((fork + b) / 2 + (0, -.12, 0)), tuple(b)], [.085, .06, .03], '#6b5a48', WOOD, 5, solid=False)
+        own = [None]
+        def out(o, d):                                        # how far to the skin from o along d
+            w = o[..., None, :] - bc; bq = (w * d[..., None, :]).sum(-1); c = (w * w).sum(-1) - br ** 2; h = bq * bq - c; h = np.where(h > 0, -bq + np.sqrt(np.maximum(h, 0)), 0); own[0] = h.argmax(-1); return h.max(-1)
+        def skin(a, e):
+            if tall: h = np.clip(e / math.pi + .5, 0, 1); o = np.stack([a * 0, .9 - .28 + h * (H + .58), a * 0], -1); d = np.stack([np.cos(a), a * 0, np.sin(a)], -1); r = out(o, d); return o + d * r[..., None] * np.where((h < .001) | (h > .999), 0, 1)[..., None]
+            d = np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1); o = np.broadcast_to(mid, d.shape); r = out(o, d); return o + d * (r * (1 + .10 * (fbm(d * 5 + seed, 2) - .5)))[..., None]
+        def puff(c): return norm(c - bc[own[0]])              # which way the clump under each point faces
+        def shade(c, f): hi = np.clip((c[..., 1] - mid[1]) / (H * .5 if tall else 1.7) * .5 + .5, 0, 1); return base * ((.60 + .42 * hi) * (.80 + .22 * f[..., 1]) * (.84 + .34 * noise(c * 2.3 + seed)))[..., None]
+        off = rng.random() * 6.28; core = (1.0, .90, .86)[detail]; u, v = np.meshgrid(np.linspace(0, 1, nu + 1) * 6.28318 + off, (np.linspace(0, 1, nv + 1) - .5) * math.pi, indexing='ij'); V = skin(u, v); f = puff(V); ax = mid if not tall else np.stack([V[..., 0] * 0, V[..., 1], V[..., 0] * 0], -1); C = shade(V, f) * (1.0, .72, .55)[detail]; V = ax + (V - ax) * core
+        cut = lambda A: np.concatenate([np.stack([A[:-1, :-1], A[1:, 1:], A[1:, :-1]], 2), np.stack([A[:-1, :-1], A[:-1, 1:], A[1:, 1:]], 2)]).reshape(-1, 3, 3)
+        m.tris(cut(V), cut(f), base, WEED, solid=False); m.C[-1] = cut(C)
+        n = (0, 210, 1500)[detail]
+        if n:                                                 # leaves: sprays that stand off the clumps, lit as the clumps are
+            a = rng.random(n) * 6.28; e = (rng.random(n) - .5) * 3.1 if tall else np.arcsin(rng.uniform(-1, 1, n)); c = skin(a, e); d = puff(c); L = rng.uniform(.105, .21, n)[:, None] * (2.8 if detail == 1 else 1.0); c = c + d * rng.uniform(-.16, .10, n)[:, None]
+            t = norm(np.cross(d, rng.normal(0, 1, (n, 3)))); face = norm(d + t * rng.normal(0, .55, n)[:, None]); t = norm(np.cross(face, np.cross(t, face))); b = np.cross(face, t); q = lambda x, y, z: c + t * L * y + b * L * x + face * L * z
+            Q = np.stack([q(0, -1, -.25), q(.52, -.1, .10), q(.0, 1.1, -.15), q(-.52, -.1, .10)], 1); T = Q[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3, 3); G = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); bad = (G * np.repeat(d, 2, 0)).sum(1) < 0; T[bad] = T[bad][:, ::-1]
+            m.tris(T, np.repeat(np.repeat(norm(d * .8 + face * .3), 2, 0)[:, None], 3, 1), base, WEED, solid=False); m.C[-1] = np.repeat(np.repeat(shade(c, d) * rng.uniform(.80, 1.25, n)[:, None], 2, 0)[:, None], 3, 1)
 
 
 # ------------------------------------------------------------------ chunks ---
@@ -483,10 +505,16 @@ def ground():
 
 
 def rock(m, x, y, z, s, seed, color='#93897a'):
-    with m.at((x, y, z), yaw=seed * 47):
-        j = len(m.P); m.ball(s, color, STONE, (0, 0, 0), .62, 9, 6); o = m.point((0, 0, 0))
-        d = (fbm((m.P[j] - o) / s * .9 + seed * 3.3, 2) - .5)[..., None] * 1.3
-        m.P[j] = m.P[j] + (m.P[j] - o) * d; m.col[-1] = m.P[j]
+    """A boulder with flat faces where it split, silt round its foot."""
+    rng = np.random.default_rng(seed + 100); n = 11; cut = norm(rng.normal(0, 1, (n, 3)) * (1, .8, 1)); d = rng.uniform(.62, .92, n); sq = np.array([1.0, rng.uniform(.55, .85), rng.uniform(.75, 1.1)]); near = -60 < z < 90 and abs(x) < 75
+    def f(u, v):
+        a, e = u * 6.28318, (v - .5) * math.pi; p = np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1)
+        for c, k in zip(cut, d): p = p - c * np.maximum(0, (p @ c) - k)[..., None]
+        return p * sq * (1 + .07 * (fbm(p * 2.4 + seed, 3) - .5))[..., None]
+    with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
+        inv = np.linalg.inv(m.stack[-1][0]).T; o = m.stack[-1][1]
+        def col(V): p = (V - o) @ inv; return rgb(color) * (.72 + .30 * noise(p * 3 + seed) + .16 * np.clip(p[..., 1] + .3, 0, 1))[..., None]
+        m.grid(f, *((20, 12) if near else (12, 8)), col, STONE); P = m.P[-1]; w = P.mean(1) - o; fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); L = np.linalg.norm(fn, axis=1, keepdims=True); fn = np.where(L > 1e-9, fn / np.maximum(L, 1e-9), norm(w)); fn *= np.sign((fn * w).sum(1, keepdims=True) + 1e-9); sm = m.N[-1] * np.sign((m.N[-1] * w[:, None]).sum(-1, keepdims=True) + 1e-9); m.N[-1] = norm(sm * .45 + fn[:, None] * .55)
 
 
 def streets(x, z):
@@ -911,7 +939,12 @@ def shore():
         if fbm(np.array([[x * .03, 1, z * .03]]))[0] < (.60 if z > 0 else .53): continue
         far = z > 0
         cols = [gold, olive, olive, rust][int(rng.integers(4))]
-        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.6 if far else 1), i, cols, tall=rng.random() < .22, blobs=5 if far else 11)
+        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.6 if far else 1), i, cols, tall=rng.random() < .22, detail=0 if far or abs(x) > 130 else 2 if abs(x) < 48 and z > -128 else 1)
+    # the bank by the house: grass, thicker away from the water
+    q = rng.uniform((-46, 0, -126), (46, 0, -90), (9000, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .35) & (fbm(q * .35 + 2, 2) + .10 * np.clip(q[:, 1], 0, 3) > .50)]; q = q[~((np.abs(q[:, 0]) < 4.2) & (q[:, 2] > -95.6))]; n = len(q) * 13
+    b = np.repeat(q, 13, 0) + rng.normal(0, .10, (n, 3)) * (1, 0, 1); a = rng.random(n) * 6.28; L = rng.uniform(.16, .46, n)[:, None]; side = np.stack([np.cos(a), a * 0, np.sin(a)], 1) * .016; bend = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * L * rng.uniform(.1, .6, n)[:, None]; mid = b + bend * .35 + (0, 1, 0) * L * .6; tip = b + bend + (0, 1, 0) * L; b = b - (0, .04, 0)
+    T = np.stack([b - side, b + side, tip], 1); T = np.concatenate([T, T[:, ::-1]]); c = np.stack([rgb(h) for h in ('#8f9a4a', '#a89a52', '#6f8442')])[rng.integers(0, 3, n)] * rng.uniform(.75, 1.15, (n, 1)); C = np.stack([c * .6, c * .6, c * 1.12], 1); C = np.concatenate([C, C[:, ::-1]])
+    m.tris(T, np.broadcast_to([0., 1., 0.], T.shape), gold[0], WEED, solid=False); m.C[-1] = C
     m.solid = True
     # far cottages; five of them are the people you write to
     homes = []
@@ -964,6 +997,18 @@ def boathouse():
                 m.box((.246, .08, e - z - .004), np.asarray(rgb(['#c99a63', '#b9824f', '#d6ad78', '#a87447'][rng.integers(4)])) * rng.uniform(.85, 1.1), WOOD, .014, pos=(-W / 2 + .125 + i * .25, -.04, (z + e) / 2), solid=False)
                 z = e; cut = rng.uniform(1.8, 3.4)
         m.quad((-W / 2, -.02, D / 2), (W / 2, -.02, D / 2), (W / 2, -.02, -D / 2), (-W / 2, -.02, -D / 2), WOODC, WOOD, (0, 1, 0))
+        # what holds it up: piles on stone pads, bearers, joists, and braces where it stands over water
+        rp = np.random.default_rng(77); xs_, zs_ = (-3.85, -1.3, 1.3, 3.85), (-3.35, -1.1, 1.15, 3.35); g = lambda x, z: float(height(x, z + z0)) - 1.15
+        for z in zs_:
+            pr.beam(m, (-4.0, -.30, z), (4.0, -.30, z), .16, .20, WOODD, rp)
+            for x in xs_:
+                y = g(x, z); pr.turned(m, [], WOODD) if False else None
+                if y > -.5: m.box((.62, 1.0, .62), pr.tint(STN, rp), STONE, .05, pos=(x, min(-.42, y) - .48 + .06, z)); continue
+                m.tube([(x, y - .5, z), (x, -.40, z)], [.135, .115], pr.tint(WOODD, rp), WOOD, 10); m.box((.55, .22, .55), pr.tint(STN2, rp), STONE, .05, pos=(x, y + .02, z), solid=False)
+                if x > 0 and y < -1.2: pr.beam(m, (x, y + .4, z + .13), (x - 2.4 if x > 3 else -1.3, -.45, z + .13), .07, .12, WOODD, rp)
+        for x in np.linspace(-3.9, 3.9, 14): pr.beam(m, (x, -.14, -3.45), (x, -.14, 3.45), .08, .13, WOODD, rp)
+        for i in range(11):                                  # a dry stone footing where the bank meets the back wall
+            for k in range(3): m.box((.74, .27, .42), pr.tint(STN, rp, .75, 1.1), STONE, .05, pos=(-3.75 + i * .75 + (k % 2) * .2 - .1, -.20 - k * .27, -3.42), solid=False)
         def planks(L, h, holes, color):
             n = round(L / .22)
             for i in range(n):

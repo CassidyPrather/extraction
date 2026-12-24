@@ -232,34 +232,90 @@ def letter(m): m.box((.15, .21, .0012), CREAM, PLAIN, 0)
 
 
 # ---- the Heron: about six metres to the lamp ----
+STEEL, MUD = '#5f7889', '#6d614c'
+def bar(m, a, b, r, c=IRON, seg=5): m.tube([a, b], r, c, METAL, seg, solid=False)
+def bolts(m, n, R, y, r=.012, c=IRON, a0=0.0):               # a ring of bolt heads facing +y
+    for i in range(n):
+        a = a0 + i * 6.28318 / n
+        with m.at((R * math.cos(a), y, R * math.sin(a))): m.lathe([(r, 0), (r, r * .8), (0, r)], c, METAL, 6, solid=False)
+def drum(m, r, w, c, cap, n=6):                              # a joint pin along x, capped and bolted
+    with m.at(roll=90):
+        m.lathe([(0, -w), (r * .55, -w), (r * .62, -w * .90), (r, -w * .86), (r, w * .86), (r * .62, w * .90), (r * .55, w), (0, w)], c, METAL, 18)
+        for s in (-1, 1): m.lathe([(r * .5, s * w * 1.0), (r * .42, s * w * 1.12), (0, s * w * 1.18)][::s], cap, METAL, 14)
+        bolts(m, n, r * .80, w * .86, .012, IRON2)
+def lattice(m, y0, y1, w0, w1, n, c=IRON2, r=.013):          # four corner bars and the zigzag between them
+    q = lambda t, sx, sz: (sx * (w0 + (w1 - w0) * t), y0 + (y1 - y0) * t, sz * (w0 + (w1 - w0) * t)); K = [(1, 1), (1, -1), (-1, -1), (-1, 1)]
+    for k in K: bar(m, q(0, *k), q(1, *k), r * 1.35, c, 6)
+    for i in range(n):
+        for k in range(4): a, b = K[k], K[(k + 1) % 4]; (a, b) = (a, b) if (i + k) % 2 else (b, a); bar(m, q(i / n, *a), q((i + 1) / n, *b), r * .72, IRON, 4)
+def ram(m, a, b, r, out=.55):                                # a hydraulic ram: brass-ringed barrel, bright rod, an eye each end
+    a, b = np.array(a, float), np.array(b, float); c = a + (b - a) * out; bar(m, a, c, r, ENAM, 10); bar(m, c, b, r * .5, '#aab4b8', 8); d = (b - a) / np.linalg.norm(b - a)
+    for p in (a + d * .03, c - d * .02): m.tube([p - d * .02, p + d * .02], r * 1.22, BRASS, METAL, 10, solid=False)
+    for p in (a, b): m.ball(r * 1.05, IRON, METAL, tuple(p), seg=8, rings=6, solid=False)
+
 @part
 def h_body(m):                 # origin at the hips' centre
-    j = len(m.P); m.ball(1.0, ENAM, METAL, (0, 0, 0), 1, 26, 16)
-    def pod(p):
-        q = p.copy(); t = np.clip((q[:, 2] + 1) / 2, 0, 1)     # 0 front, 1 tail
-        w = .62 * (1 - .55 * t ** 2); return np.stack([q[:, 0] * w, q[:, 1] * (.5 - .22 * t) + .14 * t * t + .05, q[:, 2] * 1.25 + .15], 1)
-    m.warp(pod, j)
-    j = len(m.P)
-    for z, c, t in ((-.62, RED, .05), (.42, IRON2, .035), (.9, RED, .04)):     # riveted hoops
-        k = (z - .15) / 1.25; q = math.sqrt(max(0, 1 - k * k)); tt = (k + 1) / 2; w, h = .62 * (1 - .55 * tt ** 2) * q, (.5 - .22 * tt) * q; o = .14 * tt * tt + .05
-        sweep(m, [(1.01 * w * math.cos(a), o + 1.01 * h * math.sin(a), z) for a in np.linspace(0, 6.2832, 29)], t, c, seg=6)
-    m.box((.5, .1, 1.1), IRON2, METAL, .04, pos=(0, .5, .05)); m.box((.24, .16, .5), IRON, METAL, .04, pos=(0, .56, .2))
-    for i in range(4): m.box((.36, .03, .05), IRON, METAL, .008, pos=(0, .57, -.35 + i * .1))
-    with m.at((0, -.32, .05)): m.lathe([(0, -.2), (.34, -.2), (.44, -.1), (.46, .05), (.3, .12), (0, .12)], IRON, METAL, 18); m.lathe([(.465, -.06), (.475, -.02), (.465, .02)], BRASS, METAL, 18)
-    sweep(m, [(0, .2, 1.3), (0, .3, 1.55), (0, .26, 1.75)], [.07, .05, .02], IRON)
+    rng = np.random.default_rng(8)
+    def S(a, t, o=0.0):                                       # the hull: a round it from the right side up, t 0 front to 1 tail, o off the skin
+        z = 2 * t - 1; q = np.sqrt(np.clip(1 - z * z, 0, 1)); w, h = .62 * (1 - .55 * t * t), .5 - .22 * t; return np.stack([np.cos(a) * (q * w + o), np.sin(a) * (q * h + o) + .14 * t * t + .05, z * 1.25 + .15], -1)
+    j = len(m.P); m.grid(lambda u, v: S(u * 6.28318, .004 + v * .992), 28, 16, '#8c9396', METAL, solid=False); pr.point_out(m, (0, .08, .15))
+    def plate(a0, a1, t0, t1, c, o0=.006, o1=.030, tip=.35, nu=5, nv=4, th=True):       # one lapped plate, its back edge round and standing proud
+        def f(u, v): e = 1 - tip * (2 * np.abs(u - .5)) ** 2.4; return S(a0 + (a1 - a0) * u, t0 + (t1 - t0) * v * e, o0 + (o1 - o0) * v)
+        k = len(m.P); m.grid(f, nu, nv, c, METAL, True, solid=False)
+        q = (a0 + a1) / 2; n0 = np.array([math.cos(q), math.sin(q), 0]); m.tube([f(np.array(x), np.array(1.0)) for x in np.linspace(0, 1, 6)], .006, np.asarray(c) * .7, METAL, 4, solid=False)
+        for x in (.22, .78): m.ball(.012, IRON2, METAL, tuple(f(np.array(x), np.array(.16)) + n0 * .004), seg=6, rings=4, solid=False)
+    rows = np.linspace(.86, .10, 7)
+    for r_, t in enumerate(rows):
+        n = 11
+        for i in range(n):
+            a = -.75 + (i + .5 * (r_ % 2)) * (math.pi + 1.5) / n
+            if a > math.pi + .75 - .3: continue
+            plate(a, a + (math.pi + 1.5) / n * 1.06, t, min(t + .165, .985), rgb(ENAM) * rng.uniform(.84, 1.04))
+    for t0, t1, c in ((.055, .115, RED), (.60, .632, RED)): m.grid(lambda u, v: S(u * 6.28318, t0 + (t1 - t0) * v, .036 + .012 * np.sin(v * 3.14)), 32, 3, c, METAL, True, solid=False)
+    m.grid(lambda u, v: S(u * 6.28318, .002 + .06 * v, .012), 24, 3, IRON2, METAL, True, solid=False)                 # the iron nose ring under the neck
+    for i in range(14): a = i * 6.28318 / 14; m.ball(.015, BRASS, METAL, tuple(S(np.array(a), np.array(.085), .046)), seg=6, rings=4, solid=False)
+    for s in (-1, 1):                                         # folded wings: long steel feathers, black at the ends
+        for k in range(6):
+            a = .92 - k * .235; t = np.linspace(.20 + .028 * k, .84, 9); A = np.full(9, a if s > 0 else math.pi - a); P = S(A, t, .062 - .006 * k); d = P[-1] - P[-2]; d = d / np.linalg.norm(d); L = .62 - .07 * k + (.10 if k == 1 else 0); P = np.concatenate([P, [P[-1] + d * L * q - np.array([s * .05 * q, .10 * q * q, 0]) for q in (.35, .7, 1.0)]])
+            T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); n = P - np.stack([P[:, 0] * 0, np.full(12, .08), P[:, 2]], 1); n -= T * (n * T).sum(1, keepdims=True); n /= np.linalg.norm(n, axis=1, keepdims=True); W = np.cross(n, T); w = np.interp(np.arange(12), [0, 2, 8, 10, 11], [.035, .095, .105, .080, .018])
+            def f(u, v): i = np.round(v * 11).astype(int); x = (u - .5) * 2; return P[i] + W[i] * (x * w[i])[..., None] + n[i] * (.018 * (1 - x * x))[..., None]
+            c = rgb(STEEL) * rng.uniform(.88, 1.1); m.grid(f, 4, 11, lambda V: np.where((V[..., 2:3] > 1.18 - .03 * k), rgb('#2c3338'), c), METAL, True, solid=False, flat=True); m.tube(P + n * .020, np.interp(np.arange(12), [0, 11], [.011, .005]), IRON2, METAL, 4, solid=False)
+        with m.at(tuple(S(np.array(.34 if s > 0 else math.pi - .34), np.array(.24), .05)), roll=-90 * s + 20 * s): m.lathe([(.17, -.02), (.17, .02), (.13, .045), (.05, .055), (.05, .08), (0, .085)], IRON2, METAL, 20, solid=False); bolts(m, 7, .10, .048, .013, BRASS); m.lathe([(.174, -.005), (.182, .008), (.174, .02)], RED, METAL, 20, solid=False)
+    with m.at((0, -.32, .05)):                                # the turret the legs hang from
+        m.lathe([(0, -.2), (.20, -.2), (.22, -.17), (.34, -.17), (.44, -.1), (.46, .05), (.3, .12), (0, .12)], IRON, METAL, 28); m.lathe([(.465, -.06), (.478, -.02), (.465, .02)], BRASS, METAL, 28); m.lathe([(0, -.225), (.12, -.225), (.14, -.20)], '#2a2f33', METAL, 16, solid=False)
+        with m.at(pitch=180): bolts(m, 12, .27, .17, .016, IRON2)
+    for x, y, z in ((-.32, -.38, -.40), (.32, -.38, -.40), (0, -.38, .62)):              # a yoke at each hip
+        o = np.array([x, 0, z - .05]); o = o / np.linalg.norm(o); e = np.array([o[2], 0, -o[0]])
+        for q in (-1, 1): m.tube([np.array([x, y, z]) + e * .16 * q - o * .30 + (0, .10, 0), np.array([x, y, z]) + e * .185 * q + (0, .02, 0)], [.06, .075], IRON2, METAL, 8, solid=False)
+    for q in (-.10, -.03, .04, .11): sweep(m, [(q, -.36, -.30), (q * 1.4, -.30, -.62), (q * 1.2, -.05, -1.02), (q * .8, .12, -1.10)], .014, [IRON, '#2a2f33', RED, IRON][int(q * 14.3 + 1.5)], CLOTH, 6)          # hoses up to the neck
+    for k in range(5): a = 1.5708 + (k - 2) * .30; q = S(np.array(a), np.array(.90), .02); sweep(m, [tuple(q), tuple(q + (math.cos(a) * .05, .03, .30)), tuple(q + (math.cos(a) * .16, -.02 - .05 * abs(k - 2), .66 - .05 * abs(k - 2)))], [.03, .040, .008], STEEL if k % 2 else '#2c3338', seg=6)      # tail
     # a wicker creel on its back, for what it has picked up
-    with m.at((0, .28, .72)):
-        m.lathe([(.26, 0), (.36, .5), (.39, .52), (.36, .54), (.3, .1), (0, .06)], '#a5814d', CLOTH, 16)
-        for y in (.12, .24, .36, .46): sweep(m, ring(.272 + y * .2, 21, 'xz', (0, y, 0)), .02, '#8a6a3c', CLOTH, 5)
+    with m.at((0, .34, .34)):
+        for i in range(18): a = i * 6.28318 / 18; m.tube([(.25 * math.cos(a), 0, .25 * math.sin(a)), (.355 * math.cos(a), .50, .355 * math.sin(a))], .011, '#8a6a3c', CLOTH, 4, solid=False)
+        m.lathe([(0, .02), (.245, .02), (.345, .49)], '#6b5230', CLOTH, 18, solid=False); m.lathe([(.335, .49), (.235, .05), (0, .05)], '#5a4528', CLOTH, 18, solid=False)
+        for k in range(9): y = .03 + k * .055; R = .25 + .21 * y; a = np.linspace(0, 6.28318, 37); m.tube(np.stack([(R + .012 * np.cos(a * 9 + k * math.pi)) * np.cos(a), a * 0 + y, (R + .012 * np.cos(a * 9 + k * math.pi)) * np.sin(a)], 1), .023, rgb('#a5814d') * rng.uniform(.85, 1.1), CLOTH, 5, solid=False)
+        sweep(m, ring(.362, 25, 'xz', (0, .515, 0)), .026, '#b58f58', CLOTH, 7)
+        for s in (-1, 1): sweep(m, [(s * .30, .30, -.12), (s * .44, .10, -.10), (s * .52, -.16, -.06)], .015, WOODD, CLOTH, 5)
 @part
 def h_neck(m):                 # one of five links, 0.42 long, along +y
-    m.lathe([(.10, -.02), (.12, .04), (.085, .1), (.075, .3), (.10, .36), (.11, .42), (0, .44)], IRON2, METAL, 14); m.lathe([(.125, .02), (.132, .045), (.125, .07)], BRASS, METAL, 14)
+    m.lathe([(.085, .0), (.085, .06)] + [(r, .06 + i * .030) for i, r in enumerate([.074, .092, .074, .092, .074, .092, .074, .092, .074])] + [(.085, .31), (.085, .42)], '#3a4146', CLOTH, 16, solid=False)
+    m.lathe([(0, -.02), (.10, -.02), (.12, .01), (.12, .055), (.085, .07)], IRON2, METAL, 16); m.lathe([(.085, .32), (.105, .345), (.112, .40), (.10, .43), (0, .44)], IRON2, METAL, 16); m.lathe([(.122, .015), (.130, .03), (.122, .05)], BRASS, METAL, 16)
+    for a in (.79, 2.36, 3.93, 5.50): bar(m, (.108 * math.cos(a), .04, .108 * math.sin(a)), (.108 * math.cos(a), .36, .108 * math.sin(a)), .010, '#aab4b8', 6)
+    for s in (-1, 1):
+        with m.at((s * .10, .03, 0), roll=-90 * s): m.lathe([(.045, 0), (.045, .03), (.02, .04), (0, .042)], RED if s > 0 else RED, METAL, 12, solid=False)
 @part
 def h_head(m):                 # a ship's lamp with a beak; looks along -z; origin at the back of the skull
-    with m.at((0, .02, -.24), pitch=-90): m.lathe([(0, -.3), (.12, -.28), (.23, -.16), (.27, 0), (.28, .12), (.31, .15), (.31, .2), (.27, .21), (.25, .17), (.12, .02), (0, 0)], ENAM, METAL, 24); m.lathe([(.285, .1), (.295, .115), (.285, .13)], RED, METAL, 24)
-    m.box((.1, .06, .34), RED, METAL, .02, pos=(0, .31, -.18))
+    with m.at((0, .02, -.24), pitch=-90):
+        m.lathe([(0, -.3), (.12, -.28), (.23, -.16), (.27, 0), (.28, .12), (.31, .15), (.31, .2), (.27, .21), (.25, .17), (.12, .02), (0, 0)], ENAM, METAL, 36); m.lathe([(.285, .1), (.297, .115), (.285, .13)], RED, METAL, 36)
+        for y, R in ((-.255, .185), (-.215, .225), (-.175, .255), (-.135, .272)): m.lathe([(R - .06, y - .006), (R, y - .006), (R, y + .006), (R - .06, y + .006)], IRON2, METAL, 28, solid=False)           # fins to shed the lamp's heat
+        bolts(m, 12, .290, .203, .011, BRASS)
+    with m.at((0, .29, -.16)):                               # a vented chimney
+        m.lathe([(.085, -.03), (.075, .05), (.095, .06), (.095, .075), (.05, .10), (0, .105)], IRON2, METAL, 16, solid=False); m.lathe([(.088, .0), (.094, .008), (.088, .016)], RED, METAL, 16, solid=False)
+        for i in range(8): a = i * .785; m.box((.016, .032, .006), '#1c2023', PLAIN, 0, pos=(.079 * math.sin(a), .035, .079 * math.cos(a)), solid=False) if False else m.ball(.011, '#1c2023', PLAIN, (.077 * math.sin(a), .035, .077 * math.cos(a)), seg=5, rings=4, solid=False)
+    for s, L, y in ((-1, 1.0, .42), (1, .82, .34), (0, .62, .30)): sweep(m, [(s * .05, .25, -.02), (s * .07, .33, .18), (s * .10, y, .18 + L * .5), (s * .14, y - .10, .18 + L)], [.016, .020, .015, .003], '#2c3338', seg=6)       # the crest: plumes of black spring steel
     for s in (-1, 1):
-        with m.at((s * .27, .02, -.2), roll=90): m.lathe([(0, -.05), (.07, -.05), (.07, .05), (0, .05)], BRASS, METAL, 14)
+        with m.at((s * .27, .02, -.2), roll=-90 * s): m.lathe([(.085, -.03), (.085, .02), (.06, .035), (.06, .05), (0, .055)], BRASS, METAL, 18); bolts(m, 5, .070, .026, .008, IRON)
+        sweep(m, [(s * .17, -.10, .0), (s * .20, -.17, -.16), (s * .10, -.21, -.29)], .022, IRON2, seg=7)          # what the jaws hang from
 @part
 def h_beak(m):                 # one jaw, hinged at the origin, along -z; the other is turned over
     j = len(m.P); m.tube([(0, .0, .02), (0, .01, -.4), (0, -.005, -.8), (0, -.035, -1.12)], [.07, .055, .032, .006], IRON, METAL, 10); m.warp(lambda p: p * (.7, 1, 1), j); sweep(m, [(0, .055, -.05), (0, .06, -.4), (0, .035, -.75)], .015, RED, seg=6)
@@ -277,19 +333,34 @@ def h_eye_dead(m):
     for i in range(9): a = i * .7; m.tris([[(.24 * math.cos(a), .02 + .24 * math.sin(a), -.41), (.24 * math.cos(a + .4), .02 + .24 * math.sin(a + .4), -.41), (.13 * math.cos(a + .25), .02 + .13 * math.sin(a + .25), -.43)]], [[(0, 0, -1)] * 3], '#8fa3a8', GLASS)
 @part
 def h_thigh(m):                # 2.0 long, along -y
-    m.lathe([(0, .14), (.15, .1), (.17, 0), (.13, -.12), (.08, -.25), (.065, -1.0), (.075, -1.8), (.12, -1.9), (0, -2.0)][::-1], IRON2, METAL, 14); m.lathe([(.172, -.03), (.185, 0), (.172, .03)], BRASS, METAL, 14)
-    sweep(m, [(.13, -.2, 0), (.13, -1.0, 0), (.11, -1.8, 0)], .025, IRON, seg=7)
+    drum(m, .15, .17, IRON2, BRASS); lattice(m, -.10, -1.86, .105, .060, 7); m.tube([(0, -.08, 0), (0, -1.88, 0)], [.036, .028], IRON, METAL, 8)
+    for y, w in ((-.14, .122), (-.98, .098), (-1.84, .078)): m.box((w * 2, .05, w * 2), IRON2, METAL, .008, pos=(0, y, 0), solid=False)
+    ram(m, (0, -.22, .15), (0, -1.70, .10), .042)
+    m.box((.16, .30, .012), ENAM, METAL, .004, pos=(0, -.44, -.112), solid=False); m.box((.10, .05, .014), RED, METAL, .003, pos=(0, -.38, -.114), solid=False)           # a number plate, painted out
+    sweep(m, [(.11, -.12, .02), (.15, -.5, .03), (.12, -1.2, .02), (.10, -1.90, .02)], .014, RED, CLOTH, 6)
 @part
 def h_shin(m):                 # 3.3 long, along -y; the knee is what to shoot
-    m.ball(.17, RED, METAL, (0, 0, 0), 1, 16, 10); 
-    with m.at(roll=90): m.lathe([(0, -.2), (.09, -.2), (.1, -.17), (.1, .17), (.09, .2), (0, .2)], BRASS, METAL, 14)
-    m.lathe([(0, -3.3), (.05, -3.28), (.045, -3.0), (.035, -2.0), (.05, -.6), (.085, -.2), (.07, 0)], IRON, METAL, 12); sweep(m, [(0, -.1, .12), (0, -.9, .1), (0, -1.4, .045)], .018, IRON2, seg=6)
-    for y in (-1.9, -2.3, -2.7): m.lathe([(.05, y - .02), (.056, y), (.05, y + .02)], ENAM, METAL, 10)
+    m.ball(.165, RED, METAL, (0, 0, 0), 1, 22, 14); drum(m, .105, .20, BRASS, RED, 5)
+    m.lathe([(.169, -.012), (.176, 0), (.169, .012)], IRON2, METAL, 22, solid=False)
+    lattice(m, -.12, -1.42, .082, .040, 6, r=.011); m.tube([(0, -.10, 0), (0, -1.5, 0)], [.045, .032], IRON, METAL, 8)
+    m.lathe([(0, -3.3), (.052, -3.29), (.056, -3.05), (.040, -2.9), (.036, -2.0), (.046, -1.50), (.060, -1.46), (.060, -1.38), (.03, -1.34)], IRON2, METAL, 14)
+    m.lathe([(.058, -3.06), (.0425, -2.90), (.0385, -2.55), (.0375, -2.42)], MUD, STONE, 14, solid=False)                      # how deep the silt was
+    ram(m, (0, -.16, .13), (0, -1.40, .055), .032)
+    for y in (-1.70, -2.05, -2.30): m.lathe([(.040, y - .025), (.050, y - .022), (.050, y + .022), (.040, y + .025)], ENAM if y != -2.05 else RED, METAL, 14, solid=False)
+    sweep(m, [(.09, -.10, 0), (.10, -.7, 0), (.06, -1.5, 0), (.052, -2.4, 0), (.06, -3.15, 0)], .010, '#2a2f33', CLOTH, 5)
+    for i, (y, a) in enumerate(((-2.36, .4), (-2.42, 2.2), (-1.52, 4.0), (-2.40, 5.1))): x, z = .045 * math.cos(a), .045 * math.sin(a); m.tube([(x, y, z), (x * 1.7, y - .13, z * 1.7), (x * 1.5, y - .34, z * 1.5)], [.013, .010, .002], WEEDC, CLOTH, 4, solid=False)
 @part
 def h_foot(m):                 # three long toes, origin at the ankle, 0.18 up
-    m.ball(.085, IRON2, METAL, (0, 0, 0), 1, 12, 8)
+    drum(m, .070, .085, IRON2, BRASS, 5); m.lathe([(0, -.10), (.075, -.10), (.10, -.06), (.085, -.02), (.05, .02)], IRON, METAL, 18)
     for a in (-90, 30, 150):
-        c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); sweep(m, [(0, 0, 0), (.2 * c, .02, .2 * s), (.42 * c, -.11, .42 * s), (.6 * c, -.165, .6 * s)], [.05, .04, .035, .012], IRON, seg=8)
+        with m.at(yaw=-a):                                    # along +x
+            P = [np.array(q) for q in ((.05, -.055, 0), (.24, -.015, 0), (.44, -.105, 0), (.585, -.140, 0))]
+            for i, (w, h) in enumerate(((.062, .056), (.052, .046), (.044, .036))):
+                p, q = P[i], P[i + 1]; d = q - p; L = np.linalg.norm(d)
+                with m.at((p + q) / 2, roll=math.degrees(math.atan2(d[1], d[0]))): m.box((L - .01, h, w), IRON2 if i % 2 else IRON, METAL, .010, solid=False, fine=True); m.box((L * .7, .012, w * .55), ENAM if i == 0 else BRASS if i == 1 else IRON2, METAL, .003, pos=(0, h / 2 + .003, 0), solid=False)
+                with m.at(q, pitch=90): m.lathe([(0, -w * .72), (h * .62, -w * .72), (h * .62, w * .72), (0, w * .72)], BRASS, METAL, 12, solid=False)
+            m.tube([(.59, -.140, 0), (.66, -.142, 0), (.735, -.172, 0)], [.026, .021, .003], '#c9c2b0', METAL, 8, solid=False)          # a worn claw
+            m.box((.11, .022, .078), '#2a2f33', CLOTH, .008, pos=(.455, -.163, 0), solid=False); bar(m, (.07, .02, 0), (.40, -.055, 0), .009, '#aab4b8', 6)
 
 
 # ---- small life ----

@@ -224,12 +224,18 @@ func _physics_process(d: float) -> void:
 
 ## Off the network it walks along it as far as it can, so it never tries a wall.
 func way(to: Vector3) -> Vector3:
-	if absf(World.it.ground(to + Vector3.UP * 3).y - ground_y) < 1.2 and Vector2(to.x - global_position.x, to.z - global_position.z).length() < 14.0: return to
+	if absf(World.it.ground(to + Vector3.UP * 3).y - ground_y) < 1.2 and Vector2(to.x - global_position.x, to.z - global_position.z).length() < 14.0 and clear_to(to): return to
 	var r := route(nearest(global_position), nearest(to))
 	if r.is_empty(): return to
 	var a := spot(r[0]); if r.size() > 1 and Vector2(a.x - global_position.x, a.z - global_position.z).length() < 1.6: a = spot(r[1])
 	elif r.size() > 1 and Vector2(spot(r[1]).x - global_position.x, spot(r[1]).z - global_position.z).length() < a.distance_to(spot(r[1])): a = spot(r[1])
 	return a
+
+## Room to walk straight there: nothing taller than a cart in the way of its legs.
+func clear_to(to: Vector3) -> bool:
+	var a := global_position + Vector3.UP * 2.4; var b := Vector3(to.x, a.y, to.z); var side := (b - a).cross(Vector3.UP).normalized() * 0.8
+	for o: Vector3 in [Vector3.ZERO, side, -side]: if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a + o, b + o, 1)): return false
+	return true
 
 ## Within earshot it leans a little towards you without knowing why. Keeps a quiet street from staying quiet.
 func curious() -> float:
