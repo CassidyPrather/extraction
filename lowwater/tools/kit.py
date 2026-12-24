@@ -386,6 +386,15 @@ class Mesh:
                     self.quad(*q, base * .7, WOOD, n, solid=False); self.quad(*(x - n * .03 for x in q[::-1]), '#7c5a3e', WOOD, -n, solid=False)
 
     # ---- shaping ----
+    def refine(self, start, limit, skip=None):
+        """Cut long faces up, from piece `start` on, so that bending them later gives a curve and not a chord. limit: kind -> metres, or None. skip: a colour nobody will look at closely."""
+        for i in range(start, len(self.P)):
+            P = self.P[i]; lim = limit(self.K[i][0]) if len(P) else None
+            if lim and skip is not None and np.abs(self.C[i][0, 0] - rgb(skip)).max() < 1e-3: continue
+            if not lim or np.linalg.norm(P - np.roll(P, 1, 1), axis=2).max() <= lim: continue
+            A = np.concatenate([self.N[i], self.C[i], self.S[i][..., None], self.G[i][..., None], np.broadcast_to(np.asarray(self.K[i], float)[:, None, None], (len(P), 3, 1))], 2); P, A = subdivide(P, A, lambda q: np.full(q.shape[:2], lim))
+            self.P[i], self.N[i], self.C[i], self.S[i], self.G[i], self.K[i] = P, A[..., :3], A[..., 3:6], A[..., 6], A[..., 7], np.round(A[:, 0, 8])
+
     def warp(self, fn, start=0):
         """Displace everything added since soup index `start` by fn(points)."""
         for i in range(start, len(self.P)):

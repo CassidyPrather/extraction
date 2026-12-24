@@ -77,7 +77,7 @@ func _ready() -> void:
 			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
 			if part.begins_with("cast"):          # the town as plain shapes, seen by the sun alone. Both sides stop light, or it comes in behind a wall
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.28; m.material_override = both
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.22; m.material_override = both
 			if part.begins_with("lite"):          # the light version of the town: what the pools see
 				m.visible = false
 				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)
@@ -121,7 +121,7 @@ func sky_seen(at: Vector3) -> float:
 
 # Eyes get used to the dark: how open to the sky is it here?
 func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
-	var open := sky_seen(at); var inside := open < 0.2; var s := minf(lit(at), 0.10 + open) if inside else lit(at)
+	var open := sky_seen(at); var inside := open < 0.2; var s := minf(lit(at), 0.07 + open) if inside else lit(at)
 	if facing != Vector3.ZERO:                             # looking out from under a roof, it is the brightness out there that counts
 		var to := at + facing * 14.0; var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, to, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
 		if far > (11.0 if inside else 6.5): for k: float in [0.35, 0.7, 1.0]: s = maxf(s, lit(at + facing * far * k) * 0.62)

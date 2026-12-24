@@ -308,6 +308,7 @@ def shelf(m, rng, books=.6, W=1.4, H=2.0, D=.30):
     for s in (-1, 1): plank(m, (.032, H - .03, D), WOODC, (s * (W / 2 - .016), H / 2 - .015, 0), rng, .005, 0)
     for i in range(8): plank(m, (W / 8 - .003, H - .06, .012), WOODD, (-W / 2 + (i + .5) * W / 8, H / 2 + .02, -D / 2 + .004), rng, .003, 0, solid=False)
     m.box((W, H, .03), WOODD, WOOD, pos=(0, H / 2, -D / 2)); drop(m)
+    m.box((W - .03, H - .05, .004), '#2a2019', WOOD, 0, pos=(0, H / 2, -D / 2 - .005), solid=False)          # behind the boards, or the wall shines through between them
     ys = (.12, .59, 1.06, 1.53)
     for y in ys: plank(m, (W - .064, .024, D - .02), WOODL, (0, y - .012, .004), rng, .005, 0); m.box((W - .064, .02, .008), WOODC, WOOD, 0, pos=(0, y - .012, D / 2 - .002), solid=False)
     plank(m, (W, .024, D), WOODC, (0, H - .03, 0), rng, .005, 0)
@@ -1038,6 +1039,7 @@ def dresser(m, rng, W=1.25):
             with m.at((x, y, D / 2 + .002), pitch=90): turned(m, [(.007, 0), (.006, .012), (.014, .018), (.012, .026), (0, .028)], WOODL, 9, solid=False)
     plank(m, (W + .05, .028, D + .04), WOODL, (0, .855, .01), rng, .007, 0, solid=False)
     for i in range(6): plank(m, ((W - .05) / 6 - .003, 1.06, .012), WOODC, (-(W - .05) / 2 + (i + .5) * (W - .05) / 6, 1.41, -D / 2 + .008), rng, .003, 0, solid=False)
+    m.box((W - .03, 1.06, .004), '#2a2019', WOOD, 0, pos=(0, 1.41, -D / 2 - .001), solid=False)
     for y in (1.20, 1.55, 1.92): plank(m, (W - .05, .022, .19), WOODL, (0, y, -D / 2 + .10), rng, .005, 0, solid=False); m.box((W - .06, .016, .010), WOODL, WOOD, 0, pos=(0, y + .045, -D / 2 + .185), solid=False) if y < 1.9 else None
     for k, o in enumerate((.015, .032)): m.box((W + o * 2, .022, .21 + o * 2), WOODC, WOOD, .005, pos=(0, 1.945 + k * .021, -D / 2 + .10 + o * .5), fine=True, solid=False)
     for y in (1.211, 1.561):

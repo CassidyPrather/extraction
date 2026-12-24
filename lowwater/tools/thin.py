@@ -59,7 +59,7 @@ def thin(job):
         p, a = np.ascontiguousarray(P[use]), np.ascontiguousarray(seen[use]); size = np.ptp(p, 0).max()
         # how much of each may change: a mistake of `err` metres is as bad as this much turn, tint, light
         w = lambda err, turn, tint: err / size * np.array([1 / turn] * 3 + [1 / tint] * 6 + [4.] * 2)
-        if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .02)
+        if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .03)
         elif part not in ('ground', 'meadow'): i = fewer(i, p, a, w(.0015, .05, .012), .0015)
         lods = []
         if part != 'ground' and not small and len(i) > 900:

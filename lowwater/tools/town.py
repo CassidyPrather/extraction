@@ -276,7 +276,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
         q += w1 * np.clip(hh / 1.5, 0, 1)[:, None]
         q[:, 0] += lean[0] * hh; q[:, 2] += lean[1] * hh
         return q
-    m.warp(bend, start)
+    m.refine(start, lambda k: {PLASTER: 1. if inside else 1.3, STONE: 1.4, WOOD: 2. if inside else None}.get(int(k)), DARK); m.warp(bend, start)
     for k in old:
         for n, v in MARKS[k].items():
             if old[k].get(n) != v: v[:3] = map(float, bend(np.array([v[:3]]))[0])
@@ -331,7 +331,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         with wall(.6, sh + 1.7): pr.picture(m, rng)
         with m.at((0, sh + .08, 0)):
             for x, z, l in ((2.15, -idp + .34, 0), (2.75, -idp + .32, 0), (2.42, -idp + .85, 0)): sit('sack', x, .002, z, 50 * x, lying=l)
-            f('shelf', -iw + 2.35, -idp + .27, y=.03, books=.7); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
+            f('shelf', -iw + 2.35, -idp + .27, y=.002, books=.7); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
             with m.at((-.9, .012, -idp + 1.9), yaw=-5): pr.rug(m, rng, 1.7, 1.15)
     elif kind == 'blue':
         f('table', -.5, .4); f('chair', -.5, 1.05, 180); f('chair', .72, .4, -90); stand(m, 'chair', -.9, .235, -1.0, 30, rng) if False else None; f('stove', -iw + .6, -idp + .45, back=.47); stand(m, 'dresser', iw - 1.0, .03, -idp + .24, 0, rng)
@@ -357,11 +357,11 @@ def rooms(m, w, d, n, sh, kind, rng):
             for k, (x, y, w_, h_) in enumerate(((-1.1, .30, .5, .018), (-1.1, .16, .8, .018), (-1.1, .02, .65, .018), (.36, .25, .016, .24), (.45, .25, .016, .24), (.54, .25, .016, .24), (.63, .25, .016, .24))): m.box((w_, h_, .002), '#c9cdc2', PLAIN, 0, pos=(x + w_ / 2, y, .028), solid=False)
             with m.at((.505, .25, .029), roll=28): m.box((.44, .018, .002), '#c9cdc2', PLAIN, 0, solid=False)
         with wall(-iw + .95, 1.0, z=.0) if False else m.at((iw - .02, 2.15, -1.7), yaw=-90): pr.wallmap(m, rng)
-        f('shelf', iw - .85, -idp + .2, books=.95); sit('globe', .35, .995, -idp + 1.15, 20)
+        f('shelf', iw - .85, -idp + .2, books=.95); sit('globe', .35, 1.0, -idp + 1.15, 20)
         for j in range(3):
             with m.at((-1.25 + j * .004, .996 + j * .037, -idp + 1.2), yaw=8 - j * 9): pr.bookflat(m, rng, .23 - j * .01, .034, .16)
-        with m.at((-iw + .02, 1.45, 2.35), yaw=90): pr.pegs(m, rng, 1.3, 5)
-        for z in (1.82, 2.6):
+        with m.at((-iw + .02, 1.45, .15), yaw=90): pr.pegs(m, rng, 1.3, 5)
+        for z in (-.38, .40):
             with m.at((-iw + .05, 1.47, z), yaw=90): pr.satchel(m, rng)
         f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
         with m.at((0, sh + .08, 0)):                         # the teacher lived over the shop
