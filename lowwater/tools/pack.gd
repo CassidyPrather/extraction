@@ -46,7 +46,8 @@ func pack(name: String) -> void:
 		var p: PackedFloat32Array = get_f.call("p"); var nn: PackedFloat32Array = get_f.call("n")
 		var c: PackedFloat32Array = get_f.call("c"); var u: PackedFloat32Array = get_f.call("uv"); var w: PackedFloat32Array = get_f.call("uv2")
 		f.seek(base + int(h.i[0])); var idx := f.get_buffer(int(h.i[1])).to_int32_array()
-		var cnt := p.size() / 3
+		var cnt := p.size() / 3; var boned := h.has("bi"); var bi := PackedInt32Array(); var bw := PackedFloat32Array()
+		if boned: f.seek(base + int(h.bi[0])); bi = f.get_buffer(int(h.bi[1])).to_int32_array(); bw = get_f.call("bw")
 		var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var W := PackedVector2Array()
 		V.resize(cnt); N.resize(cnt); C.resize(cnt); U.resize(cnt); W.resize(cnt)
 		for i in cnt:
@@ -67,13 +68,15 @@ func pack(name: String) -> void:
 		for key in bins:
 			var remap := PackedInt32Array(); remap.resize(cnt); remap.fill(-1)
 			var a := []; a.resize(Mesh.ARRAY_MAX)
-			var vv := PackedVector3Array(); var vn := PackedVector3Array(); var vc := PackedColorArray(); var vu := PackedVector2Array(); var vw := PackedVector2Array(); var ni := PackedInt32Array()
+			var vv := PackedVector3Array(); var vn := PackedVector3Array(); var vc := PackedColorArray(); var vu := PackedVector2Array(); var vw := PackedVector2Array(); var ni := PackedInt32Array(); var vi := PackedInt32Array(); var vq := PackedFloat32Array()
 			for q in bins[key]:
 				if remap[q] < 0:
 					remap[q] = vv.size(); vv.append(V[q]); vn.append(N[q]); vc.append(C[q]); vu.append(U[q]); vw.append(W[q])
+					if boned: vi.append_array(bi.slice(q * 4, q * 4 + 4)); vq.append_array(bw.slice(q * 4, q * 4 + 4))
 				ni.append(remap[q])
 			a[Mesh.ARRAY_VERTEX] = vv; a[Mesh.ARRAY_NORMAL] = vn; a[Mesh.ARRAY_COLOR] = vc; a[Mesh.ARRAY_TEX_UV] = vu; a[Mesh.ARRAY_TEX_UV2] = vw; a[Mesh.ARRAY_INDEX] = ni
-			if part == "ground" or small or ni.size() < 900:
+			if boned: a[Mesh.ARRAY_BONES] = vi; a[Mesh.ARRAY_WEIGHTS] = vq
+			if part == "ground" or small or boned or ni.size() < 900:
 				var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); meshes.append(one)
 			else:
 				var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(25.0, 60.0, []); meshes.append(im.get_mesh())

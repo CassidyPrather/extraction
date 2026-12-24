@@ -332,9 +332,9 @@ def rooms(m, w, d, n, sh, kind, rng):
         for q in (-iw + .80, -iw + 2.40, -iw + 4.0, -iw + 5.6): f('shelf', q, -idp + .2, books=.10)
         with m.at((-iw + 5.6, .03, -idp + .80), pitch=-9, yaw=0): pr.ladder(m, rng, 2.5)
         for x in np.arange(-iw + .4, iw - 1.7, .8): [sit('herbs', x + rng.normal(0, .05), beamy, z) for z in (-.55, -1.25) if rng.random() < .7]
-        sit('mortar', .15, 1.003, .28)
+        sit('mortar', .15, 1.008, .28)
         for x in (-1.1, -.98, .95, 1.1): sit('jar', x, 1.003, .2 + .1 * math.sin(x * 9), 0, 1.3)
-        mark(m, 'finds', 'apothecary', (.7, .995, .3)); stand(m, 'scales', -.75, 1.003, .3, 0, rng); f('barrel', -iw + .5, idp - .5)
+        mark(m, 'finds', 'apothecary', (.7, .995, .3)); stand(m, 'scales', -.75, 1.008, .3, 0, rng); f('barrel', -iw + .5, idp - .5)
     elif kind == 'mill':
         with m.at((-.6, 0, -.6)):
             m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 20); m.tube([(0, .9, 0), (0, H - .3, 0)], .13, WOODC, WOOD, 8)
@@ -356,7 +356,7 @@ def rooms(m, w, d, n, sh, kind, rng):
                 pr.beam(m, (-.26, 1.69, 2.6), (.26, 1.69, 2.6), .14, .12, WOODD, rng)
                
                 with m.at((0, 1.86, .0), pitch=90): m.lathe([(0, -.05), (.24, -.05), (.24, 0), (0, 0)], WOODL, WOOD, 18, solid=False); m.lathe([(0, .24), (.24, .24), (.24, .29), (0, .29)], WOODL, WOOD, 18, solid=False); [m.tube([(.20 * math.cos(a), 0, .20 * math.sin(a)), (.20 * math.cos(a), .24, .20 * math.sin(a))], .024, WOODC, WOOD, 7, solid=False) for a in np.linspace(0, 6.2832, 11)[:-1]]
-        for x, z, l in ((iw - 1.9, -idp + .32, 0), (iw - 2.5, -idp + .32, 0), (iw - 2.2, -idp + .86, 0), (iw - 1.45, -idp + .75, 1), (-iw + .32, -.45, 0), (-iw + .32, -1.05, 0), (-iw + .88, -.78, 0)): sit('sack', x, .03, z, 70 * x + z * 40, lying=l)
+        for x, z, l in ((iw - 1.9, -idp + .32, 0), (iw - 2.5, -idp + .32, 0), (iw - 2.2, -idp + .86, 0), (-iw + .32, -.45, 0), (-iw + .32, -1.05, 0), (-iw + .88, -.78, 0)): sit('sack', x, .03, z, 70 * x + z * 40, lying=l)
         stand(m, 'hopper', -iw + 1.0, .03, -idp + .85, 0, rng); stand(m, 'ladder', .4, .03, -idp + .55, 0, rng, 2.4) if False else None
         for q in ((-iw + .5, idp - .5), (-iw + 1.2, idp - .5), (-iw + .5, idp - 1.2)): f('barrel', *q)
         f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-.6 + .9, .893, -.6 + .3))
@@ -846,7 +846,7 @@ def street():
         for z in (-.1, 2.1):
             m.box((.95, .1, .24), WOODD, WOOD, .015, pos=(2 + sx * .85, SQUARE + .07, z), solid=False); m.box((.16, .24, .2), WOODC, WOOD, .015, pos=(2 + sx * .92, SQUARE + .2, z), solid=False)
             with m.at((2 + sx * .82, SQUARE + .30, z), roll=sx * 50): m.box((.42, .07, .34), WOODL, WOOD, .015, solid=False)
-    stand(m, 'well', 22, LOWER, 23, 0, rng)
+    stand(m, 'well', 23.1, LOWER, 23, 0, rng)
     for i, (x, z) in enumerate([(-32, 13.2), (-6, 13.2), (8, 13.2), (30, 13.2), (30, -20), (-14, -8.5), (-33, -9)]): lamp(m, x, SQUARE, z, i)
     for i, (x, z) in enumerate([(-34, -38.2), (-14, -45.2), (5, -38.2), (28, -45.2), (42, -38.2)]): lamp(m, x, UPPER, z, i + 9)
     for i, (x, z) in enumerate([(-33, 19.4), (-13, 26.6), (8.6, 19.4), (30, 26.6)]): lamp(m, x, LOWER, z, i + 3)

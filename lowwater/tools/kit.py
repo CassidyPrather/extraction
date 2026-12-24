@@ -432,6 +432,7 @@ class Glow:
 
 class Scene:
     """Occluders for the bake."""
+    off = .025                                               # how far off the surface rays start: less for things you hold
     def __init__(self, P, C, lamps=(), glow=None):
         from embreex import rtcore_scene as rs
         from embreex.mesh_construction import TriangleMesh
@@ -448,7 +449,7 @@ class Scene:
         t = norm(np.cross(n, np.where(np.abs(n[:, 1:2]) < 0.9, [[0, 1.0, 0]], [[1.0, 0, 0]])))
         b = np.cross(n, t)
         sky = np.zeros(len(p)); bounce = np.zeros(len(p)); extra = np.zeros(len(p)); back = np.zeros(len(p)); land = np.full((len(p), rays), -1, np.int32); alb = np.zeros((len(p), rays), np.float32)
-        o = p + n * 0.025
+        o = p + n * self.off
         for j, d in enumerate(D):
             w = (t * d[0] + b * d[1] + n * d[2]).astype(np.float32)
             r = self.s.run(o.astype(np.float32), w, output=1, dists=np.full(len(p), reach, np.float32))
@@ -529,6 +530,7 @@ def write(path, parts, meta=None):
                    uv2=np.stack([d['k'], d['s']], 1).astype('<f4'),
                    i=d['i'].astype('<i4'))
         if 'col' in d: arr['col'] = d['col'].astype('<f4')
+        if 'bones' in d: arr['bi'], arr['bw'] = d['bones'][0].astype('<i4'), d['bones'][1].astype('<f4')
         h = {}
         for k, a in arr.items():
             b = a.tobytes(); h[k] = [len(blob), len(b)]; blob += b

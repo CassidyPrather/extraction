@@ -9,9 +9,11 @@ var side := 1.0
 var rig: Rig
 var vis := Node3D.new()              # mirrored for the left hand
 var holder := Node3D.new()
+var skel: Skeleton3D
 var joints := []                     # [[a, b, c] ...] thumb last
 var curl := PackedFloat32Array([0, 0, 0, 0, 0])
 var want := PackedFloat32Array([0, 0, 0, 0, 0])
+var dip := 0.0                       # the first finger reaches down to a trigger
 var stops := PackedFloat32Array([1, 1, 1, 1, 1])
 var item: Item = null
 var rope := false                    # pulling the ferry rope
@@ -30,27 +32,42 @@ var use_b := false
 func _init(s := 1.0) -> void:
 	side = s; name = "Right" if s > 0 else "Left"
 	add_child(vis); vis.scale.x = s
-	World.thing("palm", vis)
 	for f in 5:
-		var a: Array = []; var up: Node3D = vis
-		var thumb := f == 4
+		var a: Array = []; var up: Node3D = vis; var thumb := f == 4
 		for j in (2 if thumb else 3):
 			var n := Node3D.new(); up.add_child(n)
-			var m := World.thing(["thumb_a", "thumb_b"][j] if thumb else ["finger_a", "finger_b", "finger_c"][j], n)
-			if not thumb: m.scale = Vector3(1, 1, FINGERS[f][2]) if f != 3 else Vector3(0.88, 0.88, FINGERS[f][2])
 			if j == 0: n.position = Vector3(-0.012, 0.034, 0.012) if thumb else Vector3(0.0, FINGERS[f][0], -0.044 + FINGERS[f][1])
 			else: n.position = Vector3(0, 0, -0.036) if thumb else Vector3(0, 0, -LEN[j - 1] * FINGERS[f][2])
 			a.append(n); up = n
 		joints.append(a)
+	# one skin over the joints, with a half-bone at each so the leather bends instead of folding flat
+	skel = Skeleton3D.new(); vis.add_child(skel); var skin := Skin.new(); var binds: Array = World.it.things.glove
+	for i in binds.size():
+		var b: Array = binds[i]; skel.add_bone("b%d" % i)
+		skin.add_bind(i, Transform3D(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5]), Vector3(b[6], b[7], b[8]), Vector3(b[9], b[10], b[11])))
+	var g := World.thing("glove", skel); g.skin = skin; g.skeleton = NodePath(".."); g.custom_aabb = AABB(Vector3(-0.13, -0.12, -0.16), Vector3(0.24, 0.26, 0.40))
 	add_child(holder); holder.position = Vector3(HOLD.x * s, HOLD.y, HOLD.z)
 	for m in find_children("*", "MeshInstance3D", true, false): m.set_instance_shader_parameter("inside", 1.0); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func pose(f: int, c: float) -> void:
 	var a: Array = joints[f]
 	if f == 4:
-		a[0].basis = Basis.from_euler(Vector3(0.55 - 0.75 * c, 0.42 + 0.75 * c, 0.0)); a[1].basis = Basis.from_euler(Vector3(-0.05 - 0.2 * c, 0.15 + 0.75 * c, 0))
+		a[0].basis = Basis.from_euler(Vector3(0.55 - 1.20 * c, 0.42 + 0.62 * c, 0.0)); a[1].basis = Basis.from_euler(Vector3(-0.05 - 0.35 * c, 0.15 + 0.62 * c, 0))
+	elif f == 0 and dip > 0.0:                                         # inside the guard, the pad on the trigger
+		a[0].basis = Basis(Vector3.UP, 0.05 + c * 0.3) * Basis(Vector3.RIGHT, -dip); a[1].basis = Basis(Vector3.UP, 0.85 + c * 1.3); a[2].basis = Basis(Vector3.UP, 0.45 + c * 1.1)
 	else:
 		a[0].basis = Basis(Vector3.UP, 0.08 + c * 1.50) * Basis(Vector3.RIGHT, (1.5 - f) * 0.05 * (1.0 - c)); a[1].basis = Basis(Vector3.UP, 0.12 + c * 1.75); a[2].basis = Basis(Vector3.UP, 0.08 + c * 1.15)
+
+## Lay the skin over the joints. Half-bones sit on a joint, turned half way.
+func bend() -> void:
+	var i := 1
+	for a: Array in joints:
+		var up := Transform3D.IDENTITY
+		for n: Node3D in a:
+			var t := up * n.transform; var h := Transform3D(Basis(up.basis.get_rotation_quaternion().slerp(t.basis.get_rotation_quaternion(), 0.5)), t.origin)
+			for q: Transform3D in [h, t]:
+				skel.set_bone_pose_position(i, q.origin); skel.set_bone_pose_rotation(i, q.basis.get_rotation_quaternion()); i += 1
+			up = t
 
 func tip(f: int) -> Vector3:
 	var a: Array = joints[f]; var n: Node3D = a[-1]
@@ -81,11 +98,11 @@ func take(i: Item) -> void:
 	if i.get_parent(): i.reparent(holder, true)
 	else: holder.add_child(i)
 	var h := i.hold; if side < 0: h = Transform3D(Basis.FLIP_X, Vector3.ZERO) * h * Transform3D(Basis.FLIP_X, Vector3.ZERO)
-	i.transform = h; i.force_update_transform(); fit(i)
+	i.transform = h; i.force_update_transform(); dip = 0.52 if i is Revolver else 0.0; fit(i)
 	Sound.at("catch" if i.mass < 1.0 else "metal", global_position, -12); buzz(0.35, 0.04)
 
 func drop(throw := true) -> Item:
-	var i := item; item = null
+	var i := item; item = null; dip = 0.0
 	if i == null: return null
 	i.reparent(rig.get_parent(), true); i.dropped()
 	if throw: i.linear_velocity = vel + rig.carried; i.angular_velocity = spin * 0.6
@@ -110,4 +127,5 @@ func tick(d: float) -> void:
 		if not closing and near: w = lerpf(w, 0.38, 0.6)
 		want[f] = w
 		curl[f] = move_toward(curl[f], want[f], d * 9.0); pose(f, curl[f])
+	bend()
 	if item: item.tick(self, d)

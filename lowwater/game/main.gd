@@ -50,7 +50,7 @@ func _ready() -> void:
 	var s := {}; if saving and FileAccess.file_exists("user://save.json"): var r: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://save.json")); if r is Dictionary: s = r
 	day = int(s.get("day", 1)); letters.start(s.get("back", [])); rig.ammo = int(s.get("ammo", 18))
 	gun = Revolver.create(); add_child(gun); rig.holster_it(gun)
-	lantern = Item.make("lantern", 0.7); lantern.title = "lantern"; lantern.soft = "tin"; lantern.reach = 0.2; add_child(lantern); World.thing("flame", lantern); lantern.hold = Transform3D(Basis.IDENTITY, Vector3(-0.005, 0.0, -0.02))
+	lantern = Item.make("lantern", 0.7); lantern.title = "lantern"; lantern.soft = "tin"; lantern.reach = 0.2; add_child(lantern); World.thing("flame", lantern); World.thing("lantern_glass", lantern); lantern.hold = Transform3D(Basis.IDENTITY, Vector3(-0.005, 0.0, -0.02))
 	lamp = OmniLight3D.new(); lamp.omni_range = 9.0; lamp.light_color = Color(1.0, 0.70, 0.38); lamp.light_energy = 1.6; lamp.omni_attenuation = 1.3; lamp.position.y = -0.28; lantern.add_child(lamp)
 	if not vr: add_hint()
 	started = true; morning()

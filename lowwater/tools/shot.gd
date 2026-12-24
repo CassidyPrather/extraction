@@ -29,9 +29,31 @@ func _ready() -> void:
 			var h := Heron.new(); add_child(h); m.herons.append(h); Heron.NODES.STAGE = [q[0], q[1]]; h.start("STAGE"); h.rotation.y = deg_to_rad(q[2]); h.look_at_only = Vector3(q[3], q[4], q[5]); h.settle()
 		var p := Vector3(v.eye[0], v.eye[1], v.eye[2]); var t := Vector3(v.look[0], v.look[1], v.look[2])
 		if v.get("stand", false): p = w.ground(p) + Vector3.UP * 1.65
+		if v.has("down"): t = p + Vector3(t.x - p.x, -v.down, t.z - p.z)
 		w.adapt(p, 0.0); lit.light_energy = m.lamp.light_energy; lit.visible = v.get("lantern", false); lit.position = p + (t - p).normalized() * 0.35 + (t - p).cross(Vector3.UP).normalized() * 0.3 - Vector3.UP * 0.35
 		cam.fov = v.get("fov", 62.0); cam.look_at_from_position(p, t)
+		var own: Node3D = body(v.me, cam) if v.has("me") else null
 		for i in 4: await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, n])
+		if own: own.queue_free()
 		print(n, "  tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), "  draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
+
+# "me": {"right": "gun", "left": "lantern"} what you see of yourself: hands, what is in them, and your belt
+func body(me: Dictionary, cam: Camera3D) -> Node3D:
+	var o := Node3D.new(); add_child(o); o.global_position = cam.global_position; o.rotation.y = cam.global_rotation.y
+	for q in [["belt", Vector3.ZERO], ["holster", Vector3(0.215, 0.0, 0.03)], ["satchel", Vector3(-0.24, -0.03, 0.04)], ["cartridge_box", Vector3(0.075, -0.05, -0.155)]]:
+		World.thing(q[0], o, q[1] + Vector3(0, -0.72, 0.02)).set_instance_shader_parameter("inside", 0.8)
+	for s in [1.0, -1.0]:
+		var what: String = me.get("right" if s > 0 else "left", ""); if what == "none": continue
+		var h := Hand.new(s); o.add_child(h); var at: Array = me.get("right_at" if s > 0 else "left_at", [0.19 * s, -0.27, -0.44, 8, 6 * s, 0]); h.position = Vector3(at[0], at[1], at[2]); h.rotation_degrees = Vector3(at[3], at[4], at[5])
+		for f in 5: h.pose(f, 0.10 + 0.04 * f)
+		if what:
+			var i: Item = Revolver.create() if what == "gun" else Item.make(what, 0.5)
+			if what == "lantern": World.thing("flame", i); World.thing("lantern_glass", i); i.hold = Transform3D(Basis.IDENTITY, Vector3(-0.005, 0.0, -0.02))
+			for q: Dictionary in Letters.ALL: if q.part == what: i.hold = Transform3D(Basis.from_euler(q.hold[1]), q.hold[0])
+			h.take(i); i.set_physics_process(false)
+			if what == "lantern": i.global_rotation = Vector3(0, o.global_rotation.y, 0)
+			for f in 5: h.pose(f, h.stops[f] if f or what != "gun" else 0.26)
+		h.bend()
+	return o

@@ -6,6 +6,7 @@ const FULL := 0.0
 const LOW := -27.4
 
 var marks: Dictionary
+var things: Dictionary                # what tools/things.py says about the models: how the glove hangs on its bones
 var air: Image; var eyes := 1.0     # baked light in the air, and how far your eyes have opened
 const EYES := 4.0
 var marks_y := -17.5              # where the boat comes to rest
@@ -22,6 +23,7 @@ var paint: ShaderMaterial
 var mirror: ShaderMaterial
 var depth: ShaderMaterial
 var mirrored: Array[MeshInstance3D] = []
+var globe: ShaderMaterial
 var held: ShaderMaterial
 var pool_mat: ShaderMaterial
 var pooled := []
@@ -38,7 +40,8 @@ static var it: World
 
 ## A part from tools/things.py, lit by the town around it.
 static func thing(part: String, parent: Node = null, at := Vector3.ZERO) -> MeshInstance3D:
-	var m := MeshInstance3D.new(); m.mesh = load("res://build/things.%s.0.res" % part); m.material_override = it.held; m.name = part
+	var m := MeshInstance3D.new(); m.mesh = load("res://build/things.%s.0.res" % part); m.material_override = it.globe if part == "lantern_glass" else it.held; m.name = part
+	if part.begins_with("h_") or part in ["boat", "plank", "buoy", "gull", "gull_wing"]: m.set_instance_shader_parameter("close", 0.06)
 	if parent: parent.add_child(m); m.position = at
 	return m
 
@@ -47,8 +50,9 @@ const SMALL := [12.0, 28.0, 55.0]        # how far off a 5 cm, a 13 cm and a 35 
 func _init() -> void: name = "World"
 
 func _ready() -> void:
-	marks = JSON.parse_string(FileAccess.get_file_as_string("res://build/town.json"))
+	marks = JSON.parse_string(FileAccess.get_file_as_string("res://build/town.json")); things = JSON.parse_string(FileAccess.get_file_as_string("res://build/things.json"))
 	paint = ShaderMaterial.new(); paint.shader = load("res://shaders/paint.gdshader")
+	globe = ShaderMaterial.new(); globe.shader = load("res://shaders/lampglass.gdshader")
 	held = ShaderMaterial.new(); held.shader = load("res://shaders/held.gdshader"); 
 	var g: Dictionary = marks.probe; var atlas: Image = load("res://build/probe.res"); air = atlas; var slices: Array[Image] = []; var h := atlas.get_height() / int(g.n[1])
 	for i in int(g.n[1]): slices.append(atlas.get_region(Rect2i(0, i * h, atlas.get_width(), h)))

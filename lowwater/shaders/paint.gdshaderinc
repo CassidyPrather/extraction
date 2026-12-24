@@ -66,10 +66,11 @@ vec3 grain(vec2 q, float px) {
 
 struct Paint { vec3 albedo; vec3 normal; float rough; vec3 emit; float wet; };
 
-Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lake) {
+// op, on: where the pattern is read. Things that move carry theirs with them, and finer.
+Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lake) {
 	Paint o; int k = int(kind.x + 0.5);
 	vec3 c = col.rgb * col.rgb; float lamp = col.a * col.a * 4.0;
-	vec4 broad = tri(g_noise, wp * 0.11, n), fine = tri(g_noise, wp * 0.63, n);
+	vec4 broad = tri(g_noise, op * 0.11, on), fine = tri(g_noise, op * 0.63, on);
 	float tint = 1.0; o.rough = 0.9; o.normal = n;
 	float up = smoothstep(0.55, 0.9, n.y);
 	if (k == 1) {                                   // plaster: clouded, streaked by rain
@@ -100,8 +101,9 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		vec4 st = texture(g_ashlar, q * 0.25); vec2 t = (st.rg - 0.5) * 1.5;
 		o.normal = normalize(n + (abs(n.y) > 0.7 ? vec3(t.x, 0.0, t.y) : vec3(side ? 0.0 : t.x, -t.y, side ? t.x : 0.0)));
 		tint = (0.36 + 0.78 * smoothstep(0.1, 0.85, st.b)) * (0.72 + 0.36 * st.a + 0.22 * broad.r); c *= mix(vec3(0.93, 0.97, 1.05), vec3(1.10, 1.0, 0.86), fract(st.a * 5.3));
-	} else if (k == 7) { o.rough = 0.45; tint = 0.85 + 0.3 * fine.r; }
+	} else if (k == 7) { o.rough = lake ? 0.45 : 0.30 + 0.34 * fine.r; tint = lake ? 0.85 + 0.3 * fine.r : 0.80 + 0.20 * fine.g + 0.22 * broad.r; }
 	else if (k == 6) tint = 0.9 + 0.2 * fine.r;
+	else if (k == 11 && !lake) tint = 0.84 + 0.32 * fine.g;
 	c *= tint; o.wet = 0.0; float pool = 0.0;
 	if (lake && wp.y < 2.0) {
 		float edge = wp.y + (broad.g - 0.5) * 1.6 + (fine.r - 0.5) * 0.5;
@@ -139,11 +141,17 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	vec3 r = reflect(-v, o.normal); r.y = abs(r.y);
 	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
 	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * (k == 7 ? mix(vec3(1.0), c * 2.4, 0.7) : vec3(1.0)) * shine * smoothstep(0.05, 0.55, sk);
+	if (k == 7 && !lake) {                              // bare metal in the hand shows you the sky more than itself
+		vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.02);
+		e = e * 0.50 + sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * hue * (0.10 + 0.75 * max(c.r, max(c.g, c.b))) * (0.42 + 0.55 * fr) * smoothstep(0.03, 0.5, sk) * (0.65 + 0.5 * fine.b);
+	}
 	if (k == 6) e += c * g_bounce * pow(clamp(dot(-v, g_sun), 0.0, 1.0), 3.0) * 1.6 * sk;    // light through leaves
 	if (k == 8) e = c * g_lamp * 5.0;
 	o.emit = e;
 	return o;
 }
+
+Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lake) { return paint_at(wp, n, wp, n, eye, col, baked, kind, lake); }
 
 float caustic(vec3 wp) {
 	vec2 p = wp.xz * 0.23 + wp.y * 0.05;
