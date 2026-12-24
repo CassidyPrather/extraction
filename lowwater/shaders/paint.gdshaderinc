@@ -50,6 +50,18 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 	return mix(c, mix(vec3(0.30, 0.27, 0.23), vec3(0.62, 0.56, 0.46), fract(pb.a * 13.0)), peb * 0.75);
 }
 
+// Timber: q = metres along and across the grain. Returns a tint, how open the grain is there, and a crack.
+vec3 grain(vec2 q, float px) {
+	vec4 slow = texture(g_noise, vec2(q.x * 0.13, q.y * 0.9)), mid = texture(g_noise, vec2(q.x * 0.55, q.y * 5.0 + slow.r * 0.4)), fib = texture(g_noise, vec2(q.x * 1.7, q.y * 23.0));
+	float ring = q.y * 21.0 + slow.r * 8.5 + slow.g * 2.0;                              // growth rings, cut lengthways
+	float r = abs(fract(ring) * 2.0 - 1.0); r = mix(0.5, smoothstep(0.0, 0.85, r), smoothstep(0.7, 0.2, fwidth(ring)));
+	vec2 kc = vec2(q.x * 1.1, q.y * 4.6), ki = floor(kc); float kh = fract(sin(dot(ki, vec2(12.9898, 78.233))) * 43758.5);
+	float kd = length((fract(kc) - vec2(0.3 + 0.4 * fract(kh * 17.0), 0.5)) * vec2(0.9, 0.22) * 9.0);
+	float knot = kh > 0.90 ? smoothstep(0.42, 0.10, kd) : 0.0;
+	float crack = smoothstep(0.70, 0.80, mid.b * 0.75 + fib.r * 0.25) * smoothstep(0.012, 0.002, px);
+	return vec3((0.74 + 0.30 * r + 0.34 * (fib.g - 0.5) + 0.34 * (mid.g - 0.5) + 0.22 * (slow.b - 0.5)) * (1.0 - 0.55 * knot), r, crack);
+}
+
 struct Paint { vec3 albedo; vec3 normal; float rough; vec3 emit; float wet; };
 
 Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lake) {
@@ -62,7 +74,15 @@ Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lak
 		float streak = texture(g_noise, vec2((wp.x + wp.z) * 0.55, wp.y * 0.045)).b;
 		tint = 0.80 + 0.34 * broad.r + 0.10 * (fine.g - 0.5) - 0.20 * smoothstep(0.52, 0.8, streak);
 	} else if (k == 2) tint = 0.74 + 0.30 * broad.g + 0.36 * (fine.r - 0.5) + 0.12;
-	else if (k == 3) { tint = 0.80 + 0.42 * (tri(g_noise, wp * vec3(1.9, 0.5, 1.9), n).b - 0.3); o.rough = 0.75; }
+	else if (k == 3 || k == 13) {
+		vec2 q = vec2(kind.y, (kind.x - float(k)) * 10.0); vec3 g = grain(q, max(fwidth(q.x), fwidth(q.y)));
+		tint = g.x * (1.0 - 0.6 * g.z); o.rough = 0.78;
+		if (k == 13) {                                   // paint: brush marks, then flaking off along the grain
+float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still paints the boathouse
+			float off = smoothstep(0.565 + kept, 0.60 + kept, broad.r * 0.40 + texture(g_noise, vec2(q.x * 0.33, q.y * 1.7)).r * 0.38 + texture(g_noise, vec2(q.x * 1.3, q.y * 7.0)).g * 0.22 + (1.0 - g.y) * 0.02);
+			c = mix(c * (0.90 + 0.30 * (g.x - 0.74)) * (0.86 + 0.28 * broad.g), vec3(0.225, 0.175, 0.125) * g.x, off); tint = 1.0 - 0.5 * g.z * off; o.rough = mix(0.55, 0.85, off);
+		}
+	}
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);

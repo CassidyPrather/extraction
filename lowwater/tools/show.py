@@ -1,0 +1,23 @@
+"""One of each prop on a clean floor in the sky, to look at closely.
+cd tools && python3 show.py [name ...]; then tools/show.sh OUT_DIR [name ...]"""
+import sys, json
+import town
+from town import *
+Y = 40.0
+def fur(k): return lambda m, r: furniture(m, k, r)
+SHOW = {k: (fur(k), d) for k, d in dict(crate=1.7, table=2.6, chair=2.0, bed=3.2, shelf=3.0, stove=2.6, counter=3.4, bench=2.6, pew=2.6).items()}
+SHOW.update(lamp=(lambda m, r: lamp_post(m, 0, 0, 0, 3), 5.0), door=(lambda m, r: plank_door(m, -.6, 0, 1.16, 2.22, '#4f8a94', 0, r), 3.0),
+            tree=(lambda m, r: dead_tree(m, 0, 0, 0, .8, 4), 8.0))
+p = town.pr
+SHOW.update(barrel=(lambda m, r: p.barrel(m, r, lid=True), 1.9), wash=(p.wash_pole, 6.0), bollard=(lambda m, r: p.bollard(m, r, down=.0, rope=True), 2.4), cart=(p.cart, 3.6), stall=(lambda m, r: p.stall(m, r, GREEN), 4.4), well=(p.well, 4.6),
+            crane=(p.crane, 8.5), basket=(lambda m, r: p.basket(m, r, fill='#a8433a'), .9), bucket=(p.bucket, .8), scales=(p.scales, .8), kettle=(p.kettle, .6), open=(lambda m, r: p.crate(m, r, lid=False), 1.7), hung=(lambda m, r: [None for i, k in enumerate(('sheet', 'shirt', 'trousers', 'socks')) if m.at((i * .8 - 1.2, 1.3, 0)).__enter__() and (p.garment(m, k, [CHALK, SKY, MUST, ROSE][i], r, .7), m.stack.pop())], 2.6), vat=(lambda m, r: p.barrel(m, r, lid=False), 1.9))
+if __name__ == '__main__':
+    names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
+    for i, n in enumerate(names):
+        m = Mesh(); f, d = SHOW[n]; x = 30.0 * (i % 12); z = 30.0 * (i // 12)
+        with m.at((x, Y, z)):
+            m.quad((-6, 0, 6), (6, 0, 6), (6, 0, -6), (-6, 0, -6), '#8f8a80', PLAIN)
+            f(m, np.random.default_rng(5))
+        P = np.concatenate(m.P); q = P[2:]; lo, hi = q.min((0, 1)), q.max((0, 1))
+        res[n] = finish(m, Scene(P, np.concatenate(m.C)), .5, 24); meta[n] = dict(at=[x, Y, z], hi=float(hi[1] - Y), d=d, tris=len(P) - 2)
+    write('../build/show.bin', res, meta); print({k: v['tris'] for k, v in meta.items()})

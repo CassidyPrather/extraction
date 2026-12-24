@@ -40,6 +40,8 @@ static func thing(part: String, parent: Node = null, at := Vector3.ZERO) -> Mesh
 	if parent: parent.add_child(m); m.position = at
 	return m
 
+const SMALL := [12.0, 28.0, 55.0]        # how far off a 5 cm, a 13 cm and a 35 cm thing are drawn
+
 func _init() -> void: name = "World"
 
 func _ready() -> void:
@@ -62,6 +64,7 @@ func _ready() -> void:
 			var part: String = f.split(".")[1]
 			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = paint; m.name = part; add_child(m, true)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part == "ground" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
 			if part.begins_with("lite"):          # the light version of the town: shadows, and what the pools see
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 				for street in POOLS: if part in POOLS[street]: pool(r, street)

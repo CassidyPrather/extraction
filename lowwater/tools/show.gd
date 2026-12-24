@@ -1,0 +1,17 @@
+extends Node3D
+# godot --path . res://tools/show.tscn -- out_dir     what tools/show.py built, each from two sides
+func _ready() -> void:
+	var dir := OS.get_cmdline_user_args()[0]; var w := World.new(); add_child(w); w.set_evening(0.12); w.set_water(-27.0); w.set_wet(-27.0)
+	RenderingServer.global_shader_parameter_set("g_lamp", 0.0)
+	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://build/show.json"))
+	var cam := Camera3D.new(); cam.near = 0.05; cam.fov = 38; add_child(cam); cam.make_current(); RenderingServer.global_shader_parameter_set("g_boat", Vector4(0, 500, 0, 0))
+	for n in meta:
+		var m := MeshInstance3D.new(); m.mesh = load("res://build/show.%s.0.res" % n); m.material_override = w.paint; add_child(m)
+	for n in meta:
+		var v: Dictionary = meta[n]; var at := Vector3(v.at[0], v.at[1], v.at[2]); var h := float(v.hi); var d := float(v.d)
+		for s in 2:
+			var a := [0.55, -2.2][s] as float; var mid := at + Vector3.UP * h * 0.5
+			cam.look_at_from_position(mid + Vector3(sin(a) * d * 1.15, h * 0.25 + d * 0.28, cos(a) * d * 1.15), mid)
+			for i in 3: await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [dir, n, s])
+	get_tree().quit()

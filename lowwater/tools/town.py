@@ -4,19 +4,14 @@ import sys, math, json, os
 from multiprocessing import Pool
 import numpy as np
 from kit import *
+import props as pr
+from props import lamp_post, plank_door
 
 UPPER, SQUARE, LOWER, QUAY, RIVER = -10.5, -17.5, -21.5, -25.0, -28.0
 FLOOD = 0.0
 STEPS = [(-24, UPPER, SQUARE), (16, SQUARE, LOWER), (35, LOWER, QUAY)]
 RAMP = (-46.0, -36.0)      # the Long Hill, x range
 EAST = 44.0
-
-CREAM, ROSE, OCHRE, CHALK, SAGE, SKY = '#ecd8b2', '#dd9f86', '#e0ae5c', '#efe7d6', '#b3ba94', '#a9c0c4'
-STN, STN2, DARK = '#c2b091', '#a3967f', '#5b5348'
-WOODC, WOODD, WOODL = '#7c5a3e', '#523b2b', '#a88159'
-BLUE, GREEN, MUST, PLUM = '#2e74a8', '#3f7562', '#c98f34', '#77506b'
-TERRA, TERRA2, SLATE = '#c4613c', '#a84f35', '#5f6b74'
-SILT, WEEDC, WEEDL = '#8a7f63', '#3f7350', '#86a04a'
 
 
 def hill(z): return UPPER - (z + 40) * 0.1726
@@ -84,15 +79,6 @@ def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK):
         m.solid = s
 
 
-def plank_door(m, x, y, w, h, color, ang, rng, solid=True):
-    """Hinged on the left of the opening, opening inwards."""
-    with m.at((x + 0.02, y, -0.18), yaw=ang):
-        n = 5
-        for i in range(n): m.box((w / n - 0.008, h - 0.03 - 0.02 * rng.random(), 0.06), color, WOOD, 0.012, pos=((i + .5) * w / n, h / 2, 0), solid=solid)
-        for q in (0.35, h * 0.55, h - 0.35): m.box((w - 0.1, 0.13, 0.05), color, WOOD, 0.012, pos=(w / 2, q, 0.045), solid=False)
-        m.ball(0.045, MUST, METAL, (w - 0.12, 1.0, 0.09), solid=False)
-
-
 def quoins(m, w, d, h, sides=((-1, 1), (1, 1), (-1, -1), (1, -1))):
     for sx, sz in sides:
         y, k = 0.6, 0
@@ -126,55 +112,12 @@ def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=Fals
     if P: m.tris(P, N, np.array(C), WEED, np.array(S), False)
 
 
-def furniture(m, kind, rng):
-    w = lambda *a, **k: m.box(*a, **k)
-    if kind == 'table':
-        w((1.5, 0.07, 0.8), WOODL, WOOD, pos=(0, 0.76, 0))
-        for x in (-.65, .65):
-            for z in (-.32, .32): w((0.08, 0.74, 0.08), WOODC, WOOD, 0.015, pos=(x, .37, z), taper=1.2)
-        w((1.3, .1, .05), WOODC, WOOD, .01, pos=(0, .67, .3)); w((1.3, .1, .05), WOODC, WOOD, .01, pos=(0, .67, -.3))
-    elif kind == 'chair':
-        w((0.44, 0.05, 0.42), WOODL, WOOD, pos=(0, 0.45, 0))
-        for x in (-.18, .18):
-            w((0.05, 0.45, 0.05), WOODC, WOOD, 0.01, pos=(x, .22, .17)); w((0.05, 0.98, 0.05), WOODC, WOOD, 0.01, pos=(x, .49, -.18))
-        for y in (.62, .76, .9): w((0.38, 0.07, 0.03), WOODC, WOOD, 0.01, pos=(0, y, -.18))
-    elif kind == 'bed':
-        w((1.0, .3, 2.0), CHALK, CLOTH, .1, pos=(0, .5, 0)); w((.9, .16, .4), SKY, CLOTH, .07, pos=(0, .7, -.75))
-        w((1.04, .1, 1.2), PLUM, CLOTH, .05, pos=(0, .66, .38))
-        w((1.1, 1.05, .08), WOODC, WOOD, pos=(0, .52, -1.03)); w((1.1, .7, .08), WOODC, WOOD, pos=(0, .35, 1.03)); w((1.06, .16, 2.0), WOODC, WOOD, pos=(0, .3, 0))
-    elif kind == 'shelf':
-        for x in (-.7, .7): w((.06, 2.0, .34), WOODC, WOOD, .015, pos=(x, 1.0, 0))
-        for y in (.12, .6, 1.08, 1.56, 1.97): w((1.4, .05, .34), WOODL, WOOD, .012, pos=(0, y, 0))
-        w((1.4, 2.0, .03), WOODD, WOOD, .005, pos=(0, 1.0, -.17))
-        for y in (.15, .63, 1.11, 1.59):
-            x = -.6
-            while x < .55:
-                h = rng.uniform(.14, .32); t = rng.uniform(.05, .12)
-                if rng.random() < .6: w((t, h, .2), rng.choice([PLUM, GREEN, OCHRE, SKY, CREAM, ROSE]), CLOTH, .012, pos=(x, y + h / 2, 0), solid=False)
-                elif rng.random() < .5:
-                    with m.at((x, y, 0)): m.lathe([(0, 0), (.05, .01), (.065, .08), (.03, .15), (.035, .2)], rng.choice([SAGE, CREAM, SKY]), PLAIN, 8, solid=False)
-                x += t + rng.uniform(.01, .16)
-    elif kind == 'stove':
-        w((.9, .85, .6), '#4b4f55', METAL, .04, pos=(0, .45, 0)); w((1.0, .06, .7), '#3c4046', METAL, pos=(0, .9, 0))
-        w((.36, .3, .03), '#5f656c', METAL, pos=(-.18, .5, .31)); m.tube([(.3, .9, -.15), (.3, 2.95, -.15)], .08, '#4b4f55', METAL)
-        with m.at((-.2, .93, 0)): m.lathe([(0, 0), (.15, 0), (.16, .16), (.17, .17), (0, .19), (.02, .23), (0, .24)], BLUE, METAL, 12, solid=False)
-    elif kind == 'counter':
-        w((2.6, .95, .55), GREEN, WOOD, .03, pos=(0, .48, 0)); w((2.8, .07, .7), WOODL, WOOD, pos=(0, .98, 0))
-        for i in range(4): w((.55, .7, .03), '#4d8871', WOOD, .015, pos=(-.96 + i * .64, .5, .285), solid=False)
-    elif kind == 'barrel':
-        m.lathe([(0, 0), (.27, 0), (.33, .25), (.345, .45), (.33, .65), (.27, .9), (.24, .9), (.24, .86), (0, .86)], WOODC, WOOD, 14)
-        for y in (.12, .3, .62, .79): m.tube([((.335 - .13 * abs(y - .45)) * math.cos(a), y, (.335 - .13 * abs(y - .45)) * math.sin(a)) for a in np.linspace(0, 6.2832, 17)], .018, '#54514e', METAL, 5, solid=False)
-    elif kind == 'crate':
-        s = .62
-        w((s, s, s), WOODC, WOOD, .02, pos=(0, s / 2, 0))
-        for z in (-1, 1):
-            for y in (.06, s - .06): w((s + .04, .1, .04), WOODL, WOOD, .012, pos=(0, y, z * s / 2), solid=False)
-            for x in (-1, 1): w((.1, s, .04), WOODL, WOOD, .012, pos=(x * (s / 2 - .04), s / 2, z * s / 2), solid=False)
-        for x in (-1, 1):
-            for y in (.06, s - .06): w((.04, .1, s), WOODL, WOOD, .012, pos=(x * s / 2, y, 0), solid=False)
-    elif kind == 'bench':
-        w((1.6, .07, .4), WOODL, WOOD, pos=(0, .45, 0)); w((1.6, .22, .05), WOODL, WOOD, pos=(0, .78, -.2))
-        for x in (-.65, .65): w((.1, .45, .36), '#4b4f55', METAL, pos=(x, .22, 0)); w((.07, .5, .06), '#4b4f55', METAL, pos=(x, .66, -.2))
+def furniture(m, kind, rng, **k):
+    with m.tag(kind): pr.KINDS[kind](m, rng, **k)
+
+def stand(m, name, x, y, z, yaw, rng, *a, **k):
+    """Put one of tools/props.py somewhere."""
+    with m.at((x, y, z), yaw=yaw), m.tag(name): getattr(pr, name)(m, rng, *a, **k)
 
 
 def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, door=0.5, inside=None,
@@ -182,7 +125,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
     """Front faces local +z. `door` is where along the front, 0..1, or None."""
     rng = np.random.default_rng(seed)
     start = len(m.P)
-    c0 = len(m.col)
+    c0 = len(m.col); old = {k: {n: list(v) for n, v in MARKS[k].items()} for k in ('finds', 'rooms')}
     H = n * sh; T = .35
     inner = CHALK if inside else DARK
     shell = Mesh.at
@@ -252,7 +195,8 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 m.tiles(a, b, c, e, roof, rng, holes=[h[:3] for h in hs])
                 nrm = (0, math.cos(pitch), sz * math.sin(pitch))
                 if not hs: m.quad(a, b, c, e, np.asarray(rgb(roof)) * .7, WOOD, nrm)
-                if not hs: m.quad(*(np.array(q) - np.array(nrm) * .1 for q in (b, a, e, c)), WOODC, WOOD, -np.array(nrm), solid=False)
+                if not hs and not inside: m.quad(*(np.array(q) - np.array(nrm) * .1 for q in (b, a, e, c)), WOODC, WOOD, -np.array(nrm), solid=False)
+                if not hs and inside: boards(m, *(np.array(q) - np.array(nrm) * .1 for q in (b, a, e, c)), 12, rng)
                 k = int(L // .75)
                 for i in range(k + 1):              # rafters show at the eaves, and through the holes
                     rx = -L / 2 + i * L / k
@@ -292,6 +236,9 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
         q[:, 0] += lean[0] * hh; q[:, 2] += lean[1] * hh
         return q
     m.warp(bend, start)
+    for k in old:
+        for n, v in MARKS[k].items():
+            if old[k].get(n) != v: v[:3] = map(float, bend(np.array([v[:3]]))[0])
     for i in range(c0, len(m.col)): m.col[i] = bend(m.col[i].reshape(-1, 3)).reshape(-1, 3, 3)
 
 
@@ -306,7 +253,7 @@ def mark(m, kind, name, p, yaw=0):
 def rooms(m, w, d, n, sh, kind, rng):
     iw, idp = w / 2 - .4, d / 2 - .4
     H = n * sh
-    f = lambda k, x, z, yaw=0: (lambda c: c)(put(m, k, x, z, yaw, rng))
+    f = lambda k, x, z, yaw=0, y=.03, **q: put(m, k, x, z, yaw, rng, y, **q)
     mark(m, 'rooms', kind, (0, 0, 0))
     if n > 1:      # an upstairs gallery across the back, with a stair up the side
         gz = 0.2
@@ -327,20 +274,20 @@ def rooms(m, w, d, n, sh, kind, rng):
             for i in range(7):
                 a = math.radians(180 - (i + .5) * 180 / 7)
                 with m.at((.55 * math.cos(a), 1.32 + .32 * math.sin(a), .67), roll=math.degrees(a) - 90): m.box((.24, .2, .12), STN, STONE, .025, solid=False)
-        f('barrel', -iw + .5, idp - .6); mark(m, 'finds', 'bakery', (-.6 - .8, 1.02, .5))
-        with m.at((0, sh + .08, 0)): f('bed', -iw + .7, -idp + 1.2); f('table', .6, -idp + .6)
+        f('barrel', -iw + .5, idp - .6); mark(m, 'finds', 'bakery', (-.6 - .8, .995, .5)); stand(m, 'scales', .1, 1.003, .45, 0, rng)
+        with m.at((0, sh + .08, 0)): f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .6, -idp + .6, y=.002)
     elif kind == 'blue':
-        f('table', -.5, .4); f('chair', -.5, 1.05, 180); f('chair', .75, .4, -90); f('stove', -iw + .6, -idp + .45); f('shelf', iw - 1.0, -idp + .2)
-        mark(m, 'finds', 'blue', (-.2, .8, .4))
-        with m.at((0, sh + .08, 0)): f('bed', -iw + .75, -idp + 1.2); f('crate', iw - 1.8, -idp + .5); mark(m, 'finds', 'blue_up', (iw - 1.8, .63, -idp + .5))
+        f('table', -.5, .4); f('chair', -.5, 1.05, 180); f('chair', .75, .4, -90); f('stove', -iw + .6, -idp + .45, back=.47); f('shelf', iw - 1.0, -idp + .2)
+        mark(m, 'finds', 'blue', (-.2, .828, .4))
+        with m.at((0, sh + .08, 0)): f('bed', -iw + .75, -idp + 1.2, y=.002); f('crate', iw - 1.8, -idp + .5, y=.002, lid=True); mark(m, 'finds', 'blue_up', (iw - 1.8, .638, -idp + .5))
     elif kind == 'school':
         for i in range(2):
             for j in range(2): f('table', -1.5 + i * 2.3, .3 + j * 1.5); f('chair', -1.5 + i * 2.3, .95 + j * 1.5, 180)
         m.box((2.8, 1.3, .06), '#2f4a40', PLAIN, pos=(-.6, 1.6, -idp + .05)); m.box((2.95, .08, .12), WOODL, WOOD, pos=(-.6, .93, -idp + .08))
-        f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, 1.02, -idp + 1.2))
+        f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
     elif kind == 'apothecary':
         f('counter', 0, .3); f('shelf', -iw + .75, -idp + .2); f('shelf', 0, -idp + .2); f('shelf', iw - .75, -idp + .2)
-        mark(m, 'finds', 'apothecary', (.7, 1.02, .3)); f('barrel', -iw + .5, idp - .5)
+        mark(m, 'finds', 'apothecary', (.7, .995, .3)); stand(m, 'scales', -.75, 1.003, .3, 0, rng); f('barrel', -iw + .5, idp - .5)
     elif kind == 'mill':
         with m.at((-.6, 0, -.6)):
             m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 20); m.tube([(0, .9, 0), (0, H - .3, 0)], .13, WOODC, WOOD, 8)
@@ -351,11 +298,11 @@ def rooms(m, w, d, n, sh, kind, rng):
                 for i in range(3):
                     with m.at((0, 0, 0), yaw=i * 60): m.box((1.9, .1, .12), WOODC, WOOD, pos=(0, .08, 0), solid=False)
         for q in ((-iw + .5, idp - .5), (-iw + 1.2, idp - .5), (-iw + .5, idp - 1.2)): f('barrel', *q)
-        f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-.6 + .9, .93, -.6 + .3))
+        f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-.6 + .9, .893, -.6 + .3))
 
 
-def put(m, k, x, z, yaw, rng):
-    with m.at((x, .03, z), yaw=yaw + rng.normal(0, 2)): furniture(m, k, rng)
+def put(m, k, x, z, yaw, rng, y=.03, **q):
+    with m.at((x, y, z), yaw=yaw + rng.normal(0, 2)): furniture(m, k, rng, **q)
 
 
 def sign_bread(m):
@@ -366,15 +313,6 @@ def sign_bread(m):
 def sign_mortar(m):
     m.box((.06, .6, .6), GREEN, WOOD, pos=(0, 0, 0), solid=False)
     m.box((.09, .34, .1), CHALK, PLAIN, .01, solid=False); m.box((.09, .1, .34), CHALK, PLAIN, .01, solid=False)
-
-
-def lamp_post(m, x, y, z, seed=0, lit=False):
-    with m.at((x, y, z), roll=(seed * 37 % 7 - 3) * .6):
-        m.lathe([(.24, 0), (.24, .12), (.15, .2), (.12, .6), (.075, .75), (.06, 2.9), (.1, 3.0), (.05, 3.05)], '#3d4a50', METAL, 10)
-        m.lathe([(.1, 3.08), (.19, 3.5)], '#e9c98a' if lit else '#5d6f70', GLASS, 6, solid=False)
-        m.lathe([(.23, 3.5), (.16, 3.62), (.05, 3.74), (.03, 3.86), (0, 3.88)], '#3d4a50', METAL, 6, solid=False)
-        for i in range(6):
-            a = math.radians(i * 60); m.tube([(.1 * math.cos(a), 3.06, .1 * math.sin(a)), (.2 * math.cos(a), 3.52, .2 * math.sin(a))], .012, '#3d4a50', METAL, 4, solid=False)
 
 
 def bandstand(m, x, y, z, rng):
@@ -404,8 +342,8 @@ def bandstand(m, x, y, z, rng):
             for i in range(3): m.box((1.7 , .2, .34), STN, STONE, .03, pos=(0, .1 + i * .2 + .06, R + .98 - i * .3), solid=False)
         m.col.append(np.array([[m.point(rot(22.5) @ np.array(q)) for q in t] for t in (((-.9, 0, R + 1.5), (.9, 0, R + 1.5), (.9, .82, R)), ((-.9, 0, R + 1.5), (.9, .82, R), (-.9, .82, R)))]))
         for i, a in enumerate((100, 160, 250)):
-            with m.at((1.5 * math.cos(math.radians(a)), .82, 1.5 * math.sin(math.radians(a))), yaw=90 - a + 180, roll=0 if i != 1 else 88): furniture(m, 'chair', rng)
-        mark(m, 'finds', 'bandstand', (.3, .84, -.4))
+            with m.at((1.5 * math.cos(math.radians(a)), .82 + (.225 if i == 1 else 0), 1.5 * math.sin(math.radians(a))), yaw=90 - a + 180, roll=0 if i != 1 else 88): furniture(m, 'chair', rng)
+        mark(m, 'finds', 'bandstand', (.3, .822, -.4))
         weeds(m, [P(R + .5, i + j / 6, 3.35) for i in range(8) for j in range(6)], rng, 46, (.3, 1.1), .045, hang=True)
 
 
@@ -645,7 +583,7 @@ def tower(m, x, z, rng):
             pts = [(-2.05, ya, -2.05), (-2.05, ya, -1.05), (-1.05, ya, -1.05), (-1.05, ya, -2.05), (1.05, yb, -2.05), (1.05, yb, -1.05), (2.05, yb, -1.05), (2.05, yb, -2.05)]
             pts = [m.point(R @ np.array(p)) for p in pts]
             m.col.append(np.array([[pts[a] for a in t] for t in ((0, 1, 2), (0, 2, 3), (3, 2, 5), (3, 5, 4), (4, 5, 6), (4, 6, 7))]))
-        mark(m, 'finds', 'belfry', (.7, fy + .05, -.9))
+        mark(m, 'finds', 'belfry', (.7, fy + .002, -.9))
         weeds(m, [(q, 17.2, W / 2 + .3) for q in np.linspace(-2.5, 2.5, 12)] + [(W / 2 + .3, 17.2, q) for q in np.linspace(-2.5, 2.5, 12)], rng, 200, (.5, 2.4), .032, hang=True)
 
 
@@ -700,10 +638,10 @@ def nave(m, x, z, rng):
         for i in range(5):
             for s in (-1, 1):
                 if (i, s) == (2, 1): continue
-                with m.at((L / 2 - 4.6 - i * 1.5, 0, s * 2.35), yaw=-90 + rng.normal(0, 3)): furniture(m, 'bench', rng); 
+                with m.at((L / 2 - 4.6 - i * 1.5, 0, s * 2.35), yaw=-90 + rng.normal(0, 3)): furniture(m, 'pew', rng); 
         with m.at((-L / 2 + 1.6, 0, 0)):
             m.box((2.4, .2, 5), STN, STONE, .04, pos=(0, .1, 0)); m.box((.9, 1.0, 2.2), CHALK, STONE, .05, pos=(-.2, .7, 0)); m.box((1.1, .12, 2.5), STN, STONE, .04, pos=(-.2, 1.25, 0))
-        mark(m, 'finds', 'church', (-L / 2 + 1.4, 1.33, .4)); mark(m, 'rooms', 'church', (0, 0, 0))
+        mark(m, 'finds', 'church', (-L / 2 + 1.4, 1.312, .4)); mark(m, 'rooms', 'church', (0, 0, 0))
 
 
 def civic():
@@ -792,7 +730,8 @@ def houses(which):
         ],
         quay=[dict(x=31, z=43.4, base=K, w=9, d=8, n=3, yaw=-90, wall=CREAM, shut=GREEN, seed=50, door=.5, inside='mill', roof=TERRA2)],
     )[which]
-    for h in a: house(m, **h)
+    for h in a:
+        with m.tag(f"house {which} {h['seed']}"): house(m, **h)
     if which == 'quay':
         with m.at((31, K + 1.9, 48.6)):                 # the wheel
             for s in (-.7, .7):
@@ -804,7 +743,11 @@ def houses(which):
     return m
 
 
-def props():
+def lamp(m, *a):
+    with m.tag('lamp'): lamp_post(m, *a)
+
+
+def street():
     m = Mesh(); rng = np.random.default_rng(21)
     dead_tree(m, -19, SQUARE, 3.5, 1.55, 4)
     for q in range(8):                                   # a round bench under it
@@ -824,65 +767,39 @@ def props():
         for z in (-.1, 2.1):
             m.box((.95, .1, .24), WOODD, WOOD, .015, pos=(2 + sx * .85, SQUARE + .07, z), solid=False); m.box((.16, .24, .2), WOODC, WOOD, .015, pos=(2 + sx * .92, SQUARE + .2, z), solid=False)
             with m.at((2 + sx * .82, SQUARE + .30, z), roll=sx * 50): m.box((.42, .07, .34), WOODL, WOOD, .015, solid=False)
-    with m.at((22, LOWER, 23)):                              # the well
-        m.lathe([(1.25, 0), (1.25, .2), (1.1, .22), (1.1, .85), (1.2, .88), (1.2, 1.02), (.8, 1.02), (.8, 0)], STN, STONE, 18)
-        m.lathe([(.8, .3), (0, .3)], '#1d3a40', GLASS, 18, solid=False)
-        for s in (-1, 1): m.box((.16, 2.6, .16), WOODC, WOOD, pos=(s * 1.0, 1.3, 0))
-        m.tube([(-1.05, 2.1, 0), (1.25, 2.1, 0)], .09, WOODD, WOOD, 8, solid=False)
-        for sz in (-1, 1):
-            a, b, c, e = (-1.5, 2.45, sz * .95), (1.5, 2.45, sz * .95), (1.5, 3.1, 0), (-1.5, 3.1, 0)
-            if sz < 0: a, b, c, e = b, a, e, c
-            m.tiles(a, b, c, e, TERRA, rng, .26, .36); m.quad(b, a, e, c, WOODD, WOOD)
-    for i, (x, z) in enumerate([(-32, 13.2), (-6, 13.2), (8, 13.2), (30, 13.2), (30, -20), (-14, -8.5), (-33, -9)]): lamp_post(m, x, SQUARE, z, i)
-    for i, (x, z) in enumerate([(-34, -38.2), (-14, -45.2), (5, -38.2), (28, -45.2), (42, -38.2)]): lamp_post(m, x, UPPER, z, i + 9)
-    for i, (x, z) in enumerate([(-33, 19.4), (-13, 26.6), (8.6, 19.4), (30, 26.6)]): lamp_post(m, x, LOWER, z, i + 3)
-    for i, (x, z) in enumerate([(-30, 37.8), (-8, 49), (20, 37.8)]): lamp_post(m, x, QUAY, z, i + 5)
-    def stall(x, y, z, yaw, c):
-        with m.at((x, y, z), yaw=yaw):
-            for sx in (-1.2, 1.2):
-                m.box((.09, 2.4, .09), WOODC, WOOD, .015, pos=(sx, 1.2, -.7)); m.box((.09, 2.05, .09), WOODC, WOOD, .015, pos=(sx, 1.02, .7))
-            m.box((2.6, .08, 1.3), WOODL, WOOD, pos=(0, .85, 0)); m.box((2.6, .3, .04), WOODC, WOOD, pos=(0, .7, .66))
-            for i in range(8): m.grid(lambda u, v, i=i: np.stack([-1.45 + (i + u) * .3625, 2.42 - v * .42 - .12 * np.sin(v * 3.1), -.85 + v * 1.9], -1), 1, 5, [c, CHALK][i % 2], CLOTH, True, solid=False)
-    stall(22, SQUARE, -8, 6, GREEN); stall(26.4, SQUARE, -8.4, -8, MUST); stall(-28, SQUARE, 9, 176, PLUM)
+    stand(m, 'well', 22, LOWER, 23, 0, rng)
+    for i, (x, z) in enumerate([(-32, 13.2), (-6, 13.2), (8, 13.2), (30, 13.2), (30, -20), (-14, -8.5), (-33, -9)]): lamp(m, x, SQUARE, z, i)
+    for i, (x, z) in enumerate([(-34, -38.2), (-14, -45.2), (5, -38.2), (28, -45.2), (42, -38.2)]): lamp(m, x, UPPER, z, i + 9)
+    for i, (x, z) in enumerate([(-33, 19.4), (-13, 26.6), (8.6, 19.4), (30, 26.6)]): lamp(m, x, LOWER, z, i + 3)
+    for i, (x, z) in enumerate([(-30, 37.8), (-8, 49), (20, 37.8)]): lamp(m, x, QUAY, z, i + 5)
+    for x, z, yw, c in ((22, -8, 6, GREEN), (26.4, -8.4, -8, MUST), (-28, 9, 176, PLUM)): stand(m, 'stall', x, SQUARE, z, yw, rng, c)
     def scatter(kind, spots, y):
         for (x, z, yw) in spots:
             with m.at((x, y, z), yaw=yw): furniture(m, kind, rng)
     scatter('barrel', [(31.6, -8.6, 0), (30.9, -9.2, 30), (-30.6, -10, 0), (7.6, -11.6, 0)], SQUARE); scatter('crate', [(24.6, -9.6, 12), (24.2, -7.0, 50), (-26, 9.6, 8)], SQUARE)
-    scatter('bench', [(-8, 14.4, 180), (3, 14.4, 180), (26, 14.4, 178)], SQUARE); scatter('bench', [(-24, -47, 0), (14, -47, 4)], UPPER); scatter('barrel', [(6.4, -47.2, 0), (-35, -47.6, 0), (27.6, -47.1, 0)], UPPER)
-    scatter('crate', [(-23.6, 27, 5), (-4, 27.0, 40), (18, 19.0, 10)], LOWER); scatter('barrel', [(-24.4, 26.8, 0), (8, 27.1, 0), (30.2, 27, 0)], LOWER)
-    scatter('crate', [(-14, 47, 5), (-13.2, 47.6, 40), (-13.7, 46.1, 15), (12, 48, 10)], QUAY); scatter('barrel', [(-16, 47.4, 0), (-15.3, 47.9, 0), (-20, 38, 0), (24, 39, 0)], QUAY)
-    with m.at((-13.7, QUAY + .63, 47.0), yaw=20): furniture(m, 'crate', rng)
-    # hand cart
-    with m.at((-2, SQUARE + .1, 6.5), yaw=35, pitch=6):
-        m.box((1.3, .08, 2.1), WOODL, WOOD, pos=(0, .7, 0))
-        for s in (-1, 1):
-            m.box((.06, .35, 2.1), WOODC, WOOD, pos=(s * .65, .9, 0)); m.box((.07, .07, 1.2), WOODC, WOOD, pos=(s * .5, .7, 1.6))
-            with m.at((s * .8, .5, -.2), roll=90):
-                m.lathe([(.5, -.04), (.56, -.04), (.56, .04), (.5, .04), (.5, -.04)], WOODD, WOOD, 18, solid=False); m.lathe([(0, -.08), (.09, -.08), (.09, .08), (0, .08)], WOODD, WOOD, 8, solid=False)
-                for i in range(4):
-                    with m.at((0, 0, 0), yaw=i * 45): m.box((1.04, .05, .06), WOODC, WOOD, .01, solid=False)
+    scatter('bench', [(-8, 14.4, 180), (3, 14.4, 180), (26, 14.4, 178)], SQUARE); scatter('bench', [(-24, -47, 0), (14, -47, 4)], UPPER); scatter('barrel', [(6.4, -46.85, 0), (-33.4, -46.5, 0), (27.6, -47.0, 0)], UPPER)
+    scatter('crate', [(-23.6, 27, 5), (-4, 27.0, 40), (18, 19.0, 10)], LOWER); scatter('barrel', [(-25.7, 27.0, 0), (8, 27.1, 0), (28.3, 27.05, 0)], LOWER)
+    scatter('crate', [(-14, 47, 5), (-13.0, 47.8, 40), (-13.7, 46.0, 15), (12, 48, 10)], QUAY); scatter('barrel', [(-16, 47.4, 0), (-15.3, 47.9, 0), (-20, 38, 0), (24, 39, 0)], QUAY)
+    with m.at((-13.95, QUAY + .642, 46.9), yaw=20): furniture(m, 'crate', rng)
+    stand(m, 'cart', -2, SQUARE, 6.5, 35, rng)
     # drowned boats on the quay side, a crane, mooring posts
     for (x, y, z, yw, rl, c) in ((-26, QUAY + .1, 45, 62, 24, BLUE), (4, RIVER + .2, 56.5, 100, -14, ROSE), (17, RIVER + .1, 58.5, 74, 20, SAGE), (-62, float(height(-62, 62)) + .2, 62, 30, 18, OCHRE)):
         with m.at((x, y, z), yaw=yw, roll=rl): hull(m, 5.2, 1.7, .75, c, rng)
-    for x in np.arange(-32, 44, 6.4): m.lathe([(0, 0)], WOODC) if False else None
-    for x in np.arange(-32, 27, 5.9):
-        with m.at((x, QUAY - 3, 50.2), roll=rng.normal(0, 2)): m.lathe([(.2, 0), (.19, 3.9), (.12, 4.0), (0, 4.0)], WOODD, WOOD, 8)
-    m.wallq = None
+    for x in np.arange(-32, 27, 5.9): stand(m, 'bollard', x, QUAY, 50.2, 0, rng)
     retaining(m, -36, 45, 51.0, RIVER - .6, QUAY, rng, parapet=False)
-    with m.at((-4, QUAY, 44), yaw=20):
-        m.box((1.6, .5, 1.6), STN2, STONE, pos=(0, .25, 0)); m.box((.34, 4.6, .34), WOODD, WOOD, pos=(0, 2.6, 0))
-        with m.at((0, 4.6, 0), pitch=-24): m.box((.26, .26, 5.2), WOODC, WOOD, pos=(0, .1, 1.7))
-        m.tube([(0, 6.35, 4.0), (0, 3.0, 4.0)], .025, '#4b4438', PLAIN, 5, solid=False); m.tube([(0, 5.0, -.7), (0, 3.4, -.05)], .07, WOODD, WOOD, 6, solid=False)
-        with m.at((0, 2.4, 4.0), yaw=30): furniture(m, 'crate', rng)
-    # washing lines across the lower street, still up
-    for (x, z0, z1) in ((-14, 17.4, 27.4), (-24.4, 17.4, 27.6), (20.2, 17.4, 27.4)):
-        z0, z1 = z0 + 1.1, z1 - .9
-        for z in (z0, z1): m.box((.12, 4.9, .12), WOODD, WOOD, .015, pos=(x, LOWER + 2.45, z)); m.box((.5, .08, .08), WOODD, WOOD, .01, pos=(x, LOWER + 4.4, z), solid=False); m.box((.5, .4, .5), STN, STONE, .05, pos=(x, LOWER + .15, z))
-        q = np.linspace(0, 1, 12); pts = np.stack([np.full(12, x), LOWER + 4.4 - 1.0 * np.sin(q * np.pi) * .6, z0 + (z1 - z0) * q], 1)
-        m.tube(pts, .012, '#5b5348', PLAIN, 4, solid=False)
-        for i, c in zip((2, 4, 5, 7, 9), rng.permutation([CHALK, ROSE, SKY, MUST, CREAM])):
-            p = pts[i]; w = rng.uniform(.5, .9); h = rng.uniform(.6, 1.1)
-            m.grid(lambda u, v: np.stack([p[0] + (.10 * np.sin(u * 8 + v * 2 + i) + .12 * v) * v, p[1] - v * h + .035 * np.sin(u * 9 + i) * v, p[2] + (u - .5) * w * (1 - .10 * np.sin(v * 3))], -1), 9, 7, c, CLOTH, True, sway=lambda u, v: v * .6, solid=False)
+    stand(m, 'crane', -4, QUAY, 44, 20, rng)
+    # washing lines across the lower street, still up: a loop of cord over two pulleys at each end
+    for (x, z0, z1) in ((-14, 18.5, 26.5), (-24.4, 18.5, 26.7), (20.2, 18.5, 26.5)):
+        for z in (z0, z1): stand(m, 'wash_pole', x, LOWER, z, 0, rng)
+        y = LOWER + 4.75 - .33 - .095; q = np.linspace(0, 1, 25); sag = lambda t: .62 * np.sin(t * np.pi)
+        for s in (-1, 1): m.tube(np.stack([np.full(25, x + s * .25), y - sag(q), z0 + (z1 - z0) * q], 1), .006, '#8a7a5c', CLOTH, 5, solid=False)
+        L = z1 - z0; t = .14; kinds = list(rng.permutation(['sheet', 'shirt', 'trousers', 'socks', 'shirt', 'sheet'])); cols = list(rng.permutation([CHALK, ROSE, SKY, MUST, CREAM, '#8fa0a8']))
+        while kinds and t < .84:
+            k, c = kinds.pop(), cols.pop(); w = {'sheet': rng.uniform(.8, 1.15), 'shirt': .5, 'trousers': .42, 'socks': .28}[k]; t += w / 2 / L
+            with m.at((x + .25, y - float(sag(np.array(t))), z0 + L * t), yaw=90, roll=0):
+                slope = math.degrees(math.atan(.62 * math.pi * math.cos(t * math.pi) / L))
+                with m.at(roll=slope): pr.garment(m, k, c, rng, w)
+            t += w / 2 / L + rng.uniform(.04, .09)
     return m
 
 
@@ -974,6 +891,15 @@ def shore():
     return m
 
 
+def boards(m, a, b, c, d, n, rng, color=WOODC):
+    """n thin boards over the slope a-b to d-c, seen from the side their corners go round anticlockwise."""
+    a, b, c, d = (np.asarray(q, float) for q in (a, b, c, d)); N = norm(np.cross(b - a, d - a))
+    m.quad(a - N * .010, b - N * .010, c - N * .010, d - N * .010, '#17110c', PLAIN, N, solid=False)            # dark behind the joints
+    for i in range(n):
+        g = .010 / np.linalg.norm(d - a); u, v = i / n + g / 2, (i + 1) / n - g / 2; L = lambda t: (a + (d - a) * t, b + (c - b) * t); p, q = L(u), L(v)
+        m.quad(p[0], p[1], q[1], q[0], pr.tint(color, rng, .8, 1.15), WOOD, N, solid=False)
+
+
 def boathouse():
     """Home: a timber boathouse on the north shore with a jetty."""
     m = Mesh(); rng = np.random.default_rng(41)
@@ -1010,61 +936,74 @@ def boathouse():
         for sx in (-1, 1):
             a, b, c, e = (sx * (W / 2 + .55), H - .22, D / 2 + .8), (sx * (W / 2 + .55), H - .22, -D / 2 - .4), (0, H + rise, -D / 2 - .4), (0, H + rise, D / 2 + .8)
             if sx < 0: a, b, c, e = b, a, e, c
-            m.tiles(a, b, c, e, TERRA, rng, .3, .42); m.quad(a, b, c, e, WOODD, WOOD); m.quad(*(np.array(q) - (0, .1, 0) for q in (b, a, e, c)), WOODC, WOOD, solid=False)
+            m.tiles(a, b, c, e, TERRA, rng, .3, .42); m.quad(a, b, c, e, WOODD, WOOD); boards(m, *(np.array(q) - (0, .05, 0) for q in (b, a, e, c)), 9, rng)
+            for z in np.arange(-D / 2 - .2, D / 2 + .7, .72): pr.beam(m, (sx * (W / 2 + .5), H - .30, z), (sx * .04, H + rise - .14, z), .07, .11, WOODD, rng)
         m.tube([(0, H + rise + .05, D / 2 + .8), (0, H + rise + .05, -D / 2 - .4)], .13, TERRA, TILE, 8, solid=False)
         for z in (D / 2, -D / 2):
             m.tris([[(-W / 2, H, z), (W / 2, H, z), (0, H + rise - .1, z)]], [[(0, 0, 1)] * 3], '#4f8a94', WOOD); m.tris([[(W / 2, H, z - .06), (-W / 2, H, z - .06), (0, H + rise - .1, z - .06)]], [[(0, 0, -1)] * 3], WOODC, WOOD)
-        for z in np.linspace(-D / 2 + .5, D / 2 - .1, 5): m.box((W, .16, .16), WOODD, WOOD, pos=(0, H, z), solid=False); m.box((.12, rise - .2, .12), WOODD, WOOD, pos=(0, H + rise / 2 - .1, z), solid=False)
+        for z in np.linspace(-D / 2 + .5, D / 2 - .1, 5):       # trusses: tie beam, king post in an iron strap, two struts
+            m.box((W, .17, .15), WOODD, WOOD, .014, pos=(0, H, z), solid=False, fine=True); m.box((.13, rise - .16, .13), WOODD, WOOD, .012, pos=(0, H + rise / 2 - .02, z), solid=False, fine=True); m.box((.145, .16, .165), pr.IRONB, METAL, .006, pos=(0, H + .10, z), solid=False, fine=True)
+            for s in (-1, 1): pr.beam(m, (s * .05, H + .22, z), (s * 1.75, H + .98, z), .09, .09, WOODD, rng)
         # the long shelf where things people asked for wait, and the bench
-        for y in (.95, 1.45, 1.95): m.box((3.6, .05, .4), WOODL, WOOD, .012, pos=(1.9, y, -D / 2 + .28))
-        for x in (.2, 1.9, 3.6): m.box((.06, 2.0, .38), WOODC, WOOD, .012, pos=(x, 1.0, -D / 2 + .28), solid=False)
-        MARKS['shelf'] = [[*map(float, m.point((.6 + i * .65, .985 if i < 5 else 1.485, -D / 2 + .28)))] for i in range(5)]
+        with m.at((1.9, 0, -D / 2 + .06)): pr.wall_shelf(m, rng)
+        MARKS['shelf'] = [[*map(float, m.point((.6 + i * .65, .966, -D / 2 + .26)))] for i in range(5)]
         with m.at((W / 2 - .5, 0, .3), yaw=-90):
-            m.box((2.6, .09, .8), WOODL, WOOD, .02, pos=(0, .9, 0))
-            for x in (-1.15, 1.15):
-                for z in (-.3, .3): m.box((.1, .88, .1), WOODC, WOOD, .015, pos=(x, .44, z))
-            m.box((2.4, .05, .7), WOODC, WOOD, pos=(0, .3, 0)); mark(m, 'rooms', 'bench', (0, .95, 0))
-        with m.at((-W / 2 + .7, 0, -1.8), yaw=90): furniture(m, 'stove', rng)
+            pr.workbench(m, rng); mark(m, 'rooms', 'bench', (0, .95, 0))
+        m.box((1.15, .012, 1.30), pr.IRONB, METAL, .003, pos=(-W / 2 + .66, .006, -2.62), solid=False)
+        with m.at((-W / 2 + 1.32, .012, -3.12)): pr.bucket(m, rng)
+        with m.at((-W / 2 + .7, .012, -2.62), yaw=90): furniture(m, 'stove', rng, back=.70)
         with m.at((-W / 2 + .75, 0, .4), yaw=0): furniture(m, 'bed', rng)
         with m.at((-W / 2 + .5, 0, 2.6)): furniture(m, 'barrel', rng)
-        m.box((1.7, 1.15, .05), '#b08a5a', CLOTH, .01, pos=(-1.5, 1.6, -D / 2 + .05)) if False else None
-        with m.at((-1.55, 1.62, -D / 2 + .06)):            # letter board, first thing you see
-            m.box((1.5, 1.0, .05), '#b48c5e', CLOTH, .01); m.box((1.62, .07, .08), WOODC, WOOD, pos=(0, .53, 0)); m.box((1.62, .07, .08), WOODC, WOOD, pos=(0, -.53, 0))
-            for sx in (-1, 1): m.box((.07, 1.13, .08), WOODC, WOOD, pos=(sx * .78, 0, 0))
+        with m.at((-.92, 1.62, -D / 2 + .06)):            # letter board, first thing you see
+            m.box((1.5, 1.0, .05), '#b48c5e', CLOTH, .01)
+            with m.at((0, 0, -.005)): pr.frame(m, 1.5, 1.0, WOODC, .06, .055)
             mark(m, 'rooms', 'letters', (0, 0, .04))
         # somebody lives here
-        for i, (c, L) in enumerate((('#b5533f', 1.0), ('#ead9b0', .86), ('#3f6f86', .72), ('#ead9b0', .52), ('#b5533f', .40))):
-            m.box((2.5 * (.4 + .6 * L), .012, 1.7 * L), c, CLOTH, .004, pos=(.35, .006 + i * .004, -.7), solid=False)
+        with m.at((.35, .001, -.7)): pr.rug(m, rng)
         with m.at((2.75, 0, -.1), yaw=78): furniture(m, 'chair', rng)
         with m.at((W / 2 - .5, .945, .3), yaw=-90):         # the bench: a lamp's reach of mess
-            m.lathe([(0, 0), (.045, 0), (.047, .1), (.042, .1), (.04, .02), (0, .02)], '#c8553d', PLAIN, 12, solid=False)
-            for j, (x, z, a, c) in enumerate(((-.5, .05, 8, CREAM), (-.47, .06, -5, SKY), (-.52, .04, 14, OCHRE))):
-                with m.at((x, .018 + j * .036, z), yaw=a): m.box((.24, .034, .17), c, CLOTH, .008, solid=False)
-            with m.at((.55, .02, .05), yaw=20): m.box((.5, .01, .36), '#e9dcbb', PLAIN, .001, solid=False); m.box((.02, .012, .3), WOODC, WOOD, .003, pos=(.05, .01, 0), solid=False)
-            m.lathe([(0, 0), (.06, .0), (.075, .05), (.06, .13), (.035, .17), (.04, .2), (.032, .2), (0, .16)], SKY, PLAIN, 14, solid=False) if False else None
-        for y, n, hi in ((1.475, 9, .30), (1.975, 7, .34), (0.30, 0, 0)):      # what's on the other shelves
-            x = .35
-            while n and x < 3.45:
-                k = rng.integers(0, 4); c = rng.choice(['#c8553d', '#3f6f86', '#e0a93f', '#7c9a6d', '#ead9b0'])
-                with m.at((x + .1, y, -D / 2 + .28)):
-                    if k == 0: m.lathe([(0, 0), (.06, 0), (.07, .02), (.07, .15), (.05, .18), (.055, .19), (.055, .21), (0, .215)], c, GLASS, 14, solid=False)
-                    elif k == 1:
-                        for j in range(int(rng.integers(2, 5))): h = rng.uniform(.16, .27); m.box((.04, h, .17), rng.choice(['#c8553d', '#3f6f86', '#e0a93f', '#7c9a6d']), CLOTH, .006, pos=(j * .044, h / 2, 0), solid=False)
-                        x += .12
-                    elif k == 2: m.lathe([(0, 0), (.09, 0), (.105, .16), (.1, .165), (0, .165)], c, METAL, 14, solid=False); m.lathe([(0, .165), (.108, .165), (.108, .185), (0, .2)], CREAM, METAL, 14, solid=False)
+            m.lathe([(0, 0), (.040, 0), (.044, .006), (.045, .092), (.042, .092), (.040, .012), (0, .012)], '#a8433a', METAL, 16, solid=False); pr.rod(m, [(.043, .075, 0), (.075, .072, 0), (.075, .03, 0), (.044, .022, 0)], .0045, '#a8433a')
+            for j, (x, z, a, h) in enumerate(((-.5, .05, 8, .25), (-.47, .06, -5, .235), (-.52, .04, 14, .21))):
+                with m.at((x, .001 + j * .037, z), yaw=a): pr.bookflat(m, rng, h, .036, .17)
+            with m.at((.55, .003, .05), yaw=20):              # a chart, held flat by a rule
+                m.grid(lambda u, v: np.stack([(u - .5) * .5, .002 + .018 * np.maximum(0, np.abs(u - .5) * 2 - .8) * 5 * (v + .4), (.5 - v) * .36], -1), 14, 4, '#e2d3ad', PLAIN, solid=False)
+                for k in range(4): m.tube([((t - .5) * .4, .0045, .05 * math.sin(t * 6 + k) - .09 + k * .055) for t in np.linspace(0, 1, 14)], .0011, '#5f86a0', PLAIN, 3, solid=False)
+                with m.at((.05, .008, 0), yaw=70): m.box((.30, .005, .03), WOODL, WOOD, 0, solid=False)
+        for y, n in ((1.464, 1), (1.964, 1)):                    # what's on the other shelves
+            x = .22
+            while x < 3.45:
+                k = int(rng.integers(0, 5))
+                with m.at((x, y, -D / 2 + .25)):
+                    if k < 2:
+                        q = 0
+                        for j in range(int(rng.integers(3, 7))):
+                            t = rng.uniform(.018, .04)
+                            with m.at((q, 0, .03)): pr.book(m, rng, rng.uniform(.18, .27), t)
+                            q += t + .001
+                        x += q
+                    elif k == 2:
+                        with m.at((.08, 0, 0)): pr.tin(m, rng)
+                        x += .14
+                    elif k == 3:
+                        for j in range(2):
+                            with m.at((.06 + j * .14, 0, rng.uniform(-.03, .03))): pr.jar(m, rng, 1.05)
+                        x += .25
                     else:
-                        with m.at((0, .09, 0), pitch=90): m.tube([(.085 * math.cos(t), .085 * math.sin(t), rng.uniform(-.02, .02)) for t in np.linspace(0, 18.0, 46)], .013, '#d0b070', CLOTH, 5, solid=False)
-                x += rng.uniform(.24, .5)
-        for i, (x, c) in enumerate(((-3.2, '#3f6f86'), (-2.75, '#e0a93f'))):           # coats on pegs by the bed
-            with m.at((x, 1.72, -D / 2 + .1)):
-                m.box((.05, .05, .14), WOODC, WOOD, .01, solid=False); m.grid(lambda u, v, x=x: np.stack([(u - .5) * (.18 + .30 * v ** .5), -.92 * v, .10 + .05 * np.sin(u * 14 + x) * v + .07 * np.sin(u * 3.14)], -1), 14, 8, c, CLOTH, True, solid=False)
-        for p in ((-1.2, 2.55, 0), (1.8, 2.55, 1.2)):
-            m.tube([(p[0], H, p[2]), (p[0], p[1] + .16, p[2])], .012, '#3a4147', METAL, 5, solid=False)
-            with m.at(p): m.lathe([(.02, .2), (.2, .06), (.2, .03), (.05, .16)], GREEN, METAL, 12, solid=False); m.ball(.055, '#ffdc9a', GLOW, (0, .04, 0), solid=False)
+                        with m.at((.13, .001, 0)): pr.ropecoil(m, .115, 4, .012, rng)
+                        x += .24
+                if 1.75 < x < 1.95: x = 1.97
+                x += rng.uniform(.03, .18)
+        for i, (x, c, L) in enumerate(((-2.62, '#3f6f86', .98), (-2.10, MUST, .86))):     # coats on pegs by the bed
+            with m.at((x, 1.74, -D / 2 + .16)): pr.coat(m, rng, c, L)
+        m.box((1.2, .09, .02), WOODC, WOOD, .006, pos=(-2.36, 1.74, -D / 2 + .065), solid=False, fine=True)
+        for p in ((-1.2, 2.55, float(np.linspace(-D / 2 + .5, D / 2 - .1, 5)[2])), (1.8, 2.55, float(np.linspace(-D / 2 + .5, D / 2 - .1, 5)[3]))):
+            with m.at(p): pr.pendant(m, H - .085 - p[1])
             MARKS['lamps'].append([*map(float, m.point((p[0], p[1] - .06, p[2])))])        # below the bulb, or the bulb hides it
         # life preserver, oars, coil, net floats
-        with m.at((-W / 2 + .1, 1.7, 2.9), yaw=90): m.tube([(.36 * math.cos(t), .36 * math.sin(t), .05) for t in np.linspace(0, 6.2832, 21)], .075, CHALK, CLOTH, 8, solid=False)
-        for i in range(2): m.tube([(-W / 2 + .3 + i * .14, 0, 3.2), (-W / 2 + .12 + i * .14, 2.7, 3.3)], .025, WOODL, WOOD, 6, solid=False)
+        with m.at((-W / 2 + .10, 1.75, 2.85), yaw=90): pr.life_ring(m, rng)
+        for i in range(2):
+            with m.at((-W / 2 + .34 + i * .16, 0, 3.30), roll=5.5 - i, pitch=2): pr.oar(m, rng, c=[CHALK, BLUE][i])
+        for sx, zs in ((1, (-1.45, 1.45)), (-1, (-1.45, 1.45))): pass
     # jetty
     m2 = 0
     for i in range(74):
@@ -1074,15 +1013,15 @@ def boathouse():
     for z in np.arange(-87, -65, 3.3):
         for sx in (-1, 1):
             y = float(height(sx * 1.2, z)); t = 1.75 if (round(z * 10) // 33) % 2 else 1.0
-            with m.at((sx * 1.36, 0, z)): m.lathe([(.12, y - .4), (.11, t), (.07, t + .05), (0, t + .05)], WOODD, WOOD, 8)
+            with m.at((sx * 1.36, 0, z)): pr.jetty_post(m, rng, y - .4, t, t > 1.5 and rng.random() < .5)
     with m.at((-1.36, .75, -66.2)):
-        m.tube([(0, 0, 0), (0, 2.6, 0), (.1, 2.9, 0), (.5, 3.0, 0)], .05, '#3a4147', METAL, 7, solid=False)
-        with m.at((.5, 2.72, 0)): m.lathe([(.02, .28), (.17, .14), (.17, .1), (.05, .2)], GREEN, METAL, 10, solid=False); m.ball(.06, '#ffdc9a', GLOW, (0, .1, 0), solid=False); MARKS['lamps'].append([*map(float, m.point((0, .0, 0)))])
+        pr.yard_lamp(m, rng)
+        with m.at((.50, 2.51, 0)): MARKS['lamps'].append([*map(float, m.point((0, .0, 0)))])
     weeds(m, [(sx * 1.6, .35, z) for sx in (-1, 1) for z in np.arange(-92, -84, .4)], rng, 220, (.5, 1.2), .03, '#9a9a4a')
     return m
 
 
-CHUNKS = dict(ground=ground, civic=civic, walls=walls, props=props, shore=shore, boathouse=boathouse,
+CHUNKS = dict(ground=ground, civic=civic, walls=walls, props=street, shore=shore, boathouse=boathouse,
               **{f'h_{k}': (lambda k=k: houses(k)) for k in ('upper', 'middle', 'square', 'lower', 'west', 'quay')})
 
 
@@ -1092,13 +1031,15 @@ def lite(built):
         m = Mesh()
         for n, src, _ in built:
             if n not in names: continue
-            P, N, C, K, S = src.soup()
+            P, N, C, K, S, G = src.soup()
             a = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / 2
             # every face of a small thing goes together, so nothing is left with holes
             piece = np.repeat(np.arange(len(src.P)), [len(p) for p in src.P])
             size = np.bincount(piece, a)[piece]
             k = (K != WEED) & (K != TILE) & (size > .45) & (a > 6e-3)
-            for l, x in (('P', P), ('N', N), ('C', C), ('K', K), ('S', S)): getattr(m, l).append(x[k])
+            for l, x in (('P', P), ('N', N), ('C', C), ('K', K), ('S', S), ('G', G)): getattr(m, l).append(x[k])
+            for _, q in src.proxy:
+                for l, x in zip('PNCKSG', q): getattr(m, l).append(x)
         yield 'lite_' + part, m
 
 
@@ -1119,14 +1060,24 @@ def make(name):
     return name, m, dict(MARKS)
 
 
+SMALL = [.05, .13, .35]          # across, in metres
+
 def bake(job):
     name, m, P, C, lamps, rays = job
     sc = Scene(P, C, lamps)
-    if name.startswith('lite'): return name, finish(m, sc, 6.0, 12)
-    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore') else .4 if name == 'boathouse' else 1.5
-    d = finish(m, sc, lim, rays if name not in ('shore',) else 24)
+    if name.startswith('lite'): return name, {name: finish(m, sc, 6.0, 12)}
+    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore') else .45 if name == 'boathouse' else 1.5
+    # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels
+    k = np.array([3 if q[0] in (WEED, GLOW) or name in ('ground', 'shore') else int(np.searchsorted(SMALL, np.linalg.norm(np.ptp(p.reshape(-1, 3), 0)))) for p, q in zip(m.P, m.K)]); out = {}
+    for b in range(4):
+        w = np.flatnonzero(k == b)
+        if not len(w): continue
+        t = Mesh()
+        for l in 'PNCKSG': setattr(t, l, [getattr(m, l)[i] for i in w])
+        out[name + ('' if b == 3 else f'~{b}')] = finish(t, sc, lim, 40 if name == 'boathouse' else rays, soft=.16 if name == 'boathouse' and b == 3 else 0)
+    d = out[name]
     if m.col: d['col'] = np.concatenate(m.col).reshape(-1, 3)
-    return name, d
+    return name, out
 
 
 if __name__ == '__main__':
@@ -1159,6 +1110,7 @@ if __name__ == '__main__':
         for n, d in res.items(): pickle.dump(d, open(f'../build/cache/{n}.bake', 'wb'))
         for n in CHUNKS:
             if n not in res: res[n] = pickle.load(open(f'../build/cache/{n}.bake', 'rb'))
+        res = {k: d for r in res.values() for k, d in r.items()}
     marks['probe'] = PROBE
     write(out, res, marks)
     print('done %.1fs' % (time.time() - t), {n: (len(d['p']), len(d['i'])) for n, d in res.items()}, os.path.getsize(out) // 1000, 'kB')

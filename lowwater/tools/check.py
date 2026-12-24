@@ -1,0 +1,48 @@
+"""Things that are wrong whatever your taste: props pushed through one another, left in
+the air, sunk in the ground, and finds that don't rest on anything.
+cd tools && python3 check.py        reads what town.py last built (../build/cache)"""
+import json, pickle, sys
+import numpy as np
+from embreex import rtcore_scene as rs
+from embreex.mesh_construction import TriangleMesh
+from town import CHUNKS, WEED
+
+def cast(scene, o, d): r = scene.run(o.astype('f4'), d.astype('f4'), output=1); return r['primID'], r['tfar']
+def scene(P): s = rs.EmbreeScene(); TriangleMesh(s, P.astype('f4')); return s
+
+parts, names = [], []                                      # one entry a piece of the town, tagged ones apart
+things = []
+for n in CHUNKS:
+    if n == 'shore': continue
+    m = pickle.load(open(f'../build/cache/{n}.mesh', 'rb'))[1]; owner = np.full(len(m.P), -1)
+    for t, a, b in m.tags:
+        if t.startswith('house') and any(x >= a and y <= b and x != a for _, x, y in m.tags): pass
+        things.append([t, n]); owner[a:b] = np.where(owner[a:b] < 0, len(things) - 1, owner[a:b])       # inner tags were added first
+    for i, P in enumerate(m.P):
+        if m.K[i][0] == WEED: continue
+        parts.append(P); names.append(np.full(len(P), owner[i] if owner[i] >= 0 else -1 - list(CHUNKS).index(n)))
+P = np.concatenate(parts); LO, HI = P.min(1), P.max(1); own = np.concatenate(names); bad = 0
+who = lambda k: ' '.join(things[k]) if k >= 0 else list(CHUNKS)[-1 - k]
+for k, (t, n) in enumerate(things):
+    if t.startswith('house'): continue
+    me = P[own == k]
+    if not len(me): continue
+    lo, hi = me.min((0, 1)), me.max((0, 1)); near = (own != k) & (HI[:, 0] > lo[0] - .3) & (LO[:, 0] < hi[0] + .3); w = np.flatnonzero(near); near = w[((HI[w] > lo - .3) & (LO[w] < hi + .3)).all(1)]; c = (lo + hi) / 2
+    rest, ro = P[near], own[near]
+    if not len(rest): print('ALONE', t, np.round(c, 1)); bad += 1; continue
+    e = np.concatenate([me[:, [0, 1]], me[:, [1, 2]], me[:, [2, 0]]]); L = np.linalg.norm(e[:, 1] - e[:, 0], axis=1); e = e[(L > .02) & (e[..., 1].min(1) > lo[1] + .05)]; L = np.linalg.norm(e[:, 1] - e[:, 0], axis=1)
+    sc = scene(rest); hit, far = cast(sc, e[:, 0], (e[:, 1] - e[:, 0]) / L[:, None]); h = (hit >= 0) & (far < L - .004) & (far > .004)
+    OK = dict(bollard=('ground', 'props'), wash_pole=('props',), stove=('house', 'boathouse'))
+    if h.sum() > 2 and not all(who(q).startswith(OK.get(t, ('-',))) for q in ro[hit[h]]):
+        by = {}
+        for q in ro[hit[h]]: by[who(q)] = by.get(who(q), 0) + 1
+        print('THROUGH', t, np.round(c, 1), dict(sorted(by.items(), key=lambda x: -x[1])[:4])); bad += 1
+    foot = me.reshape(-1, 3); foot = foot[foot[:, 1] < lo[1] + .012]; o = foot + (0, .30, 0)
+    hit, far = cast(sc, o, np.broadcast_to([0, -1.0, 0], o.shape)); gap = np.where(hit >= 0, far - .30, 9)
+    if gap.min() > .02 and t != 'bollard': print('FLOATS', t, np.round(c, 1), 'by %.3f' % gap.min()); bad += 1
+    if gap.max() < -.06 and t not in ('lamp', 'well', 'wash_pole', 'bollard'): print('SUNK', t, np.round(c, 1), 'by %.3f' % -gap.max()); bad += 1
+sc = scene(P); marks = json.load(open('../build/town.json'))
+for k, v in marks['finds'].items():
+    o = np.array([[v[0] + a, v[1] + .15, v[2] + b] for a in (-.03, .03) for b in (-.03, .03)]); hit, far = cast(sc, o, np.broadcast_to([0, -1.0, 0], o.shape)); g = far - .15
+    if (hit < 0).any() or abs(np.median(g)) > .012: print('FIND', k, 'gaps', np.round(g, 3), who(own[hit[0]])); bad += 1
+print(len(things), 'things looked at,', bad, 'wrong'); sys.exit(bad > 0)

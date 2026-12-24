@@ -4,13 +4,21 @@ Everything is a triangle soup in numpy until `Mesh.finish`, which subdivides,
 welds, bakes light into the vertices and writes a file for tools/pack.gd.
 
 Vertex data: colour rgb + lamp light in alpha; uv = (sky light, sun bounce);
-uv2 = (material kind, sway).
+uv2 = (material kind, sway). Timber doesn't sway: there uv2.y is metres along
+the grain and the kind carries metres across it, in tenths (3.05 = WOOD, 0.5 m).
 """
 import json, math, struct
 import numpy as np
 
-PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR = range(13)
+PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR, PAINT = range(14)
 SUN = np.array([-0.88, 0.27, 0.39]); SUN = SUN / np.linalg.norm(SUN)   # towards the sun
+
+CREAM, ROSE, OCHRE, CHALK, SAGE, SKY = '#ecd8b2', '#dd9f86', '#e0ae5c', '#efe7d6', '#b3ba94', '#a9c0c4'
+STN, STN2, DARK = '#c2b091', '#a3967f', '#5b5348'
+WOODC, WOODD, WOODL = '#7c5a3e', '#523b2b', '#a88159'
+BLUE, GREEN, MUST, PLUM = '#2e74a8', '#3f7562', '#c98f34', '#77506b'
+TERRA, TERRA2, SLATE = '#c4613c', '#a84f35', '#5f6b74'
+SILT, WEEDC, WEEDL = '#8a7f63', '#3f7350', '#86a04a'
 
 
 def rgb(h):
@@ -30,6 +38,14 @@ def rot(yaw=0.0, pitch=0.0, roll=0.0):
 
 def norm(v):
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+def bare(c):
+    """Is this the colour of timber, or of paint on it? Linear rgb."""
+    c = np.asarray(c, float).reshape(-1, 3).mean(0) ** (1 / 2.2)
+    hi, lo = c.max(), c.min(); sat = (hi - lo) / max(hi, 1e-6)
+    hue = 60 * (c[1] - c[2]) / max(hi - lo, 1e-6)
+    return c[0] >= c[1] >= c[2] and 11 < hue < 36 and .12 < sat < .68 and not (hi > .84 and sat < .42)
 
 
 # ---- smooth value noise, for wobble and colour ----
@@ -57,10 +73,19 @@ def fbm(p, n=3):
 
 class Mesh:
     def __init__(self):
-        self.P, self.N, self.C, self.K, self.S = [], [], [], [], []
+        self.P, self.N, self.C, self.K, self.S, self.G = [], [], [], [], [], []
         self.col = []          # collision triangles
         self.solid = True      # whether new shapes collide
         self.stack = [(np.eye(3), np.zeros(3))]
+        self.proxy = []        # (piece index, piece): plain stand-ins that cast shadows and collide but aren't drawn
+        self.tags = []         # (name, first piece, last piece + 1), for tools/check.py
+
+    def tag(self, name):
+        mesh = self
+        class Ctx:
+            def __enter__(s): s.i = len(mesh.P)
+            def __exit__(s, *a): mesh.tags.append((name, s.i, len(mesh.P)))
+        return Ctx()
 
     # ---- transform stack ----
     def at(self, pos=(0, 0, 0), yaw=0, pitch=0, roll=0, scale=1.0):
@@ -78,18 +103,33 @@ class Mesh:
         R, t = self.stack[-1]
         return R @ np.asarray(p, float) + t
 
-    def tris(self, P, N, color, kind=PLAIN, sway=0.0, solid=None):
-        """P, N: (n,3,3). Colour: '#hex', rgb, or (n,3,3)."""
+    def tris(self, P, N, color, kind=PLAIN, sway=0.0, solid=None, grain=None):
+        """P, N: (n,3,3). Colour: '#hex', rgb, or (n,3,3). grain: metres (along, across), each (n,3)."""
         P = np.asarray(P, float).reshape(-1, 3, 3)
         if len(P) == 0: return
         R, t = self.stack[-1]
-        N = norm(np.asarray(N, float).reshape(-1, 3, 3) @ R.T)
-        P = P @ R.T + t
+        N = np.asarray(N, float).reshape(-1, 3, 3)
         c = rgb(color) if isinstance(color, str) else np.asarray(color, float)
+        G = np.zeros(P.shape[:2])
+        if kind in (WOOD, PAINT):
+            if kind == WOOD and not bare(c): kind = PAINT
+            n = len(self.P); c = c * (1 + .13 * math.sin(n * 2.39996)) * (1 + np.array([.03, 0, -.04]) * math.sin(n * 1.7))      # no two boards alike
+            if grain is None:                     # it runs the long way, and shows its rings at the cut ends
+                q = P.reshape(-1, 3); ax = int(np.argmax(np.ptp(q, 0))); e = np.eye(3)[ax]
+                f = norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])); end = np.abs(f[:, ax]) > .8
+                side = np.cross(f, e); side[end] = np.eye(3)[(ax + 1) % 3]; side = norm(side); side *= np.sign(side.sum(1, keepdims=True) + 1e-6)
+                mid = (q.max(0) + q.min(0)) / 2
+                G = ((P - mid) * side[:, None]).sum(2)
+                sway = P[..., ax] - mid[ax]; sway[end] = ((P[end] - mid) * np.cross(e, side[end])[:, None]).sum(2)
+                if kind == WOOD: c = np.broadcast_to(c, P.shape) * np.where(end, .74, 1)[:, None, None]
+            else: sway, G = (np.broadcast_to(np.asarray(g, float), P.shape[:2]) for g in grain)
+            sway = sway + (n * .61803 % 1) * 40; G = np.clip(G, -4.5, 4.5) * .1
+        N = norm(N @ R.T)
+        P = P @ R.T + t
         self.P.append(P); self.N.append(N)
         self.C.append(np.broadcast_to(c, P.shape).copy())
         self.K.append(np.full(len(P), kind, float))
-        self.S.append(np.broadcast_to(np.asarray(sway, float), P.shape[:2]).copy())
+        self.S.append(np.broadcast_to(np.asarray(sway, float), P.shape[:2]).copy()); self.G.append(G)
         if self.solid if solid is None else solid: self.col.append(P)
 
     def quad(self, a, b, c, d, color, kind=PLAIN, n=None, sway=(0, 0, 0, 0), solid=None):
@@ -101,28 +141,30 @@ class Mesh:
                   np.array([[s[0], s[1], s[2]], [s[0], s[2], s[3]]]), solid)
 
     # ---- solids ----
-    def box(self, size, color, kind=PLAIN, bevel=0.03, pos=(0, 0, 0), taper=1.0, solid=None):
+    def box(self, size, color, kind=PLAIN, bevel=0.03, pos=(0, 0, 0), taper=1.0, solid=None, fine=False):
         """A box with chamfered edges whose normals blend, so edges catch light."""
         h = np.asarray(size, float) / 2
-        if bevel <= 0.0125 or h.min() < 0.022:       # too small to see an edge: six plain faces
+        if not fine and (bevel <= 0.0125 or h.min() < 0.022):       # too small to see an edge: six plain faces
             c = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) * h
             if taper != 1.0: c[c[:, 1] > 0] *= (taper, 1, taper)
+            P, N = [], []
             for q, n in (((0, 1, 3, 2), (-1, 0, 0)), ((4, 6, 7, 5), (1, 0, 0)), ((0, 4, 5, 1), (0, -1, 0)), ((2, 3, 7, 6), (0, 1, 0)), ((0, 2, 6, 4), (0, 0, -1)), ((1, 5, 7, 3), (0, 0, 1))):
-                self.quad(*(c[i] + np.asarray(pos, float) for i in q), color, kind, n, solid=solid)
+                P += [c[[q[0], q[1], q[2]]], c[[q[0], q[2], q[3]]]]; N += [[n] * 3] * 2
+            self.tris(np.array(P) + np.asarray(pos, float), N, color, kind, 0, solid)
             return
         b = min(bevel, h.min() * 0.45)
-        P, N = [], []
+        P, N, W = [], [], []
         sg = (-1, 1)
         def v(ax, s):          # corner s (3 signs) as seen from the face on axis ax
             p = h * s - b * np.asarray(s, float)
             p[ax] = h[ax] * s[ax]
             return p
-        def face(ps, ns):
+        def face(ps, ns, worn=1):
             ps, ns = np.array(ps), np.array(ns)
             if np.dot(np.cross(ps[1] - ps[0], ps[2] - ps[0]), ns.sum(0)) < 0:
                 ps, ns = ps[::-1], ns[::-1]
             for i in range(1, len(ps) - 1):
-                P.append([ps[0], ps[i], ps[i + 1]]); N.append([ns[0], ns[i], ns[i + 1]])
+                P.append([ps[0], ps[i], ps[i + 1]]); N.append([ns[0], ns[i], ns[i + 1]]); W.append(worn)
         E = np.eye(3)
         for ax in range(3):
             u, w = (ax + 1) % 3, (ax + 2) % 3
@@ -131,7 +173,7 @@ class Mesh:
                 for su, sw in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
                     c = [0, 0, 0]; c[ax], c[u], c[w] = s, su, sw
                     q.append(v(ax, c))
-                face(q, [E[ax] * s] * 4)
+                face(q, [E[ax] * s] * 4, 0)
             for su in sg:                       # the four edges along `ax`
                 for sw in sg:
                     a = [0, 0, 0]; a[u], a[w] = su, sw
@@ -147,6 +189,10 @@ class Mesh:
         if taper != 1.0:
             k = 1 + (taper - 1) * (P[..., 1] / (2 * h[1]) + 0.5)
             P[..., 0] *= k; P[..., 2] *= k
+        if kind in (WOOD, PAINT, STONE):              # edges are where hands and weather get at a thing
+            c = rgb(color) if isinstance(color, str) else np.asarray(color, float)
+            to = c * 1.12 if kind == STONE else c * 1.3 if bare(c) else c * .8 + .2 * rgb('#b99a72')
+            color = np.where(np.array(W, bool)[:, None, None], to, c) * np.ones(P.shape)
         self.tris(P + np.asarray(pos, float), N, color, kind, 0, solid)
 
     def lathe(self, prof, color, kind=PLAIN, seg=12, cap=True, arc=360, solid=None, crease=40, flip=None):
@@ -158,7 +204,7 @@ class Mesh:
         ring = np.stack([np.cos(a), np.zeros_like(a), np.sin(a)], 1)
         d = np.diff(prof, axis=0)
         sn = norm(np.stack([d[:, 1], -d[:, 0]], 1))     # outward normal per segment
-        P, N = [], []
+        P, N, A = [], [], []
         for i in range(len(d)):
             def vn(j, k):
                 if 0 <= k < len(d) and np.dot(sn[i], sn[k]) > math.cos(math.radians(crease)):
@@ -170,8 +216,8 @@ class Mesh:
                 pq = [r * p[0] + np.array([0, p[1], 0]) for p, r, _ in q]
                 nq = [r * n[0] + np.array([0, n[1], 0]) for _, r, n in q]
                 P += [[pq[0], pq[1], pq[2]], [pq[0], pq[2], pq[3]]]
-                N += [[nq[0], nq[1], nq[2]], [nq[0], nq[2], nq[3]]]
-        self.tris(P, N, color, kind, 0, solid)
+                N += [[nq[0], nq[1], nq[2]], [nq[0], nq[2], nq[3]]]; A += [[a[s], a[s], a[s + 1]], [a[s], a[s + 1], a[s + 1]]]
+        self.tris(P, N, color, kind, 0, solid, (np.array(P)[..., 1], np.array(A) * prof[:, 0].max()) if kind in (WOOD, PAINT) else None)
 
     def tube(self, pts, r, color, kind=PLAIN, seg=8, solid=None, flat=1.0, sway=0.0):
         """Sweep a circle along points. `r` may be one radius or one a point."""
@@ -186,18 +232,19 @@ class Mesh:
         V = np.array([[p + ri * (x * math.cos(q) + y * math.sin(q) * flat) for q in a] for p, ri, (x, y) in zip(pts, r, fr)])
         M = np.array([[x * math.cos(q) * flat + y * math.sin(q) for q in a] for (x, y) in fr])
         sw = np.broadcast_to(np.asarray(sway, float), len(pts))
-        P, N, S = [], [], []
+        P, N, S, A, B = [], [], [], [], []; far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
         for i in range(len(pts) - 1):
             for s in range(seg):
                 P += [[V[i, s], V[i, s + 1], V[i + 1, s + 1]], [V[i, s], V[i + 1, s + 1], V[i + 1, s]]]
                 N += [[M[i, s], M[i, s + 1], M[i + 1, s + 1]], [M[i, s], M[i + 1, s + 1], M[i + 1, s]]]
                 S += [[sw[i], sw[i], sw[i + 1]], [sw[i], sw[i + 1], sw[i + 1]]]
+                A += [[far[i], far[i], far[i + 1]], [far[i], far[i + 1], far[i + 1]]]; B += [[a[s], a[s + 1], a[s + 1]], [a[s], a[s + 1], a[s]]]
         for e, sgn in ((0, -1), (len(pts) - 1, 1)):
             if r[e] > 1e-3:
                 for s in range(seg):
                     tri = [pts[e], V[e, s], V[e, s + 1]] if sgn > 0 else [pts[e], V[e, s + 1], V[e, s]]
-                    P.append(tri); N.append([t[e] * sgn] * 3); S.append([sw[e]] * 3)
-        self.tris(P, N, color, kind, np.array(S), solid)
+                    P.append(tri); N.append([t[e] * sgn] * 3); S.append([sw[e]] * 3); A.append([0, .5 * r[e], .5 * r[e]]); B.append([0, a[s], a[s + 1]])
+        self.tris(P, N, color, kind, np.array(S), solid, (np.array(A), np.array(B) * r.max()) if kind in (WOOD, PAINT) else None)
 
     def ball(self, r, color, kind=PLAIN, pos=(0, 0, 0), squash=1.0, seg=12, rings=7, solid=None):
         a = np.linspace(-90, 90, rings + 1)
@@ -205,8 +252,8 @@ class Mesh:
         with self.at(pos):
             self.lathe(prof, color, kind, seg, solid=solid, crease=180)
 
-    def grid(self, f, nu, nv, color, kind=PLAIN, two_sided=False, sway=None, solid=None):
-        """A surface from f(u, v) -> points, u and v arrays in 0..1."""
+    def grid(self, f, nu, nv, color, kind=PLAIN, two_sided=False, sway=None, solid=None, flat=False):
+        """A surface from f(u, v) -> points, u and v arrays in 0..1. flat: one colour a cell."""
         u, v = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij')
         V = f(u, v)
         du = np.gradient(V, axis=0); dv = np.gradient(V, axis=1)
@@ -216,11 +263,15 @@ class Mesh:
         p, n = pick(V), pick(M)
         s = pick(sway(u, v)) if sway else [np.zeros(len(p[0]))] * 4
         c = pick(color(V)) if callable(color) else None
+        if flat: c = [c[0]] * 4
         def both(q): return np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[0], q[2], q[3]], 1)])
-        cc = both(c) if c else color
-        self.tris(both(p), both(n), cc, kind, both(s), solid)
+        cc = both(c) if c else color; g = None
+        if kind in (WOOD, PAINT):
+            Lu, Lv = (np.linalg.norm(np.diff(V, axis=i), axis=2).sum(i).max() for i in (0, 1))
+            g = [both(pick(x)) for x in ((u * Lu, (v - .5) * Lv) if Lu > Lv else (v * Lv, (u - .5) * Lu))]
+        self.tris(both(p), both(n), cc, kind, both(s), solid, g)
         if two_sided:
-            self.tris(both(p)[:, ::-1], -both(n)[:, ::-1], cc[:, ::-1] if c else cc, kind, both(s)[:, ::-1], False)
+            self.tris(both(p)[:, ::-1], -both(n)[:, ::-1], cc[:, ::-1] if c else cc, kind, both(s)[:, ::-1], False, g and [x[:, ::-1] for x in g])
 
     # ---- walls with openings ----
     def wall(self, w, h, holes, thick, outer, inner, kind=PLASTER, ikind=PLASTER, cap=True, solid=None):
@@ -304,13 +355,15 @@ class Mesh:
         for i in range(start, len(self.P)):
             s = self.P[i].shape
             self.P[i] = fn(self.P[i].reshape(-1, 3)).reshape(s)
+        for i, q in self.proxy:
+            if i >= start: q[0] = fn(q[0].reshape(-1, 3)).reshape(q[0].shape)
 
     def add(self, other):
-        for k in 'PNCKS': getattr(self, k).extend(getattr(other, k))
+        for k in 'PNCKSG': getattr(self, k).extend(getattr(other, k))
         self.col.extend(other.col)
 
     def soup(self):
-        return [np.concatenate(x) for x in (self.P, self.N, self.C, self.K, self.S)]
+        return [np.concatenate(x) for x in (self.P, self.N, self.C, self.K, self.S, self.G)]
 
 
 def subdivide(P, A, limit):
@@ -395,9 +448,9 @@ class Scene:
         return sky, bounce, lamp
 
 
-def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3):
-    P, N, C, K, S = mesh.soup()
-    A = np.concatenate([N, C, np.repeat(K[:, None, None], 3, 1), S[..., None]], 2)
+def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0):
+    P, N, C, K, S, G = mesh.soup()
+    A = np.concatenate([N, C, (K[:, None] + G)[..., None], S[..., None]], 2)
     lim = limit if callable(limit) else (lambda m: np.full(m.shape[:2], limit))
     P, A = subdivide(P, A, lim)
     fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
@@ -407,7 +460,7 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3):
     P[back] = P[back][:, ::-1]; A[back] = A[back][:, ::-1]
     flat = np.concatenate([P, A], 2).reshape(-1, 11)
     cen = np.repeat(P.mean(1), 3, 0)
-    key = np.round(np.concatenate([flat[:, :3] / weld, flat[:, 3:6] * 40, flat[:, 6:9] * 250, flat[:, 9:10], flat[:, 10:] * 50], 1)).astype(np.int64)
+    key = np.round(np.concatenate([flat[:, :3] / weld, flat[:, 3:6] * 40, flat[:, 6:9] * 250, flat[:, 9:10] * 200, flat[:, 10:] * 50], 1)).astype(np.int64)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     inv = inv.reshape(-1)
     v = flat[first]
@@ -417,6 +470,11 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3):
     off = mid - v[:, :3]; off -= n * (off * n).sum(1, keepdims=True)
     p = v[:, :3] + off * np.minimum(1, 0.03 / np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-4))   # just inside the face, not on the seam
     sky, bounce, lamp = scene.bake(p, n, rays)
+    if soft:                                              # share light with neighbours on the same face, so boards don't each keep their own
+        from scipy.spatial import cKDTree
+        q = np.concatenate([p / soft, n * 3.0], 1); _, j = cKDTree(q).query(q, 24, distance_upper_bound=1.0, workers=1); ok = j < len(q); j = np.where(ok, j, 0)
+        flat_ = np.abs(((p[j] - p[:, None]) * n[:, None]).sum(2)) < .05; w = (ok & flat_) * 1.0; w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+        sky, bounce, lamp = ((a[j] * w).sum(1) for a in (sky, bounce, lamp))
     idx = inv.reshape(-1, 3)
     return dict(p=v[:, :3], n=n, c=np.clip(v[:, 6:9], 0, 1), k=v[:, 9], s=v[:, 10], sky=sky, bounce=bounce, lamp=np.clip(lamp, 0, 1), i=idx[:, ::-1])
 

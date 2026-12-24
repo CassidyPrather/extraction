@@ -6,6 +6,9 @@ const OLD := {"step_stone": "footsteps/concrete", "step_wood": "footsteps/wood",
 	"clank": "machines/clank", "groan": "machines/groan", "servo": "machines/servo", "cloth": "physical/cloth", "catch": "physical/catch", "glass": "physical/glass_break", "wood": "physical/drop_wood", "metal": "physical/drop_metal", "tin": "physical/handle_metal", "whoosh": "physical/whoosh", "creak": "physical/door_creak", "paper": "physical/handle_plastic", "hurt": "physical/body_hit"}
 
 func _init() -> void:
+	var only := OS.get_cmdline_user_args()               # -- show: just that one
+	if only.size(): for f in only: pack(f)
+	if only.size(): quit(); return
 	for n in ["noise", "cobble", "ashlar"]:
 		var img := Image.load_from_file("res://build/%s.png" % n)
 		img.generate_mipmaps()
@@ -24,10 +27,12 @@ func _init() -> void:
 			var o := AudioStreamOggVorbis.load_from_file(p); o.loop = k in LOOPS
 			ResourceSaver.save(o, "res://build/snd/%s_%d.res" % [k, i])
 	for f in DirAccess.get_files_at("res://build"):
-		if f.ends_with(".bin"): pack(f.get_basename())
+		if f.ends_with(".bin") and f != "show.bin": pack(f.get_basename())
 	quit()
 
 func pack(name: String) -> void:
+	for f in DirAccess.get_files_at("res://build"):         # what an earlier, larger build left would be drawn too
+		if f.begins_with(name + ".") and f.ends_with(".res"): DirAccess.remove_absolute("res://build/" + f)
 	var f := FileAccess.open("res://build/%s.bin" % name, FileAccess.READ)
 	var n := f.get_32()
 	var head: Dictionary = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
@@ -49,7 +54,8 @@ func pack(name: String) -> void:
 			C[i] = Color(sqrt(c[i * 4]), sqrt(c[i * 4 + 1]), sqrt(c[i * 4 + 2]), sqrt(minf(c[i * 4 + 3], 4.0) / 4.0))
 			U[i] = Vector2(u[i * 2], u[i * 2 + 1]); W[i] = Vector2(w[i * 2], w[i * 2 + 1])
 		# cut into tiles so what is behind you isn't drawn
-		var cell := 1000.0 if name != "town" else (40.0 if not part.begins_with("shore") else 160.0)
+		var small: bool = "~" in part
+		var cell := 1000.0 if name != "town" else 160.0 if part.begins_with("shore") else 40.0 if not small else 20.0 if part.ends_with("2") else 12.0
 		var bins := {}
 		for t in range(0, idx.size(), 3):
 			var m := V[idx[t]]
@@ -67,7 +73,7 @@ func pack(name: String) -> void:
 					remap[q] = vv.size(); vv.append(V[q]); vn.append(N[q]); vc.append(C[q]); vu.append(U[q]); vw.append(W[q])
 				ni.append(remap[q])
 			a[Mesh.ARRAY_VERTEX] = vv; a[Mesh.ARRAY_NORMAL] = vn; a[Mesh.ARRAY_COLOR] = vc; a[Mesh.ARRAY_TEX_UV] = vu; a[Mesh.ARRAY_TEX_UV2] = vw; a[Mesh.ARRAY_INDEX] = ni
-			if part == "ground" or ni.size() < 900:
+			if part == "ground" or small or ni.size() < 900:
 				var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); meshes.append(one)
 			else:
 				var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(25.0, 60.0, []); meshes.append(im.get_mesh())

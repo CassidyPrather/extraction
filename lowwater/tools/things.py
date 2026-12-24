@@ -5,7 +5,7 @@ import sys, math
 import numpy as np
 from multiprocessing import Pool
 from kit import *
-from town import hull, CREAM, ROSE, OCHRE, CHALK, SAGE, SKY, STN, STN2, WOODC, WOODD, WOODL, BLUE, GREEN, MUST, PLUM, TERRA
+from town import hull
 
 IRON, IRON2, BRASS, RED, ENAM = '#3b4247', '#59636a', '#c9973f', '#b8322a', '#efe6d0'
 PARTS = {}
@@ -300,7 +300,7 @@ def paperboat(m):              # a floating lantern, for the last night
 def one(n):
     m = Mesh()
     if n in FINE: turn = m.lathe; m.lathe = lambda prof, color, kind=PLAIN, seg=12, **q: turn(prof, color, kind, max(seg, 26), **q)
-    PARTS[n](m); P, N, C, K, S = m.soup(); d = finish(m, Scene(P, C), 9.0, 48, 2e-5)
+    PARTS[n](m); P, N, C, K, S, G = m.soup(); d = finish(m, Scene(P, C), 9.0, 48, 2e-5)
     d['bounce'] = np.full(len(d['bounce']), .10); d['col'] = np.concatenate(m.col).reshape(-1, 3) if n == 'boat' and m.col else np.zeros((0, 3))
     if n != 'boat': del d['col']
     return n, d
