@@ -21,9 +21,9 @@ def plank(m, size, color, pos, rng, bevel=.007, wob=.35, nails=(), solid=None, y
             p = np.zeros(3); p[ax] = a * size[ax] / 2; p[o] = b * size[o] / 2; p[abs(face)] = size[abs(face)] / 2 * (1 if face >= 0 else -1)
             nail(m, p, abs(face), 1 if face >= 0 else -1)
 
-def weather(m, j, by=.62, color='#8c7c69'):
+def weather(m, j, by=.62, color='#8c7c69', end=None):
     """Bare timber drawn since piece j has stood outdoors, and then underwater, for years. Paint is left alone."""
-    for i in range(j, len(m.P)):
+    for i in range(j, len(m.P) if end is None else end):
         k = np.asarray(m.K[i]) == WOOD
         if k.any():
             C_ = m.C[i]; t = np.asarray(rgb(color)) * (.62 + .9 * C_.mean(-1, keepdims=True)); m.C[i] = np.where(k.reshape(-1, *[1] * (C_.ndim - 1)), C_ * (1 - by) + t * by, C_); m.K[i] = np.where(k, DEAD, m.K[i])

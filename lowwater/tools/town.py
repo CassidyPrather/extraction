@@ -313,7 +313,9 @@ def rooms(m, w, d, n, sh, kind, rng):
     wall = lambda x, y, yaw=0, z=None: m.at((x, y, z) if z is not None else (x, y, -idp + .06), yaw=yaw)            # on the back wall; yaw 90 on the left one
     beamy = sh - .17
     def sit(fn, x, y, z, yaw=0, *a, **q):
+        j = len(m.P)
         with m.at((x, y, z), yaw=yaw), m.tag(fn): getattr(pr, fn)(m, rng, *a, **q)
+        pr.weather(m, j, float(rng.uniform(.22, .42)))            # sixty years at the bottom of a lake, though out of the sun
     if kind == 'bakery':
         f('counter', -.6, .5); stand(m, 'bread_rack', -iw + .75, .03, -idp + .30, 0, rng); f('shelf', -iw + 2.25, -idp + .2, books=.12)
         stand(m, 'oven', iw - 1.55, .03, -idp + .72, 0, rng)
@@ -922,6 +924,7 @@ def lamp(m, *a):
     with m.tag('lamp'): lamp_post(m, *a)
 
 
+WORN = dict(barrel=.42, crate=.60, bench=.66, treebench=.66, chair=.55, wash_pole=.75)
 def street():
     m = Mesh(); rng = np.random.default_rng(21)
     dead_tree(m, -19, SQUARE, 3.5, 1.55, 4)
@@ -985,6 +988,9 @@ def street():
                 slope = math.degrees(math.atan(.62 * math.pi * math.cos(t * math.pi) / L))
                 with m.at(roll=slope): pr.garment(m, k, c, rng, w)
             t += w / 2 / L + rng.uniform(.04, .09)
+    worn = np.random.default_rng(8)
+    for name, a, b in m.tags:                              # all of it has stood at the bottom of a lake: silvered, some more than some
+        if name in WORN: pr.weather(m, a, WORN[name] + float(worn.uniform(-.12, .12)), end=b)
     return m
 
 
