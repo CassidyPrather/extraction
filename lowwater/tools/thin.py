@@ -47,7 +47,7 @@ def thin(job):
     h, b = read(path); h = h['parts'][part]; f = open(path, 'rb')
     g = lambda k, t: (f.seek(b + h[k][0]), np.frombuffer(f.read(h[k][1]), t))[1]
     P, N, C, U, W = (g(k, '<f4').reshape(-1, w) for k, w in (('p', 3), ('n', 3), ('c', 4), ('uv', 2), ('uv2', 2))); I = g('i', '<i4').reshape(-1, 3)
-    small, far = '~' in part, part.startswith('shore') or part == 'meadow'
+    small, far = '~' in part, part.startswith('shore')
     cell = 160. if far else 72. if part == 'ground' else 15. if not small else 20. if part.endswith('2') else 12.
     t = np.floor(P[I[:, 0]][:, [0, 2]] / cell).astype(int); _, own = np.unique(t, axis=0, return_inverse=True); own = own.reshape(-1); out = {}
     seen = np.concatenate([N, np.sqrt(np.clip(C, 0, 4)), np.sqrt(np.clip(U, 0, 4)), W], 1).astype(np.float32)         # as the eye takes it

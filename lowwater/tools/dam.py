@@ -117,7 +117,7 @@ def cottage(m, i, rng, homes):
     for sx in (-1, 1): m.tris([[(sx * 3, 2.8, -2.3 * sx), (sx * 3, 2.8, 2.3 * sx), (sx * 3, 4.45, 0)][::-1]], [[(sx, 0, 0)] * 3], c, PLASTER, solid=False)
     for a, b, d, e in (((-3.35, 2.68, 2.75), (3.35, 2.68, 2.75), (3.35, 4.62, 0), (-3.35, 4.62, 0)), ((3.35, 2.68, -2.75), (-3.35, 2.68, -2.75), (-3.35, 4.62, 0), (3.35, 4.62, 0))):
         m.quad(a, b, d, e, '#8a4b34', TILE, solid=False); m.quad(*[np.array(q) - (0, .14, 0) for q in (b, a, e, d)], '#5b4636', WOOD, solid=False); m.tiles(a, b, d, e, TERRA2 if i % 3 else '#a8583a', rng, .56, .68, var=.10)
-    m.tube([(-3.4, 4.70, 0), (3.4, 4.70, 0)], .14, TERRA2, TILE, 6, **o)
+    m.barrels((-3.45, 4.66, 0), (3.45, 4.66, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), TERRA2, np.random.default_rng(62), .17, .6, (-14, 194))
     x = -1.9 if i % 2 else 1.9; m.box((.74, 1.9, .74), STN, STONE, .05, pos=(x, 4.6, .55), **o); m.box((.92, .18, .92), STN2, STONE, .04, pos=(x, 5.5, .55), **o)
     for q in (-.17, .17): m.box((.2, .42, .2), '#b9623a', TILE, .02, pos=(x + q, 5.78, .55), **o)
     door = 0.0

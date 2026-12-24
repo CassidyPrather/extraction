@@ -39,3 +39,15 @@ def course(seed, rows=9):
 h, tone = course(3); h = np.fft.ifft2(np.fft.fft2(h + .22 * n[..., 1] + .1 * n[..., 2]) * np.exp(-(F / 110) ** 2)).real
 gx, gy = np.clip(np.gradient(h, axis=1) * 5, -.5, .5), np.clip(np.gradient(h, axis=0) * 5, -.5, .5)
 Image.fromarray((np.stack([.5 - gx, .5 - gy, np.clip(h * .85, 0, 1), tone], -1) * 255).astype('uint8'), 'RGBA').save('build/ashlar.png')
+# grit: what you only see with your nose to it. Tool marks, pits and sand, 80 cm square
+q = np.random.default_rng(8); y, x = np.mgrid[0:M, 0:M] / M; soft = lambda a, c: np.fft.ifft2(np.fft.fft2(a) * np.exp(-(np.hypot(*np.meshgrid(f2, f2)) / c) ** 2)).real
+hue = lambda c, s: (lambda a: (a - a.mean()) / a.std())(np.fft.ifft2(np.fft.fft2(np.random.default_rng(s).normal(size=(M, M))) * np.exp(-(np.log2(np.maximum(np.hypot(*np.meshgrid(f2, f2)), .5) / c) / .9) ** 2)).real)
+P = q.random((1500, 2)); lean = q.normal(0, 1, (1500, 2)) * .5; d, o = cKDTree(P, boxsize=1).query(np.stack([x + hue(40, 21) * .0015, y + hue(40, 22) * .0015], -1) % 1, 1)
+at = np.stack([x, y], -1) - P[o]; at -= np.round(at); chip = d * 34 + (at * lean[o]).sum(-1) * 26                  # each blow of the chisel left a shallow, tilted dish
+P = q.random((6000, 2)); P = P[hue(5, 29)[(P[:, 1] * M).astype(int), (P[:, 0] * M).astype(int)] * .9 + q.normal(size=6000) * .6 > 1.15]; rad = (q.pareto(1.7, len(P)) + 1) * .0009       # pits keep company
+d, o = cKDTree(P, boxsize=1).query(np.stack([x + hue(90, 23) * .0014, y + hue(90, 24) * .0009], -1) % 1, 1)
+pit = np.clip(1 - d / np.minimum(rad[o], .009), 0, 1) ** .6
+sand = hue(300, 25) * .5 + hue(130, 26) * .5
+h = soft(chip * .55 - pit * .75 + sand * .085, 330); gx, gy = np.clip(np.gradient(h, axis=1) * 2.6, -.5, .5), np.clip(np.gradient(h, axis=0) * 2.6, -.5, .5)
+hollow = np.clip(.62 + sand * .10 - pit * .62 + (h - soft(h, 14)) * .55, 0, 1); fleck = np.clip(.5 + hue(210, 27) * .16 + hue(24, 28) * .12, 0, 1)
+Image.fromarray((np.stack([.5 - gx, .5 - gy, hollow, fleck], -1) * 255).astype('uint8'), 'RGBA').save('build/grit.png')

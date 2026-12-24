@@ -4,6 +4,7 @@
 global uniform vec3 g_amb; global uniform vec3 g_bounce; global uniform vec3 g_deep;
 global uniform float g_lamp; global uniform float g_water; global uniform float g_wet; global uniform float g_mist;
 global uniform sampler2D g_cobble : repeat_enable, filter_linear_mipmap_anisotropic;
+global uniform sampler2D g_grit : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_ashlar : repeat_enable, filter_linear_mipmap_anisotropic;
 
 global uniform vec4 g_boat;
@@ -49,8 +50,11 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 	vec4 a = texture(g_noise, p * 2.1 + broad.rg * 0.4), b = texture(g_noise, p * vec2(6.3, 7.7)), pb = texture(g_cobble, p * 1.15 + 0.37);
 	float rip = texture(g_noise, vec2(p.x * 0.35 + p.y * 0.12, p.y * 1.5 - p.x * 0.5)).g;
 	float peb = smoothstep(0.62, 0.85, n.y) * step(0.80, pb.a) * smoothstep(0.35, 0.6, pb.b) * smoothstep(0.42, 0.62, broad.g * 0.6 + fine.b * 0.4);
+	float lawn = smoothstep(0.5, 1.6, wp.y + broad.g); peb *= 1.0 - lawn;                   // above the lake: turf
+	vec4 t1 = texture(g_noise, p * vec2(9.0, 2.6) + a.rg * 0.5), t2 = texture(g_noise, vec2(p.x + p.y, p.y - p.x) * vec2(2.2, 7.6) + a.gb * 0.5);
 	nn = normalize(n + vec3(a.r - 0.5 + (b.r - 0.5) * 0.7, 0.0, a.g - 0.5 + (rip - 0.5) * 0.9) * 0.55 + vec3(pb.r - 0.5, 0.0, pb.g - 0.5) * peb);
 	c *= 0.62 + 0.50 * broad.r + 0.30 * (fine.b - 0.5) + 0.40 * (a.b - 0.5) + 0.35 * (b.g - 0.5) + 0.25 * (rip - 0.5);
+	c = mix(c, c * (0.62 + 1.5 * (max(t1.b, t2.b) - 0.35)) * mix(vec3(0.86, 1.05, 0.8), vec3(1.18, 1.05, 0.78), a.g), lawn * 0.8); nn = normalize(nn + vec3(t1.r - 0.5, 0.0, t2.r - 0.5) * 0.5 * lawn);
 	return mix(c, mix(vec3(0.30, 0.27, 0.23), vec3(0.62, 0.56, 0.46), fract(pb.a * 13.0)), peb * 0.75);
 }
 
@@ -118,6 +122,15 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	else if (k == 6) tint = 0.9 + 0.2 * fine.r;
 	else if (k == 11 && !lake) tint = 0.84 + 0.32 * fine.g;
 	c *= tint; o.wet = 0.0; float pool = 0.0;
+	// with your nose to it: tool marks, pits and sand
+	float rasp = k == 2 || k == 12 ? 1.0 : k == 10 ? 0.7 : k == 1 ? 0.42 : k == 4 ? 0.34 : 0.0;
+	float close = rasp > 0.0 ? smoothstep(6.0, 1.5, distance(wp, eye)) : 0.0;
+	if (close > 0.0) {
+		vec3 w = pow(abs(on), vec3(6.0)); w /= w.x + w.y + w.z; vec3 g = op * 1.25;
+		vec4 a = texture(g_grit, g.zy), b = texture(g_grit, g.xz), d = texture(g_grit, g.xy + 0.4), all = a * w.x + b * w.y + d * w.z;
+		o.normal = normalize(o.normal + (vec3(0.0, a.g - 0.5, a.r - 0.5) * w.x + vec3(b.r - 0.5, 0.0, b.g - 0.5) * w.y + vec3(d.r - 0.5, d.g - 0.5, 0.0) * w.z) * 1.5 * rasp * close);
+		c *= mix(1.0, (k == 1 ? 1.0 : 0.45 + 0.90 * all.b) * (0.70 + 0.60 * all.a), sqrt(rasp) * close);
+	}
 	if (lake && wp.y < 2.0) {
 		float edge = wp.y + (broad.g - 0.5) * 1.6 + (fine.r - 0.5) * 0.5;
 		float below = smoothstep(0.35, -0.1, edge);

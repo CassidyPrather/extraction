@@ -1,6 +1,6 @@
 """The drowned town. y = 0 is the full lake. North (-z) is uphill and the home
 shore, south (+z) runs down to the old river, the dam is east, the sun sets west."""
-import sys, math, json, os
+import sys, math, json, os, copy
 from multiprocessing import Pool
 import numpy as np
 from kit import *
@@ -147,6 +147,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
     rng = np.random.default_rng(seed)
     start = len(m.P)
     c0 = len(m.col); old = {k: {n: list(v) for n, v in MARKS[k].items()} for k in ('finds', 'rooms')}
+    MARKS.setdefault('lots', []).append([x, z, base, w, d, yaw, seed])
     H = n * sh; T = .35
     inner = CHALK if inside else DARK
     shell = Mesh.at
@@ -180,6 +181,8 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                             an = math.radians(180 - (i + .5) * 180 / 7)
                             with m.at((dx + .69 * math.cos(an), 1.92 + .5 * math.sin(an), 0), roll=math.degrees(an) - 90): m.box((.29, .24, .24), STN if i != 3 else CHALK, STONE, .03, solid=False)
                         m.box((1.5, .14, .5), STN2, STONE, pos=(dx, .0, .2))
+                        out = m.point((dx, 0, .75)); drop = base - float(lies(out[0], out[2])) - .07          # steps, where the street lies lower
+                        for i in range(1, 1 + max(0, math.ceil((drop - .06) / .17))): m.box((1.5 + .24 * i, .17, .5 + .28 * i), STN2 if i % 2 else STN, STONE, .02, pos=(dx, .07 - .17 * i - .085 + .015, .2 + .14 * i))
                         plank_door(m, q0, 0.05, 1.16, 2.22, door_color or shut, 72 if inside else 0, rng, solid=not inside)
                     # plinth, string courses
                     segs = [(0, L)] if dx is None else [(0, dx - .78), (dx + .78, L)]
@@ -238,7 +241,10 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     mid = (p0 + p1) / 2
                     with m.at(mid, pitch=math.degrees(pitch) * sz): m.box((.1, .14, np.linalg.norm(p1 - p0)), WOODD, WOOD, .015, solid=False)
                 m.box((L + over * 1.4, .16, .05), WOODD, WOOD, .015, pos=(0, ey + .02, ez), solid=False)
-            m.tube([(-L / 2 - over * .7, rise + .1, 0), (0, rise + .06, 0), (L / 2 + over * .7, rise + .1, 0)], .13, roof, TILE, 8, solid=False)
+                for sx in (-1, 1):                       # a board closes the edge under the tiles
+                    p0, p1 = np.array((0, ey - .035, ez)), np.array((0, rise + .025, 0)); mid = (p0 + p1) / 2
+                    with m.at((sx * (L / 2 + over * .7 - .005), mid[1], mid[2]), pitch=math.degrees(pitch) * sz): m.box((.045, .20, np.linalg.norm(p1 - p0) + .04), WOODD, WOOD, .012, solid=False)
+            m.barrels((-L / 2 - over * .7 - .05, rise + .05, 0), (L / 2 + over * .7 + .05, rise + .05, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), roof, np.random.default_rng(int(L * 997 + H * 31)), .165, .42, (-14, 194))
             if chimney:
                 cx = L * .28 * (1 if rng.random() < .5 else -1)
                 with m.at((cx, rise * .62, D * .16)):
@@ -500,16 +506,26 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1):
 
 
 # ------------------------------------------------------------------ chunks ---
+def axis(lo, hi, far0, far1, fine=None):
+    a = list(np.arange(lo, hi + .01, 1.0)); s = 1.0; v = lo; out = []
+    while fine is not None and v > fine: v -= 2.0; out.append(v)
+    while v > far0: s *= 1.16; v -= s; out.append(v)
+    out = out[::-1] + a; s, v = 1.0, hi
+    while v < far1: s *= 1.16; v += s; out.append(v)
+    return np.array(out)
+
+
+LAND = axis(-60, 60, -430, 430), axis(-62, 64, -170, 420, -124)
+
+
+def lies(x, z):
+    """How high the ground is as it's drawn, between the points of its net."""
+    X, Z = LAND; i = np.clip(np.searchsorted(X, x) - 1, 0, len(X) - 2); j = np.clip(np.searchsorted(Z, z) - 1, 0, len(Z) - 2); u = (x - X[i]) / (X[i + 1] - X[i]); v = (z - Z[j]) / (Z[j + 1] - Z[j])
+    return (height(X[i], Z[j]) * (1 - u) + height(X[i + 1], Z[j]) * u) * (1 - v) + (height(X[i], Z[j + 1]) * (1 - u) + height(X[i + 1], Z[j + 1]) * u) * v
+
+
 def ground():
-    m = Mesh()
-    def axis(lo, hi, far0, far1):
-        a = list(np.arange(lo, hi + .01, 1.0)); s = 1.0; v = lo
-        out = []
-        while v > far0: s *= 1.16; v -= s; out.append(v)
-        out = out[::-1] + a; s, v = 1.0, hi
-        while v < far1: s *= 1.16; v += s; out.append(v)
-        return np.array(out)
-    X, Z = axis(-60, 60, -430, 430), axis(-62, 64, -170, 420)
+    m = Mesh(); X, Z = LAND
     def f(u, v):
         x = X[np.round(u * (len(X) - 1)).astype(int)]; z = Z[np.round(v * (len(Z) - 1)).astype(int)]
         y = height(x, z)
@@ -975,24 +991,34 @@ def street():
     return m
 
 
+def both(T):
+    """Normals for leaves made with a front and a back: mostly up, but each a little its own way, or finish() would turn both to face the same side."""
+    f = norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])); return np.repeat(norm(f * .7 + (0, 1, 0) * np.where(np.abs(f[:, 1:2]) > .5, .02, 1))[:, None], 3, 1)
+
+
 def meadow():
     """Grass and flowers on the bank by the house: a piece of its own, so it isn't drawn from the town, or reflected."""
     m = Mesh(); rng = np.random.default_rng(77); m.solid = False
-    # the bank by the house: grass, thicker away from the water
-    q = rng.uniform((-46, 0, -126), (46, 0, -90), (9000, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .35) & (fbm(q * .35 + 2, 2) + .10 * np.clip(q[:, 1], 0, 3) > .50)]; q = q[~((np.abs(q[:, 0]) < 4.2) & (q[:, 2] > -95.6))]; n = len(q) * 13
-    b = np.repeat(q, 13, 0) + rng.normal(0, .10, (n, 3)) * (1, 0, 1); a = rng.random(n) * 6.28; L = rng.uniform(.16, .46, n)[:, None]; side = np.stack([np.cos(a), a * 0, np.sin(a)], 1) * .016; bend = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * L * rng.uniform(.1, .6, n)[:, None]; mid = b + bend * .35 + (0, 1, 0) * L * .6; tip = b + bend + (0, 1, 0) * L; b = b - (0, .04, 0)
-    T = np.stack([b - side, b + side, tip], 1); T = np.concatenate([T, T[:, ::-1]]); c = np.stack([rgb(h) for h in ('#8f9a4a', '#a89a52', '#6f8442')])[rng.integers(0, 3, n)] * rng.uniform(.75, 1.15, (n, 1)); C = np.stack([c * .6, c * .6, c * 1.12], 1); C = np.concatenate([C, C[:, ::-1]])
-    m.tris(T, np.broadcast_to([0., 1., 0.], T.shape), '#d9a441', WEED, solid=False); m.C[-1] = C
+    # the bank by the house: tussocks, thicker away from the water, each blade arching over from its foot
+    q = rng.uniform((-46, 0, -126), (46, 0, -90), (15000, 3)); q[:, 1] = lies(q[:, 0], q[:, 2]); near = np.hypot(q[:, 0] * .8, q[:, 2] + 94)
+    q = q[(q[:, 1] > .35) & (fbm(q * .35 + 2, 2) + .08 * np.clip(q[:, 1], 0, 3) + rng.normal(0, .06, len(q)) > .50) & ~((np.abs(q[:, 0]) < 4.2) & (q[:, 2] > -95.6)) & (rng.random(len(q)) < np.interp(near, [12, 40], [1, .45]))]
+    k = 13; n = len(q) * k; size = np.repeat(rng.uniform(.65, 1.35, len(q)), k); a = rng.random(n) * 6.28; out = np.stack([np.cos(a), a * 0, np.sin(a)], 1); r = rng.random(n) ** .7
+    b = np.repeat(q, k, 0) + out * (r * .07 * size)[:, None]; b[:, 1] = lies(b[:, 0], b[:, 2]) - .03; L = (rng.uniform(.17, .36, n) * size)[:, None]; w = np.stack([-out[:, 2], a * 0, out[:, 0]], 1) * rng.uniform(.0045, .0075, n)[:, None]
+    lean = (.15 + r * rng.uniform(.3, 1.1, n))[:, None]; mid = b + out * L * lean * .33 + (0, 1, 0) * L * .62; tip = b + out * L * lean + (0, 1, 0) * L * (1 - .30 * lean)
+    T = np.concatenate([np.stack([b - w, b + w, mid + w * .8], 1), np.stack([b - w, mid + w * .8, mid - w * .8], 1), np.stack([mid - w * .8, mid + w * .8, tip], 1)]); T = np.concatenate([T, T[:, ::-1]])
+    dry = np.repeat(rng.random(len(q)), k) * .7 + rng.random(n) * .3; c = (rgb('#5f7f3c') + (rgb('#8a9648') - rgb('#5f7f3c')) * np.clip(dry * 2, 0, 1)[:, None] + (rgb('#c2a25c') - rgb('#8a9648')) * np.clip(dry * 2.6 - 1.5, 0, 1)[:, None]) * rng.uniform(.8, 1.12, (n, 1))
+    C = np.concatenate([np.stack([c * .42, c * .42, c * .85], 1), np.stack([c * .42, c * .85, c * .85], 1), np.stack([c * .85, c * .85, c * 1.2], 1)]); C = np.concatenate([C, C[:, ::-1]])
+    m.tris(T, both(T), '#d9a441', WEED, solid=False); m.C[-1] = C
     # flowers in it, each kind in drifts of its own
     for k, (c, r0, h0) in enumerate((('#f2ead2', .021, .30), ('#c8503c', .026, .36), ('#6f86c0', .017, .26), ('#e6bb3c', .019, .22))):
-        q = rng.uniform((-40, 0, -122), (40, 0, -90), (5200, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .5) & (fbm(q * .22 + 9 * k, 2) + rng.normal(0, .035, len(q)) > .60) & ~((np.abs(q[:, 0]) < 4.4) & (q[:, 2] > -95.8))][:520]; n = len(q)
+        q = rng.uniform((-40, 0, -122), (40, 0, -90), (9000, 3)); q[:, 1] = lies(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .5) & (fbm(q * .22 + 9 * k, 2) + rng.normal(0, .045, len(q)) > .57) & ~((np.abs(q[:, 0]) < 4.4) & (q[:, 2] > -95.8))][:520]; n = len(q)
         h = rng.uniform(.7, 1.25, n)[:, None] * h0; a = rng.random(n) * 6.28; top = q + np.stack([np.cos(a) * .05, h[:, 0], np.sin(a) * .05], 1); w = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * .003
-        S = np.stack([q - w, q + w, top], 1); m.tris(np.concatenate([S, S[:, ::-1]]), np.broadcast_to([0., 1., 0.], (n * 2, 3, 3)), '#6f8442', WEED, solid=False)
+        S = np.stack([q - w, q + w, top], 1); S = np.concatenate([S, S[:, ::-1]]); m.tris(S, both(S), '#6f8442', WEED, solid=False)
         up = norm(np.stack([np.cos(a) * .35, np.ones(n), np.sin(a) * .35], 1)); e0 = norm(np.cross(up, [[1., 0, .2]])); e1 = np.cross(up, e0); R = (r0 * rng.uniform(.8, 1.3, n))[:, None]; P = []; K = []
         for j in range(5):
             u, v = j * 1.2566, (j + 1) * 1.2566; mid = (u + v) / 2; tip = lambda t, l, y: top + (e0 * math.cos(t) + e1 * math.sin(t)) * R * l + up * R * y
             P += [np.stack([top, tip(u + .12, .72, .16), tip(mid, 1.12, .34)], 1), np.stack([top, tip(mid, 1.12, .34), tip(v - .12, .72, .16)], 1)]; K += [np.stack([np.broadcast_to(rgb(c) * .72, (n, 3)), np.broadcast_to(rgb(c), (n, 3)), np.broadcast_to(rgb(c), (n, 3))], 1)] * 2
-        P, K = np.concatenate(P), np.concatenate(K); m.tris(np.concatenate([P, P[:, ::-1]]), np.broadcast_to([0., 1., 0.], (len(P) * 2, 3, 3)), c, WEED, solid=False); m.C[-1] = np.concatenate([K, K[:, ::-1]])
+        P, K = np.concatenate(P), np.concatenate(K); P = np.concatenate([P, P[:, ::-1]]); m.tris(P, both(P), c, WEED, solid=False); m.C[-1] = np.concatenate([K, K[:, ::-1]])
     return m
 
 
@@ -1095,8 +1121,9 @@ def boathouse():
             a, b, c, e = (sx * (W / 2 + .55), H - .22, D / 2 + .8), (sx * (W / 2 + .55), H - .22, -D / 2 - .4), (0, H + rise, -D / 2 - .4), (0, H + rise, D / 2 + .8)
             if sx < 0: a, b, c, e = b, a, e, c
             m.tiles(a, b, c, e, TERRA, rng, .3, .42); m.quad(*(np.array(q) - (0, .07, 0) for q in (a, b, c, e)), WOODD, WOOD); boards(m, *(np.array(q) - (0, .10, 0) for q in (b, a, e, c)), 9, rng)
+            for z in (D / 2 + .79, -D / 2 - .39): pr.beam(m, (sx * (W / 2 + .57), H - .34, z), (0, H + rise - .10, z), .05, .23, CHALK, rng)
             for z in np.arange(-D / 2 - .2, D / 2 + .7, .72): pr.beam(m, (sx * (W / 2 + .5), H - .33, z), (sx * .04, H + rise - .17, z), .07, .11, WOODD, rng)
-        m.tube([(0, H + rise + .09, D / 2 + .8), (0, H + rise + .09, -D / 2 - .4)], .13, TERRA, TILE, 12, solid=False); pr.beam(m, (0, H + rise - .19, D / 2 + .7), (0, H + rise - .19, -D / 2 - .3), .05, .17, WOODD, rng)
+        m.barrels((0, H + rise + .03, D / 2 + .85), (0, H + rise + .03, -D / 2 - .45), np.array((1., 0, 0)), np.array((0, 1., 0)), TERRA, np.random.default_rng(61), .165, .42, (-14, 194)); pr.beam(m, (0, H + rise - .19, D / 2 + .7), (0, H + rise - .19, -D / 2 - .3), .05, .17, WOODD, rng)
         for z in (D / 2, -D / 2):
             m.tris([[(-W / 2, H, z), (W / 2, H, z), (0, H + rise - .1, z)]], [[(0, 0, 1)] * 3], '#4f8a94', WOOD); m.tris([[(W / 2, H, z - .06), (-W / 2, H, z - .06), (0, H + rise - .1, z - .06)]], [[(0, 0, -1)] * 3], '#4f8a94' if z < 0 else WOODC, WOOD)
         for z in np.linspace(-D / 2 + .5, D / 2 - .1, 5):       # trusses: tie beam, king post in an iron strap, two struts
@@ -1210,10 +1237,10 @@ PROBE = dict(lo=(-61, -28.5, -100), step=(2.0, 1.5, 2.0), n=(56, 24, 82))
 
 def probe(job):
     """Light at points in the air, for things that move."""
-    k, P, C, lamps, glow = job; n, lo, st = PROBE['n'], np.array(PROBE['lo']), np.array(PROBE['step'])
+    k, glow = job; n, lo, st = PROBE['n'], np.array(PROBE['lo']), np.array(PROBE['step'])
     y, z, x = np.meshgrid(np.arange(k * n[1] // 4, (k + 1) * n[1] // 4), np.arange(n[2]), np.arange(n[0]), indexing='ij')
     p = (np.stack([x, y, z], -1).reshape(-1, 3) + .5) * st + lo
-    s, b, l = Scene(P, C, lamps, load_glow(glow)).bake(p, np.broadcast_to([0, 1.0, 0], p.shape).copy(), 24, 30)
+    s, b, l = town(load_glow(glow)).bake(p, np.broadcast_to([0, 1.0, 0], p.shape).copy(), 24, 30)
     return np.stack([s, np.clip(b, 0, 1), np.clip(l, 0, 1)], -1).reshape(-1, n[2], n[0], 3)
 
 
@@ -1221,18 +1248,22 @@ ROOM = (np.array([-60., -30., -98.]), np.array([48., 8., 62.]))
 
 def load_glow(f): return Glow(ROOM[0], np.load(f, mmap_mode='r'))
 
+ALL = None                       # everything that stops light. Made once, before the workers start, so they share it: it's most of the memory
+
+def town(glow=None): s = copy.copy(ALL); s.glow = glow; return s
+
 def first(job):
     """Light on surfaces picked at random, and what each of them sees."""
-    p, n, P, C, lamps, shape = job; return Scene(P, C, lamps).bake(p, n, 20, cells=(ROOM[0], shape))
+    p, n, shape = job; return town().bake(p, n, 20, cells=(ROOM[0], shape))
 
-def glow(pool, P, N, C, lamps, f):
+def glow(pool, P, N, f):
     lo, hi = ROOM; mid = P.mean(1); q = ((mid > lo) & (mid < hi)).all(1); T, M = P[q], N[q]; a = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1); rng = np.random.default_rng(1)
     i = rng.choice(len(T), 420000, p=a / a.sum()); u = np.sqrt(rng.random(len(i)))[:, None]; v = rng.random(len(i))[:, None]; p = T[i, 0] * (1 - u) + T[i, 1] * u * (1 - v) + T[i, 2] * u * v; n = norm(M[i].mean(1)); ok = ((p > lo) & (p < hi)).all(1); p, n = p[ok], n[ok]
-    shape = (*np.ceil((hi - lo) / Glow.CELL).astype(int), 6, 3); r = pool.map(first, [(p[k::4], n[k::4], P, C, lamps, shape) for k in range(4)]); o = np.concatenate([np.arange(len(p))[k::4] for k in range(4)])
+    shape = (*np.ceil((hi - lo) / Glow.CELL).astype(int), 6, 3); r = pool.map(first, [(p[k::4], n[k::4], shape) for k in range(4)]); o = np.concatenate([np.arange(len(p))[k::4] for k in range(4)])
     s, b, l, land, alb = (np.concatenate(x) for x in zip(*r)); g = Glow.build(lo, hi, p[o], n[o], np.stack([s, b, l], 1), land, alb, 20); np.save(f, g.E)
 
 def make(name):
-    MARKS.clear(); MARKS.update(cupboards=[], finds={}, lamps=[], rooms={})       # a worker builds several
+    MARKS.clear(); MARKS.update(cupboards=[], finds={}, lamps=[], rooms={}, lots=[])       # a worker builds several
     m = CHUNKS[name]()
     return name, m, dict(MARKS)
 
@@ -1242,8 +1273,7 @@ SMALL = [.05, .13, .35]          # across, in metres
 HALLS = [(36.5, -3.6, 5, 5.4), (-20.6, -52, 5.4, 5), (-18.8, 31.2, 5.4, 4.5), (2.4, 31.2, 5.7, 4.5), (31, 43.4, 5, 5.4), (1.2, -17.6, 8.6, 5.4), (-9.6, -17.2, 3.4, 3.4)]        # places with an inside: x, z, half sizes
 
 def bake(job):
-    name, m, P, C, lamps, rays, gl = job
-    sc = Scene(P, C, lamps, load_glow(gl))
+    name, m, rays, gl = job; sc = town(load_glow(gl))
     if name.startswith('lite'): return name, {name: finish(m, sc, 6.0, 12)}
     lim = (lambda q: np.where((q[..., 0] > 235) & (np.abs(q[..., 2] - 58) < 40) & (q[..., 1] > 6), 2.6, np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40]))) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
     # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels
@@ -1280,10 +1310,12 @@ if __name__ == '__main__':
         occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, m.K) if k[0] != WEED or n in ('shore', 'meadow')]) for n, m, _ in built])
         fl = (np.cross(occP[:, 1] - occP[:, 0], occP[:, 2] - occP[:, 0]) * occN.sum(1)).sum(1) < 0; occP[fl] = occP[fl][:, ::-1]          # so a ray can tell the outside of a thing from the inside
         lamps = [(l, 4.4) for l in marks['lamps']]; gl = '../build/cache/glow.npy'
-        if same or not sys.argv[3:] or not os.path.exists(gl): glow(pool, occP, occN, occC, lamps, gl); print('glow %.1fs' % (time.time() - t))
-        res = dict(pool.imap_unordered(bake, [(n, m, occP, occC, lamps, rays, gl) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, occP, occC, lamps, 12, gl) for n, m in lite(built)], chunksize=1))
+    ALL = Scene(occP, occC, lamps); ALL.s.run(np.zeros((1, 3), np.float32), np.array([[0, 1, 0]], np.float32))
+    with Pool(4) as pool:
+        if same or not sys.argv[3:] or not os.path.exists(gl): glow(pool, occP, occN, gl); print('glow %.1fs' % (time.time() - t))
+        res = dict(pool.imap_unordered(bake, [(n, m, rays, gl) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, 12, gl) for n, m in lite(built)], chunksize=1))
         if same or not sys.argv[3:]:                  # a stack of slices, buried points borrowing from their brightest neighbour
-            v = np.concatenate(pool.map(probe, [(k, occP, occC, lamps, gl) for k in range(4)])); w = v.copy()
+            v = np.concatenate(pool.map(probe, [(k, gl) for k in range(4)])); w = v.copy()
             for ax in range(3):
                 for s in (-1, 1): w = np.maximum(w, np.roll(v, s, ax))
             v = np.where(v[..., :1] < .02, w * .8, v)

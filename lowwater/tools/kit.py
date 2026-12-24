@@ -312,7 +312,23 @@ class Mesh:
         self.quad((0, 0, -thick), (0, 0, 0), (0, h, 0), (0, h, -thick), outer, kind, (-1, 0, 0), solid=solid)
         self.quad((w, 0, 0), (w, 0, -thick), (w, h, -thick), (w, h, 0), outer, kind, (1, 0, 0), solid=solid)
 
-    def tiles(self, a, b, c, d, color, rng, pitch=0.30, row=0.42, holes=(), var=0.16):
+    def barrels(self, a, b, out, up, color, rng, r=.115, row=.40, arc=(-40, 125), var=.14, close=True, skip=()):
+        """A row of half-round tiles from a up to b, each lapping over the one before: along a ridge, or closing the edge of a gable.
+        `out` and `up` are across the row; the arc is in degrees from `out` towards `up`."""
+        a, b = np.asarray(a, float), np.asarray(b, float); L = np.linalg.norm(b - a); k = max(1, round(L / row)); t = (b - a) / L; base = rgb(color) if isinstance(color, str) else color
+        th = np.radians(np.linspace(arc[0], arc[1], 7)); D = np.cos(th)[:, None] * out + np.sin(th)[:, None] * up; P, N, C = [], [], []
+        for i in range(k):
+            if i in skip: continue
+            p0, p1 = a + t * (L * i / k - .045 + rng.normal(0, .008)), a + t * (L * (i + 1) / k); lift = rng.normal(0, .004); R0, R1 = p0 + D * (r + .008) + up * lift, p1 + D * (r - .014); I0 = p0 + D * (r - .012) + up * lift
+            tint = base * (1 + rng.normal(0, var)) * (1 + np.array([.05, 0, -.05]) * rng.normal())
+            for j in range(6):
+                P += [[R0[j], R0[j + 1], R1[j + 1]], [R0[j], R1[j + 1], R1[j]], [I0[j], I0[j + 1], R0[j + 1]], [I0[j], R0[j + 1], R0[j]]]; N += [[D[j], D[j + 1], D[j + 1]], [D[j], D[j + 1], D[j]]] + [[-t] * 3] * 2; C += [[tint] * 3] * 2 + [[tint * .7] * 3] * 2
+        self.tris(P, N, np.array(C), TILE, 0, False)
+        if close:                                       # mortar in the open ends
+            for p, s in ((a - t * .02, -1), (b - t * .01, 1)):
+                e = p + D * (r - .006); self.tris([[p, e[j], e[j + 1]] for j in range(6)], [[t * s] * 3] * 6, '#b9a98c', PLASTER, 0, False)
+
+    def tiles(self, a, b, c, d, color, rng, pitch=0.30, row=0.42, holes=(), var=0.16, verge=True):
         """Barrel tiles over the slope a-b (eave) to d-c (ridge). Each tile is a
         separate curved piece with its own tint, tilt and slip."""
         a, b, c, d = (np.asarray(v, float) for v in (a, b, c, d))
@@ -320,8 +336,8 @@ class Mesh:
         n = norm(np.cross(b - a, d - a)); up = norm(d - a)
         nu, nv = max(1, round(L / pitch)), max(1, round(H / row))
         base = rgb(color) if isinstance(color, str) else color
-        q = np.linspace(-1, 1, 4)
-        P, N, C = [], [], []
+        q = np.sin(np.linspace(-1, 1, 6) * 1.42) / math.sin(1.42)
+        P, N, C, M = [], [], [], []
         for j in range(nv):
             for i in range(nu):
                 u, v = (i + .5) / nu, (j + .5) / nv
@@ -336,13 +352,25 @@ class Mesh:
                 r0 = [p0 + side * (w * x + tilt * 0) + n * (lift0 + 0.075 * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
                 r1 = [p1 + side * (w * 0.86 * x + tilt) + n * (lift1 + 0.06 * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
                 nn = [norm(n * math.sqrt(max(0.05, 1 - x * x)) + side * x * 0.9) for x in q]
-                for k in range(3):
+                if j == 0 and H > .5:                   # the mouths along the eave are stopped with mortar, or you see sky through them
+                    top = [x + up * .006 - n * .002 for x in r0]; foot = [x - n * ((x - e0) @ n + .03) for x in top]
+                    for k in range(5): M += [[foot[k], foot[k + 1], top[k + 1]], [foot[k], top[k + 1], top[k]]]
+                for k in range(5):
                     P += [[r0[k], r0[k + 1], r1[k + 1]], [r0[k], r1[k + 1], r1[k]]]
                     N += [[nn[k], nn[k + 1], nn[k + 1]], [nn[k], nn[k + 1], nn[k]]]
                     C += [[tint] * 3] * 2
                     lip = [r0[k] - n * 0.05, r0[k + 1] - n * 0.05]
                     P += [[lip[0], lip[1], r0[k + 1]], [lip[0], r0[k + 1], r0[k]]]; N += [[-up] * 3] * 2; C += [[tint * 0.7] * 3] * 2
+        if M: self.tris(M, [[-up] * 3] * len(M), '#a8957a', PLASTER, 0, False)
         self.tris(P, N, np.array(C), TILE, 0, False)
+        if H > .5:                                      # along the eave the lower tiles show their edge, and their undersides
+            f = a - up * .035; g = b - up * .035; hi, lo = n * (.034 * pitch / .3), n * -.03; t = base * .62
+            for q, m_ in (((f + lo, g + lo, g + hi, f + hi), -up), ((g + lo, f + lo, f + lo + up * .34, g + lo + up * .34), -n)): self.quad(*q, t, TILE, m_, solid=False)
+        if verge and pitch < .4 and abs(np.linalg.norm(c - d) - L) < .02 and H > .8:          # the open edge over a gable
+            own = np.random.default_rng(int(abs(a.sum() + 7 * d.sum()) * 1000)); k = max(1, round(H / .40))
+            for e, s, hu in ((a, -1, 0), (b, 1, 1)):
+                gone = [i for i in range(k) if any((hu - h0) ** 2 * (L / H) ** 2 + ((i + .5) / k - hv) ** 2 < hr ** 2 for h0, hv, hr in holes)]
+                self.barrels(e - n * .012, e + (d - a) - n * .012, side * s, n, base, own, pitch * .35, arc=(-48, 118), var=var, skip=gone)
         if holes:                                    # boards under the tiles, with the same holes
             k, l = max(4, round(L / .8)), max(4, round(H / .8))
             for i in range(k):

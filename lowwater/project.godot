@@ -60,3 +60,4 @@ g_boat={"type":"vec4","value":Vector4(0, 100, 0, 0)}
 g_noise={"type":"sampler2D","value":"res://build/noise.res"}
 g_cobble={"type":"sampler2D","value":"res://build/cobble.res"}
 g_ashlar={"type":"sampler2D","value":"res://build/ashlar.res"}
+g_grit={"type":"sampler2D","value":"res://build/grit.res"}

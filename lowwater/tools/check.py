@@ -46,4 +46,12 @@ sc = scene(P); marks = json.load(open('../build/town.json'))
 for k, v in marks['finds'].items():
     o = np.array([[v[0] + a, v[1] + .15, v[2] + b] for a in (-.03, .03) for b in (-.03, .03)]); hit, far = cast(sc, o, np.broadcast_to([0, -1.0, 0], o.shape)); g = far - .15
     if (hit < 0).any() or abs(np.median(g)) > .012: print('FIND', k, 'gaps', np.round(g, 3), who(own[hit[0]])); bad += 1
-print(len(things), 'things looked at,', bad, 'wrong'); sys.exit(bad > 0)
+for x, z, base, w, d, yaw, seed in marks['lots']:                    # walk round every house: do its walls reach the ground?
+    a = np.radians(yaw); X, Z = np.array([np.cos(a), 0, -np.sin(a)]), np.array([np.sin(a), 0, np.cos(a)]); worst = 0
+    for side, along, L, D in ((Z, X, w, d), (-Z, X, w, d), (X, Z, d, w), (-X, Z, d, w)):
+        o = np.array([x, base + .7, z]) + side * (D / 2 + .16) + along * np.linspace(-L / 2 + .15, L / 2 - .15, 25)[:, None]; hit, far = cast(sc, o, np.broadcast_to([0, -1.0, 0], o.shape))
+        q = np.stack([o + side * .25 - np.array([0, 1.0, 0]) * (far - f)[:, None] for f in (.05, .3, .6, 1.0)], 1); hit, far = cast(sc, q.reshape(-1, 3), np.broadcast_to(-side, (100, 3)).copy()); open_ = (far.reshape(25, 4) > .95) | (hit.reshape(25, 4) < 0)
+        n = open_.sum(1); n[n == 4] = 0; n = np.minimum(n, np.maximum(np.r_[0, n[:-1]], np.r_[n[1:], 0])); k = n.argmax()          # open all the way up is a doorway, one alone a chink in a door
+        if [0, .05, .3, .6][n[k]] > worst: worst = [0, .05, .3, .6][n[k]]; where = o[k]
+    if worst > .05: print('HANGS  house', seed, (round(x, 1), round(z, 1)), 'open at the foot by %.2f or more' % worst, 'at', where.round(1)); bad += 1
+print(len(things) + len(marks['lots']), 'things looked at,', bad, 'wrong'); sys.exit(bad > 0)

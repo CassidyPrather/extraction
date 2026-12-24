@@ -644,7 +644,7 @@ def well(m, rng):
         for x in (-1.45, -.5, .5, 1.45):
             beam(m, (x, 2.395, sz * .98), (x, 3.06, 0), .06, .07)
         m.box((3.0, .10, .03), WOODC, WOOD, .008, pos=(0, 2.43, sz * .985), fine=True, solid=False)
-    m.tube([(-1.52, 3.14, 0), (1.52, 3.14, 0)], .085, TERRA2, TILE, 9, solid=False)
+    m.barrels((-1.56, 3.10, 0), (1.56, 3.10, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), TERRA2, np.random.default_rng(63), .115, .32, (-14, 194))
 
 def bucket(m, rng, water=False):
     """Coopered pail; its bail stands up."""
