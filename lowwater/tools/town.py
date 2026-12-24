@@ -554,16 +554,19 @@ def ground():
 
 
 def rock(m, x, y, z, s, seed, color='#93897a'):
-    """A boulder with flat faces where it split, silt round its foot."""
-    rng = np.random.default_rng(seed + 100); n = 11; cut = norm(rng.normal(0, 1, (n, 3)) * (1, .8, 1)); d = rng.uniform(.62, .92, n); sq = np.array([1.0, rng.uniform(.55, .85), rng.uniform(.75, 1.1)]); near = -60 < z < 90 and abs(x) < 75
-    def f(u, v):
-        a, e = u * 6.28318, (v - .5) * math.pi; p = np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1)
-        for c, k in zip(cut, d): p = p - c * np.maximum(0, (p @ c) - k)[..., None]
-        return p * sq * (1 + .07 * (fbm(p * 2.4 + seed, 3) - .5))[..., None]
+    """A boulder: split along a few planes, the edges since rubbed round, bedded in layers, crumbs of it lying about its foot."""
+    rng = np.random.default_rng(seed + 100); near = -60 < z < 90 and abs(x) < 75; n = 13; cut = norm(rng.normal(0, 1, (n, 3)) * (1, .8, 1)); d = rng.uniform(.60, .94, n); sq = np.array([1.0, rng.uniform(.55, .85), rng.uniform(.75, 1.1)]); bed = norm(np.array([rng.normal(0, .35), 1, rng.normal(0, .35)])); k = .085; tone = rng.uniform(.9, 1.1)
+    def shape(p):
+        for c, e in zip(cut, d): h = (p @ c) - e; p = p - c * (np.where(h > k, h, np.where(h < -k, 0, (h + k) ** 2 / (4 * k))))[..., None]
+        q = (p @ bed) * 7.5 + 1.4 * fbm(p * 1.7 + seed, 2); step = np.abs(q - np.floor(q) - .5) * 2                     # the beds weather back between one another
+        return p * (1 + .075 * (fbm(p * 2.4 + seed, 3) - .5) - .040 * np.clip(step - .62, 0, 1) * 2.4 + .022 * (noise(p * 11 + seed) - .5))[..., None]
+    def f(u, v): a, e = u * 6.28318, (v - .5) * math.pi; return shape(np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1)) * sq
+    def col(V): q = (V @ bed) * 7.5; return rgb(color) * tone * (.66 + .30 * noise(V * 3 + seed) + .20 * np.clip(V[..., 1] + .3, 0, 1) + .10 * noise(np.stack([q * 0, q * 1.3, q * 0], -1) + seed) + .16 * (noise(V * 14 + seed) > .72))[..., None]
     with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
-        inv = np.linalg.inv(m.stack[-1][0]).T; o = m.stack[-1][1]
-        def col(V): p = (V - o) @ inv; return rgb(color) * (.72 + .30 * noise(p * 3 + seed) + .16 * np.clip(p[..., 1] + .3, 0, 1))[..., None]
-        m.grid(f, *((20, 12) if near else (12, 8)), col, STONE); P = m.P[-1]; w = P.mean(1) - o; fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); L = np.linalg.norm(fn, axis=1, keepdims=True); fn = np.where(L > 1e-9, fn / np.maximum(L, 1e-9), norm(w)); fn *= np.sign((fn * w).sum(1, keepdims=True) + 1e-9); sm = m.N[-1] * np.sign((m.N[-1] * w[:, None]).sum(-1, keepdims=True) + 1e-9); m.N[-1] = norm(sm * .45 + fn[:, None] * .55)
+        m.grid(lambda u, v: f(1 - u, v), *((38, 24) if near else (14, 9)), col, STONE)
+        if near:
+            for _ in range(int(rng.integers(2, 6))):
+                a, r, b = rng.uniform(0, 6.28), rng.uniform(1.0, 1.5), rng.uniform(.06, .17); w = rng.uniform(0, 9); g = m.point((math.cos(a) * r, 0, math.sin(a) * r * sq[2])); g = (float(height(g[0], g[2])) - y) / s if y < 20 else -.1; m.grid(lambda u, v: np.stack([np.cos((1 - u) * 6.28318) * np.sin(v * math.pi), -np.cos(v * math.pi) * .62, np.sin((1 - u) * 6.28318) * np.sin(v * math.pi)], -1) * b * (.78 + .44 * noise(np.stack([np.cos(u * 6.28318) * 1.6 + w, v * 3, np.sin(u * 6.28318) * 1.6], -1)))[..., None] + (math.cos(a) * r, g + b * .25, math.sin(a) * r * sq[2]), 9, 6, rgb(color) * tone * rng.uniform(.75, 1.0), STONE, solid=False)
 
 
 def streets(x, z):
@@ -699,8 +702,14 @@ def tower(m, x, z, rng):
         for i in range(n):
             k, j = divmod(i, 6)
             with m.at((0, (i + 1) * fy / n, 0), yaw=-(k % 4) * 90):
-                m.box((.39, .30, 1.0), pr.tint(STN, rng), STONE, .02, pos=(-1.05 + (j + .5) * .35, -.15, -1.55), solid=False)
-                if j == 5: m.box((1.0, .30, 1.0), STN2, STONE, .02, pos=(1.55, -.15, -1.55), solid=False)
+                m.box((.395, .070, 1.02), pr.tint(STN, rng, .88, 1.08), STONE, .016, pos=(-1.05 + (j + .5) * .35 - .012, -.035, -1.545), solid=False, fine=True)           # a tread with a lip, and the riser under it set back
+                m.box((.36, .25, .985), pr.tint(STN2, rng, .86, 1.0), STONE, .006, pos=(-1.05 + (j + .5) * .35 + .012, -.185, -1.555), solid=False)
+                if j == 5:
+                    m.box((1.0, .24, 1.0), STN2, STONE, .012, pos=(1.55, -.19, -1.55), solid=False)
+                    for a_, b_, c_, d_ in ((-.02, .46, 0, 1.02), (.47, 1.0, 0, .50), (.47, 1.0, .51, 1.02)): m.box((b_ - a_, .070, d_ - c_), pr.tint(STN, rng, .88, 1.08), STONE, .014, pos=(1.05 + (a_ + b_) / 2, -.035, -2.05 + (c_ + d_) / 2), solid=False, fine=True)
+                if j == 2:                                    # a rope to hold, through rings in the wall
+                    r_ = fy / n / .35; pts = [(-1.15 + 2.2 * t, .92 + (-1.15 + 2.2 * t - (-1.05 + 2.5 * .35)) * r_ - .075 * abs(math.sin(t * 3 * math.pi)), -1.975) for t in np.linspace(0, 1, 25)]; m.tube(pts, .013, '#a08a62', CLOTH, 6, solid=False)
+                    for t in range(4): p = pts[t * 8]; m.tube(pr.loop(.026, 13, 'yz', (p[0], p[1] + .006, p[2])), .0055, pr.IRONB, METAL, 5, solid=False); m.box((.05, .07, .012), pr.IRONB, METAL, .003, pos=(p[0], p[1] + .03, -2.046), solid=False); m.tube([(p[0], p[1] + .034, -2.045), (p[0], p[1] + .034, -1.985)], .007, pr.IRONB, METAL, 6, solid=False)
         # collision as ramps with corner landings
         def ring(t):
             side = int(t + 1e-6) % 4; q = t - int(t + 1e-6)

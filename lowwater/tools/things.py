@@ -12,6 +12,7 @@ from sculpt import *
 
 IRON, IRON2, BRASS, RED, ENAM = '#3b4247', '#59636a', '#c9973f', '#b8322a', '#efe6d0'
 PARTS = {}
+def mix_(a, b, t): t = np.asarray(t)[..., None]; return a * (1 - t) + b * t
 def part(f): PARTS[f.__name__] = f; return f
 def sweep(m, pts, r, c, k=METAL, seg=10, **q):
     pts = np.asarray(pts, float); r = np.broadcast_to(np.asarray(r, float), len(pts))
@@ -68,9 +69,20 @@ def plank(m):       # hinged at the stern, hangs towards +z
     for z in (.10, 2.50): m.box((.76, .010, .07), IRON, METAL, .003, pos=(0, .024, z), solid=False)
 
 @part
-def buoy(m):
-    m.lathe([(0, -.5), (.3, -.42), (.48, -.1), (.5, .1), (.3, .45), (.1, .62), (.09, .8), (0, .82)], RED, METAL, 16)
-    m.lathe([(.505, -.04), (.51, .06), (.47, .16)], CREAM, METAL, 16); sweep(m, ring(.12, 15, 'xy', (0, .92, 0)), .03, IRON, seg=7)
+def buoy(m):                   # riveted in two halves, with a rubbing band; scraped, and weedy below
+    rng = np.random.default_rng(8); K = np.array([(0, -.52), (.10, -.515), (.27, -.45), (.41, -.30), (.485, -.12), (.50, .02), (.485, .15), (.42, .31), (.30, .46), (.185, .565), (.125, .635), (.108, .70), (.106, .80)]); prof = pr.curve([(r, y, 0) for r, y in K], 4)[:, :2]
+    def coat(V):
+        y = V[..., 1]; a = np.arctan2(V[..., 2], V[..., 0]); n = fbm(np.stack([np.cos(a) * 3, y * 6, np.sin(a) * 3], -1), 4); c = np.where(((y > -.10) & (y < .035) | (y > .115) & (y < .150))[..., None], rgb(CREAM), rgb(RED)); c = c * (.82 + .34 * noise(np.stack([a * 0 + np.cos(a) * 2, y * 2, np.sin(a) * 2], -1)))[..., None]
+        chip = np.clip((n - .585) * 16, 0, 1); c = mix_(c, rgb('#5c3a28'), chip); run = np.clip(noise(np.stack([a * 9, y * .8, a * 0], -1)) - .66, 0, 1) * 2 * (y > -.3) * (y < .1); c = mix_(c, rgb('#7a4a2c'), run); green = np.clip((-.24 - y + (n - .5) * .5) * 5, 0, 1); return mix_(c, rgb('#3e4a2c'), green * .85)
+    at = lambda v, k: np.interp(v * (len(prof) - 1), np.arange(len(prof)), prof[:, k]); m.grid(lambda u, v: np.stack([at(v, 0) * np.cos(-u * 6.28318), at(v, 1), at(v, 0) * np.sin(-u * 6.28318)], -1), 72, 84, coat, METAL, solid=False)
+    m.lathe([(0, -.52), (.3, -.42), (.48, -.1), (.5, .1), (.3, .45), (.1, .62), (.09, .8), (0, .82)], RED, METAL, 12); pr.drop(m)
+    m.lathe([(.494, .050), (.522, .054), (.530, .066), (.530, .092), (.522, .104), (.490, .108)], IRON, METAL, 48, solid=False)
+    for k in range(20): a = k * math.pi / 10; m.ball(.0125, IRON, METAL, (.531 * math.cos(a), .079, .531 * math.sin(a)), .9, 8, 5, solid=False)
+    m.lathe([(.104, .775), (.150, .780), (.155, .790), (.155, .812), (.146, .820), (0, .822)], IRON, METAL, 24, solid=False)
+    for k in range(6): a = k * math.pi / 3; m.lathe([(0, 0)] and [(.016, .820), (.016, .834), (0, .836)], IRON, METAL, 6, solid=False) if False else m.ball(.016, IRON, METAL, (.126 * math.cos(a), .824, .126 * math.sin(a)), .7, 6, 4, solid=False)
+    sweep(m, pr.curve([(-.075, .81, 0), (-.085, .90, 0), (-.055, .985, 0), (0, 1.015, 0), (.055, .985, 0), (.085, .90, 0), (.075, .81, 0)], 5), .024, IRON, seg=10, solid=False); sweep(m, ring(.070, 25, 'yz' if False else 'xy', (0, .955, 0)), .001, IRON, seg=3, solid=False) if False else None
+    for k in range(9):
+        a, y, L = rng.uniform(0, 6.28), rng.uniform(-.46, -.34), rng.uniform(.10, .26); r = float(np.interp(y, prof[:, 1], prof[:, 0])); e = np.array([math.cos(a), 0, math.sin(a)]); m.tube([e * r + (0, y, 0), e * (r - .03) + (0, y - L * .5, 0), e * (r - .10) + (0, y - L, 0)], [.012, .009, .002], '#46552f', CLOTH, 5, solid=False)
 
 @part
 def lantern(m):     # a storm lantern, held by the bail; origin at the top of it
@@ -97,7 +109,7 @@ def lantern(m):     # a storm lantern, held by the bail; origin at the top of it
     for h, R in ((y + .012, .0800), (y + .072, .0785)): sweep(m, [(R * math.cos(a_), h, R * math.sin(a_)) for a_ in np.linspace(.28, math.pi - .28, 25)] , .0017, TIN, seg=7, solid=False); sweep(m, [(R * math.cos(a_), h, -R * math.sin(a_)) for a_ in np.linspace(.28, math.pi - .28, 25)], .0017, TIN, seg=7, solid=False); [m.tube([(R * math.cos(q), h, R * math.sin(q)), (.097 * s_, h, .004 * np.sign(math.sin(q)))], .0017, TIN, METAL, 7, solid=False) for q, s_ in ((.28, 1), (-.28, 1), (math.pi - .28, -1), (math.pi + .28, -1))]
     for s in (-1, 1): sweep(m, [(0, y - .046, s * .050), (0, y - .010, s * .078), (0, y + .040, s * .0835), (0, y + .085, s * .075), (0, y + .118, s * .056)], .0017, TIN, seg=7, solid=False)
     # the bail, with a turned grip
-    sweep(m, [(-.118, y + .106, 0), (-.121, y + .150, 0), (-.112, y + .215, 0), (-.085, -.034, 0), (-.050, -.007, 0), (-.040, 0, 0), (.040, 0, 0), (.050, -.007, 0), (.085, -.034, 0), (.112, y + .215, 0), (.121, y + .150, 0), (.118, y + .106, 0)], .0024, TIN, seg=9, solid=False)
+    bow = pr.curve([(-.118, y + .106, 0), (-.123, y + .150, 0), (-.117, y + .215, 0), (-.090, -.038, 0), (-.060, -.010, 0), (-.040, 0, 0)], 6); sweep(m, np.concatenate([bow, bow[::-1] * (-1, 1, 1)]), .0024, TIN, seg=9, solid=False)
     for s in (-1, 1): sweep(m, [(s * .118 + .0062 * math.cos(q), y + .106 + .0062 * math.sin(q), 0) for q in np.linspace(0, 6.28, 17)], .0022, TIN, seg=7, solid=False)
     with m.at((-.036, 0, 0), roll=-90): pr.turned(m, [(.0040, 0), (.0078, .001), (.0088, .004), (.0080, .010), (.0092, .022), (.0098, .036), (.0092, .050), (.0080, .062), (.0088, .068), (.0078, .071), (.0040, .072)], '#8a4b2c', 18, solid=False)
 @part
@@ -569,16 +581,40 @@ def gull_wing(m):              # hinged at the origin, reaching +x
         m.grid(lambda u, v, x=x, y=y, z=z, a=a, L=L, w=w, i=i: np.stack([x + np.sin(a) * L * v + (u - .5) * w * np.cos(a) * (1 - .5 * v ** 3), y - .002 * (i % 2) - .010 * v * v + v * 0, z + np.cos(a) * L * v - (u - .5) * w * np.sin(a) * (1 - .5 * v ** 3)], -1), 2, 4, lambda V, i=i: np.where((V[..., :1] > .585) , rgb('#24282b'), np.where(V[..., :1] > .50, rgb('#5d676d'), rgb('#dfe2df') if i % 2 else rgb('#cfd5d5'))), CLOTH, True)
 @part
 def fish(m):                   # a perch
-    f = lambda p: smin(egg(p, (0, 0, -.01), np.array([.021, .046, .105])), cone(p, (0, .002, .07), (0, .002, .125), .014, .009), .03)
-    sculpt(m, f, (-.04, -.06, -.13), (.04, .07, .15), .0055, lambda p, n: np.where(n[:, 1:2] < -.45, rgb('#e3dcc0'), np.where((np.sin(p[:, 2:3] * 88 + 1) > .35) & (p[:, 1:2] > -.018), rgb('#4c5a3f'), rgb('#94a06a'))), METAL)
-    fin = lambda P, c: m.grid(lambda u, v: (lambda A: A[0] * (1 - v[..., None]) + A[1] * v[..., None])([np.stack([np.interp(u, np.linspace(0, 1, len(q)), np.array(q)[:, k]) for k in range(3)], -1) for q in P]), 8, 2, c, CLOTH, True)
-    fin(([(0, .040, -.045), (0, .043, 0), (0, .034, .035)], [(0, .062, -.030), (0, .078, .005), (0, .046, .045)]), '#7c8558'); fin(([(0, .004, .120), (0, .0, .122), (0, -.004, .120)], [(0, .048, .185), (0, .0, .160), (0, -.046, .185)]), '#c4602e'); fin(([(0, -.036, .030), (0, -.026, .060)], [(0, -.062, .058), (0, -.040, .078)]), '#c4602e')
-    for s in (-1, 1): fin(([(s * .019, -.012, -.045), (s * .019, -.020, -.040)], [(s * .036, -.020, .000), (s * .030, -.036, -.002)]), '#c4602e'); m.ball(.0075, '#d9b13c', PLAIN, (s * .0150, .010, -.078), 1, 10, 7); m.ball(.0045, '#0f1012', PLAIN, (s * .0205, .010, -.0785), 1, 8, 6)
+    Z = np.array([-.118, -.112, -.098, -.075, -.045, -.005, .035, .070, .098, .118, .128]); TOP = np.array([.000, .008, .017, .028, .041, .046, .038, .023, .014, .0125, .0150]); BOT = np.array([.004, .010, .017, .026, .034, .037, .030, .018, .011, .0115, .0145]); WID = np.array([.002, .0065, .0115, .0165, .0205, .0215, .0175, .0110, .0060, .0030, .0014])
+    def body(u, v):
+        z = np.interp(v, np.linspace(0, 1, 11), Z); q = u * 2 * math.pi; at = lambda A: np.interp(v * 40, np.arange(41), np.convolve(np.pad(np.interp(np.linspace(0, 1, 41), np.linspace(0, 1, 11), A), 2, 'edge'), np.ones(5) / 5, 'valid')); y = np.where(np.sin(q) > 0, at(TOP), at(BOT)) * np.sin(q); w = at(WID); gill = np.exp(-((z + .058 + .010 * np.cos(q * 2)) / .0035) ** 2) * (np.abs(np.sin(q)) < .92)
+        return np.stack([w * np.sign(np.cos(q)) * np.abs(np.cos(q)) ** .85 * (1 - .085 * gill), y - .004, z], -1)
+    def skin(V):
+        x, y, z = V[..., 0], V[..., 1] + .004, V[..., 2]; h = np.clip(y / .042, -1, 1); c = mix_(rgb('#a9a45c'), rgb('#4e6136'), np.clip(h * 1.3 + .15, 0, 1)); c = mix_(c, rgb('#ece3c4'), np.clip(-h * 2.2 - .35, 0, 1)); bars = np.clip(1.6 * np.sin(z * 205 + .9 + 1.2 * h) - .55, 0, 1) * np.clip(h * 1.6 + .75, 0, 1) * (z > -.050) * (z < .10); c = mix_(c, rgb('#26331f'), bars * .82)
+        sc = .5 + .5 * np.sin(z * 900) * np.sin(y * 900 + np.sign(np.sin(z * 450)) * 1.57); c = c * (.80 + .34 * sc * (z > -.052) + .20 * (z <= -.052))[..., None]; gill = np.exp(-((z + .058) / .003) ** 2) * (np.abs(h) < .75); c = c * (1 - .55 * gill)[..., None]; mouth = (z < -.103) * np.exp(-((y - .003 - (z + .118) * .15) / .0014) ** 2); return c * (1 - .75 * mouth)[..., None]
+    m.grid(body, 32, 64, skin, METAL, solid=False)
+    def fin(root, edge, c, n=9, bow=0.0, tip=None):             # rays, with the web between them drawn in at the edge
+        A, B = np.array(root, float), np.array(edge, float); at = lambda Q, u: np.stack([np.interp(u, np.linspace(0, 1, len(Q)), Q[:, k]) for k in range(3)], -1)
+        def f(u, v): ray = .5 + .5 * np.cos(u * n * 2 * math.pi); a, b = at(A, u), at(B, u); return a + (b - a) * (v * (1 - .16 * (1 - ray) * v))[..., None] + np.stack([.0011 * ray * (1 - v) + bow * v * v, 0 * u, 0 * u], -1)
+        lo, hi = rgb(c), rgb(tip or c); m.grid(f, n * 4, 4, lo, CLOTH, True, solid=False)
+        for k in range(n + 1):
+            u = np.array([k / n]); a, b = at(A, u)[0], at(B, u)[0]; m.tube([a, a + (b - a) * .55 + (bow * .3, 0, 0), a + (b - a) * 1.0 + (bow, 0, 0)], [.0010, .0007, .0003], lo * .62, CLOTH, 4, solid=False)
+    fin([(0, .034, -.046), (0, .040, -.020), (0, .036, .012)], [(0, .052, -.044), (0, .084, -.020), (0, .050, .026)], '#7d8656', 9); fin([(0, .034, .018), (0, .026, .042), (0, .017, .066)], [(0, .056, .034), (0, .050, .060), (0, .028, .082)], '#8c9560', 7)
+    fin([(0, .009, .121), (0, -.004, .126), (0, -.017, .121)], [(0, .048, .184), (0, -.004, .160), (0, -.056, .184)], '#c9582a', 10); fin([(0, -.032, .030), (0, -.020, .062)], [(0, -.066, .056), (0, -.040, .082)], '#cf5d2b', 5)
+    for s in (-1, 1):
+        fin([(s * .012, -.032, -.034), (s * .009, -.035, -.020)], [(s * .018, -.056, -.012), (s * .010, -.046, .006)], '#cf5d2b', 4, s * .004); fin([(s * .0185, -.008, -.048), (s * .0190, -.022, -.048)], [(s * .030, -.012, -.006), (s * .031, -.034, -.014)], '#c98a4a', 6, s * .004)
+        m.ball(.0072, '#d9a63a', METAL, (s * .0098, .0080, -.0850), 1, 14, 9, solid=False); m.ball(.0043, '#0c0d0f', METAL, (s * .0140, .0082, -.0855), 1, 12, 7, solid=False); m.ball(.0012, '#f4f1e6', PLAIN, (s * .0176, .0104, -.0868), 1, 6, 4, solid=False)
+
 @part
 def paperboat(m):              # a floating lantern, for the last night
-    m.box((.2, .03, .2), WOODL, WOOD, .008); 
-    for s in range(4):
-        with m.at((0, 0, 0), yaw=s * 90): m.quad((-.075, .015, .075), (.075, .015, .075), (.06, .2, .06), (-.06, .2, .06), '#ffb867', GLOW)
+    for z in (-.066, 0, .066): m.box((.21, .020, .062), WOODL, WOOD, .005, pos=(0, .010, z), fine=True, solid=False)
+    for x in (-.07, .07): m.box((.026, .014, .19), WOODC, WOOD, .003, pos=(x, -.006, 0), fine=True, solid=False)
+    m.lathe([(0, .02), (.024, .02), (.024, .026), (.016, .028), (.016, .075), (.012, .078), (0, .078)], '#f0e2bd', PLAIN, 12, solid=False)
+    H, a, b = .205, .076, .061
+    for k in range(4):
+        with m.at(yaw=k * 90):
+            f = lambda u, v: np.stack([(u - .5) * 2 * (a + (b - a) * v), .024 + v * (H - .024), a + (b - a) * v - .004 * np.sin(u * math.pi) * np.sin(v * math.pi)], -1)
+            glow = lambda V: rgb('#ffb867') * (1.02 * np.exp(-(((V[..., 1] - .085) / .085) ** 2 + (V[..., 0] / .075) ** 2)) + .16)[..., None]
+            m.grid(f, 12, 16, glow, GLOW, solid=False)
+            ink = [[(-.036, .078), (.036, .078), (.026, .064)], [(-.036, .078), (.026, .064), (-.026, .064)], [(-.002, .084), (-.002, .140), (-.030, .084)], [(.003, .084), (.026, .084), (.003, .128)], [(-.044, .054), (.044, .054), (.044, .0510)], [(-.044, .054), (.044, .0510), (-.044, .0510)]]       # a boat, brushed on
+            m.tris([[(x, y, a + (b - a) * (y - .024) / (H - .024) + .0006) for x, y in t] for t in ink], [[(0, 0, 1)] * 3] * 6, rgb('#8a4a24') * .55, GLOW, 0.0, False)
+            m.tube([(a, .016, a), (b, H + .012, b)], .0042, WOODC, WOOD, 6, solid=False); m.tube([(-b - .008, H, b), (b + .008, H, b)], .0034, WOODC, WOOD, 6, solid=False); m.tube([(-a, .026, a), (a, .026, a)], .0034, WOODC, WOOD, 6, solid=False)
 
 
 def one(n):
