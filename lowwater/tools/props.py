@@ -118,7 +118,7 @@ def crate(m, rng, s=.62, lid=None):
     else:                                                    # straw, and whatever was packed in it
         m.grid(lambda u, v: np.stack([(u - .5) * (s - .05), hh - .16 + .07 * noise(np.stack([u * 5, v * 5, u * 0 + 3], -1)), (.5 - v) * (s - .05)], -1), 8, 8, '#b59b58', CLOTH, solid=False)
         for i in range(26):
-            p = np.array([rng.uniform(-.24, .24), hh - .10, rng.uniform(-.24, .24)]); d = np.array([rng.normal(0, .09), rng.uniform(.0, .05), rng.normal(0, .09)]); m.tube([p - d, p + d + (0, .02, 0)], .003, '#cdb26a', CLOTH, 3, solid=False)
+            p = np.array([rng.uniform(-.24, .24), hh - .10, rng.uniform(-.24, .24)]); d = np.array([rng.normal(0, .09), rng.uniform(.0, .05), rng.normal(0, .09)]); p[[0, 2]] *= s / .62; d *= s / .62; d[[0, 2]] = np.clip(p[[0, 2]] + d[[0, 2]], -s / 2 + .04, s / 2 - .04) - p[[0, 2]]; p[[0, 2]] = np.clip(p[[0, 2]] - d[[0, 2]], -s / 2 + .04, s / 2 - .04) + d[[0, 2]]; m.tube([p - d, p + d + (0, .02, 0)], .003, '#cdb26a', CLOTH, 3, solid=False)
     with m.at((0, hh * .52, s / 2 - .001)):                         # a stencilled mark
         for a in (0, 60, 120):
             with m.at(roll=a): m.box((.15, .018, .002), INK, PLAIN, 0, solid=False)
@@ -204,7 +204,7 @@ def bed(m, rng):
     cols = [rgb(c) for c in ('#77506b', '#a9606a', '#d8c39a', '#5d7a86', '#8a5a4a')]; z0 = -.33
     def cloth(u, v):
         x = (u - .5) * 1.34; z = z0 + v * 1.30; over = np.clip(np.abs(x) - .47, 0, 9); f = .017 * np.sin(z * 17 + np.sign(x) * 2) * np.clip(over / .1, 0, 1)
-        y = .632 - .028 * np.exp(-(x / .3) ** 2) + .010 * noise(np.stack([x * 6, z * 6, x * 0], -1)) - over * .97 - .055 * np.clip(-(np.abs(x) - .47) / .47, -1, 0) * 0
+        y = .638 - .028 * np.exp(-(x / .285) ** 2 - (z / .59) ** 2) + .010 * noise(np.stack([x * 6, z * 6, x * 0], -1)) - over * .97 - .055 * np.clip(-(np.abs(x) - .47) / .47, -1, 0) * 0
         y = y + .045 * np.exp(-((v) / .035) ** 2); y = y - np.clip(z - .93, 0, 9) * 1.6
         return np.stack([np.sign(x) * np.minimum(np.abs(x), .50 + over * .10) + np.sign(x) * f, y - .02 * (np.abs(x) > .44) * np.clip((np.abs(x) - .44) / .03, 0, 1), z + .02 * np.sin(x * 9) * (v < .1)], -1)
     def patch(V):                                           # patchwork, by the square
@@ -684,18 +684,30 @@ def tin(m, rng):
 def coat(m, rng, c, L=.95):
     """On a peg at the origin, its back to the wall at z = -.10."""
     turned(m, [(0, -.11), (.016, -.11), (.012, -.05), (.018, -.01), (.014, .006), (0, .01)], WOODL, 9, solid=False); q = m.P.pop(); R, t = m.stack[-1]; l = (q - t) @ R; m.P.append(np.stack([l[..., 0], l[..., 2], l[..., 1]], -1) @ R.T + t); n = m.N[-1] @ R; m.N[-1] = np.stack([n[..., 0], n[..., 2], n[..., 1]], -1) @ R.T
-    a = rng.uniform(0, 6); dark = tint(c, rng, .62, .7)
-    def body(u, v):
-        th = u * TAU; w = np.interp(v, [0, .10, .22, 1], [.03, .135, .185, .235]); d = np.interp(v, [0, .1, .3, 1], [.02, .055, .070, .085]); f = 1 + .11 * np.sin(th * 7 + a + v * 2) * np.clip(v * 1.6 - .2, 0, 1)
-        return np.stack([w * np.sin(th) * f, .015 - v * L - .02 * np.cos(th * 2) * (v > .9), -.045 + d * np.cos(th) * f], -1)
-    m.grid(body, 34, 12, tint(c, rng), CLOTH, True, solid=False)
-    m.grid(lambda u, v: np.stack([(v - .5) * .022 + .01 * np.sin(u * 5), -.10 - u * (L - .16), -.045 + np.interp(u * .86 + .1, [0, .1, .3, 1], [.02, .055, .070, .085]) * 1.10 + .004], -1), 10, 1, dark, CLOTH, True, solid=False)          # the opening and its buttons
-    for i in range(4): m.ball(.010, BRASS if c != MUST else INK, METAL, (.028, -.24 - i * .14, -.045 + .083), seg=7, rings=4, solid=False)
+    a = rng.uniform(0, 6); dark = tint(c, rng, .62, .7); base = tint(c, rng)
+    def shape(th, v):                                         # a heavy coat hung by its loop: it falls from the shoulders in deep folds
+        w = np.interp(v, [0, .05, .12, .20, .45, 1], [.040, .080, .140, .168, .170, .215]); d = np.interp(v, [0, .06, .2, .5, 1], [.022, .045, .066, .068, .084]); k = np.clip(v * 1.5 - .25, 0, 1)
+        f = 1 + k * (.095 * np.sin(th * 6 + a + v * 1.4) + .055 * np.sin(th * 11 - a * 2 - v)) + .035 * np.sin(v * 34 + np.abs(np.sin(th)) * 7 + a) * np.exp(-((v - .22) / .10) ** 2)
+        return np.stack([w * np.sin(th) * (1 + (f - 1) * .5), .015 - v * L - .035 * (np.abs(np.sin(th)) ** 2) * np.exp(-((v - .1) / .09) ** 2) - .012 * np.sin(th * 6 + a) * (v > .96), -.040 + d * np.cos(th) * f], -1)
+    m.grid(lambda u, v: shape(u * TAU, v), 72, 34, lambda V: base * (.86 + .28 * fbm(V * 9 + a, 3))[..., None], CLOTH, True, solid=False)
+    def on(x, v, out):                                        # a point on its front, `out` proud of the cloth
+        w = np.interp(v, [0, .05, .12, .20, .45, 1], [.040, .080, .140, .168, .170, .215]); p = shape(np.arcsin(np.clip(x / w, -.95, .95)), v); return p + np.stack([0 * v, 0 * v, 0 * v + out], -1)
+    def strip(x0, x1, v0, v1, out, col, n=2, k=14): m.grid(lambda u, v: on(x0 + (x1 - x0) * u, v0 + (v1 - v0) * v, out + .003 * np.sin(np.clip(u, 0, 1) * math.pi)), n, k, col, CLOTH, True, solid=False)
+    strip(.006, .034, .12, .985, .004, tint(c, rng, .80, .86), 3, 30); strip(.0045, .0075, .12, .985, .0055, dark, 1, 30)      # where it buttons
     for s in (-1, 1):
-        def arm(u, v, s=s): th = u * TAU; r = np.interp(v, [0, .15, 1], [.030, .062, .048]); return np.stack([s * (.115 + .095 * np.minimum(v * 3, 1) + .03 * v) + r * np.cos(th) * .8, -.07 - v * .60, -.040 + .02 * v + r * np.sin(th) * (1 + .1 * np.sin(v * 22))], -1)
-        m.grid(arm, 12, 9, tint(c, rng, .9, 1), CLOTH, True, solid=False)
-        m.box((.10, .012, .012), dark, CLOTH, 0, pos=(s * .10, -.56, .044), solid=False)
-    m.grid(lambda u, v: np.stack([.105 * np.sin((u - .5) * 4.4), .005 - .075 * v - .03 * np.abs(u - .5), -.035 + .062 * np.cos((u - .5) * 4.4) + .022 * v], -1), 12, 2, tint(c, rng, .85, .9), CLOTH, True, solid=False)
+        x0, x1 = sorted((s * .070, s * .150)); strip(x0, x1, .60, .655, .008, tint(c, rng, .84, .9), 6, 3); strip(x0, x1, .597, .604, .010, dark, 6, 1)                     # pocket flaps
+        m.grid(lambda u, v, s=s: on(s * (.012 + .072 * u * (1 - v) ** .8 + .004), .085 + .20 * v, .009 + .006 * u), 5, 8, tint(c, rng, .9, 1.02), CLOTH, True, solid=False)                 # lapels
+    for i in range(4):
+        v = .32 + i * .145; p = on(np.array(.020), np.array(v), .0085)
+        with m.at(tuple(p), pitch=90): m.ball(.0105, BRASS if c != MUST else INK, METAL, squash=.45, seg=12, rings=6, solid=False)
+    for s in (-1, 1):
+        def arm(u, v, s=s):                                   # sleeves hang a little bent, creased inside the elbow
+            th = u * TAU; r = np.interp(v, [0, .10, .45, .55, 1], [.034, .058, .050, .050, .047]); e = np.exp(-((v - .5) / .13) ** 2)
+            r = r * (1 + e * .10 * np.sin(v * 95) * (.5 - .5 * np.sin(th)) + .05 * np.sin(v * 21 + th * 2 + a) + .05 * np.sin(th * 3 + v * 5))
+            return np.stack([s * (.105 + .088 * np.minimum(v * 3.2, 1) + .022 * v) + r * np.cos(th) * .82, -.075 - v * .60, -.046 + .050 * np.clip(v - .45, 0, 1) + r * np.sin(th)], -1)
+        m.grid(arm, 26, 40, lambda V: base * (.84 + .28 * fbm(V * 9 + a, 3))[..., None], CLOTH, True, solid=False)
+        with m.at((s * .215, -.66, -.021)): m.lathe([(.034, .012), (.049, .006), (.053, .012), (.0535, .075), (.050, .080)], tint(c, rng, .80, .86), CLOTH, 20, solid=False)            # cuffs
+    m.grid(lambda u, v: np.stack([(.088 + .020 * v) * np.sin((u - .5) * 4.6), .022 - .070 * v ** .8 - .045 * np.abs(u - .5) * v + .012 * np.sin(v * math.pi), -.040 + (.050 + .030 * np.sin(v * 1.6)) * np.cos((u - .5) * 4.6)], -1), 26, 7, tint(c, rng, .86, .92), CLOTH, True, solid=False)          # collar
 
 def life_ring(m, rng, r=.33, t=.068):
     """In the xy plane."""

@@ -5,6 +5,7 @@ from multiprocessing import Pool
 import numpy as np
 from kit import *
 import props as pr
+from boats import hull
 import church
 from props import lamp_post, plank_door
 
@@ -896,7 +897,11 @@ def street():
     stand(m, 'cart', -2, SQUARE, 6.5, 35, rng)
     # drowned boats on the quay side, a crane, mooring posts
     for (x, y, z, yw, rl, c) in ((-26, QUAY + .1, 45, 62, 24, BLUE), (4, RIVER + .2, 56.5, 100, -14, ROSE), (17, RIVER + .1, 58.5, 74, 20, SAGE), (-62, float(height(-62, 62)) + .2, 62, 30, 18, OCHRE)):
+        j, pj = len(m.P), len(m.proxy)
         with m.at((x, y, z), yaw=yw, roll=rl): hull(m, 5.2, 1.7, .75, c, rng)
+        V = np.concatenate([p.reshape(-1, 3) for p in m.P[j:]]); V = V[::7]; dy = (0, -np.quantile(V[:, 1] - (QUAY if y > QUAY else height(V[:, 0], V[:, 2])), .01), 0)       # resting on what's under it
+        for i in range(j, len(m.P)): m.P[i] = m.P[i] + dy
+        for _, q in m.proxy[pj:]: q[0] = q[0] + dy
     for x in np.arange(-32, 27, 5.9): stand(m, 'bollard', x, QUAY, 50.2, 0, rng)
     retaining(m, -36, 45, 51.0, RIVER - .6, QUAY, rng, parapet=False)
     x = -36.1                                                # big worn stones along the edge, over the joint between wall and street
@@ -918,38 +923,6 @@ def street():
                 with m.at(roll=slope): pr.garment(m, k, c, rng, w)
             t += w / 2 / L + rng.uniform(.04, .09)
     return m
-
-
-def hull(m, L, B, H, color, rng, trim=WOODL):
-    """An open clinker boat, bow towards +z."""
-    def sec(u, v, o=0.0):
-        s = u * 2 - 1
-        beam = (B / 2 - o) * np.power(np.clip(1 - np.abs(s) ** 2.4 * np.where(s > 0, 1, .55), 0, 1), .75)
-        th = (v - .5) * 2
-        x = beam * np.sign(th) * np.abs(th) ** .75
-        keel = .16 * np.abs(s) ** 2 * H; sheer = H * (1 + .38 * np.abs(s) ** 2.5 * np.where(s > 0, 1.2, .6))
-        y = keel + o + (sheer - keel - o) * np.abs(th) ** 2.3
-        return np.stack([x, y, s * (L / 2 - o)], -1)
-    m.grid(lambda u, v: sec(u, v), 20, 14, color, WOOD)
-    m.grid(lambda u, v: sec(u, 1 - v, .05), 20, 14, lambda V: rgb(WOODL) * (.80 + .34 * ((np.floor(V[..., 1:2] / .1) * .381) % 1)), WOOD)
-    for i, s in ((-2, 1), (-1, -1)):                 # planking faces out, lining faces in
-        c = m.point((0, H * .9, 0)); R = m.stack[-1][0]; q = (m.P[i] - c) @ R * (1, 1, .05)
-        m.N[i] = m.N[i] * np.sign(((m.N[i] @ R) * q).sum(-1, keepdims=True) + 1e-9) * s
-    for v in (0.0, 1.0):
-        u = np.linspace(0, 1, 21); p = sec(u, np.full(21, v)); m.tube(p, .05, trim, WOOD, 6, solid=False)
-    e = sec(np.zeros(17), np.linspace(0, 1, 17)); e[:, 1] = np.minimum(e[:, 1], H * 1.03); w = [q for q in e if q[1] < H * 1.02]        # the stern board
-    for dz, c, s in ((0, color, -1), (.05, WOODL, 1)):
-        for a, b in zip(e, e[1:]): m.tris([[a + (0, 0, dz), b + (0, 0, dz), (0, H * 1.03, e[0][2] + dz)]], [[(0, 0, s)] * 3], c, WOOD, solid=False)
-    m.box((e[:, 0].max() * 2, .06, .11), trim, WOOD, .015, pos=(0, H * 1.04, e[0][2] + .025), solid=False)
-    for (v0) in (.1, .2, .8, .9):
-        u = np.linspace(.02, .98, 21); p = sec(u, np.full(21, v0), -.01); m.tube(p, .022, color, WOOD, 5, solid=False)
-    for z, y in ((-L * .27, .62), (L * .06, .62), (L * .3, .72)):
-        hw = B / 2 * (1 - abs(2 * z / L) ** 2.4) ** .75
-        m.box((hw * 1.75, .05, .28), trim, WOOD, .015, pos=(0, H * y, z))
-    for i in range(7):
-        z = -L * .36 + i * L * .115; s = 2 * z / L; hw = (B / 2 - .06) * (1 - abs(s) ** 2.4 * (1 if s > 0 else .55)) ** .75
-        a = np.linspace(-1, 1, 9)
-        m.tube([(hw * np.sign(q) * abs(q) ** .75, .06 + .1 * s * s * H + (H * .97) * abs(q) ** 2.3, z) for q in a], .025, WOODC, WOOD, 5, solid=False)
 
 
 def meadow():
@@ -1069,7 +1042,8 @@ def boathouse():
             for i in range(n):
                 x = (i + .5) * L / n; cuts = sorted([(o[1], o[3]) for o in holes if o[0] < x < o[2]]); y = 0
                 for a, b in cuts + [(h, h)]:
-                    if a - y > .05: m.box((L / n, a - y, .06), np.asarray(rgb(color)) * rng.uniform(.82, 1.12), WOOD, .012, pos=(x, (a + y) / 2, -.03), solid=True)
+                    e = .03 * ((i == 0) - (i == n - 1))          # the last ones end inside the other wall, out of the daylight
+                    if a - y > .05: m.box((L / n - abs(e), a - y, .06), np.asarray(rgb(color)) * rng.uniform(.82, 1.12), WOOD, .012, pos=(x + e / 2, (a + y) / 2, -.03), solid=True)
                     y = b
         side = [(1.2, .95, 2.9, 2.25), (4.1, .95, 5.8, 2.25)]
         for yw, off, L, holes in ((180, D / 2, W, []), (90, W / 2, D, side), (-90, W / 2, D, side)):
@@ -1081,20 +1055,23 @@ def boathouse():
                         for y in (o[1] - .05, o[3] + .05): m.box((o[2] - o[0] + .3, .12, .16), CHALK, WOOD, .015, pos=((o[0] + o[2]) / 2, y, 0), solid=False)
                         m.box((.05, o[3] - o[1], .05), CHALK, WOOD, .01, pos=((o[0] + o[2]) / 2, (o[1] + o[3]) / 2, -.03), solid=False); m.box((o[2] - o[0], .05, .05), CHALK, WOOD, .01, pos=((o[0] + o[2]) / 2, (o[1] + o[3]) / 2, -.03), solid=False)
         for sx in (-1, 1):
-            for sz in (-1, 1): m.box((.2, H + .1, .2), CHALK, WOOD, .02, pos=(sx * W / 2, H / 2, sz * D / 2))
+            for sz in (-1, 1):                               # the post is outside; what shows in the room is a piece of its own, or daylight runs along it into the corner
+                m.box((.2, H + .1, .2), CHALK, WOOD, .02, pos=(sx * (W / 2 + .05), H / 2, sz * (D / 2 + .05)))
+                m.box((.07, H, .07), CHALK if sz > 0 else WOODC, WOOD, .012, pos=(sx * (W / 2 - .085), H / 2, sz * (D / 2 - .085)), solid=False, fine=True)
         m.box((W, .26, .2), CHALK, WOOD, pos=(0, H, D / 2)); m.box((W, .2, .2), CHALK, WOOD, pos=(0, H, -D / 2))
         rise = 2.0
         for sx in (-1, 1):
             a, b, c, e = (sx * (W / 2 + .55), H - .22, D / 2 + .8), (sx * (W / 2 + .55), H - .22, -D / 2 - .4), (0, H + rise, -D / 2 - .4), (0, H + rise, D / 2 + .8)
             if sx < 0: a, b, c, e = b, a, e, c
-            m.tiles(a, b, c, e, TERRA, rng, .3, .42); m.quad(a, b, c, e, WOODD, WOOD); boards(m, *(np.array(q) - (0, .05, 0) for q in (b, a, e, c)), 9, rng)
-            for z in np.arange(-D / 2 - .2, D / 2 + .7, .72): pr.beam(m, (sx * (W / 2 + .5), H - .30, z), (sx * .04, H + rise - .14, z), .07, .11, WOODD, rng)
-        m.tube([(0, H + rise + .05, D / 2 + .8), (0, H + rise + .05, -D / 2 - .4)], .13, TERRA, TILE, 8, solid=False)
+            m.tiles(a, b, c, e, TERRA, rng, .3, .42); m.quad(*(np.array(q) - (0, .07, 0) for q in (a, b, c, e)), WOODD, WOOD); boards(m, *(np.array(q) - (0, .10, 0) for q in (b, a, e, c)), 9, rng)
+            for z in np.arange(-D / 2 - .2, D / 2 + .7, .72): pr.beam(m, (sx * (W / 2 + .5), H - .33, z), (sx * .04, H + rise - .17, z), .07, .11, WOODD, rng)
+        m.tube([(0, H + rise + .09, D / 2 + .8), (0, H + rise + .09, -D / 2 - .4)], .13, TERRA, TILE, 12, solid=False); pr.beam(m, (0, H + rise - .19, D / 2 + .7), (0, H + rise - .19, -D / 2 - .3), .05, .17, WOODD, rng)
         for z in (D / 2, -D / 2):
             m.tris([[(-W / 2, H, z), (W / 2, H, z), (0, H + rise - .1, z)]], [[(0, 0, 1)] * 3], '#4f8a94', WOOD); m.tris([[(W / 2, H, z - .06), (-W / 2, H, z - .06), (0, H + rise - .1, z - .06)]], [[(0, 0, -1)] * 3], '#4f8a94' if z < 0 else WOODC, WOOD)
         for z in np.linspace(-D / 2 + .5, D / 2 - .1, 5):       # trusses: tie beam, king post in an iron strap, two struts
             m.box((W, .17, .15), WOODD, WOOD, .014, pos=(0, H, z), solid=False, fine=True); m.box((.13, rise - .16, .13), WOODD, WOOD, .012, pos=(0, H + rise / 2 - .02, z), solid=False, fine=True); m.box((.145, .16, .165), pr.IRONB, METAL, .006, pos=(0, H + .10, z), solid=False, fine=True)
-            for s in (-1, 1): pr.beam(m, (s * .05, H + .22, z), (s * 1.75, H + .98, z), .09, .09, WOODD, rng)
+            for s in (-1, 1):
+                pr.beam(m, (s * .05, H + .22, z), (s * 1.75, H + .96, z), .09, .09, WOODD, rng); pr.beam(m, (s * (W / 2 - .02), H - .02, z), (s * .05, H + rise - .26, z), .12, .16, WOODD, rng)       # what the struts hold up
         # the long shelf where things people asked for wait, and the bench
         with m.at((1.9, 0, -D / 2 + .06)): pr.wall_shelf(m, rng)
         MARKS['shelf'] = [[*map(float, m.point((.6 + i * .65, .966, -D / 2 + .26)))] for i in range(5)]
@@ -1107,8 +1084,12 @@ def boathouse():
         with m.at((-W / 2 + .5, 0, 2.6)): furniture(m, 'barrel', rng)
         with m.at((-.92, 1.62, -D / 2 + .06)):            # letter board, first thing you see
             m.box((1.5, 1.0, .05), '#b48c5e', CLOTH, .01)
+            m.grid(lambda u, v: np.stack([(u - .5) * 1.499, (v - .5) * .999, u * 0 + .0262], -1), 60, 40, lambda V: rgb('#b48c5e') * (.70 + .42 * fbm(V * 5, 3) + .34 * (noise(V * 47) - .3))[..., None], CLOTH, solid=False)      # cork
             with m.at((0, 0, -.005)): pr.frame(m, 1.5, 1.0, WOODC, .06, .055)
             mark(m, 'rooms', 'letters', (0, 0, .04))
+            for i in range(6):                                # a pin for each letter; it stays when the letter goes
+                x, y = (i % 3 - 1) * .40, .22 - i // 3 * .40 + .080; m.tube([(x, y, .02), (x, y, .062 + .002 * i)], .0016, pr.IRONL, METAL, 5, solid=False); 
+                with m.at((x, y, .056 + .002 * i), pitch=90): m.lathe([(0, 0), (.006, .001), (.0085, .005), (.006, .009), (0, .011)], [MUST, '#a8433a', '#3f6f86'][i % 3], METAL, 12, solid=False)
         # somebody lives here
         with m.at((.35, .001, -.7)): pr.rug(m, rng)
         with m.at((2.75, 0, -.1), yaw=78): furniture(m, 'chair', rng)

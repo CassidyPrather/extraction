@@ -55,9 +55,7 @@ def boat(m):
         m.box((.075, .095, .010), BRASS, METAL, .003, pos=(0, .215, .204), fine=True, solid=False); m.box((.012, .03, .004), '#1c1a17', PLAIN, 0, pos=(0, .205, .211), solid=False); sweep(m, [(-.03, .255, .21), (-.028, .225, .222), (0, .212, .226), (.028, .225, .222), (.03, .255, .21)], .005, BRASS, seg=7)
     with m.at((.34, .256, -1.35)): pr.ropecoil(m, .22, 6, .019, rng)
     with m.at((.50, .256, .62)): pr.bucket(m, rng)
-    for s in (-1, 1):                                             # knees under the middle seat, and an oar down each side
-        sweep(m, [(s * .52, .40, .30), (s * .66, .43, .30), (s * .78, .52, .30), (s * .84, .64, .30)], [.026, .030, .026, .016], WOODC, WOOD, 7, solid=False)
-    m.box((.50, .035, .34), CREAM, CLOTH, .014, pos=(0, .488, .02), fine=True, solid=False); [m.box((.505, .004, .016), RED, CLOTH, 0, pos=(0, .5065, -.10 + i * .24), solid=False) for i in (0, 1)]
+    m.box((.50, .035, .34), CREAM, CLOTH, .014, pos=(0, .488, -.348), fine=True, solid=False); [m.box((.505, .004, .016), RED, CLOTH, 0, pos=(0, .5065, -.468 + i * .24), solid=False) for i in (0, 1)]
     for s in (-1, 1):                                               # posts at the stern that the gangplank hangs from
         with m.at((s * .45, .45, 2.42)): pr.turned(m, [(.044, 0), (.044, .06), (.036, .09), (.033, 1.20), (.046, 1.23), (.046, 1.27), (.030, 1.31), (0, 1.32)], WOODC, 14)
     for z, y, w in ((1.72, .42, 1.1), (2.28, .60, .95)): [pr.plank(m, (w, .034, .160), WOODL, (0, y, z - .167 + i_ * .167), rng, .007, .12) for i_ in range(3)]; m.box((w - .06, .12, .04), WOODC, WOOD, .01, pos=(0, y - .07, z - .22), fine=True)

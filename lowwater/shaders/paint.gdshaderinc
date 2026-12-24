@@ -168,6 +168,7 @@ vec4 air(vec3 wp, vec3 eye) {
 	else if (wp.y < g_water && eye.y > g_water) { w = 1.0 - exp(-L * (g_water - wp.y) / max(eye.y - wp.y, 0.01) * 0.105); }
 	else if (eye.y <= g_water) w = 1.0 - exp(-L * 0.12);
 	float low = exp(-max(min(wp.y, eye.y) + 25.5, 0.0) * 0.10);
+	if (eye.y <= g_water) return vec4(wc * g_eyes, w);
 	float La = wp.y < g_water && eye.y > g_water && !in_boat(wp) ? L * (eye.y - g_water) / max(eye.y - wp.y, 0.01) : L;       // there's no mist under water
 	float f = 1.0 - exp(-max(La - 6.0, 0.0) * (0.0006 + 0.0042 * g_mist * low));
 	vec3 fc = sky_base(normalize(vec3(d.x, 0.03, d.z)));
