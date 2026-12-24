@@ -68,3 +68,12 @@ for i, c in enumerate(seq): p = pad(c); j = int(i * 11 * SR); x[j:j + len(p)] +=
 for i, (n, b) in enumerate(tune[:8]): y = box(N[n] * .5, 4) * 3; j = int((14 + b * 5.2) * SR); x[j:j + len(y)] += y
 save('descent', hall(x, 5, .5, 2500), .6)
 print(sorted(os.listdir('build/snd')))
+# gulls: a mew that jumps up and falls away, the laughing call, and a short bark
+def mew(lo, top, end, s, rough=.25):
+    t = T(s); u = t / s; f = np.where(u < .16, lo + (top - lo) * np.sin(u / .16 * np.pi / 2), top + (end - top) * np.clip((u - .16) / .84, 0, 1) ** 1.35) * (1 + .010 * np.sin(2 * np.pi * 27 * t + rng.uniform(0, 6)) + .006 * np.cumsum(rng.normal(size=len(t))) / 90)
+    p = 2 * np.pi * np.cumsum(f) / SR; x = sum(a * np.sin(p * (i + 1) + i) for i, a in enumerate((.55, 1, .8, .55, .3, .22, .12, .07))); x = x * (1 - rough + rough * np.sin(p / 2)) + bp(rng.normal(size=len(t)), 1800, 5200) * .10
+    return (bp(x, 900, 3600) + .35 * x) * np.clip(u / .05, 0, 1) * np.clip((1 - u) / .35, 0, 1) ** .8
+gap = lambda s: np.zeros(int(s * SR))
+laugh = lambda n, top: np.concatenate([q for i in range(n) for q in (mew(640, top * (1 - .025 * i), 700, .30 - .008 * i, .32) * (1 - .06 * i), gap(.05 + .006 * i))])
+for i, x in enumerate((np.r_[mew(560, 1050, 640, .85), gap(.16), mew(600, 1120, 660, .62), gap(.10), laugh(7, 1130)], np.r_[mew(620, 1180, 690, .70), gap(.35), mew(600, 1100, 650, .85)], laugh(5, 1010), mew(590, 1090, 600, 1.0), np.r_[mew(500, 760, 560, .16, .5), gap(.11), mew(500, 780, 540, .17, .5), gap(.13), mew(500, 740, 520, .19, .5)])):
+    save(f'gull_{i + 1}', hall(x, 2.6, .35, 3800), .7)

@@ -36,4 +36,5 @@ Everything in `build/` is made by those scripts, in about two minutes.
     tests/run.sh             bots play whole evenings, about a minute
     tests/vr.sh out.png      the headset path, under Monado's pretend headset
     tools/shoot.sh out/      the fixed views in tools/views.json
+    godot --path . res://tools/birds.tscn     what gulls must not do (tools/walk.tscn: the same for a Heron)
     tools/fp.sh out/ gun+    what your own hands look like

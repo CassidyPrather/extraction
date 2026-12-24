@@ -34,9 +34,7 @@ func hang_bell() -> void:
 
 func _ready() -> void:
 	hang_bell()
-	for i in 9:
-		var g := Node3D.new(); add_child(g); World.thing("gull", g); var a := World.thing("gull_wing", g); var b := World.thing("gull_wing", g); b.scale.x = -1.0
-		g.scale = Vector3.ONE * 1.25; gulls.append({n = g, l = b, r = a, phase = randf() * TAU, rad = randf_range(9, 26), y = randf_range(5, 15), w = randf_range(0.16, 0.3) * (1 if i % 3 else -1), mid = Vector3(randf_range(-22, 6), 0, randf_range(-28, 6))})
+	for i in 9: gulls.append(Gull.new(self, i))
 	for i in 14: var f := World.thing("fish", self); f.visible = false; fish.append({n = f, at = Vector3.ZERO, t = randf() * 4.0, y = 0.0})
 	flies = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; var hl := halo(Color(0.86, 1.0, 0.45), 0.16, 1.0); mm.mesh = hl.mesh; var fm: StandardMaterial3D = hl.material_override; fm.vertex_color_use_as_albedo = true; mm.instance_count = 90; flies.multimesh = mm; flies.material_override = fm; hl.free()
 	flies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flies.custom_aabb = AABB(Vector3(-200, -40, -200), Vector3(400, 80, 400)); add_child(flies)
@@ -47,6 +45,68 @@ func _ready() -> void:
 	for d: Array in World.it.marks.spill:
 		var m := MeshInstance3D.new(); var c := QuadMesh.new(); c.size = Vector2(64, 46); m.mesh = c; var s := ShaderMaterial.new(); s.shader = load("res://shaders/spill.gdshader"); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = Vector3(d[0], d[1] + 12.0, d[2]); m.rotation.y = -PI / 2; m.visible = false; add_child(m); spills.append(m)      # the water leaves on the far side: all you see is the spray
 	for k in ["wind", "day", "night", "roar", "lap"]: loops[k] = Sound.loop(k, self)
+
+func startle(p: Vector3, r: float) -> void:
+	for g: Gull in gulls: if g.perch >= 0 and g.p.distance_to(p) < r * 0.6: g.up_from(p)
+
+## A gull. It wheels over the town, comes down on a chimney or a post for a while, and goes when you come too near.
+class Gull:
+	var life: Life; var n := Node3D.new(); var l: MeshInstance3D; var r: MeshInstance3D; var sits: MeshInstance3D; var body: MeshInstance3D
+	var p := Vector3.ZERO; var v := Vector3.ZERO; var mid: Vector3; var rad: float; var high: float; var way := 1.0; var phase: float; var beat := 0.0; var work := 0.0; var bank := 0.0; var nose := 0.0
+	var perch := -1; var goal := -1; var until := 0.0; var yaw := 0.0; var look := 0.0
+	const SPIRE := Vector2(-9.6, -17.2)
+	static func spots() -> Array: return World.it.marks.get("perches", [])
+	static func spot(i: int) -> Vector3: var a: Array = spots()[i]; return Vector3(a[0], a[1], a[2])
+
+	func _init(to: Life, i: int) -> void:
+		life = to; to.add_child(n); n.scale = Vector3.ONE * 1.25; body = World.thing("gull", n); r = World.thing("gull_wing", n); l = World.thing("gull_wing", n); l.scale.x = -1.0; sits = World.thing("gull_sit", n); sits.visible = false
+		phase = randf() * TAU; rad = randf_range(10, 26); high = randf_range(5, 15); way = 1.0 if i % 3 else -1.0; mid = Vector3(randf_range(-22, 6), 0, randf_range(-28, 6)); until = randf_range(15, 90)
+		p = mid + Vector3(cos(phase) * rad, high, sin(phase) * rad); v = Vector3(-sin(phase), 0, cos(phase)) * way * 8.0
+		if i < 4: goal = pick(); if goal >= 0: p = spot(goal); settle()
+
+	func free_(i: int, water: float) -> bool:
+		if spot(i).y < water + 0.7: return false
+		for g: Gull in life.gulls: if g != self and (g.perch == i or g.goal == i or (g.perch >= 0 and spot(g.perch).distance_to(spot(i)) < 0.9)): return false
+		return true
+	func pick() -> int:
+		var ok := []; var w := World.it.water; var who := Main.it.rig.head() if Main.it and Main.it.rig else Vector3(0, 2, -92)
+		for i in spots().size(): if free_(i, w) and spot(i).distance_to(who) > 9.0: ok.append(i)
+		return ok.pick_random() if ok else -1
+	func settle() -> void:
+		perch = goal; goal = -1; p = spot(perch); v = Vector3.ZERO; until = randf_range(20, 90); yaw = n.rotation.y; look = yaw; body.visible = false; l.visible = false; r.visible = false; sits.visible = true; n.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * 1.25), p)
+	func up_from(q: Vector3) -> void:
+		var out := p - q; out.y = 0; out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD; perch = -1; goal = -1; until = randf_range(25, 80); v = out * 2.6 + Vector3.UP * 3.2; work = 1.0; beat = 0.0; bank = 0.0; nose = 0.5
+		body.visible = true; l.visible = true; r.visible = true; sits.visible = false; Sound.at("gull", p, -9.0, randf_range(0.95, 1.12), 10)
+
+	func fly(d: float, t: float, e: float) -> void:
+		if d <= 0.0: return
+		d = minf(d, 0.05); until -= d; var w := World.it.water
+		if perch >= 0:
+			var who := Main.it.rig.head(); if p.distance_to(who) < 4.5: up_from(who); return
+			if w > p.y - 0.15: up_from(p + Vector3(randf() - 0.5, 0, randf() - 0.5)); return
+			if until < 0.0 and e < 0.66: up_from(p + Vector3(randf() - 0.5, 0, randf() - 0.5)); return
+			if randf() < d * 0.25: look = yaw + randf_range(-1.3, 1.3)
+			var turn := wrapf(look - n.rotation.y, -PI, PI); if absf(turn) > 0.01: n.transform = Transform3D(Basis(Vector3.UP, n.rotation.y + clampf(turn, -d * 5.0, d * 5.0)) * Basis.from_scale(Vector3.ONE * 1.25), p)
+			return
+		var gone := smoothstep(0.62, 0.84, e); n.visible = gone < 1.0; if not n.visible: return          # at dusk they leave for the sea
+		if until < 0.0 and goal < 0: goal = pick() if gone <= 0.0 else -1; until = randf_range(20, 50)
+		var to: Vector3; var fast := 8.0
+		if goal >= 0:
+			if not free_(goal, w): goal = -1; return
+			to = spot(goal); var flat := Vector2(to.x - p.x, to.z - p.z).length(); if flat < 0.22 and absf(to.y - p.y) < 0.22: settle(); return
+			to.y += clampf(flat * 0.35 - 0.3, 0.0, 3.0); fast = clampf(p.distance_to(to) * 1.3, 0.9, 8.0)
+		else:
+			var a := atan2(p.z - mid.z, p.x - mid.x) + way * 0.7; var out := rad + gone * 160.0; to = mid + Vector3(cos(a) * out, maxf(w, -9.0) * 0.6 + high + sin(t * 0.21 + phase) * 2.0 + gone * 45.0, sin(a) * out)
+		var push := ((to - p).normalized() * fast - v) * (2.6 if goal >= 0 else 1.5)
+		var off := Vector2(p.x, p.z) - SPIRE; if p.y < 15.0 and off.length() < 8.0: push += Vector3(off.x, 0, off.y).normalized() * (8.0 - off.length()) * 7.0
+		push = push.limit_length(11.0); v += push * d; p += v * d
+		var level := Vector3(v.x, 0, v.z); var pace := level.length(); var ahead := level / pace if pace > 0.05 else -n.global_basis.z; ahead.y = 0; ahead = ahead.normalized()
+		bank = lerpf(bank, atan2(push.dot(ahead.cross(Vector3.UP)), 9.8), 1.0 - exp(-d * 4.0)); nose = lerpf(nose, atan2(v.y, maxf(pace, 2.0)) * 0.7 + (0.75 if goal >= 0 and pace < 2.5 else 0.0), 1.0 - exp(-d * 5.0))          # it leans into the turn
+		# it works to climb, to brake and to get going; the rest it glides
+		work = lerpf(work, clampf(v.y * 0.45 + maxf(6.0 - pace, 0.0) * 0.28 + smoothstep(0.35, 0.8, sin(t * 0.43 + phase * 3.0)) * 0.7 - 0.05, 0.0, 1.0), 1.0 - exp(-d * 3.0))
+		beat += d * TAU * lerpf(2.2, 3.4, work); var s := sin(beat); var rise := maxf(cos(beat), 0.0); var arm := 0.13 + s * 0.66 * work + 0.05 * work; var hand := 0.26 + work * (rise * 0.95 - 0.12)
+		r.rotation = Vector3(-cos(beat) * -0.16 * work, 0, arm); l.rotation = Vector3(-cos(beat) * -0.16 * work, 0, -arm); var b := Vector2(hand, 0.16 + 0.34 * rise * work); r.set_instance_shader_parameter("bend", b); l.set_instance_shader_parameter("bend", b)
+		n.transform = Transform3D(Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.RIGHT, nose) * Basis(Vector3.BACK, -bank) * Basis.from_scale(Vector3.ONE * 1.25), p - Vector3.UP * s * 0.035 * work)
 
 func strand() -> void:                                # the lake has just left: some of it forgot to go
 	for f in fish:
@@ -61,11 +121,7 @@ func boats_out() -> void:
 func _process(d: float) -> void:
 	if swing > 0.0: swing_t += d; swing = maxf(swing - d * (0.02 + swing * 0.22), 0.0); bell.rotation.x = sin(swing_t * 2.5) * swing; clapper.rotation.x = -bell.rotation.x * 0.7 + sin(swing_t * 2.5 - 0.9) * swing * 0.5
 	t += d; var w := World.it; var e := w.evening; var night := smoothstep(0.6, 0.95, e)
-	for g in gulls:
-		var n: Node3D = g.n; n.visible = e < 0.8; if not n.visible: continue
-		var a: float = g.phase + t * g.w; var p: Vector3 = g.mid + Vector3(cos(a) * g.rad, maxf(w.water, -9.0) * 0.6 + g.y + sin(a * 2.3) * 1.5, sin(a) * g.rad); var was := n.position; n.position = p
-		var v := p - was; if v.length() > 1e-4: n.basis = Basis.looking_at(v.normalized(), Vector3.UP) * Basis(Vector3.BACK, 0.35 * signf(g.w)) * Basis.from_scale(Vector3.ONE * 1.25)
-		var beat := sin(t * 7.0 + g.phase) * smoothstep(-0.1, 0.7, sin(t * 0.5 + g.phase * 3.0)); g.r.rotation.z = 0.12 + beat * 0.6; g.l.rotation.z = -(0.12 + beat * 0.6)
+	for g: Gull in gulls: g.fly(d, t, e)
 	for f in fish:
 		if not f.n.visible: continue
 		f.t -= d; if f.t < -0.45: f.t = randf_range(1.0, 7.0); f.y += randf_range(-1, 1)
@@ -87,4 +143,5 @@ func _process(d: float) -> void:
 	var lake := w.water > -2.0; var set_db := func(k: String, db: float) -> void: if loops[k]: loops[k].volume_db = move_toward(loops[k].volume_db, db, d * 14.0)
 	set_db.call("wind", -21.0 if w.water < -10 else -26.0); set_db.call("day", lerpf(-24.0, -70.0, night)); set_db.call("night", lerpf(-70.0, -20.0, smoothstep(0.45, 0.9, e))); set_db.call("roar", -13.0 if falling else -70.0); set_db.call("lap", -24.0 if lake else -70.0)
 	cry -= d
-	if cry < 0 and e < 0.7: cry = randf_range(5, 16)
+	if cry < 0 and e < 0.7:
+		cry = randf_range(5, 16); var g: Gull = gulls.pick_random(); if g.n.visible: Sound.at("gull", g.p, -7.0, randf_range(0.92, 1.08), 9)

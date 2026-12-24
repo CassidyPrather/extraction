@@ -43,7 +43,7 @@ static var it: World
 ## A part from tools/things.py, lit by the town around it.
 static func thing(part: String, parent: Node = null, at := Vector3.ZERO) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); m.mesh = load("res://build/things.%s.0.res" % part); m.material_override = it.globe if part == "lantern_glass" else it.held; m.name = part
-	if part.begins_with("h_") or part in ["boat", "plank", "buoy", "gull", "gull_wing", "churchbell", "clapper"]: m.set_instance_shader_parameter("close", 0.06)
+	if part.begins_with("h_") or part in ["boat", "plank", "buoy", "gull", "gull_wing", "gull_sit", "churchbell", "clapper"]: m.set_instance_shader_parameter("close", 0.06)
 	if parent: parent.add_child(m); m.position = at
 	return m
 

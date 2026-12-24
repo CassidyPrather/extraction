@@ -8,10 +8,17 @@ uniform bool two_sided = false;
 instance uniform vec4 glow : source_color = vec4(0.0);      // added light: a = how much
 instance uniform float inside = 0.0;                        // 1 in the hand: never quite dark
 instance uniform vec2 lay = vec2(0.0, 1.0);                 // a rope: at which turn it starts, and how much it is stretched
+instance uniform vec2 bend = vec2(0.0);                    // a wing: how far the hand of it droops, and how far it is swept back
 varying vec3 wp; varying vec3 wn; varying vec3 light; varying vec3 op; varying vec3 on;
 instance uniform float close = 1.0;                         // 1: fine grain, for what you hold; less for big things
 void vertex() {
 	op = VERTEX; on = NORMAL;
+	if (bend != vec2(0.0)) {
+		float s = smoothstep(0.12, 0.40, VERTEX.x); vec2 c = cos(bend * s), d = sin(bend * s); vec3 p = VERTEX - vec3(0.24, 0.03, 0.0) * step(0.001, s), n = NORMAL;
+		p = vec3(p.x * c.x + p.y * d.x, p.y * c.x - p.x * d.x, p.z); n = vec3(n.x * c.x + n.y * d.x, n.y * c.x - n.x * d.x, n.z);
+		p = vec3(p.x * c.y - p.z * d.y, p.y, p.z * c.y + p.x * d.y); n = vec3(n.x * c.y - n.z * d.y, n.y, n.z * c.y + n.x * d.y);
+		VERTEX = p + vec3(0.24, 0.03, 0.0) * step(0.001, s); NORMAL = n;
+	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec3 q = (wp + wn * 0.1 - probe_lo) / probe_size;
 	light = textureLod(probe, clamp(q.xzy, 0.004, 0.996), 0.0).rgb; light *= light;

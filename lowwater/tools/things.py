@@ -651,6 +651,25 @@ def gull_wing(m):              # hinged at the origin, reaching +x
         x = .04 + .56 * (i / 18); y, z = bend(np.array(x)); out = np.clip((i - 9) / 9, 0, 1); L = .115 + .16 * out ** 1.1; a = 1.02 * out; z = z + .085 - .04 * out; w = .038 - .008 * out
         m.grid(lambda u, v, x=x, y=y, z=z, a=a, L=L, w=w, i=i: np.stack([x + np.sin(a) * L * v + (u - .5) * w * np.cos(a) * (1 - .5 * v ** 3), y - .002 * (i % 2) - .010 * v * v + v * 0, z + np.cos(a) * L * v - (u - .5) * w * np.sin(a) * (1 - .5 * v ** 3)], -1), 2, 4, lambda V, i=i: np.where((V[..., :1] > .585) , rgb('#24282b'), np.where(V[..., :1] > .50, rgb('#5d676d'), rgb('#dfe2df') if i % 2 else rgb('#cfd5d5'))), CLOTH, True)
 @part
+def gull_sit(m):               # the same bird with its wings folded; y = 0 is what it stands on
+    up = np.array([0, .165, 0]); lean = lambda p: (lambda c, s_, q: np.stack([q[:, 0], q[:, 1] * c + q[:, 2] * s_, q[:, 2] * c - q[:, 1] * s_], 1))(math.cos(.24), math.sin(.24), p - up)          # its chest is higher than its tail
+    def f(p):
+        q = lean(p); body = egg(q, (0, 0, .015), np.array([.070, .066, .150])); neck = cone(q, (0, .020, -.090), (0, .098, -.078), .050, .036); head = egg(p, (0, .303, -.118), np.array([.036, .037, .047]))
+        return smin(smin(smin(body, neck, .06), head, .035), cone(q, (0, .004, .12), (0, .006, .23), .034, .014), .05)
+    sculpt(m, f, (-.09, .06, -.20), (.09, .36, .26), .0095, '#f6f3ea', CLOTH)
+    def wing(p):               # folded: a grey shield down each side, crossing over the tail
+        q = lean(p); q = np.stack([np.abs(q[:, 0]), q[:, 1], q[:, 2]], 1); return smin(egg(q, (.044, .016, .020), np.array([.034, .050, .135])), cone(q, (.040, .022, .10), (.012, .014, .285), .026, .007), .04)
+    def coat(p, n):
+        q = lean(p); g = rgb('#aeb8bd') * (.90 + .10 * np.sign(np.sin(q[:, 2:3] * 150 + q[:, 1:2] * 60))); g = np.where(q[:, 2:3] > .055 + .35 * np.abs(q[:, 1:2] - .02), rgb('#a3adb3'), g); g = np.where(q[:, 2:3] > .150, rgb('#2f3438'), g); return np.where((q[:, 2:3] > .150) & (np.abs(np.sin(q[:, 2:3] * 62)) > .985), rgb('#f6f3ea'), g)
+    sculpt(m, wing, (-.10, .05, -.16), (.10, .28, .32), .0095, coat, CLOTH)
+    m.tube([(0, .303, -.156), (0, .301, -.186), (0, .295, -.212), (0, .283, -.222)], [.0130, .0105, .0080, .0025], '#e5a634', PLAIN, 8); m.ball(.0034, '#c33a24', PLAIN, (0, .288, -.206), 1, 7, 5)
+    for s in (-1, 1):
+        m.ball(.0064, '#e8c858', PLAIN, (s * .0305, .315, -.136), 1, 9, 6); m.ball(.0042, '#1c1a18', PLAIN, (s * .0350, .316, -.1375), 1, 8, 5)
+        sweep(m, [(s * .028, .125, .030), (s * .030, .060, .022), (s * .031, .006, .008)], [.0072, .0046, .0052], '#dba08a', seg=7)
+        T = [(s * .031 + math.sin(a) * .046, .004, .010 - math.cos(a) * .050) for a in (-.52, 0, .52)]; F = np.array([(s * .031, .007, .012)])
+        for t in T: sweep(m, [(s * .031, .006, .010), t], [.0046, .0026], '#dba08a', seg=5)
+        for a, b in zip(T, T[1:]): m.tris([[(s * .031, .0055, .010), b, a], [(s * .031, .0050, .010), a, b]], [[(0, 1, 0)] * 3, [(0, -1, 0)] * 3], '#cf917c', PLAIN)
+@part
 def fish(m):                   # a perch
     Z = np.array([-.118, -.112, -.098, -.075, -.045, -.005, .035, .070, .098, .118, .128]); TOP = np.array([.000, .008, .017, .028, .041, .046, .038, .023, .014, .0125, .0150]); BOT = np.array([.004, .010, .017, .026, .034, .037, .030, .018, .011, .0115, .0145]); WID = np.array([.002, .0065, .0115, .0165, .0205, .0215, .0175, .0110, .0060, .0030, .0014])
     def body(u, v):

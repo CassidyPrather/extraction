@@ -124,7 +124,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		float drowned = smoothstep(0.7, -0.3, wp.y) * max(smoothstep(58.0, 74.0, wp.z), smoothstep(-60.0, -68.0, wp.z));
 		if (drowned > 0.0) {                             // every level the lake ever stood at cut its own small step, and left a line of shells on the lip
 			if (wp.z > 0.0) c = mix(c, fields(c, wp.xz, 1.0), 0.62 * drowned);
-			drowned *= smoothstep(0.05, 0.13, length(n.xz)); float ty = (wp.y + (broad.r - 0.5) * 0.24 + (texture(g_noise, wp.xz * 0.012).g - 0.5) * 1.3) / 1.25, id = fract(floor(ty) * 0.618), f = fract(ty), fw = fwidth(ty), near = smoothstep(0.55, 0.15, fw) * drowned * (0.45 + 0.55 * id);
+			drowned *= smoothstep(0.05, 0.13, length(n.xz)); float ty = (wp.y + (broad.r - 0.5) * 0.05 + (textureLod(g_noise, wp.xz * 0.008, 3.0).g - 0.5) * 1.1) / 1.25, id = fract(floor(ty) * 0.618), f = fract(ty), fw = fwidth(ty), near = smoothstep(0.55, 0.15, fw) * drowned * (0.45 + 0.55 * id);
 			vec3 down = vec3(n.x, 0.0, n.z) / max(length(n.xz), 0.02); float riser = smoothstep(0.0, 0.14 + fw, f) * smoothstep(0.32 + fw, 0.20, f), lip = smoothstep(0.24, 0.30, f) * smoothstep(0.46 + fw, 0.32, f) * smoothstep(0.30, 0.55, fine.g * 0.6 + broad.b * 0.4);
 			o.normal = normalize(o.normal + (down * 0.5 - vec3(0.0, 0.2, 0.0)) * riser * near);
 			c *= 1.0 - 0.24 * riser * near; c = mix(c, vec3(0.60, 0.53, 0.40), 0.50 * lip * near);

@@ -260,7 +260,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             m.barrels((-L / 2 - over * .7 - .05, rise + .05, 0), (L / 2 + over * .7 + .05, rise + .05, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), roof, np.random.default_rng(int(L * 997 + H * 31)), .165, .42, (-14, 194))
             if chimney:
                 cx = L * .28 * (1 if rng.random() < .5 else -1)
-                with m.at((cx, rise + .11 - D * .16 * math.tan(pitch), D * .16)): pr.chimney(m, wall, STN, math.tan(pitch), rng)
+                with m.at((cx, rise + .11 - D * .16 * math.tan(pitch), D * .16)): pr.chimney(m, wall, STN, math.tan(pitch), rng); MARKS.setdefault('perches', []).append([*map(float, m.point((0, 1.807, .27)))])
         if balcony:
             with m.at((0, sh - .02, d / 2)):
                 m.box((2.6, .14, 1.0), STN, STONE, pos=(0, 0, .5))
@@ -1261,13 +1261,13 @@ def boathouse():
     for z in np.arange(-87, -65, 3.3):
         for sx in (-1, 1):
             y = float(height(sx * 1.2, z)); t = 1.75 if (round(z * 10) // 33) % 2 else 1.0
-            with m.at((sx * 1.36, 0, z)): pr.jetty_post(m, rng, y - .4, t, t > 1.5 and rng.random() < .5)
+            with m.at((sx * 1.36, 0, z)): pr.jetty_post(m, rng, y - .4, t, t > 1.5 and rng.random() < .5); MARKS.setdefault('perches', []).append([*map(float, m.point((.02 * math.sin(t * 2), t, .02 * math.cos(t * 2.4))))])
         pr.beam(m, (-1.62, deck(z) - .255, z - .13), (1.62, deck(z) - .255, z - .13), .10, .17, '#75634f', rj, .012, 0, DEAD)          # a bearer, bolted to both
         for sx in (-1, 1): pr.nail(m, (sx * 1.36, deck(z) - .255, z - .181), 2, -1, .022)
     with m.at((-1.36, .75, -66.2)):
         pr.yard_lamp(m, rng)
         with m.at((.50, 2.51, 0)): MARKS['lamps'].append([*map(float, m.point((0, .0, 0)))])
-    weeds(m, [(sx * 1.6, .35, z) for sx in (-1, 1) for z in np.arange(-92, -84, .4)], rng, 220, (.5, 1.2), .03, '#9a9a4a')
+    weeds(m, [(x, float(lies(x, z)) - .02, z) for x in np.arange(-6, 6.1, .45) for z in np.arange(-92, -78, .5) if -1.9 < lies(x, z) < -.12], rng, 220, (.5, 1.2), .03, '#9a9a4a')
     return m
 
 

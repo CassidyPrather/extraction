@@ -103,7 +103,9 @@ func played(p: Vector3) -> void:                          # the cornet, at the t
 
 ## ---- what the rest asks for ----
 func may_sail() -> bool: return clock < 0.0 or clock >= 720.0
-func noise(p: Vector3, r: float) -> void: for h in herons: h.hear(p, r)
+func noise(p: Vector3, r: float) -> void:
+	life.startle(p, r)
+	for h in herons: h.hear(p, r)
 func at_shelf() -> bool: return rig.head().distance_to(letters.slot(2)) < 2.6
 func at_bed() -> bool: return Vector2(rig.global_position.x + 3.2, rig.global_position.z + 91.6).length() < 1.7 and rig.global_position.y > 0.6
 func shelve(h: Hand, i: Item) -> bool:
