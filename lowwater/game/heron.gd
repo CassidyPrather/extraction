@@ -17,6 +17,10 @@ var path: Array = []
 var state := WALK
 var t := 0.0
 var speed := 0.0
+var going := Vector3.ZERO        # which way, and how fast
+var climb := 0.0
+var veer := 0.0                  # how fast it wants to be turning, and is
+var spin := 0.0
 var goal := Vector3.ZERO
 var ground_y := 0.0
 var body: Node3D
@@ -89,7 +93,7 @@ func _ready() -> void:
 	lid = World.thing("h_lid", head, Vector3(0, 0.02, -0.33))
 	jaw_a = World.thing("h_beak", head, Vector3(0, -0.20, -0.30)); jaw_b = World.thing("h_beak", head, Vector3(0, -0.24, -0.30)); jaw_b.scale.y = -1.0
 	for i in 3:
-		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, knee = null, hurt = false, blob = blot()}
+		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, turn = Basis.IDENTITY, was = Basis.IDENTITY, knee = null, hurt = false, blob = blot()}
 		l.knee = zone("knee%d" % i, 0.34); legs.append(l)
 	zone("eye", 0.36, head, Vector3(0, 0.02, -0.38)); zone("body", 0.75, body)
 	lamp.spot_range = 34.0; lamp.spot_angle = 17.0; lamp.spot_attenuation = 0.7; lamp.light_color = Color(1.0, 0.80, 0.48); lamp.position = Vector3(0, 0.02, -0.5); lamp.shadow_enabled = true; lamp.shadow_blur = 1.5; head.add_child(lamp)
@@ -108,12 +112,12 @@ func zone(k: String, r: float, up: Node = self, at := Vector3.ZERO) -> StaticBod
 
 func start(k: String) -> void:
 	var p := spot(k); global_position = p; ground_y = p.y
-	for i in 3: legs[i].at = World.it.ground(global_transform * (REST[i] + Vector3.UP * 2)); legs[i].from = legs[i].at; legs[i].to = legs[i].at
+	for i in 3: legs[i].at = World.it.ground(global_transform * (REST[i] + Vector3.UP * 2)); legs[i].from = legs[i].at; legs[i].to = legs[i].at; legs[i].turn = global_basis
 	body.global_position = p + Vector3.UP * TALL; head.global_position = head_rest(); gaze = p - global_basis.z * 9.0
 	path = route(k, beat[0]) if beat else []; enter(WALK)
 
 func settle() -> void:
-	for i in 3: legs[i].at = World.it.ground(global_transform * (REST[i] * [1.0, 1.25, 0.9][i] + Vector3.UP * 2)); legs[i].k = 1.0
+	for i in 3: legs[i].at = World.it.ground(global_transform * (REST[i] * [1.0, 1.25, 0.9][i] + Vector3.UP * 2)); legs[i].k = 1.0; legs[i].turn = global_basis
 	gaze = look_at_only; body.global_position = global_position + Vector3.UP * TALL
 	for i in 90: carry(0.05)
 	set_physics_process(false)
@@ -122,7 +126,7 @@ func enter(s: int) -> void:
 	state = s; t = 0.0
 	match s:
 		HUNT: Sound.at("heron_see", head.global_position, 4, 1, 14); lost = 0.0
-		STRIKE: struck = false; Sound.at("servo", head.global_position, 2, 0.7, 8)
+		STRIKE: struck = false; veer = 0.0; Sound.at("servo", head.global_position, 2, 0.7, 8)
 		BLIND: Sound.at("heron_hurt", head.global_position, 4, 1, 14)
 		DOWN: Sound.at("heron_down", body.global_position, 6, 1, 16); empty_creel()
 
@@ -216,10 +220,13 @@ func _physics_process(d: float) -> void:
 			if path.is_empty(): path = route(nearest(global_position), beat[randi() % beat.size()])
 			if path.size(): to = spot(path[0]); want = 0.8; if flat.call(global_position, to) < 1.2: path.pop_front()
 			gaze_to(global_position + Vector3(sin(sway * 2.1), 0.2 * sin(sway * 3.3), cos(sway * 1.3)) * 6.0 + Vector3.UP * 3.0, d, 3.0)
-	speed = move_toward(speed, want * (0.72 if knees else 1.0), d * 2.0)
+	if state != STRIKE: veer = 0.0
+	want *= 0.72 if knees else 1.0; var aim := Vector3.ZERO                    # it is heavy: it leans into a walk, and out of one
 	if state != DOWN and want > 0.0:
-		var steer := way(to); face(steer, d, 1.6); var f := -global_basis.z; var v := steer - global_position; v.y = 0
-		global_position += (f * 0.4 + v.normalized() * 0.6) * speed * d * clampf(f.dot(v.normalized()) + 0.3, 0.05, 1.0)
+		var steer := way(to); face(steer, d, 1.6); var f := -global_basis.z; var v := steer - global_position; v.y = 0; v = v.normalized()
+		aim = (f * 0.4 + v * 0.6) * want * clampf(f.dot(v) + 0.3, 0.05, 1.0)
+	going = going.move_toward(aim, d * (6.0 if state == DOWN else 1.5 + 0.9 * going.length())); speed = going.length(); global_position += going * d
+	spin = move_toward(spin, veer, d * (3.0 if state in [HUNT, STRIKE] else 1.6)); rotation.y += spin * d
 	stride(d); carry(d)
 
 ## Off the network it walks along it as far as it can, so it never tries a wall.
@@ -248,7 +255,7 @@ func open_air() -> bool:
 
 func face(p: Vector3, d: float, rate: float) -> void:
 	var v := p - global_position; if Vector2(v.x, v.z).length() < 0.2: return
-	rotation.y = rotate_toward(rotation.y, atan2(-v.x, -v.z), rate * d * (0.7 if state != HUNT else 1.0))
+	rate *= 0.7 if state != HUNT else 1.0; veer = clampf(wrapf(atan2(-v.x, -v.z) - rotation.y, -PI, PI) * 3.0, -rate, rate)
 
 func gaze_to(p: Vector3, d: float, rate: float) -> void: gaze = gaze.lerp(p, 1.0 - exp(-rate * d))
 
@@ -263,7 +270,7 @@ func stride(d: float) -> void:
 			if q > far: far = q; worst = i
 	if worst >= 0 and moving < (2 if speed > 2.4 else 1) and state != DOWN:
 		var l: Dictionary = legs[worst]; var rest: Vector3 = global_transform * REST[worst] - global_basis.z * minf(speed * 0.55, 1.3)
-		l.from = l.at; l.to = World.it.ground(Vector3(rest.x, ground_y + 2.6, rest.z)); l.k = 0.0
+		l.was = l.turn; l.from = l.at; l.to = World.it.ground(Vector3(rest.x, ground_y + 2.6, rest.z)); l.k = 0.0
 		if absf(l.to.y - ground_y) > 3.0: l.to.y = ground_y
 		if randf() < 0.5: Sound.at("servo", l.at + Vector3.UP * 3, -12, 0.75, 6)
 	var y := 0.0
@@ -272,12 +279,13 @@ func stride(d: float) -> void:
 		if l.k < 1.0:
 			l.k = minf(l.k + d / clampf(0.95 - speed * 0.17, 0.42, 0.95), 1.0); var e: float = smoothstep(0.0, 1.0, l.k)
 			l.at = (l.from as Vector3).lerp(l.to, e) + Vector3.UP * sin(PI * l.k) * (0.75 + absf(l.to.y - l.from.y) * 0.5)
+			l.turn = (l.was as Basis).slerp(global_basis.orthonormalized(), e)        # a foot turns in the air, never on the ground
 			if l.k >= 1.0:
 				var wet: bool = World.it.water > l.at.y - 0.05; Sound.at("clank", l.at, -7, 0.62, 7)
 				if wet: Sound.at("splash", l.at + Vector3.UP * 0.2, -4, 0.8, 7); Fx.splash(Vector3(l.at.x, World.it.water, l.at.z), 1.6)
 				else: Fx.puff(l.at, Vector3.UP * 0.4)
 		y += (l.to.y if l.k < 1.0 else l.at.y) / 3.0
-	ground_y = lerpf(ground_y, y, 1.0 - exp(-2.5 * d)); global_position.y = ground_y
+	climb = lerpf(climb, (y - ground_y) * 2.8, 1.0 - exp(-7.0 * d)); ground_y += climb * d; global_position.y = ground_y
 
 func carry(d: float) -> void:
 	low = move_toward(low, 1.0 if state == DOWN else 0.0, d * 0.75); stagger = move_toward(stagger, 0, d * 0.8)
@@ -321,7 +329,7 @@ func carry(d: float) -> void:
 		var a := ank - hip; var dist := clampf(a.length(), absf(L2 - L1) + 0.05, L1 + L2 - 0.02); var dir := a.normalized()
 		var out: Vector3 = (global_basis * REST[i]).normalized() + Vector3.UP * 0.85; out = (out - dir * out.dot(dir)).normalized()
 		var x := (L1 * L1 - L2 * L2 + dist * dist) / (2.0 * dist); var kn := hip + dir * x + out * sqrt(maxf(L1 * L1 - x * x, 0.0))
-		limb(l.thigh, hip, kn, L1 + 0.05, -1.0); limb(l.shin, kn, ank, L2, -1.0); l.foot.global_transform = Transform3D(global_basis, ank); l.knee.global_position = kn
+		limb(l.thigh, hip, kn, L1 + 0.05, -1.0); limb(l.shin, kn, ank, L2, -1.0); l.foot.global_transform = Transform3D(l.turn, ank); l.knee.global_position = kn
 		var b: MeshInstance3D = l.blob; b.global_position = l.at + Vector3.UP * 0.035; b.visible = l.k >= 1.0 or l.k < 0.12
 	var e := World.it.evening; var on := 0.0 if blind or state == DOWN else 1.0; var hot := 1.0 if state in [HUNT, STRIKE] else smoothstep(0.1, 1.0, alarm) * 0.7
 	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; lamp.light_energy = World.it.eyes * on * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0
