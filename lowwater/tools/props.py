@@ -972,12 +972,17 @@ def coat(m, rng, c, L=.95):
         with m.at(tuple(p), pitch=90): m.ball(.0105, BRASS if c != MUST else INK, METAL, squash=.45, seg=12, rings=6, solid=False)
     for s in (-1, 1):
         def arm(u, v, s=s):                                   # sleeves hang a little bent, creased inside the elbow
-            th = u * TAU; r = np.interp(v, [0, .10, .45, .55, 1], [.034, .058, .050, .050, .047]); e = np.exp(-((v - .5) / .13) ** 2)
+            th = u * TAU; r = np.interp(v, [0, .05, .14, .45, .55, 1], [.018, .046, .060, .051, .051, .047]); e = np.exp(-((v - .5) / .13) ** 2)
             r = r * (1 + e * .10 * np.sin(v * 95) * (.5 - .5 * np.sin(th)) + .05 * np.sin(v * 21 + th * 2 + a) + .05 * np.sin(th * 3 + v * 5))
-            return np.stack([s * (.105 + .088 * np.minimum(v * 3.2, 1) + .022 * v) + r * np.cos(th) * .82, -.075 - v * .60, -.046 + .050 * np.clip(v - .45, 0, 1) + r * np.sin(th)], -1)
+            g = np.clip(v / .24, 0, 1); g = g * (2 - g); return np.stack([s * (.062 + .124 * g + .026 * v) + r * np.cos(th) * (.45 + .40 * g), -.052 - .030 * g ** 2 - v * .575 + r * np.cos(th) * -s * s * .55 * (1 - g) * np.sign(1), -.044 + .050 * np.clip(v - .45, 0, 1) + r * np.sin(th)], -1)
         m.grid(arm, 26, 40, lambda V: base * (.84 + .28 * fbm(V * 9 + a, 3))[..., None], CLOTH, True, solid=False)
         with m.at((s * .215, -.66, -.021)): m.lathe([(.034, .012), (.049, .006), (.053, .012), (.0535, .075), (.050, .080)], tint(c, rng, .80, .86), CLOTH, 20, solid=False)            # cuffs
-    m.grid(lambda u, v: np.stack([(.088 + .020 * v) * np.sin((u - .5) * 4.6), .022 - .070 * v ** .8 - .045 * np.abs(u - .5) * v + .012 * np.sin(v * math.pi), -.040 + (.050 + .030 * np.sin(v * 1.6)) * np.cos((u - .5) * 4.6)], -1), 26, 7, tint(c, rng, .86, .92), CLOTH, True, solid=False)          # collar
+    for q, cc, out in ((1, tint(c, rng, .60, .68), 0), (0, tint(c, rng, .88, .96), .004)):                        # the collar: a stand round the neck, and the fall that lies over it on the shoulders
+        def fall(u, v, q=q, out=out):
+            th = (u - .5) * 5.5; k = np.abs(u - .5) * 2; x = .047 + (.012 if q else .066 * v ** .8 + .012); z = .027 + (.010 if q else .034 * v ** .9 + .008); y = .030 - (.050 * v if q else .012 * (1 - v) ** 3 * -1 + (.066 + .030 * k ** 4) * v ** 1.25)
+            return np.stack([x * np.sin(th) * (1 - .10 * k ** 6), y + .004 * np.sin(th * 5 + a) * v, -.040 + z * np.cos(th) + out], -1)
+        m.grid(fall, 34, 9, cc, CLOTH, True, solid=False)
+    m.tube([(-.020, .012, -.064), (-.012, .034, -.040), (0, .040, -.012), (.012, .034, -.040), (.020, .012, -.064)], .0032, dark, CLOTH, 6, solid=False)          # the loop it hangs by
 
 def life_ring(m, rng, r=.33, t=.068):
     """In the xy plane."""
@@ -1484,7 +1489,8 @@ def hopper(m, rng):
         with m.at(yaw=k * 90):
             for j in range(4): u0, u1 = j / 4 + .004, (j + 1) / 4 - .004; P = lambda u, o: ((-b - (a - b) * u), .42 + .72 * u, b + (a - b) * u + o); p, q = P(u0, 0), P(u1, 0); c = tint(WOODL, rng, .8, 1.1); m.quad(p, (-p[0], p[1], p[2]), (-q[0], q[1], q[2]), q, c, WOOD, solid=False); m.quad((-p[0], p[1], p[2] - .02), (p[0], p[1], p[2] - .02), (q[0], q[1], q[2] - .02), (-q[0], q[1], q[2] - .02), c * .8, WOOD, solid=False)
             m.box((2 * a + .03, .05, .035), WOODC, WOOD, .006, pos=(0, 1.15, a), fine=True, solid=False)
-    m.lathe([(.44, 1.02), (.2, 1.10), (0, 1.13)], '#c9b27a', PLAIN, 12, solid=False, flip=False)
+    silt = lambda x, z: .735 + .020 * fbm(np.stack([x * 7, 0 * x, z * 7], -1) + 3, 3) - .022 * np.exp(-((x - .05) ** 2 + (z + .04) ** 2) / .012)          # no grain now: what the lake left, dished where it drained
+    m.grid(lambda u, v: np.stack([(u - .5) * .545, silt((u - .5) * .545, (.5 - v) * .545), (.5 - v) * .545], -1), 14, 14, lambda V: rgb('#7d6d55') * (.62 + .60 * fbm(V * 12, 3))[..., None], PLAIN, solid=False)
 
 def curtain(m, rng, w, h, c):
     """A pair on a pole along x at the origin, falling along -y, room side +z."""

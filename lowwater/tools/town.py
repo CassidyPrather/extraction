@@ -15,6 +15,7 @@ BRASSY = '#b98a3a'
 STEPS = [(-24, UPPER, SQUARE), (16, SQUARE, LOWER), (35, LOWER, QUAY)]
 RAMP = (-46.0, -36.0)      # the Long Hill, x range
 EAST = 44.0
+BACK = -7.0                  # top of the wall that holds the lakebed off the upper row
 
 
 def hill(z): return UPPER - (z + 40) * 0.1726
@@ -41,6 +42,7 @@ def height(x, z):
     wild = np.where(z > 62, np.maximum(wild, south) * smooth(62, 72, z) + river * (1 - smooth(62, 72, z)), wild)
     far = smooth(-90, -130, z)
     wild = wild + far * 9 + smooth(222, 320, z) * 16
+    wild = wild + (BACK - .12 - wild) * smooth(-72, -61, z) * smooth(RAMP[1] - .5, RAMP[1] + 5, x) * (1 - smooth(60, 76, x)) * (z < -59.5)          # nearly level along the top of the wall behind the upper row
     y = wild
     town = (x > RAMP[0] - 14) & (x < EAST + 0.5) & (z > -62) & (z < 50.5)
     r = hill(z)
@@ -50,10 +52,10 @@ def height(x, z):
         r = np.where(np.abs(z - zc) < 5, yc + (r - yc) * smooth(1.5, 5, np.abs(z - zc)), r)
     street = np.where(x < RAMP[1] + 0.5, r, t)
     # houses west of the ramp stand on their own ground
-    edge = np.minimum.reduce([smooth(RAMP[0] - 14, RAMP[0] - 9, x), smooth(-64, -58, z) + (z > -58), 1 - smooth(50, 51, z)])
+    edge = np.minimum.reduce([smooth(RAMP[0] - 14, RAMP[0] - 9, x), np.where(x > RAMP[1] + .5, z > -59.5, smooth(-64, -58, z) + (z > -58)), 1 - smooth(50, 51, z)])
     y = np.where(town, wild + (street - wild) * np.clip(edge, 0, 1), y)
     e = smooth(EAST + 0.5, EAST + 16, x)
-    y = np.where((x >= EAST + 0.5) & (z > -62) & (z < 50.5), t + (wild - t) * e, y)
+    y = np.where((x >= EAST + 0.5) & (z > -59.5) & (z < 50.5), t + (wild - t) * e, y)
     return y
 
 
@@ -594,21 +596,22 @@ def ground():
         x, z = rng.uniform(-110, 110), rng.uniform(-100, 110)
         if paved(x, z) > .05 or (-60 < x < 46 and -60 < z < 50): continue
         s = rng.uniform(.3, 1.6) * (1.6 if rng.random() < .1 else 1)
-        rock(m, x, float(height(x, z)) + s * .1, z, s, i)
+        rock(m, x, float(lies(x, z)) - s * rng.uniform(.08, .30), z, s, i)
     return m
 
 
 def rock(m, x, y, z, s, seed, color='#93897a'):
     """A boulder: split along a few planes, the edges since rubbed round, bedded in layers, crumbs of it lying about its foot."""
-    rng = np.random.default_rng(seed + 100); near = -60 < z < 90 and abs(x) < 75; n = 13; cut = norm(rng.normal(0, 1, (n, 3)) * (1, .8, 1)); d = rng.uniform(.60, .94, n); sq = np.array([1.0, rng.uniform(.55, .85), rng.uniform(.75, 1.1)]); bed = norm(np.array([rng.normal(0, .35), 1, rng.normal(0, .35)])); k = .085; tone = rng.uniform(.9, 1.1)
+    rng = np.random.default_rng(seed + 100); near = -96 < z < 90 and abs(x) < 75; n = 13; cut = norm(rng.normal(0, 1, (n, 3)) * (1, .8, 1)); d = rng.uniform(.60, .94, n); sq = np.array([1.0, rng.uniform(.55, .85), rng.uniform(.75, 1.1)]); bed = norm(np.array([rng.normal(0, .35), 1, rng.normal(0, .35)])); k = .045; tone = rng.uniform(.9, 1.1); d *= rng.uniform(.84, 1.0)
     def shape(p):
         for c, e in zip(cut, d): h = (p @ c) - e; p = p - c * (np.where(h > k, h, np.where(h < -k, 0, (h + k) ** 2 / (4 * k))))[..., None]
         q = (p @ bed) * 7.5 + 1.4 * fbm(p * 1.7 + seed, 2); step = np.abs(q - np.floor(q) - .5) * 2                     # the beds weather back between one another
-        return p * (1 + .075 * (fbm(p * 2.4 + seed, 3) - .5) - .040 * np.clip(step - .62, 0, 1) * 2.4 + .022 * (noise(p * 11 + seed) - .5))[..., None]
+        return p * (1 + .075 * (fbm(p * 2.4 + seed, 3) - .5) - .075 * np.clip(step - .70, 0, 1) * 2.4 + .035 * (noise(p * 11 + seed) - .5))[..., None]
     def f(u, v): a, e = u * 6.28318, (v - .5) * math.pi; return shape(np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1)) * sq
-    def col(V): q = (V @ bed) * 7.5; return rgb(color) * tone * (.66 + .30 * noise(V * 3 + seed) + .20 * np.clip(V[..., 1] + .3, 0, 1) + .10 * noise(np.stack([q * 0, q * 1.3, q * 0], -1) + seed) + .16 * (noise(V * 14 + seed) > .72))[..., None]
+    def col(V):
+        q = (V @ bed) * 7.5; low = smooth(.42, .10, V[..., 1] + .22 * (noise(V * 5 + seed) - .5))[..., None] * .55; return (rgb(color) * (1 - low) + rgb('#59603c') * low) * tone * (.66 + .30 * noise(V * 3 + seed) + .20 * np.clip(V[..., 1] + .3, 0, 1) + .10 * noise(np.stack([q * 0, q * 1.3, q * 0], -1) + seed) + .16 * (noise(V * 14 + seed) > .72))[..., None]
     with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
-        m.grid(lambda u, v: f(1 - u, v), *((38, 24) if near else (14, 9)), col, STONE)
+        m.grid(lambda u, v: f(1 - u, v), *((40, 24) if near else (14, 9)), col, STONE)
         if near:
             for _ in range(int(rng.integers(2, 6))):
                 a, r, b = rng.uniform(0, 6.28), rng.uniform(1.0, 1.5), rng.uniform(.06, .17); w = rng.uniform(0, 9); g = m.point((math.cos(a) * r, 0, math.sin(a) * r * sq[2])); g = (float(height(g[0], g[2])) - y) / s if y < 20 else -.1; m.grid(lambda u, v: np.stack([np.cos((1 - u) * 6.28318) * np.sin(v * math.pi), -np.cos(v * math.pi) * .62, np.sin((1 - u) * 6.28318) * np.sin(v * math.pi)], -1) * b * (.78 + .44 * noise(np.stack([np.cos(u * 6.28318) * np.sin(v * math.pi) * 1.6 + w, v * 3, np.sin(u * 6.28318) * np.sin(v * math.pi) * 1.6], -1)))[..., None] + (math.cos(a) * r, g + b * .25, math.sin(a) * r * sq[2]), 10, 6, rgb(color) * tone * rng.uniform(.75, 1.0), STONE, solid=False)
@@ -626,7 +629,7 @@ def paved(x, z):
     return (1 - drift) * streets(x, z)
 
 
-def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
+def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, proud=.07):
     """A battered stone wall along x facing +z, blocks and all."""
     H = hi - lo
     xs = [x0] + [q for g in gaps for q in g] + [x1]
@@ -652,7 +655,7 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
                 x = .3 + (r % 2) * .4
                 while x < L - .5:
                     bw = rng.uniform(.5, 1.0)
-                    if rng.random() < .07 and x + bw < L and not any(o[0] - .5 < x + bw and x < o[2] + .5 and y < o[3] + .4 for o in holes):
+                    if rng.random() < proud and x + bw < L and not any(o[0] - .5 < x + bw and x < o[2] + .5 and y < o[3] + .4 for o in holes):
                         m.box((bw, .4, .16), STN if rng.random() < .4 else STN2, STONE, .05, pos=(x + bw / 2, y + .1, rng.uniform(-.055, -.02)), solid=False)
                     x += bw + .04
                 y += .46; r += 1
@@ -661,6 +664,29 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
                 k = max(1, round(L / 1.25))
                 for i in range(k): m.box((L / k - .02, .16, .62), STN, STONE, .045, pos=((i + .5) * L / k, H + .87, -.3), solid=False)
             weeds(m, [(q, H * rng.uniform(.3, .95), .1) for q in np.linspace(0, L, 24)], rng, int(L * 6), (.4, 1.6), .032, hang=True)
+
+
+def back_wall(m, rng):
+    """Behind the upper row, where the hill was cut away for the houses: buttressed, drained, capped level with the slope above."""
+    x0, x1, z, H = -36.1, 60.0, -58.9, BACK - UPPER
+    retaining(m, x0, x1, z, UPPER, BACK, rng, parapet=False, proud=0)
+    x = x0
+    while x < x1:                                            # capping stones, no two quite in line
+        w = min(rng.uniform(1.0, 1.7), x1 - x); m.box((w - .018, .17, 1.34), np.asarray(rgb(STN)) * rng.uniform(.86, 1.08), STONE, .04, pos=(x + w / 2, BACK + .065 + rng.normal(0, .006), z - .55 + rng.normal(0, .012)), solid=False); x += w
+    m.box((x1 - x0, .15, 1.30), STN, STONE, 0, pos=((x0 + x1) / 2, BACK + .065, z - .55)); pr.drop(m)
+    for i, x in enumerate(np.arange(x0 + 5.5, EAST + 6, 9.2)):          # buttresses, stepped back as they go up
+        for y0, y1, d in ((-.4, 1.25, .92), (1.25, 2.35, .62), (2.35, 2.95, .34)):
+            m.box((.86, y1 - y0, d + .3), STN2, ASHLAR, .025, pos=(x, UPPER + (y0 + y1) / 2, z + d / 2 - .15))
+            with m.at((x, UPPER + y1 + .055, z + d / 2 - .02), pitch=9): m.box((.98, .13, d + .16), np.asarray(rgb(STN)) * rng.uniform(.88, 1.05), STONE, .03, solid=False)
+    for x in np.arange(x0 + 2.6, x1 - 8, 4.6):               # weepholes, each with its spout and the streak below it
+        y = UPPER + rng.uniform(.80, 1.05)
+        with m.at((x, y, z), yaw=rng.normal(0, 2)):          # a gutter cut in one long stone, built into the wall
+            c = np.asarray(rgb(STN)) * rng.uniform(.8, .98); arc = np.linspace(0, math.pi, 9); wx, L_ = .115, float(rng.uniform(.26, .34)); trough = [(.066 * math.cos(a), .012 - .062 * math.sin(a)) for a in arc]; ring = [(wx, .012), *trough, (-wx, .012), (-wx + .02, -.115), (wx - .02, -.115)]
+            for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]): k = 0 if ya < -.1 and yb < -.1 else 1; n = norm(np.array([yb - ya, xa - xb, 0.])); m.quad((xa, ya, -.05), (xb, yb, -.05), (xb, yb + (0 if yb > -.05 else .03), L_), (xa, ya + (0 if ya > -.05 else .03), L_), c * (.55 if k and abs(xa) < .07 and abs(xb) < .07 else 1), STONE, tuple(n), solid=False)
+            low = lambda a: (wx * math.cos(a), max(-.085, -.02 - .10 * math.sin(a))); m.tris(*(lambda q: (q, [[(0, 0, 1)] * 3] * len(q)))([[(xa, ya, L_), (xb, yb, L_), (ub, vb, L_)] for (xa, ya), (xb, yb), (ub, vb) in [((.115, .012), (.066, .012), (.095, -.085)), ((-.066, .012), (-.115, .012), (-.095, -.085)), ((.066, .012), (0, -.050), (.095, -.085)), ((0, -.050), (-.066, .012), (-.095, -.085)), ((.095, -.085), (0, -.050), (-.095, -.085))]]), c, STONE, solid=False)
+            m.quad((-.066, .012, .003), (.066, .012, .003), (.066, .10, .003), (-.066, .10, .003), '#171a18', PLAIN, (0, 0, 1), solid=False); m.box((.40, .13, .10), STN2, STONE, .02, pos=(0, .165, -.012), solid=False)
+        weeds(m, [(x + rng.normal(0, .035), y - .095, z + rng.uniform(.03, L_ - .02)) for _ in range(12)], rng, 26, (.22, .62), .026, hang=True)
+    pts = [(q, UPPER + .02, z + .10 + .10 * rng.random()) for q in np.arange(x0 + .6, x1 - 9, .22)]; weeds(m, pts, rng, 620, (.18, .75), .03)
 
 
 def steps(m, x, z_top, y_top, y_bot, w, rng, run=.34, rise=.175):
@@ -873,7 +899,8 @@ def walls():
         for j, (z0, z1) in enumerate(((15.02, 16.115), (16.13, 17.26))): m.box((1.235, .16, z1 - z0), np.asarray(rgb(STN2)) * rng.uniform(.84, 1.08), STONE, .02, pos=(-36 + (i + .5) * 81 / 65, SQUARE - .055 + rng.normal(0, .004), (z0 + z1) / 2))
     retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)])
     # side walls of the Long Hill, wherever it stands off the terrace beside it
-    zs = np.arange(-37, 50, 2.0)
+    back_wall(m, np.random.default_rng(77))
+    zs = np.arange(-59, 50, 2.0)
     for z in zs:
         r, t = float(height(-37, z + 1)), max(float(terrace(z + q)) for q in (.1, .5, 1)); lo, hi = min(r, float(terrace(z + 1))), max(r, t)          # as high as its higher end, or the terrace walls stand open there
         if hi - lo < .5: continue
