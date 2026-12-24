@@ -45,9 +45,10 @@ float basin(vec2 p, float y) {
 
 // What the lake left: rippled mud with a pebble or a shell in it.
 vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
-	vec4 a = texture(g_noise, wp.xz * 2.1 + broad.rg * 0.4), b = texture(g_noise, wp.xz * vec2(6.3, 7.7)), pb = texture(g_cobble, wp.xz * 1.15 + 0.37);
-	float rip = texture(g_noise, vec2(wp.x * 0.35 + wp.z * 0.12, wp.z * 1.5 - wp.x * 0.5)).g;
-	float peb = step(0.80, pb.a) * smoothstep(0.35, 0.6, pb.b) * smoothstep(0.42, 0.62, broad.g * 0.6 + fine.b * 0.4);
+	vec2 p = n.y > 0.72 ? wp.xz : abs(n.x) > abs(n.z) ? wp.zy : wp.xy;          // a steep bank is painted from the side, or it would run in streaks
+	vec4 a = texture(g_noise, p * 2.1 + broad.rg * 0.4), b = texture(g_noise, p * vec2(6.3, 7.7)), pb = texture(g_cobble, p * 1.15 + 0.37);
+	float rip = texture(g_noise, vec2(p.x * 0.35 + p.y * 0.12, p.y * 1.5 - p.x * 0.5)).g;
+	float peb = smoothstep(0.62, 0.85, n.y) * step(0.80, pb.a) * smoothstep(0.35, 0.6, pb.b) * smoothstep(0.42, 0.62, broad.g * 0.6 + fine.b * 0.4);
 	nn = normalize(n + vec3(a.r - 0.5 + (b.r - 0.5) * 0.7, 0.0, a.g - 0.5 + (rip - 0.5) * 0.9) * 0.55 + vec3(pb.r - 0.5, 0.0, pb.g - 0.5) * peb);
 	c *= 0.62 + 0.50 * broad.r + 0.30 * (fine.b - 0.5) + 0.40 * (a.b - 0.5) + 0.35 * (b.g - 0.5) + 0.25 * (rip - 0.5);
 	return mix(c, mix(vec3(0.30, 0.27, 0.23), vec3(0.62, 0.56, 0.46), fract(pb.a * 13.0)), peb * 0.75);

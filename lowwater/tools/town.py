@@ -77,8 +77,7 @@ def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK):
                 ang = rng.choice([4, 9, 16, 38]) if rng.random() < 0.8 else 150
                 with m.at((sx * (w / 2 + 0.06), 0, 0.09), yaw=-sx * ang, roll=rng.normal(0, 1.2)):
                     sw = w / 2 - 0.02
-                    m.box((sw, h, 0.045), shut, WOOD, 0.012, pos=(sx * sw / 2, h / 2, 0))
-                    for q in np.arange(0.17, h - 0.1, 0.17): m.box((sw - 0.14, 0.07, 0.05), shut, WOOD, 0.012, pos=(sx * sw / 2, q, 0.018))
+                    pr.shutter(m, sx, sw, h, shut, rng)
         m.solid = s
 
 
@@ -171,9 +170,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     for _ in range(int(rng.integers(1, 4))):
                         px, py = rng.uniform(.8, L - .8), rng.uniform(.7, H - .8)
                         if any(o[0] - .5 < px < o[2] + .5 and o[1] - .4 < py < o[3] + .4 for o in ops): continue
-                        for r in range(3):
-                            for c in range(int(rng.integers(1, 4))):
-                                m.box((.34, .13, .05), '#b06a4c', STONE, .02, pos=(px + c * .36 - .3 + (r % 2) * .17, py + r * .15, .0), solid=False)
+                        with m.at((px, py, 0)): pr.fallen(m, wall, rng, rng.uniform(.30, .62), rng.uniform(.20, .36))
         m.box((w + .06, 3.4, d + .06), STN2, STONE, .02, pos=(0, -1.68, 0))      # footings, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
@@ -301,7 +298,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         for x, z, l in ((-.62, .38, 0), (-.40, .40, 0), (-.42, .66, 1)): sit('loaf', x, .996, z, 70 * x + 90, long=l)
         with m.at((.55, .996, .5)): pr.basket(m, rng, .19, .13)
         for x in (-2.6, -1.8, 0): sit('herbs', x, beamy, -1.4)
-        with m.at((0, sh + .08, 0)): f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .6, -idp + .6, y=.002); sit('mug', .3, .803, -idp + .6); sit('candle', .75, .803, -idp + .5); stand(m, 'chair', .6, .002, -idp + 1.35, 172, rng)
+        with m.at((0, sh + .08, 0)): f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .6, -idp + .6, y=.002); sit('mug', .3, .806, -idp + .6); sit('candle', .75, .806, -idp + .5); stand(m, 'chair', .6, .002, -idp + 1.35, 172, rng)
         with wall(.6, sh + 1.7): pr.picture(m, rng)
         with m.at((0, sh + .08, 0)):
             for x, z, l in ((2.15, -idp + .34, 0), (2.75, -idp + .32, 0), (2.42, -idp + .85, 0)): sit('sack', x, .002, z, 50 * x, lying=l)
@@ -310,7 +307,7 @@ def rooms(m, w, d, n, sh, kind, rng):
     elif kind == 'blue':
         f('table', -.5, .4); f('chair', -.5, 1.05, 180); f('chair', .72, .4, -90); stand(m, 'chair', -.9, .235, -1.0, 30, rng) if False else None; f('stove', -iw + .6, -idp + .45, back=.47); stand(m, 'dresser', iw - 1.0, .03, -idp + .24, 0, rng)
         for x, z in ((-.85, .30), (-.15, .62), (-.5, .16)): sit('plate', x, .826, z)
-        sit('mug', -.62, .826, .58, 40); sit('mug', -1.02, .826, .52, 200, c='#3a5f73'); sit('candle', -.52, .826, .40)
+        sit('mug', -.62, .829, .58, 40); sit('mug', -1.02, .829, .52, 200, c='#3a5f73'); sit('candle', -.52, .829, .40)
         with wall(-iw + 2.35, 1.55): pr.picture(m, rng, .55, .42)
         with wall(-iw + 3.25, 1.62): pr.picture(m, rng, .30, .38)
         with m.at((-.5, .034, .45)): pr.rug(m, rng, 2.6, 1.9)
@@ -339,7 +336,7 @@ def rooms(m, w, d, n, sh, kind, rng):
             with m.at((-iw + .05, 1.47, z), yaw=90): pr.satchel(m, rng)
         f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
         with m.at((0, sh + .08, 0)):                         # the teacher lived over the shop
-            f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .5, -idp + .67, y=.002); stand(m, 'chair', .5, .002, -idp + 1.36, 176, rng); sit('candle', .95, .803, -idp + .5); sit('globe', .0, .803, -idp + .5, 40)
+            f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .5, -idp + .67, y=.002); stand(m, 'chair', .5, .002, -idp + 1.36, 176, rng); sit('candle', .95, .806, -idp + .5); sit('globe', .0, .806, -idp + .5, 40)
             for j in range(4):
                 with m.at((.42 + j * .006, .809 + j * .036, -idp + .62), yaw=14 - j * 11): pr.bookflat(m, rng, .23 - j * .01, .034, .16)
             f('shelf', -iw + 2.4, -idp + .2, y=.002, books=.95); f('shelf', iw - 1.0, -idp + .2, y=.002, books=.8); f('crate', iw - 2.2, -idp + .45, y=.002, lid=False)
@@ -355,7 +352,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         mark(m, 'finds', 'apothecary', (.7, .995, .3)); stand(m, 'scales', -.75, 1.008, .3, 0, rng); f('barrel', -iw + .5, idp - .5)
         with m.at((0, sh + .08, 0)):                         # drying loft
             f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .3, -idp + .62, y=.002); sit('mortar', .75, .806, -idp + .55, 30); f('shelf', 2.0, -idp + .22, y=-.018, books=.15); f('barrel', iw - .6, -idp + .6, y=.002); stand(m, 'chair', .3, .002, -idp + 1.34, 170, rng)
-            for x in (-.25, -.12, .05, .22, .38): sit('jar', x, .803, -idp + .52 + .07 * math.sin(x * 20), 0, 1.2)
+            for x in (-.25, -.12, .05, .22, .38): sit('jar', x, .806, -idp + .52 + .07 * math.sin(x * 20), 0, 1.2)
             for z in (-.75, -1.65):
                 q = np.linspace(0, 1, 21); y = 2.12 - .16 * np.sin(q * np.pi); m.tube(np.stack([-iw + .05 + q * (iw * 2 - .1), y, np.full(21, z)], 1), .006, '#a08a62', CLOTH, 5, solid=False)
                 for t in np.arange(.08, .95, .075):
@@ -592,7 +589,7 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
                     x += bw + .04
                 y += .46; r += 1
             if parapet:
-                m.box((L, .8, .45), STN2, STONE, .05, pos=(L / 2, H + .4, -.3))
+                m.box((L, .8, .45), STN2, ASHLAR, .02, pos=(L / 2, H + .4, -.3))
                 k = max(1, round(L / 1.25))
                 for i in range(k): m.box((L / k - .02, .16, .62), STN, STONE, .045, pos=((i + .5) * L / k, H + .87, -.3), solid=False)
             weeds(m, [(q, H * rng.uniform(.3, .95), .1) for q in np.linspace(0, L, 24)], rng, int(L * 6), (.4, 1.6), .032, hang=True)
@@ -613,7 +610,7 @@ def steps(m, x, z_top, y_top, y_bot, w, rng, run=.34, rise=.175):
         for i in range(k):
             a, b = i / k, (i + 1) / k
             yt = y_top + (y_bot - y_top) * a + .75
-            m.box((.4, yt - y_bot + .5, (z1 - z_top) / k), STN2, STONE, .04, pos=(x + sx * (w / 2 + .2), (yt + y_bot - .5) / 2, z_top + (a + b) / 2 * (z1 - z_top)))
+            m.box((.4, yt - y_bot + .5, (z1 - z_top) / k), STN2, ASHLAR, .02, pos=(x + sx * (w / 2 + .2), (yt + y_bot - .5) / 2, z_top + (a + b) / 2 * (z1 - z_top)))
             m.box((.54, .14, (z1 - z_top) / k + .1), STN, STONE, .04, pos=(x + sx * (w / 2 + .2), yt + .05, z_top + (a + b) / 2 * (z1 - z_top)), solid=False)
     return z1
 

@@ -172,8 +172,7 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
     for k in range(7):                                                                                  # plaster gone, bricks showing
         s, x, y = rng.choice([-1, 1]), rng.uniform(-L / 2 + 1, L / 2 - 1), rng.uniform(1.5, H - .8)
         if min(abs(abs(x) - abs(w - L / 2)) for w in wins) < 1.1: continue
-        for r_ in range(3):
-            for c in range(int(rng.integers(1, 4))): m.box((.34, .13, .03), '#a8674c', STONE, .012, pos=(x + c * .36 + (r_ % 2) * .17, y + r_ * .15, s * (D / 2 - T - .004)), solid=False)
+        with m.at((x, y, s * (D / 2 - T)), yaw=180 if s > 0 else 0): pr.fallen(m, CHALK, rng, rng.uniform(.35, .7), rng.uniform(.22, .40))
     with m.at((-L / 2 + .45, -.25, 0), yaw=90, scale=1.45): reredos(m, rng)
     with m.at((-L / 2 + 3.6, .04, -3.0), yaw=12): pulpit(m, rng)
     with m.at((-1.0, H + .02, 0)): vessel(m, rng, hull)
