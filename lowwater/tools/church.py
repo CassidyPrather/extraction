@@ -81,6 +81,7 @@ def reredos(m, rng):
     W, H = 3.9, 2.9
     for i, (x, w, h) in enumerate(((-1.36, 1.10, 2.15), (0, 1.46, 2.75), (1.36, 1.10, 2.15))):
         n = 5
+        for u, v in zip((q := np.linspace(-w / 2 + .01, w / 2 - .01, 13)), q[1:]): m.quad(*(((x + e_, .92, .034), (x + f_, .92, .034), (x + f_, h - .39 + math.sqrt(max((w / 2) ** 2 - f_ * f_, 0)) * .75, .034), (x + e_, h - .39 + math.sqrt(max((w / 2) ** 2 - e_ * e_, 0)) * .75, .034)) for e_, f_ in ((u, v),)).__next__(), '#1c1a18', WOOD, (0, 0, 1), solid=False)          # behind the gaps
         for k in range(n):
             bw = w / n; bx = x - w / 2 + (k + .5) * bw; a = lambda q: h - .38 + math.sqrt(max((w / 2) ** 2 - (q - x) ** 2, 0)) * .76
             q = bx - bw / 2 + .003, bx + bw / 2 - .003; mids = np.linspace(q[0], q[1], 4); col = tint(['#356078', '#2b4d66', '#356078'][i], rng, .86, 1.1)
@@ -166,9 +167,7 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
                 x = x - T
                 m.box((1.55, .10, .16), STN, STONE, .025, pos=(x, 1.65, .05), solid=False)
                 for k in (-1, 1): m.box((.15, 2.95, .06), STN, STONE, .02, pos=(x + k * .685, 3.16, .012), solid=False)
-                for i in range(9):
-                    an = math.radians(180 - (i + .5) * 20)
-                    with m.at((x + .69 * math.cos(an), 4.6 + .69 * math.sin(an), .012), roll=math.degrees(an) - 90): m.box((.25, .15, .07), STN if i != 4 else CHALK, STONE, .018, solid=False)
+                pr.arch(m, x, 4.6, .6, .6, 9, .16, -.02, .045, STN, CHALK, rng, .014)
     for k in range(7):                                                                                  # plaster gone, bricks showing
         s, x, y = rng.choice([-1, 1]), rng.uniform(-L / 2 + 1, L / 2 - 1), rng.uniform(1.5, H - .8)
         if min(abs(abs(x) - abs(w - L / 2)) for w in wins) < 1.1: continue

@@ -28,6 +28,10 @@ def hung(what, w, h):
     return f
 SHOW.update(oil1=(hung('valley', .55, .42), .9), oil2=(hung('boat', .5, .38), .9), oil3=(hung('flowers', .40, .50), .9), oil4=(hung('cat', .30, .38), .9))
 SHOW.update(fallen=(patch(.5, .32, '#d9a441'), 2.2), fallen2=(patch(.34, .22, '#c9c0ae'), 1.8))
+def door_(m, r):
+    m.wall(2.4, 3, [(.62, 0, 1.78, 2.3, .4)], .35, '#d9a441', town.CHALK); p.arch(m, 1.2, 1.9, .58, .4, 7, .235, -.12, .12, STN, town.CHALK, r)
+    for s in (-1, 1): m.box((.2, 1.9, .22), STN, STONE, pos=(1.2 + s * .68, .95, 0), solid=False)
+SHOW.update(arch=(door_, 3.6), millstone=(lambda m, r: m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 56), 3.4), altar=(lambda m, r: town.church.reredos(m, r), 4.4))
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):

@@ -178,9 +178,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     if dx is not None:
                         q0 = dx - .58
                         for sx in (-1, 1): m.box((.2, 2.1, .22), STN, STONE, pos=(dx + sx * .68, 1.02, 0), solid=False)
-                        for i in range(7):       # voussoirs
-                            an = math.radians(180 - (i + .5) * 180 / 7)
-                            with m.at((dx + .69 * math.cos(an), 1.92 + .5 * math.sin(an), 0), roll=math.degrees(an) - 90): m.box((.29, .24, .24), STN if i != 3 else CHALK, STONE, .03, solid=False)
+                        pr.arch(m, dx, 1.9, .58, .4, 7, .235, -.12, .12, STN, CHALK, rng)
                         m.box((1.5, .14, .5), STN2, STONE, pos=(dx, .0, .2))
                         out = m.point((dx, 0, .75)); drop = base - float(lies(out[0], out[2])) - .07          # steps, where the street lies lower
                         for i in range(1, 1 + max(0, math.ceil((drop - .06) / .17))): m.box((1.5 + .24 * i, .17, .5 + .28 * i), STN2 if i % 2 else STN, STONE, .02, pos=(dx, .07 - .17 * i - .085 + .015, .2 + .14 * i))
@@ -207,7 +205,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             m.quad(*q, WOODC if inside else DARK, WOOD, (0, 1, 0))
             if inside: pr.drop(m); boards(m, *q, int(d / .21), rng, WOODL)
         if inside and roof:                              # a plate on the wall head, up to the tiles, so no daylight comes in under the eaves
-            for s in (-1, 1): m.box(((w - .1, .17, .15) if ridge == 'x' else (.15, .17, d - .1)), WOODD, WOOD, .015, pos=((0, H + .035, s * (d / 2 - .275)) if ridge == 'x' else (s * (w / 2 - .275), H + .035, 0)), solid=False)          # no taller, or it comes out through the tiles
+            for s in (-1, 1): m.box(((w - .1, .17, .21) if ridge == 'x' else (.21, .17, d - .1)), WOODD, WOOD, .015, pos=((0, H + .035, s * (d / 2 - .305)) if ridge == 'x' else (s * (w / 2 - .305), H + .035, 0)), solid=False)          # no taller, or it comes out through the tiles
             with m.at((0, H, 0), yaw=0 if ridge == 'x' else 90):        # and a timber up each rake
                 l_, d_ = (w, d) if ridge == 'x' else (d, w); r_ = d_ / 2 * math.tan(math.radians(31))
                 for sx in (-1, 1):
@@ -373,7 +371,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         with wall(.5, sh + 1.95): pr.picture(m, rng, .62, .46, 'boat')
     elif kind == 'apothecary':
         f('counter', 0, .3)
-        for q in (-iw + .80, -iw + 2.40, -iw + 4.0, -iw + 5.6): f('shelf', q, -idp + .2, books=.10)
+        for q in (-iw + .80, -iw + 2.40, -iw + 4.0, -iw + 5.6): f('shelf', q, -idp + .235, books=.10)
         with m.at((-iw + 5.6, .03, -idp + .80), pitch=-9, yaw=0): pr.ladder(m, rng, 2.5)
         for x in np.arange(-iw + .4, iw - 1.7, .8): [sit('herbs', x + rng.normal(0, .05), beamy, z) for z in (-.55, -1.25) if rng.random() < .7]
         sit('mortar', .15, 1.008, .28)
@@ -389,12 +387,12 @@ def rooms(m, w, d, n, sh, kind, rng):
         with wall(-iw + 2.1, sh + 1.7): pr.picture(m, rng, .40, .50, 'flowers')
     elif kind == 'mill':
         with m.at((-.6, 0, -.6)):
-            m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 20); m.tube([(0, .9, 0), (0, H - .3, 0)], .13, WOODC, WOOD, 8)
+            m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 56); m.tube([(0, .9, 0), (0, H - .3, 0)], .13, WOODC, WOOD, 14)
             for k in range(12):                              # furrows cut in the runner stone
                 with m.at((0, .902, 0), yaw=k * 30): m.box((.95, .006, .022), '#7d725f', STONE, 0, pos=(.60, 0, 0), solid=False)
-            m.lathe([(1.12, .60), (1.14, .60), (1.14, .66), (1.12, .66)], pr.IRONB, METAL, 28, solid=False)
+            m.lathe([(1.12, .60), (1.14, .60), (1.14, .66), (1.12, .66)], pr.IRONB, METAL, 56, solid=False)
             with m.at((0, 2.3, 0)):                          # the great spur wheel
-                m.lathe([(.86, 0), (1.0, 0), (1.0, .16), (.86, .16), (.86, 0)], WOODL, WOOD, 28, solid=False)
+                m.lathe([(.86, 0), (1.0, 0), (1.0, .16), (.86, .16), (.86, 0)], WOODL, WOOD, 48, solid=False)
                 for i in range(28):
                     with m.at(yaw=i * 360 / 28): m.box((.10, .20, .085), WOODD, WOOD, .012, pos=(.93, -.09, 0), solid=False, fine=True)
                 for i in range(4):
@@ -620,9 +618,7 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False):
                         if i > 3 and rng.random() < .25: continue
                         m.box((.29, o[3] - rng.uniform(0, .25), .06), np.asarray(rgb(dc)) * rng.uniform(.75, 1.1), WOOD, .012, pos=(o[0] + .16 + i * .305, o[3] / 2 - .1, -.62), solid=False)
                     for y in (.55, 1.75): m.box((2.4, .16, .05), WOODD, WOOD, .01, pos=(c, y, -.56), solid=False)
-                for i in range(9):
-                    an = math.radians(180 - (i + .5) * 20)
-                    with m.at((c + 1.4 * math.cos(an), o[3] - 1.1 + 1.25 * math.sin(an), .02), roll=math.degrees(an) - 90): m.box((.47, .34, .3), STN, STONE, .04, solid=False)
+                pr.arch(m, c, o[3] - 1.1, (o[2] - o[0]) / 2, 1.1, 11, .33, -.13, .17, STN, CHALK, rng, .028)
             y, r = .25, 0
             while y < H - .2:                       # proud blocks, not everywhere
                 x = .3 + (r % 2) * .4
@@ -703,9 +699,7 @@ def tower(m, x, z, rng):
                         m.box((W + 2 * o, h, .58 + o), STN, STONE, .06, pos=(W / 2, y + h / 2, (o - .58) / 2), solid=False)
                     m.box((W + .2, 1.0, .3), STN2, STONE, .06, pos=(W / 2, .5, .02), solid=False) if side else [m.box((W / 2 - .9, 1.0, .3), STN2, STONE, .06, pos=(q, .5, .02), solid=False) for q in ((W / 2 - .9) / 2, W - (W / 2 - .9) / 2)]
                     for bx in (.95, 2.9):
-                        for i in range(7):
-                            an = math.radians(180 - (i + .5) * 180 / 7); c = bx + .675
-                            with m.at((c + .8 * math.cos(an), 17.6 + 2.74 + .78 * math.sin(an), .03), roll=math.degrees(an) - 90): m.box((.36, .26, .2), STN, STONE, .03, solid=False)
+                        pr.arch(m, bx + .675, 17.6 + 2.74, .675, .66, 9, .25, -.07, .13, STN, CHALK, rng)
                     m.box((.3, 3.1, .3), STN, STONE, .05, pos=(2.6, 17.6 + 1.9, .02), solid=False)
                     m.box((1.5, .16, .4), STN, STONE, .04, pos=(1.62, 18.05, .05), solid=False); m.box((1.5, .16, .4), STN, STONE, .04, pos=(3.57, 18.05, .05), solid=False)
                     if side in (0, 3):                         # clock faces, stopped at the hour the valves closed
@@ -775,9 +769,7 @@ def nave(m, x, z, rng):
                     m.wall(L, H, wi, .5, CREAM, CHALK, inset=.5)
                     for o in wi:
                         c = (o[0] + o[2]) / 2
-                        for i in range(9):
-                            an = math.radians(180 - (i + .5) * 20)
-                            with m.at((c + .72 * math.cos(an), 4.6 + .72 * math.sin(an), .03), roll=math.degrees(an) - 90): m.box((.27, .22, .2), STN, STONE, .03, solid=False)
+                        pr.arch(m, c, 4.6, .6, .6, 9, .23, -.07, .13, STN, CHALK, rng)
                         for s in (-1, 1): m.box((.2, 2.9, .2), STN, STONE, .03, pos=(c + s * .7, 3.15, .02), solid=False)
                         m.box((1.8, .16, .4), STN, STONE, .04, pos=(c, 1.62, .06), solid=False)
                         with m.at((0, 0, -.27)): church.glazing(m, c, 1.7, 1.2, 4.6, .6, rng)
@@ -788,9 +780,7 @@ def nave(m, x, z, rng):
                 m.wall(D, H, [(D / 2 - 1, 0, D / 2 + 1, 3.4, 1.0)], .5, CREAM, CHALK, inset=.5)
                 for sd, an in ((1, 101), (-1, -84)):
                     with m.at((D / 2 - sd * .99, 0, -.46), yaw=an): church.door_leaf(m, .97, 2.4, .97, rng, '#3f6470', sd)
-                for i in range(9):
-                    an = math.radians(180 - (i + .5) * 20)
-                    with m.at((D / 2 + 1.15 * math.cos(an), 2.4 + 1.15 * math.sin(an), .04), roll=math.degrees(an) - 90): m.box((.42, .3, .26), STN if i != 4 else CHALK, STONE, .03, solid=False)
+                pr.arch(m, D / 2, 2.4, 1., 1., 11, .32, -.09, .17, STN, CHALK, rng)
                 for s in (-1, 1): m.box((.3, 2.4, .26), STN, STONE, .03, pos=(D / 2 + s * 1.15, 1.2, .04), solid=False)
                 with m.at((D / 2, 5.3, .05), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)], STN, STONE, 20, solid=False); m.lathe([(.6, .03), (0, .03)], '#26363c', GLASS, 20, solid=False)
         rise = D / 2 * math.tan(math.radians(34))

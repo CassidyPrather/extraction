@@ -297,7 +297,7 @@ class Mesh:
             if arch <= 0:
                 self.quad((x0, y1, -t), (x1, y1, -t), (x1, y1, 0), (x0, y1, 0), inner, kind, (0, -1, 0), solid=solid)
             else:                                # fill the corners above a curved head
-                n = 10
+                n = 14
                 cx, rx = (x0 + x1) / 2, (x1 - x0) / 2
                 q = np.linspace(math.pi, 0, n + 1)
                 X, Y = cx + rx * np.cos(q), y1 - arch + arch * np.sin(q)

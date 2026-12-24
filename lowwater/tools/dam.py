@@ -56,9 +56,7 @@ def house(m, L, tall, rng, dial, marks):
                     with m.at((x, 1.5, -.42)): sash(m, 1.7, 4.1, .85)
                     with m.at((x, 1.5, -.60)): lamps_lit(m, 1.8, 4.2)
                     m.box((2.3, .28, .6), TRIM, STONE, .05, pos=(x, 1.38, .06), **o)
-                    for i in range(7):
-                        a = math.radians(180 - (i + .5) * 180 / 7)
-                        with m.at((x + 1.10 * math.cos(a), 4.75 + 1.10 * math.sin(a), .04), roll=math.degrees(a) - 90): m.box((.46, .5, .3), pr.tint(TRIM, rng), STONE, .04, **o)
+                    pr.arch(m, x, 4.75, .85, .85, 9, .48, -.11, .19, TRIM, None, rng, .035)
                 m.box((w + .5, .9, .34), PIER, STONE, .08, pos=(w / 2, .45, .02), **o); m.box((w + .3, .34, .34), TRIM, STONE, .06, pos=(w / 2, 6.55, .0), **o)
                 m.box((w + .9, .5, .9), TRIM, STONE, .1, pos=(w / 2, H - .1, .1), **o); m.box((w + 1.5, .36, 1.4), TRIM, STONE, .1, pos=(w / 2, H + .32, .1), **o)
                 for k in range(int(H / .95)):

@@ -106,6 +106,23 @@ def drop(m):
     m.proxy.append((len(m.P) - 1, [getattr(m, k).pop() for k in 'PNCKSG']))
 
 
+def arch(m, cx, y0, rx, ry, n, t, z0, z1, color, key=None, rng=None, b=.018, lap=.012):
+    """Wedge stones cut to a curved head, half as wide as rx and rising ry from y0. They hang `lap` into the opening, so the wall's own edge never shows. key: colour of the keystone."""
+    for i in range(n):
+        top = key is not None and i == n // 2; t_, z, c = (t * 1.22, z1 + .022, key) if top else (t, z1, color); k = 4; g = .0045
+        a0, a1 = math.pi * (1 - i / n), math.pi * (1 - (i + 1) / n); c = tint(c, rng, .90, 1.07) if rng is not None else c
+        def loop(d):                                           # its outline, d in from the edge
+            q = np.linspace(a0, a1, k + 1); I = np.column_stack([cx + (rx - lap + d) * np.cos(q), y0 + (ry - lap + d) * np.sin(q)]); O = np.column_stack([cx + (rx + t_ - d) * np.cos(q), y0 + (ry + t_ - d) * np.sin(q)])
+            for A, at, s in ((0, q[0], -1), (-1, q[-1], 1)): v = np.array([-math.sin(at), math.cos(at)]) * s * (g + d); I[A] += v; O[A] += v
+            return I, O
+        (I, O), (i_, o_) = loop(0), loop(b); L, l = np.concatenate([I, O[::-1]]), np.concatenate([i_, o_[::-1]]); on = lambda p, z: np.column_stack([p, np.full(len(p), z)]); r = lambda q: np.roll(q, -1, 0); N = np.tile((0., 0., 1.), (len(L), 1))
+        e = r(L) - L; side = norm(np.column_stack([e[:, 1], -e[:, 0], np.zeros(len(L))]))
+        P = [np.stack([on(i_[:-1], z), on(i_[1:], z), on(o_[1:], z)], 1), np.stack([on(i_[:-1], z), on(o_[1:], z), on(o_[:-1], z)], 1)]; M = [np.tile((0., 0., 1.), (k, 3, 1))] * 2
+        for (A, za, B, zb, na, nb) in ((l, z, L, z - b, N, norm(side + N * .5)), (L, z - b, L, z0, norm(side + N * .5), side)):
+            a, b_, c_, d_ = on(A, za), on(B, zb), on(r(B), zb), on(r(A), za); P += [np.stack([a, b_, c_], 1), np.stack([a, c_, d_], 1)]; M += [np.stack([na, nb, nb], 1), np.stack([na, nb, na], 1)]
+        m.tris(np.concatenate(P), np.concatenate(M), c, STONE, solid=False)
+
+
 def within(E, x0, y0, x1, y1):
     """What of outline E lies in a box."""
     Q = [tuple(p) for p in E]
