@@ -399,10 +399,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         with wall(-iw + 2.1, sh + 1.7): pr.picture(m, rng, .40, .50, 'flowers')
     elif kind == 'mill':
         with m.at((-.6, 0, -.6)):
-            m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 56); m.tube([(0, .9, 0), (0, H - .3, 0)], .13, WOODC, WOOD, 14)
-            for k in range(12):                              # furrows cut in the runner stone
-                with m.at((0, .902, 0), yaw=k * 30): m.box((.95, .006, .022), '#7d725f', STONE, 0, pos=(.60, 0, 0), solid=False)
-            m.lathe([(1.12, .60), (1.14, .60), (1.14, .66), (1.12, .66)], pr.IRONB, METAL, 56, solid=False)
+            pr.millstones(m, rng); m.tube([(0, .9, 0), (0, H - .3, 0)], .13, WOODC, WOOD, 14)
             with m.at((0, 2.3, 0)):                          # the great spur wheel
                 m.lathe([(.86, 0), (1.0, 0), (1.0, .16), (.86, .16), (.86, 0)], WOODL, WOOD, 48, solid=False)
                 for i in range(28):
@@ -414,6 +411,8 @@ def rooms(m, w, d, n, sh, kind, rng):
                 m.tube([(0, 1.86, -.05), (0, 1.86, 4.3)], .10, WOODC, WOOD, 12, solid=False); [m.lathe([(.10, 0), (.13, 0), (.13, .08), (.10, .08)], pr.IRONB, METAL, 12, solid=False) for _ in ()]
                 for z_ in (.45, 1.9, 3.72):
                     with m.at((0, 1.86, z_), pitch=90): m.lathe([(.10, 0), (.122, 0), (.122, .07), (.10, .07)], pr.IRONB, METAL, 14, solid=False)
+                m.box((.62, .62, .06), STN, STONE, .014, pos=(0, 1.86, 3.885), solid=False, fine=True)                # and what it goes out through
+                with m.at((0, 1.86, 3.855), pitch=-90): m.lathe([(.105, .05), (.125, .055), (.135, .022), (.205, .018), (.212, 0)][::-1], pr.IRONB, METAL, 26, solid=False); [m.ball(.013, pr.IRONL, METAL, (.175 * math.cos(q), .020, .175 * math.sin(q)), .6, 7, 4, solid=False) for q in np.linspace(0, 2 * math.pi, 9)[:-1]]
                 for s_ in (-1, 1): pr.beam(m, (s_ * .17, 0, 2.6), (s_ * .17, 2.02, 2.6), .12, .14, WOODD, rng)          # what the shaft runs in
                 pr.beam(m, (-.26, 1.69, 2.6), (.26, 1.69, 2.6), .14, .12, WOODD, rng)
                

@@ -754,7 +754,7 @@ def stall(m, rng, color):
     for sx in (-1, 1):
         for z, h in ((-.70, 2.42), (.70, 2.02)):
             with m.at((sx * 1.22, 0, z)): m.box((.07, h, .07), WOODC, WOOD, .012, pos=(0, h / 2, 0), fine=True); m.box((.085, .10, .085), IRONB, METAL, .006, pos=(0, .05, 0), fine=True, solid=False)
-        beam(m, (sx * 1.22, 2.42 + .0286 * 7, -.92 - .02), (sx * 1.22, 2.42 - .2857 * 1.72, 1.02), .05, .06)
+        beam(m, (sx * 1.22, 2.505 - .042, -.92), (sx * 1.22, 2.505 - .2857 * 1.90 - .042, .98), .05, .06)
         plank(m, (.04, .09, 1.36), WOODC, (sx * 1.18, .78, 0), rng, .007, 0, solid=False); plank(m, (.04, .07, 1.36), WOODC, (sx * 1.18, .22, 0), rng, .007, 0, solid=False)
         beam(m, (sx * 1.22, 2.06, -.67), (sx * 1.22, 2.42 - .2857 * .36 - .03, -.34), .035, .035); beam(m, (sx * 1.22, 1.70, .67), (sx * 1.22, 2.42 - .2857 * 1.06 - .03, .36), .035, .035)
         beam(m, (sx * 1.19, 2.08, -.70), (sx * .90, 2.36, -.70), .035, .035); beam(m, (sx * 1.19, 1.68, .70), (sx * .90, 1.96, .70), .035, .035)
@@ -762,14 +762,29 @@ def stall(m, rng, color):
     m.box((W, .05, 1.3), WOODL, WOOD, pos=(0, .835, 0)); drop(m)
     for i in range(2): plank(m, (W - .1, .115, .022), color, (0, .755 - i * .125, .665), rng, .006, .15, solid=i == 0)
     for z, y in ((-.70, 2.38), (.70, 1.98)): m.box((W, .055, .055), WOODC, WOOD, .008, pos=(0, y, z), fine=True, solid=False)
-    n = 9; w = 3.0 / n
+    n = 9; w = 3.0 / n; ph = rng.uniform(0, 6); torn = int(rng.integers(1, n - 1)); eyes = np.linspace(-1.44, 1.44, 13)
+    def hang(x, z):                                          # slack between the rails, heavy in the middle, pulled up tight at every lacing
+        t = np.clip((z + .7) / 1.4, 0, 1); a = np.clip(1 - (x / 1.24) ** 2, 0, 1); pull = np.cos((x + 1.44) / .24 * TAU) * .5 + .5
+        end = np.exp(-np.abs(z - 1.02) / .16) + np.exp(-np.abs(z + .92) / .16)
+        return 2.505 - (z + .92) * .2857 - .115 * a ** .8 * np.sin(t * math.pi) ** .9 - .012 * a * np.sin(x * 9 + ph + z * 3) * np.sin(t * math.pi) - .016 * (1 - pull) * end
     for i in range(n):
-        c = [color, CHALK][i % 2]; x0 = -1.5 + i * w
-        def top(u, v, x0=x0): z = -.92 + v * 1.94; return np.stack([x0 + u * w, 2.505 - (z + .92) * .2857 - .035 * np.sin(np.clip((z + .7) / 1.4, 0, 1) * math.pi) * (.6 + .4 * np.cos((x0 + u * w) * 2.5)), z], -1)
-        m.grid(top, 3, 8, c, CLOTH, True, solid=False)
-        def hem(u, v, x0=x0): e = .13 + .055 * np.sin(u * math.pi) ** .7; y = 2.505 - 1.94 * .2857; return np.stack([x0 + u * w, y - v * e, 1.02 + .014 * np.sin(v * 2 + x0 * 5) * v], -1)
-        m.grid(hem, 6, 3, c, CLOTH, True, sway=lambda u, v: v * .12, solid=False)
-    m.tube([(-1.5, 2.505 - 1.94 * .2857, 1.02), (1.5, 2.505 - 1.94 * .2857, 1.02)], .012, WOODC, WOOD, 6, solid=False)
+        c = [color, CHALK][i % 2]; x0 = -1.5 + i * w; cut = .60 if i == torn else 1.0
+        def top(u, v, x0=x0, cut=cut):
+            z = -.92 + v * 1.94 * (1 if cut == 1 else cut + .05 * np.sin(u * 7) + .03 * np.sin(u * 19)); return np.stack([x0 + u * w, hang(x0 + u * w, z), z], -1)
+        def dirt(V, c=c): x, z = V[..., 0], V[..., 2]; return rgb(c) * (1 - .30 * np.clip(noise(np.stack([x * 2.2 + ph, x * 0, z * 2.2], -1)) * 1.8 - .7, 0, 1) - .16 * np.clip(1 - np.abs(z) / .55, 0, 1) * np.clip(1 - (x / 1.1) ** 2, 0, 1))[..., None]
+        m.grid(top, 6, 12, dirt, CLOTH, True, solid=False)
+        if cut < 1:                                          # this one gave: it hangs through, in ribbons
+            for k, (a, b, L) in enumerate(((.02, .30, .62), (.34, .63, .44), (.66, .97, .74))):
+                def rib(u, v, a=a, b=b, L=L, k=k): q = a + (b - a) * (.5 + (u - .5) * (1 - .55 * v ** 2)); z0 = -.92 + 1.94 * (cut + .05 * math.sin((a + b) * 3.5)) - .02; x = x0 + q * w + .03 * np.sin(v * 5 + k) * v; return np.stack([x, hang(x0 + q * w, z0 + 0 * q) - .004 - v * L, z0 + .10 * v * (1 - v) + .025 * np.sin(v * 7 + k * 2 + u * 2) * v], -1)
+                m.grid(rib, 3, 8, dirt, CLOTH, True, sway=lambda u, v, L=L: v * L * .5, solid=False)
+        h = .13 + .008 * rng.normal(); lean = rng.normal(0, .02)
+        def hem(u, v, x0=x0, h=h, lean=lean): e = h + .055 * np.sin(u * math.pi) ** .7; x = x0 + u * w; return np.stack([x + lean * v, hang(x, 1.02 + 0 * u) - v * e, 1.02 + (.014 * np.sin(v * 2 + x0 * 5) + .018 * np.sin(u * 5 + x0 * 7)) * v], -1)
+        m.grid(hem, 8, 4, dirt, CLOTH, True, sway=lambda u, v: v * .12, solid=False)
+    yb = 2.505 - 1.94 * .2857
+    m.tube([(-1.54, yb - .018, 1.005), (1.54, yb - .018, 1.005)], .015, WOODC, WOOD, 8, solid=False)
+    for x in eyes:                                           # laced to its bar
+        m.tube([(x - .012, yb + .004, .965), (x - .004, yb + .012, 1.0), (x + .004, yb - .010, 1.030), (x + .010, yb - .038, 1.012), (x + .012, yb - .030, .975)], .0052, ROPE, CLOTH, 5, solid=False)
+        m.ball(.010, BRASS, METAL, (x - .012, yb + .008, .958), .35, 7, 4, solid=False)
     x = -1.0
     for f in rng.permutation(['#a8433a', '#c98f34', '#7d8c3e', None]):
         with m.at((x + rng.uniform(-.05, .05), .86, rng.uniform(-.1, .28)), yaw=rng.uniform(0, 90)): basket(m, np.random.default_rng(int(abs(x) * 9999) + len(m.P)), rng.uniform(.17, .215), rng.uniform(.13, .19), None if f is None else str(f))
@@ -1415,6 +1430,40 @@ def font(m, rng):
                 for sg in (-1, 1): m.tris([[(g * -.066, .893, R - .006), (g * -.108, .893 + sg * .034, R - .012), (g * -.094, .893, R - .008)]], [[(0, 0, 1)] * 3], c, STONE, 0.0, False)
                 m.ball(.0055, c * .4, STONE, (g * .044, .902, R - .008), .8, 6, 4, solid=False); m.tube([(g * .026, .918, R - .008), (g * .020, .893, R - .003), (g * .026, .868, R - .008)], .003, c * .7, STONE, 5, solid=False)
     m.lathe([(.385, 1.018), (.385, 1.022), (.31, 1.022), (.30, 1.010)], STN, STONE, 8, crease=25, solid=False); m.lathe([(.312, 1.024), (.300, 1.026), (.285, .96), (.20, .875), (0, .855)], '#6f7780', METAL, 28, solid=False); m.lathe([(.292, .972), (0, .972)], '#1d3a40', GLASS, 28, solid=False)
+
+def millstones(m, rng):
+    """A pair of burr stones in their tun: the bed stone boxed in staves, the runner pieced from blocks and hooped, and a spout for the meal."""
+    TAU = 2 * math.pi
+    m.lathe([(0, 0), (1.12, 0), (1.12, .545), (0, .545)], tint(STN, rng, .7, .75), STONE, 40)                                      # the bed stone, mostly hidden
+    n = 34
+    for k in range(n):                                       # the tun: staves stood on end about it
+        with m.at(yaw=k * 360 / n + rng.normal(0, .12)): h = .60 + rng.normal(0, .004); m.box((2 * 1.215 * math.tan(math.pi / n) - .005, h, .045), tint(WOODL, rng, .78, 1.06), WOOD, .007, pos=(0, h / 2, 1.215 + rng.normal(0, .002)), solid=False, fine=True)
+    m.lathe([(1.10, .575), (1.195, .575)][::-1], '#6f6450', STONE, 48, solid=False, flip=False)                                       # the lake's silt, where the meal went
+    for y0, y1 in ((.085, .135), (.455, .505)): m.lathe([(1.235, y0), (1.246, y0 + .003), (1.246, y1 - .003), (1.235, y1)], IRONB, METAL, 68, solid=False)
+    # the runner
+    m.lathe([(0, .58), (1.07, .58), (1.07, .895), (.24, .895), (.24, .60)], tint(STN, rng, .60, .64), STONE, 40, solid=True)         # the plaster it's set in
+    for r0, r1, k in ((.235, .60, 7), (.606, 1.085, 13)):
+        off = rng.uniform(0, 6)
+        for i in range(k):
+            a0, a1 = off + (i + rng.uniform(-.10, .10)) * TAU / k, off + (i + 1 + rng.uniform(-.0, .0)) * TAU / k; g = .0065; c = tint(STN, rng, .84, 1.12) * (1, rng.uniform(.95, 1.0), rng.uniform(.86, 1.0)); w = rng.uniform(0, 40)
+            a0 = off + i * TAU / k
+            def top(u, v, a0=a0, a1=a1, w=w):
+                r = r0 + g + v * (r1 - r0 - 2 * g); a = a0 + g / r + u * (a1 - a0 - 2 * g / r); e = np.minimum(np.minimum(u, 1 - u) * (a1 - a0) * r, np.minimum(v, 1 - v) * (r1 - r0)); P = np.stack([r * np.cos(-a), .903 - .012 * np.exp(-e / .010), r * np.sin(-a)], -1); P[..., 1] += .004 * (noise(P * (9, 1, 9) + w) - .5); return P
+            m.grid(lambda u, v: top(1 - u, v), 10, 7, c, STONE, solid=False)
+            if r1 > 1:
+                def side(u, v, a0=a0, a1=a1, w=w):
+                    r = r1 - g; a = a0 + g / r + u * (a1 - a0 - 2 * g / r); y = .892 - v * .305; e = np.minimum(np.minimum(u, 1 - u) * (a1 - a0) * r, np.minimum(v, 1 - v) * .305); r = r + .006 - .012 * np.exp(-e / .010); P = np.stack([r * np.cos(-a), y, r * np.sin(-a)], -1); return P
+                m.grid(lambda u, v: side(1 - u, v), 10, 5, c * .97, STONE, solid=False)
+    for y0, y1 in ((.640, .690), (.800, .850)):
+        m.lathe([(1.080, y0), (1.099, y0 + .003), (1.099, y1 - .003), (1.080, y1)], IRONB, METAL, 64, solid=False)
+        for a in (.4, 3.5):                                  # where the hoop was closed, hot
+            with m.at(yaw=math.degrees(a)): m.box((.14, y1 - y0 - .006, .010), IRONL, METAL, .003, pos=(0, (y0 + y1) / 2, 1.101), solid=False, fine=True); [m.ball(.009, IRONB, METAL, (x, (y0 + y1) / 2, 1.107), .6, 7, 4, solid=False) for x in (-.045, .045)]
+    for q in (0, 90):                                       # the rynd that carries it, across the eye
+        with m.at(yaw=q + 20): m.box((.50, .030, .055), IRONL, METAL, .006, pos=(0, .870, 0), solid=False, fine=True)
+    m.lathe([(.130, .84), (.175, .84), (.175, .925), (.130, .935)], IRONB, METAL, 20, solid=False)
+    with m.at(yaw=38):                                      # the meal spout
+        for x in (-.105, .105): beam(m, (x, .545, 1.20), (x, .335, 1.60), .020, .13, WOODC, rng)
+        beam(m, (0, .490, 1.20), (0, .280, 1.60), .20, .018, WOODL, rng);
 
 def hopper(m, rng):
     """Over the stones: a square funnel on a frame, with its shoe."""
