@@ -42,9 +42,9 @@ func _ready() -> void:
 	plank = Node3D.new(); visual.add_child(plank); plank.position = Vector3(0, 0.80, 2.82); World.thing("plank", plank)
 	plank_col = CollisionShape3D.new(); var ps := BoxShape3D.new(); ps.size = Vector3(1.0, 0.08, 2.7); plank_col.shape = ps; add_child(plank_col)
 	buoy = World.thing("buoy", get_parent()); World.it.reflect(buoy.mesh, buoy)
-	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var sp := SphereMesh.new(); sp.radius = 0.07; sp.height = 0.12; sp.radial_segments = 8; sp.rings = 4
-	mm.mesh = sp; mm.instance_count = 30; corks.multimesh = mm; corks.material_override = flat(Color(0.62, 0.40, 0.22)); get_parent().add_child(corks)
-	for i in 7: var l := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.016; c.bottom_radius = 0.016; c.height = 1; c.radial_segments = 6; l.mesh = c; l.material_override = flat(Color(0.75, 0.64, 0.42)); get_parent().add_child(l); var to := lines if i < 5 else stays; to.append(l)
+	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; get_parent().add_child(corks)
+	for i in 7: var to := lines if i < 5 else stays; to.append(World.thing("line", get_parent()))
 	World.it.reflect(load("res://build/things.boat.0.res"), visual)
 	lap = Sound.loop("lap", self, -14.0, 3.0); place()
 
@@ -132,16 +132,18 @@ func place() -> void:
 	corks.visible = show
 	for i in 30:
 		var q := A.lerp(B, i / 29.0) + Vector3(-RING.x, 0, 0); q.y = wy; var off := (q - global_position).dot(dir)
-		corks.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY if absf(off) > 5.4 else Basis.from_scale(Vector3.ONE * 0.001), q))
+		q.y += sin(drift * 1.7 + i * 1.9) * 0.012; var lie := Basis.looking_at(dir + Vector3.UP * 0.10 * sin(drift * 1.7 + i * 1.9 + 1.2)) * Basis(Vector3.BACK, i * 2.4)
+		corks.multimesh.set_instance_transform(i, Transform3D(lie if absf(off) > 5.4 else Basis.from_scale(Vector3.ONE * 0.001), q))
 	var r1 := visual.global_transform * Vector3(RING.x, RING.y, 1.0); var r0 := visual.global_transform * Vector3(RING.x, RING.y, -1.15)
 	var back := A + Vector3(-RING.x, 0, -4.2); back.y = wy + 0.7; var front := buoy.position + Vector3(0, 0.5, 0)
 	var d1 := r1 - dir * 4.4; d1.y = wy; var d0 := r0 + dir * 4.4; d0.y = wy
 	if (d1 - A).dot(dir) < -2.0: d1 = back
 	if (d0 - B).dot(dir) > 2.0: d0 = front
 	var pts := [back, d1, r1, r0, d0, front]
-	for i in 5: lines[i].visible = show; span(lines[i], pts[i], pts[i + 1])
+	for i in 5:                                            # its twist stays where it is in the world: you see, and feel, that you go along it
+		lines[i].visible = show; span(lines[i], pts[i], pts[i + 1]); lines[i].set_instance_shader_parameter("lay", Vector2((pts[i] - A).dot(dir) * 5.952, (pts[i + 1] - pts[i]).dot(dir)))
 
 static func span(m: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	var v := b - a; var l := v.length(); m.visible = m.visible and l > 0.01
 	if l < 0.01: return
-	m.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, v / l)) * Basis.from_scale(Vector3(1, l, 1)), (a + b) * 0.5)
+	m.set_instance_shader_parameter("lay", Vector2(0, l)); m.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, v / l)) * Basis.from_scale(Vector3(1, l, 1)), (a + b) * 0.5)

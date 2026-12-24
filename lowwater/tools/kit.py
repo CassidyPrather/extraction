@@ -10,8 +10,8 @@ the grain and the kind carries metres across it, in tenths (3.05 = WOOD, 0.5 m).
 import json, math, struct
 import numpy as np
 
-PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR, PAINT, DEAD = range(15)          # DEAD: timber the lake has had for years, silver and split
-GRAINED = WOOD, PAINT, DEAD
+PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR, PAINT, DEAD, LAID = range(16)          # DEAD: timber the lake has had for years, silver and split. LAID: rope, three strands twisted; only tubes can be
+GRAINED = WOOD, PAINT, DEAD, LAID
 SUN = np.array([-0.88, 0.27, 0.39]); SUN = SUN / np.linalg.norm(SUN)   # towards the sun
 
 CREAM, ROSE, OCHRE, CHALK, SAGE, SKY = '#ecd8b2', '#dd9f86', '#e0ae5c', '#efe7d6', '#b3ba94', '#a9c0c4'
@@ -245,7 +245,7 @@ class Mesh:
                 for s in range(seg):
                     tri = [pts[e], V[e, s], V[e, s + 1]] if sgn > 0 else [pts[e], V[e, s + 1], V[e, s]]
                     P.append(tri); N.append([t[e] * sgn] * 3); S.append([sw[e]] * 3); A.append([0, .5 * r[e], .5 * r[e]]); B.append([0, a[s], a[s + 1]])
-        self.tris(P, N, color, kind, np.array(S), solid, (np.array(A), np.array(B) * r.max()) if kind in GRAINED else None)
+        self.tris(P, N, color, kind, np.array(S), solid, None if kind not in GRAINED else (np.array(A) / (10.5 * r.max()), (np.array(B) / (2 * np.pi) - .5) * 9) if kind == LAID else (np.array(A), np.array(B) * r.max()))          # rope counts in turns
 
     def ball(self, r, color, kind=PLAIN, pos=(0, 0, 0), squash=1.0, seg=12, rings=7, solid=None):
         a = np.linspace(-90, 90, rings + 1)

@@ -726,7 +726,7 @@ def tower(m, x, z, rng):
         for s in (-1, 1):                                          # the frame the bell hangs in
             m.box((.26, .30, 4.5), WOODD, WOOD, .025, pos=(s * 1.10, 21.24, 0), solid=False, fine=True); m.box((.30, .16, .34), WOODC, WOOD, .02, pos=(s * 1.10, 21.42, 0), solid=False, fine=True); m.box((.22, .10, .20), pr.IRONB, METAL, .012, pos=(s * 1.06, 21.50, 0), solid=False, fine=True)
         for t in (-1, 1): m.box((2.0, .20, .20), WOODD, WOOD, .02, pos=(0, 21.24, t * 1.55), solid=False, fine=True)
-        m.tube([(.70, 21.48, .62), (.70, 19.6, .63), (.68, fy + .9, .64), (.70, fy + .02, .62)], .013, '#a08a62', CLOTH, 7, solid=False); mark(m, 'rooms', 'bell', (0, 21.45, 0))
+        m.tube([(.70, 21.48, .62), (.70, 19.6, .63), (.68, fy + .9, .64), (.70, fy + .02, .62)], .013, '#a08a62', LAID, 7, solid=False); mark(m, 'rooms', 'bell', (0, 21.45, 0))
         # a stone stair winds up the inside: 4 flights a storey
         n = 96
         for i in range(n):

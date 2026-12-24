@@ -7,6 +7,7 @@ uniform vec3 probe_lo; uniform vec3 probe_size;
 uniform bool two_sided = false;
 instance uniform vec4 glow : source_color = vec4(0.0);      // added light: a = how much
 instance uniform float inside = 0.0;                        // 1 in the hand: never quite dark
+instance uniform vec2 lay = vec2(0.0, 1.0);                 // a rope: at which turn it starts, and how much it is stretched
 varying vec3 wp; varying vec3 wn; varying vec3 light; varying vec3 op; varying vec3 on;
 instance uniform float close = 1.0;                         // 1: fine grain, for what you hold; less for big things
 void vertex() {
@@ -23,7 +24,7 @@ void fragment() {
 	vec3 grit = op * mix(1.0, 11.0, close); vec3 m = normalize(on);
 	int k = int(UV2.x + 0.5);
 	if (close > 0.5 && k == 11) { vec4 a = tri(g_noise, op * 24.0, m); n = normalize(n + (a.rgb - a.gbr) * 0.34); }            // leather and cloth have a tooth
-	Paint p = paint_at(wp, n, grit, m, eye, c, vec2(UV.x * max(light.r, inside * 0.3), UV.y * light.r + UV.x * light.g), UV2, false);
+	Paint p = paint_at(wp, n, grit, m, eye, c, vec2(UV.x * max(light.r, inside * 0.3), UV.y * light.r + UV.x * light.g), k == 15 ? vec2(UV2.x, lay.x + UV2.y * lay.y) : UV2, false);
 	ALBEDO = p.albedo; float far = smoothstep(7.0, 32.0, distance(eye, wp));      // struts a pixel wide would only twinkle
 	ROUGHNESS = mix(settle(p.rough, p.normal), 0.9, far); SPECULAR = mix(0.4, 0.12, far); METALLIC = k == 7 ? 0.75 * close : 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);

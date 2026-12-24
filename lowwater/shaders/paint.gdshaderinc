@@ -111,6 +111,13 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		c = mix(c, vec3(dot(c, vec3(0.34))) * vec3(1.16, 1.12, 1.04), 0.62 * smoothstep(0.30, 0.62, texture(g_noise, vec2(q.x * 0.16, q.y * 0.55)).b));       // silver, but not everywhere
 		tint = (0.62 + 0.62 * w.a + 0.36 * (broad.g - 0.5)) * (0.16 + 0.84 * w.b); o.rough = 0.96;
 	}
+	else if (k == 15) {                              // rope: three strands laid one way, each spun of yarns that go the other
+		float s = (kind.y + (kind.x - 15.0) * 1.1111) * 3.0, fw = fwidth(s), near = smoothstep(0.75, 0.30, fw), a = fract(s) - 0.5;
+		vec3 px = dFdx(wp), py = dFdy(wp), r1 = cross(py, n), r2 = cross(n, px); vec3 g = (r1 * dFdx(s) + r2 * dFdy(s)) * sign(dot(px, r1)); g /= max(length(g), 1e-9);
+		float yarn = sin(6.2832 * (a * 4.0 - kind.y * 5.5)), fine_ = smoothstep(0.14, 0.05, fw);
+		o.normal = normalize(n + g * near * (a * 2.3 + yarn * 0.22 * fine_));
+		tint = mix(0.80, (0.22 + 0.88 * smoothstep(0.5, 0.26, abs(a))) * (1.0 + 0.16 * yarn * fine_), near) * (0.78 + 0.44 * broad.g); o.rough = 0.95;
+	}
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);

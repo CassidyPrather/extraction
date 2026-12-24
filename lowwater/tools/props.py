@@ -63,7 +63,7 @@ def band(m, f, y0, y1, color=IRONB, seg=24, th=.006, lap=0.0, solid=False):
 
 def ropecoil(m, r, turns, t, rng, color=ROPE, solid=False):
     a = np.linspace(0, TAU * turns, int(turns * 26)); w = np.interp(a, np.linspace(0, TAU * turns, int(turns * 9)), rng.normal(0, .006, int(turns * 9)))
-    lay = np.floor(a / TAU) % 3; m.tube(np.stack([(r - lay * t * .9 + w) * np.cos(a), t + a / TAU * t * .62 + w * .4, (r - lay * t * .9 + w) * np.sin(a)], 1), t, color, CLOTH, 9, solid=solid)
+    lay = np.floor(a / TAU) % 3; m.tube(np.stack([(r - lay * t * .9 + w) * np.cos(a), t + a / TAU * t * .62 + w * .4, (r - lay * t * .9 + w) * np.sin(a)], 1), t, color, LAID, 9, solid=solid)
 
 
 # ---- the cooper ----
@@ -215,7 +215,7 @@ def crate(m, rng, s=.62, lid=None, hung=False):
             plank(m, (.018, bh - rng.uniform(.006, .016), s - .042), c, (sg * (s / 2 - .011), y, 0), rng, wob=.5, solid=False)
     for sg in (-1, 1):                                        # battens on the ends, and a rope to lift it by
         for q in (-1, 1): plank(m, (.020, hh - .03, .07), WOODC, (sg * (s / 2 + .008), hh / 2, q * (s / 2 - .06)), rng, nails=[(a, 0) for a in (-.8, -.3, .3, .8)], solid=False, face=1 * 0)
-        x = sg * (s / 2 + .012); rod(m, [(x - sg * .02, hh * .70, -.13), (x + sg * .018, hh * .69, -.12), (x + sg * .03, hh * .58, -.05), (x + sg * .03, hh * .575, .05), (x + sg * .018, hh * .69, .12), (x - sg * .02, hh * .70, .13)], .011, ROPE, CLOTH, n=4)
+        x = sg * (s / 2 + .012); rod(m, [(x - sg * .02, hh * .70, -.13), (x + sg * .018, hh * .69, -.12), (x + sg * .03, hh * .58, -.05), (x + sg * .03, hh * .575, .05), (x + sg * .018, hh * .69, .12), (x - sg * .02, hh * .70, .13)], .011, ROPE, LAID, n=4)
     if lid:
         for i in range(4): plank(m, (s + .02, .018, s / 4 - rng.uniform(.004, .012)), c, (0, hh + .006, -s / 2 + (i + .5) * s / 4), rng, wob=.5, nails=[(q, .0) for q in (-.9, .9)], solid=False, face=1)
     else:                                                    # straw, and whatever was packed in it
@@ -328,10 +328,12 @@ def bed(m, rng):
     def cloth(u, v, turn=0):
         x = (u - .5) * 1.34; w = v * 1.30 if not turn else -.21 + v * .21; z = z0 + np.abs(w); over = np.clip(np.abs(x) - .47, 0, 9); f = .017 * np.sin(z * 17 + np.sign(x) * 2) * np.clip(over / .1, 0, 1)
         y = .638 - .028 * np.exp(-(x / .285) ** 2 - (z / .59) ** 2) + .010 * noise(np.stack([x * 6, z * 6, x * 0], -1)) - over * .97 - .055 * np.clip(-(np.abs(x) - .47) / .47, -1, 0) * 0
+        if not turn: y = y + .016 * np.sqrt(np.abs(np.sin(u * 8 * np.pi) * np.sin(v * 8 * np.pi))) * (over < .02)          # padded, and stitched down along the seams
         y = y - np.clip(z - .93, 0, 9) * 1.6 + (.030 * (1 - np.exp(-np.abs(w) / .008)) if turn else 0)
         return np.stack([np.sign(x) * np.minimum(np.abs(x), .50 + over * .10) + np.sign(x) * (f + turn * .016 * np.clip(over / .03, 0, 1) * (1 - np.exp(-np.abs(w) / .008))), y - .02 * (np.abs(x) > .44) * np.clip((np.abs(x) - .44) / .03, 0, 1), z + .012 * np.sin(x * 9) * np.clip(1 - np.abs(w) / .25, 0, 1)], -1)
     def patch(V):                                           # patchwork, by the square
-        n0, n1 = V.shape[:2]; i, j = np.meshgrid(np.arange(n0) // 4, np.arange(n1) // 4, indexing='ij'); return np.stack(cols)[(i * 7 + j * 3 + (i * j) % 3) % 5]
+        n0, n1 = V.shape[:2]; a, b = np.meshgrid(np.arange(n0), np.arange(n1), indexing='ij'); i, j = a // 4, b // 4; a, b = a % 4, b % 4; how = (i * 5 + j * 3 + i * j) % 6; C_ = np.stack(cols); one, two = C_[(i * 7 + j * 3 + (i * j) % 3) % 5], C_[(i * 7 + j * 3 + (i * j) % 3 + 2) % 5]
+        alt = np.select([how == 1, how == 2, how == 3, how == 4], [(a + b) % 2 == 0, a % 2 == 0, (np.minimum(a, 3 - a) == 0) | (np.minimum(b, 3 - b) == 0), (a + b >= 4) | ((a + b == 3) & (a > b))], False); return np.where(alt[..., None], one * .35 + two * .65, one) * rng.uniform(.93, 1.05, (n0, n1, 1))
     m.grid(cloth, 32, 32, patch, CLOTH, True, solid=False, flat=True)
     m.grid(lambda u, v: cloth(u, v ** .6, 1), 32, 9, '#cfc3a8', CLOTH, True, solid=False); point_out(m, (0, .2, .2))              # turned down at the top, its lining showing
 
@@ -606,7 +608,7 @@ def wash_pole(m, rng, h=4.75, arm=.62):
             for q in (-1, 1): m.box((.004, .10, .018), IRONB, METAL, 0, pos=(q * .017, -.012, 0), solid=False)
     m.tube([(0, y, -.09), (0, y, .09)], .010, IRONB, METAL, 7, solid=False)
     rod(m, [(.055, 1.30, .02), (.11, 1.33, .02), (.13, 1.38, .02)], .008, IRONB, n=3); rod(m, [(.055, 1.12, .02), (.11, 1.09, .02), (.13, 1.04, .02)], .008, IRONB, n=3)          # cleat, with the slack wound on
-    for i in range(5): m.tube(loop(1, 13, 'yz', (0, 0, 0)) * (0, .15 + .004 * i, .012 + .003 * i) + (.095 + .004 * (i % 2), 1.21, .02), .005, ROPE, CLOTH, 5, solid=False)
+    for i in range(5): m.tube(loop(1, 13, 'yz', (0, 0, 0)) * (0, .15 + .004 * i, .012 + .003 * i) + (.095 + .004 * (i % 2), 1.21, .02), .005, ROPE, LAID, 5, solid=False)
 
 def garment(m, kind, c, rng, w=.62):
     """Pegged at the origin along x, hanging down. Shirts, trousers and socks have a front and a back, with air between."""
@@ -655,9 +657,9 @@ def bollard(m, rng, h=1.0, down=3.0, rope=None):
         for a in range(4):
             with m.at((0, h - .08, 0), yaw=a * 90 + 20): nail(m, (0, 0, r * 1.10), 2, 1, .013)
         if rope:
-            a = np.linspace(0, TAU * 3.2, 60); m.tube(np.stack([(r * .90 + .016) * np.cos(a), h * .50 + a / TAU * .036, (r * .90 + .016) * np.sin(a)], 1), .017, ROPE, CLOTH, 7, solid=False)
+            a = np.linspace(0, TAU * 3.2, 60); m.tube(np.stack([(r * .90 + .016) * np.cos(a), h * .50 + a / TAU * .036, (r * .90 + .016) * np.sin(a)], 1), .017, ROPE, LAID, 7, solid=False)
             t = np.linspace(.2, TAU * 2.35, 62); q = .19 - .045 * t / TAU; heap = np.stack([r + .34 + q * -np.cos(t) * 1.15, .019 + .034 * np.clip(np.sin(t * .5 + 2.6), 0, 1) * (t > 5), q * np.sin(t) + .02], 1)      # slack thrown down in a heap
-            rod(m, [((r + .010) * C(a[0]), h * .50, 0), (r + .025, h * .40, -.012), (r + .045, h * .22, -.02), (r + .07, .07, -.01), (r + .11, .022, .01)], .017, ROPE, CLOTH, 7); m.tube(np.concatenate([[(r + .11, .022, .01)], heap]), .017, ROPE, CLOTH, 7, solid=False)
+            rod(m, [((r + .010) * C(a[0]), h * .50, 0), (r + .025, h * .40, -.012), (r + .045, h * .22, -.02), (r + .07, .07, -.01), (r + .11, .022, .01)], .017, ROPE, LAID, 7); m.tube(np.concatenate([[(r + .11, .022, .01)], heap]), .017, ROPE, LAID, 7, solid=False)
     weather(m, first, .8)
 
 def wheel(m, r, rng, spokes=12, w=.05):
@@ -796,8 +798,8 @@ def well(m, rng):
         m.box((.12, .11, 1.86), WOODC, WOOD, .012, pos=(s * 1.02, 2.53, 0), fine=True, solid=False)
     y = 1.92
     m.tube([(-1.16, y, 0), (1.34, y, 0)], .022, IRONB, METAL, 8, solid=False); m.lathe([(0, -.78), (.095, -.78), (.095, .78), (0, .78)], WOODD, WOOD, 12, solid=False, crease=60); q = m.P.pop(); Rr, tt = m.stack[-1]; L = (q - tt) @ Rr; m.P.append(np.stack([L[..., 1], L[..., 0] + y, L[..., 2]], -1) @ Rr.T + tt); Nn = m.N[-1] @ Rr; m.N[-1] = np.stack([Nn[..., 1], Nn[..., 0], Nn[..., 2]], -1) @ Rr.T
-    a = np.linspace(0, TAU * 9, 150); m.tube(np.stack([-.18 + a / a[-1] * .36, y + .113 * np.cos(a), .113 * np.sin(a)], 1), .018, ROPE, CLOTH, 6, solid=False)
-    m.tube([(.18, y, .113), (.18, 1.36, .113)], .014, ROPE, CLOTH, 6, solid=False)
+    a = np.linspace(0, TAU * 9, 150); m.tube(np.stack([-.18 + a / a[-1] * .36, y + .113 * np.cos(a), .113 * np.sin(a)], 1), .018, ROPE, LAID, 6, solid=False)
+    m.tube([(.18, y, .113), (.18, 1.36, .113)], .014, ROPE, LAID, 6, solid=False)
     with m.at((.18, 1.04, .113)): bucket(m, rng)
     rod(m, [(1.34, y, 0), (1.37, y, 0), (1.375, y - .03, .02), (1.375, y - .26, .20)], .014, IRONB, n=4); m.tube([(1.37, y - .27, .205), (1.55, y - .27, .205)], .021, WOODL, WOOD, 8, solid=False)
     for sz in (-1, 1):
@@ -844,20 +846,20 @@ def crane(m, rng):
         with m.at(roll=90):
             m.lathe([(0, -.26), (.13, -.26), (.13, -.23), (.085, -.22), (.085, .22), (.13, .23), (.13, .26), (0, .26)], WOODC, WOOD, 16, solid=False); m.tube([(0, -.46, 0), (0, .46, 0)], .022, IRONL, METAL, 8, solid=False)
             gear(m, .25, .05, 28, (0, -.36, 0))
-        a = np.linspace(0, TAU * 11, 180); m.tube(np.stack([-.19 + a / a[-1] * .38, .105 * np.cos(a), .105 * np.sin(a)], 1), .016, ROPE, CLOTH, 5, solid=False)
+        a = np.linspace(0, TAU * 11, 180); m.tube(np.stack([-.19 + a / a[-1] * .38, .105 * np.cos(a), .105 * np.sin(a)], 1), .016, ROPE, LAID, 5, solid=False)
         with m.at((.36, -.02, .33), roll=90): gear(m, .085, .06, 10, (0, 0, 0))
         m.tube([(-.36, -.02, .33), (.52, -.02, .33)], .017, IRONL, METAL, 7, solid=False); rod(m, [(.52, -.02, .33), (.535, -.02, .34), (.54, .06, .42), (.54, .20, .56)], .014, IRONB, n=4); m.tube([(.54, .20, .56), (.74, .20, .56)], .022, WOODL, WOOD, 8, solid=False)
     sheave = tip + (0, -.10, .06)
     for s in (-1, 1): m.box((.018, .34, .22), IRONB, METAL, .004, pos=sheave + (s * .06, .02, 0), solid=False)
     with m.at(sheave, roll=90): m.lathe([(0, -.03), (.13, -.03), (.13, -.02), (.10, 0), (.13, .02), (.13, .03), (0, .03)], IRONL, METAL, 18, solid=False)
-    m.tube([(0, 1.52, .36), (0, 3.05, .42), tuple(sheave + (0, .115, -.05))], .016, ROPE, CLOTH, 6, solid=False); hook = np.array([0, 3.62, sheave[2] + .115]); m.tube([tuple(sheave + (0, 0, .115)), tuple(hook + (0, .16, 0))], .016, ROPE, CLOTH, 6, solid=False)
+    m.tube([(0, 1.52, .36), (0, 3.05, .42), tuple(sheave + (0, .115, -.05))], .016, ROPE, LAID, 6, solid=False); hook = np.array([0, 3.62, sheave[2] + .115]); m.tube([tuple(sheave + (0, 0, .115)), tuple(hook + (0, .16, 0))], .016, ROPE, LAID, 6, solid=False)
     with m.at(hook):
         for s in (-1, 1): m.box((.014, .24, .12), IRONB, METAL, .004, pos=(s * .045, .06, 0), solid=False)
         with m.at((0, .05, 0), roll=90): m.lathe([(0, -.03), (.075, -.03), (.06, 0), (.075, .03), (0, .03)], IRONL, METAL, 14, solid=False)
         rod(m, [(0, -.06, 0), (0, -.13, 0), (0, -.17, .05), (0, -.24, .045), (0, -.265, -.01), (0, -.23, -.06)], [*[.016] * 12, *[.018] * 8, *[.014] * 10, .006][:31], IRONB, seg=8, n=6)
     top = hook + (0, -.255, 0); cr = np.array([0, 2.42, hook[2]])                     # a crate, slung
     for sx in (-1, 1):
-        for sz in (-1, 1): m.tube([tuple(top), tuple(cr + (sx * .325, .64, sz * .325)), tuple(cr + (sx * .325, -.012, sz * .30)), tuple(cr + (0, -.014, 0))], .012, ROPE, CLOTH, 6, solid=False)
+        for sz in (-1, 1): m.tube([tuple(top), tuple(cr + (sx * .325, .64, sz * .325)), tuple(cr + (sx * .325, -.012, sz * .30)), tuple(cr + (0, -.014, 0))], .012, ROPE, LAID, 6, solid=False)
     with m.at(cr, yaw=0): crate(m, rng, lid=True, hung=True)
 
 def gear(m, r, w, n, pos):
@@ -959,8 +961,8 @@ def life_ring(m, rng, r=.33, t=.068):
     a = np.linspace(-.1, TAU + .1, 51); m.tube(np.stack([r * np.cos(a), r * np.sin(a), a * 0], 1), t, '#ddd4be', CLOTH, 20, solid=False, flat=1.0)
     for k in range(4):
         b = k * math.pi / 2 + math.pi / 4; q = np.linspace(b - .21, b + .21, 7); m.tube(np.stack([r * np.cos(q), r * np.sin(q), q * 0], 1), t + .004, '#a8433a', CLOTH, 20, solid=False)
-        for e in (-.15, .15): c = np.array([r * C(b + e), r * Sn(b + e), 0]); d = np.array([C(b + e), Sn(b + e), 0]); w = np.linspace(0, TAU, 15); m.tube(c + (t + .009) * (np.outer(np.cos(w), d) + np.outer(np.sin(w), (0, 0, 1))), .007, ROPE, CLOTH, 5, solid=False)
-        q = np.linspace(0, 1, 11); g = b + .15 + q * (math.pi / 2 - .30); rr = r + t + .012 + .026 * np.sin(q * math.pi) ** .8; m.tube(np.stack([rr * np.cos(g), rr * np.sin(g) - .012 * np.sin(q * math.pi), 0 * q], 1), .008, ROPE, CLOTH, 6, solid=False)
+        for e in (-.15, .15): c = np.array([r * C(b + e), r * Sn(b + e), 0]); d = np.array([C(b + e), Sn(b + e), 0]); w = np.linspace(0, TAU, 15); m.tube(c + (t + .009) * (np.outer(np.cos(w), d) + np.outer(np.sin(w), (0, 0, 1))), .007, ROPE, LAID, 5, solid=False)
+        q = np.linspace(0, 1, 11); g = b + .15 + q * (math.pi / 2 - .30); rr = r + t + .012 + .026 * np.sin(q * math.pi) ** .8; m.tube(np.stack([rr * np.cos(g), rr * np.sin(g) - .012 * np.sin(q * math.pi), 0 * q], 1), .008, ROPE, LAID, 6, solid=False)
 
 def oar(m, rng, L=2.55, c=CHALK):
     """Blade up, grip on the floor."""
@@ -1079,7 +1081,7 @@ def jetty_post(m, rng, y0, y1, rope=False):
     log(m, (0, y0, 0), (0, y1, 0), .128, .106, rng, bend=.0, solid=None)
     collar(m, y1 - .16, .1135, .05, seg=24)
     if rope:
-        a = np.linspace(0, TAU * 3.4, 90); m.tube(np.stack([(.127 - .004 * (a / TAU % 1)) * np.cos(a), y1 - .46 + a / TAU * .031, (.127 - .004 * (a / TAU % 1)) * np.sin(a)], 1), .0155, ROPE, CLOTH, 9, solid=False)
+        a = np.linspace(0, TAU * 3.4, 90); m.tube(np.stack([(.127 - .004 * (a / TAU % 1)) * np.cos(a), y1 - .46 + a / TAU * .031, (.127 - .004 * (a / TAU % 1)) * np.sin(a)], 1), .0155, ROPE, LAID, 9, solid=False)
     m.warp(lambda p: p + np.stack([.02 * np.sin(p[:, 1] * 2), p[:, 1] * 0, .02 * np.cos(p[:, 1] * 2.4)], 1), i0)
 
 def yard_lamp(m, rng, h=2.75):
@@ -1230,7 +1232,7 @@ def dresser(m, rng, W=1.25):
 
 def herbs(m, rng):
     """A bundle hung head down from the origin."""
-    c = rng.choice(['#6f7d45', '#8a7f4a', '#7d6a80', '#5e7350']); m.tube([(0, 0, 0), (0, -.10, 0)], .003, ROPE, CLOTH, 4, solid=False); m.tube(loop(.020, 9, 'xz', (0, -.12, 0)), .006, ROPE, CLOTH, 4, solid=False)
+    c = rng.choice(['#6f7d45', '#8a7f4a', '#7d6a80', '#5e7350']); m.tube([(0, 0, 0), (0, -.10, 0)], .003, ROPE, LAID, 4, solid=False); m.tube(loop(.020, 9, 'xz', (0, -.12, 0)), .006, ROPE, LAID, 4, solid=False)
     for i in range(16):
         a = rng.uniform(0, TAU); s = rng.uniform(.03, .10); L = rng.uniform(.26, .40); p = np.array([[0, -.08, 0], [s * .3 * C(a), -.18, s * .3 * Sn(a)], [s * C(a), -L, s * Sn(a)]]); m.tube(p, .0025, '#6d6a3e', CLOTH, 3, solid=False)
         for k in range(3): m.ball(.016, tint(c, rng, .75, 1.2), CLOTH, tuple(p[1] + (p[2] - p[1]) * (.4 + .3 * k) + rng.normal(0, .008, 3)), 1.7, 5, 4, solid=False)
@@ -1246,13 +1248,30 @@ def mortar(m, rng):
     with m.at((.012, .062, .004), roll=-34, yaw=20): m.lathe([(0, 0), (.012, .001), (.0185, .007), (.0200, .016), (.0170, .028), (.0115, .044), (.0098, .080), (.0105, .125), (.0140, .138), (.0148, .148), (.0120, .157), (.006, .161), (0, .162)], '#d3ccbc', STONE, 22, solid=False)
 
 def ladder(m, rng, h=2.6, w=.42):
-    for s in (-1, 1): m.tube([(s * w / 2, 0, 0), (s * w / 2 * .9, h, 0)], [.024, .019], tint(WOODL, rng), WOOD, 8, solid=False)
-    for i in range(int(h / .30) - 1): y = .32 + i * .30; m.tube([(-w / 2 + .01, y, 0), (w / 2 - .01, y, 0)], .013, tint(WOODC, rng), WOOD, 7, solid=False)
+    """Rails from one pole split down the middle, rungs driven through them and wedged."""
+    rail = tint(WOODL, rng, .9, 1.0); X = lambda s, y: s * w / 2 * (1 - .10 * y / h) + .006 * math.sin(y * 2.1 + s) * (0 < y < h)
+    for s in (-1, 1):
+        a = np.linspace(math.pi / 2, math.pi * 1.5, 9); n = 13; P, N, U, V = [], [], [], []                       # flat side inwards
+        sec = lambda y: [(X(s, y) - s * .004 - s * r * math.cos(q) * 1.0, y, r * 1.05 * math.sin(q)) for r in (.029 - .006 * y / h + .0012 * math.sin(y * 9 + s),) for q in a]
+        rows = [np.array(sec(h * k / n)) for k in range(n + 1)]
+        for A, B in zip(rows, rows[1:]):
+            for k in range(len(a)):
+                k1 = (k + 1) % len(a); nn = [np.array([-s * math.cos(a[q]), 0, math.sin(a[q])]) if k1 else np.array([-s, 0, 0.]) for q in (k, k1)]
+                P += [[A[k], A[k1], B[k1]], [A[k], B[k1], B[k]]]; N += [[nn[0], nn[1], nn[1]], [nn[0], nn[1], nn[0]]]; U += [[A[k][1], A[k1][1], B[k1][1]], [A[k][1], B[k1][1], B[k][1]]]; V += [[k * .012, (k + 1) * .012, (k + 1) * .012], [k * .012, (k + 1) * .012, k * .012]]
+        for R_, ny in ((rows[0], -1), (rows[-1], 1)):
+            for k in range(1, len(a) - 1): P.append([R_[0], R_[k], R_[k + 1]]); N.append([(0, ny, 0)] * 3); U.append([R_[q][0] for q in (0, k, k + 1)]); V.append([R_[q][2] for q in (0, k, k + 1)])
+        P, N = np.array(P), np.array(N, float); e = (np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) * N.mean(1)).sum(1) < 0; P[e] = P[e][:, ::-1]; N[e] = N[e][:, ::-1]; U, V = np.array(U), np.array(V); U[e] = U[e][:, ::-1]; V[e] = V[e][:, ::-1]
+        m.tris(P, N, rail, WOOD, 0, False, (U, V))
+    for i in range(int(h / .28) - 1):
+        y = .30 + i * .28; x = abs(X(1, y)) + .034; d = rng.normal(0, .004); t = np.array([-x, -x + .035, -x + .05, -x * .4, 0, x * .4, x - .05, x - .035, x]); worn = [.0125, .0125, .0145, .0175, .0165 - .002 * rng.random(), .0175, .0145, .0125, .0125]
+        m.tube(np.stack([t, y + d * t / x, t * 0], 1), worn, tint(WOODC, rng, .9, 1.12), WOOD, 12, solid=False)
+        for s in (-1, 1): m.box((.004, .019, .0045), WOODD, WOOD, 0, pos=(s * (x + .001), y + d * s, 0), solid=False)                       # the wedge
+        if i in (0, int(h / .28) - 2): m.tube([(-x + .012, y - .035, 0), (x - .012, y - .035, 0)], .0045, IRONB, METAL, 7, solid=False); [m.box((.006, .017, .017), IRONB, METAL, .002, pos=(s * (x - .006), y - .035, 0), solid=False) for s in (-1, 1)]
 
 def wallmap(m, rng, w=1.3, h=.95):
     """A roller map: the valley, with the river as it was. Hangs on z = 0."""
     for y in (0, -h): m.tube([(-w / 2 - .05, y, .03), (w / 2 + .05, y, .03)], .016, WOODC, WOOD, 9, solid=False); [m.ball(.022, WOODC, WOOD, (s * (w / 2 + .06), y, .03), seg=9, rings=6, solid=False) for s in (-1, 1)]
-    m.tube([(-w / 4, 0, .03), (0, .13, .01), (w / 4, 0, .03)], .003, ROPE, CLOTH, 4, solid=False); nail(m, (0, .13, .004))
+    m.tube([(-w / 4, 0, .03), (0, .13, .01), (w / 4, 0, .03)], .003, ROPE, LAID, 4, solid=False); nail(m, (0, .13, .004))
     nu, nv = 34, 24
     def col(V):
         i, j = np.meshgrid(np.arange(nu + 1) / nu, np.arange(nv + 1) / nv, indexing='ij'); q = np.stack([i * 5, j * 4, i * 0 + 2], -1); hgt = fbm(q, 3) * .5 + np.abs(j - .5 - .12 * np.sin(i * 7)) * 1.1
