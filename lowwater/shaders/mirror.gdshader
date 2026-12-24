@@ -8,7 +8,7 @@ render_mode unshaded, cull_disabled, depth_draw_always;
 uniform bool depth_only = false;
 uniform bool pools = false;            // reflect in the pools on a street at height `level`, not in the lake
 instance uniform float level = 0.0;
-instance uniform float room = 0.02;    // how thick a slice of depth reflections get. Far things need more: there are only 24 bits of it
+const float room = 0.05;                // how thick a slice of depth reflections get. The same for all, or the far would cover the near; more, and they creep over what stands in the water
 varying vec3 wp; varying vec3 wn; varying float cut;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);

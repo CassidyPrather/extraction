@@ -31,10 +31,16 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
 	EMISSION = p.emit + glow_add.rgb * glow_add.a;
 	if (wp.y < g_water) EMISSION += p.albedo * g_bounce * caustic(wp) * 0.7 * exp((wp.y - g_water) * 0.12) * smoothstep(0.1, 0.6, n.y + 0.3) * UV.x;
-	float edge = mix(0.022, 0.10, smoothstep(0.1, 0.8, abs(n.y))), e = abs(wp.y - g_water - edge * 0.25);          // where the lake laps
-	if (e < edge) {
-		float lace = abs(texture(g_noise, wp.xz * 0.55 + TIME * 0.011).g - texture(g_noise, wp.zx * 0.83 - TIME * 0.013).g) * 5.0, ends = texture(g_noise, wp.xz * 0.21 + 0.3).r;
-		EMISSION += vec3(0.42, 0.46, 0.45) * UV.x * smoothstep(edge, edge * 0.2, e) * (1.0 - smoothstep(0.10, 0.10 + 0.9 * (1.0 - e / edge), lace)) * smoothstep(0.25, 0.6, ends);
+	float flat_ = smoothstep(0.1, 0.8, abs(n.y)), d = wp.y - g_water;          // where the lake laps
+	if (abs(d) < 0.13) {
+		float ends = texture(g_noise, wp.xz * 0.21 + 0.3).r, edge = 0.10, e = abs(d - edge * 0.25);
+		float lace = abs(texture(g_noise, wp.xz * 0.55 + TIME * 0.011).g - texture(g_noise, wp.zx * 0.83 - TIME * 0.013).g) * 5.0;
+		float shore = smoothstep(edge, edge * 0.2, e) * (1.0 - smoothstep(0.10, 0.10 + 0.9 * max(1.0 - e / edge, 0.001), lace)) * smoothstep(0.25, 0.6, ends);
+		// up a wall there is no room for lace: a wet band, and one thin bright line that rocks
+		float rock = (textureLod(g_noise, wp.xz * 0.045 + TIME * 0.009, 2.0).g + textureLod(g_noise, wp.zx * 0.08 - TIME * 0.012, 2.0).r - 1.0) * 0.022 + 0.004, px = max(fwidth(d), 0.0005);
+		float line = smoothstep(0.004 + px, 0.0, abs(d - rock)) * min(0.008 / px, 1.0) * smoothstep(0.30, 0.65, ends) * 0.30;
+		ALBEDO *= 1.0 - 0.42 * smoothstep(0.012, -0.004, d - rock - 0.018) * (1.0 - flat_);
+		EMISSION += vec3(0.42, 0.46, 0.45) * UV.x * mix(line, shore, flat_);
 	}
 	EMISSION *= g_eyes; FOG = air(wp, eye);
 }
