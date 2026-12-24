@@ -9,7 +9,7 @@ from props import WOODC, WOODD, WOODL
 def hull(m, L, B, H, color, rng, trim=WOODL):
     """A clinker boat, bow towards +z, its lowest plank at y = 0."""
     if L < 2: return toy(m, L, B, H, color, trim)
-    N, LAP, TH = 7, .015, .016
+    N, LAP, TH = 7, .024, .018
     def lines(s):                                             # half beam, keel and sheer, s from -1 (stern) to 1
         a = np.abs(s); return B / 2 * np.clip(1 - a ** 2.4 * np.where(s > 0, 1, .55), 0, 1) ** .75, .16 * a ** 2 * H, H * (1 + .38 * a ** 2.5 * np.where(s > 0, 1.2, .6))
     def at(s, t, side, o=0.0):                                # t from the keel up to the sheer; o outward
@@ -26,10 +26,14 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
     for side in (-1, 1):
         for i in range(N):
             a, b = knots[i], knots[i + 1]; c = pr.tint(bottom if i < 2 else color, rng, .9, 1.08); w = pr.tint(WOODL, rng, .74, 1.0)
-            m.grid(lambda u, v: at(along(u), a + (b - a) * v, side, LAP * (1 - v)), 34, 2, c, WOOD, solid=False); face(axis)
+            lit = lambda V, c=c: np.broadcast_to(c, V.shape) * np.interp(np.linspace(0, 1, V.shape[1]), [0, .30, .75, 1], [1.12, 1.0, .92, .50 if i < N - 1 else .92])[None, :, None]          # each one shades the top of the next
+            m.grid(lambda u, v: at(along(u), a + (b - a) * v, side, LAP * (1 - v)), 34, 4, lit, WOOD if bare(c) else PAINT, solid=False); face(axis)
+            if i:                                             # copper rivets, clenched every span along the lap
+                sr = np.arange(-.93, .80, .17 * 2 / L * 1.0) + .02 * (i % 2); lo_ = at(sr, np.full(len(sr), a + (b - a) * .13), side, LAP * .87 + .0012); e1 = at(sr + .0055 * 2 / L, np.full(len(sr), a + (b - a) * .13), side, LAP * .87 + .0012) - lo_; e2 = at(sr, np.full(len(sr), a + (b - a) * .16), side, LAP * .84 + .0012) - lo_; e2 = norm(e2) * .0055; nn_ = norm(np.cross(e1, e2)); nn_ = nn_ * np.sign(nn_[:, :1] * side + 1e-9)
+                m.tris(np.concatenate([np.stack([lo_ - e1 - e2, lo_ + e1 - e2, lo_ + e1 + e2], 1), np.stack([lo_ - e1 - e2, lo_ + e1 + e2, lo_ - e1 + e2], 1)]), np.repeat(np.concatenate([nn_, nn_])[:, None], 3, 1), '#5d6b55' if L > 4 else '#b5794a', METAL, 0, False)
             m.grid(lambda u, v: at(along(u), a + (b - a) * v, side, LAP * (1 - v) - TH), 34, 2, w, WOOD, solid=False); face(axis, -1)
             if i:
-                m.grid(lambda u, v: at(along(u), a + 0 * v, side, LAP * v), 34, 1, c * .8, WOOD, solid=False); face(lambda p: p * 0 + (0, -1, 0))
+                m.grid(lambda u, v: at(along(u), a + 0 * v, side, LAP * v), 34, 1, c * .42, WOOD if bare(c) else PAINT, solid=False); face(lambda p: p * 0 + (0, -1, 0))
                 m.grid(lambda u, v: at(along(u), a + 0 * v, side, LAP * v - TH), 34, 1, w * .8, WOOD, solid=False); face(lambda p: p * 0 + (0, 1, 0))
     def bar(P, A, Q, x0, x1, y0, y1, c, bev=.006, caps=False):
         """A squared timber along P: x along A, y along Q."""

@@ -63,6 +63,7 @@ func _ready() -> void:
 	it = self
 	mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); mirror.render_priority = 2; mirror.set_shader_parameter("depth_only", false)
 	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = 1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
+	var both := StandardMaterial3D.new(); both.cull_mode = BaseMaterial3D.CULL_DISABLED; both.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	for f in ResourceLoader.list_directory("res://build"):
 		if not f.begins_with("town.") or not f.ends_with(".res"): continue
 		var r := load("res://build/" + f)
@@ -71,12 +72,14 @@ func _ready() -> void:
 		else:
 			var part: String = f.split(".")[1]
 			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = paint; m.name = part; add_child(m, true)
-			if part != "ground" and part != "shore": town.append(m)
+			if part != "ground" and part != "shore" and not part.begins_with("lite"): town.append(m)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
-			if part.begins_with("lite"):          # the light version of the town: shadows, and what the pools see
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.4
+			if part.begins_with("cast"):          # the town as plain shapes, seen by the sun alone. Both sides stop light, or it comes in behind a wall
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.4; m.material_override = both
+			if part.begins_with("lite"):          # the light version of the town: what the pools see
+				m.visible = false
 				for street in POOLS: if part in POOLS[street]: pool(r, street)
 				var plain := reflect(r); plain.lod_bias = 0.3; plain.name = "lite_%d" % mirrored.size()
 			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r); seen.lod_bias = 0.35; seen.set_instance_shader_parameter("room", 0.10 if part == "shore" else 0.02); if part == "civic": seen.set_meta("civic", true)

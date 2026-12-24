@@ -855,7 +855,7 @@ def walls():
     # side walls of the Long Hill, wherever it stands off the terrace beside it
     zs = np.arange(-37, 50, 2.0)
     for z in zs:
-        r, t = float(height(-37, z + 1)), float(terrace(z + 1)); lo, hi = min(r, t), max(r, t)
+        r, t = float(height(-37, z + 1)), max(float(terrace(z + q)) for q in (.1, .5, 1)); lo, hi = min(r, float(terrace(z + 1))), max(r, t)          # as high as its higher end, or the terrace walls stand open there
         if hi - lo < .5: continue
         m.box((1.1, hi - lo + 1.3 + .8, 2.0), STN, ASHLAR, .01, pos=(-35.55, (lo + hi + .8 - 1.3) / 2, z + 1)); m.box((1.25, .16, 2.02), STN, STONE, .05, pos=(-35.55, hi + .88, z + 1), solid=False)
     z = steps(m, 14.2, -23.6, UPPER, SQUARE, 4.0, rng); z = steps(m, 14.2, 16.2, SQUARE, LOWER, 3.8, rng); steps(m, 14.2, 35.2, LOWER, QUAY, 3.8, rng)
@@ -1232,22 +1232,38 @@ CHUNKS = dict(ground=ground, civic=civic, walls=walls, props=street, shore=shore
               **{f'h_{k}': (lambda k=k: houses(k)) for k in ('upper', 'middle', 'square', 'lower', 'west', 'quay')})
 
 
+def plainer(P, N, err):
+    """The same shape in fewer triangles, nowhere more than err metres off. Returns corners of the old ones."""
+    from thin import fewer
+    p, n = P.reshape(-1, 3), N.reshape(-1, 3); _, first, i = np.unique(np.round(np.c_[p * 2e4, n * 6]), axis=0, return_index=True, return_inverse=True); i = i.reshape(-1).astype(np.uint32)
+    return first[fewer(i, np.ascontiguousarray(p[first], np.float32), np.ascontiguousarray(n[first], np.float32), np.full(3, .004), err).astype(int)]
+
+
 def lite(built):
-    """The town without tiles, trim or weed: what casts shadows and shows in the pools."""
+    """The town twice more, without weed or trim: `lite` shows in the pools, `cast` is shape alone and stops the sun."""
     for part, names in dict(square=('civic', 'h_square', 'h_middle', 'props', 'walls'), low=('h_lower', 'h_quay', 'h_upper', 'h_west', 'boathouse')).items():
-        m = Mesh()
+        m, c = Mesh(), Mesh()
         for n, src, _ in built:
             if n not in names: continue
-            P, N, C, K, S, G = src.soup()
+            all_ = P, N, C, K, S, G = src.soup()
             a = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1) / 2
             # every face of a small thing goes together, so nothing is left with holes
             piece = np.repeat(np.arange(len(src.P)), [len(p) for p in src.P])
             size = np.bincount(piece, a)[piece]
             k = (K != WEED) & (K != TILE) & (size > .45) & (a > 6e-3)
-            for l, x in (('P', P), ('N', N), ('C', C), ('K', K), ('S', S), ('G', G)): getattr(m, l).append(x[k])
+            for l, x in zip('PNCKSG', all_): getattr(m, l).append(x[k])
+            # for the sun, what is made of many small faces is drawn with fewer: only leave some out and light gets in
+            ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
+            for i, e in zip(ends, ends[1:]):
+                if K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.45 if n[0] == 'h' or n == 'civic' else .16): continue
+                keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
+            k = np.concatenate(keep)
+            for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
+            c.K.append(K[k[::3] // 3])
             for _, q in src.proxy:
-                for l, x in zip('PNCKSG', q): getattr(m, l).append(x)
+                for l, x in zip('PNCKSG', q): getattr(m, l).append(x); getattr(c, l).append(x)
         yield 'lite_' + part, m
+        yield 'cast_' + part, c
 
 
 PROBE = dict(lo=(-61, -28.5, -100), step=(2.0, 1.5, 2.0), n=(56, 24, 82))
@@ -1291,7 +1307,7 @@ HALLS = [(36.5, -3.6, 5, 5.4), (-20.6, -52, 5.4, 5), (-18.8, 31.2, 5.4, 4.5), (2
 
 def bake(job):
     name, m, rays, gl = job; sc = lit(load_glow(gl))
-    if name.startswith('lite'): return name, {name: finish(m, sc, 6.0, 12)}
+    if name[:4] in ('lite', 'cast'): return name, {name: finish(m, sc, 6.0, 12)}
     lim = (lambda q: np.where((q[..., 0] > 235) & (np.abs(q[..., 2] - 58) < 40) & (q[..., 1] > 6), 2.6, np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40]))) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
     # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels
     k = np.array([3 if q[0] in (WEED, GLOW) or name in ('ground', 'shore', 'meadow') else int(np.searchsorted(SMALL, np.linalg.norm(np.ptp(p.reshape(-1, 3), 0)))) for p, q in zip(m.P, m.K)]); out = {}

@@ -138,7 +138,7 @@ def shutter(m, sx, w, h, c, rng):
     m.box((w, h, .04), c, WOOD, 0, pos=(cx, h / 2, 0)); drop(m)
 
 
-def crate(m, rng, s=.62, lid=None):
+def crate(m, rng, s=.62, lid=None, hung=False):
     lid = rng.random() < .75 if lid is None else lid
     hh = s; n = 4; bh = (hh - .02) / n; c = rng.choice([WOODL, '#94724f', '#b08c60'])
     m.box((s, hh, s), WOODC, WOOD, .02, pos=(0, hh / 2, 0)); drop(m)
@@ -159,6 +159,8 @@ def crate(m, rng, s=.62, lid=None):
         m.grid(lambda u, v: np.stack([(u - .5) * (s - .05), hh - .16 + .07 * noise(np.stack([u * 5, v * 5, u * 0 + 3], -1)), (.5 - v) * (s - .05)], -1), 8, 8, '#b59b58', CLOTH, solid=False)
         for i in range(26):
             p = np.array([rng.uniform(-.24, .24), hh - .10, rng.uniform(-.24, .24)]); d = np.array([rng.normal(0, .09), rng.uniform(.0, .05), rng.normal(0, .09)]); p[[0, 2]] *= s / .62; d *= s / .62; d[[0, 2]] = np.clip(p[[0, 2]] + d[[0, 2]], -s / 2 + .04, s / 2 - .04) - p[[0, 2]]; p[[0, 2]] = np.clip(p[[0, 2]] - d[[0, 2]], -s / 2 + .04, s / 2 - .04) + d[[0, 2]]; m.tube([p - d, p + d + (0, .02, 0)], .003, '#cdb26a', CLOTH, 3, solid=False)
+    if hung:
+        for i in range(4): plank(m, (s, .016, s / 4 - rng.uniform(.004, .012)), c, (0, .004, -s / 2 + (i + .5) * s / 4), rng, wob=.3, nails=[(q, .0) for q in (-.9, .9)], solid=False, face=-1)          # its floor, for one you can get under
     with m.at((0, hh * .52, s / 2 - .001)):                         # a stencilled mark
         for a in (0, 60, 120):
             with m.at(roll=a): m.box((.15, .018, .002), INK, PLAIN, 0, solid=False)
@@ -717,11 +719,11 @@ def bucket(m, rng, water=False):
 def crane(m, rng):
     """The quay crane: a braced post that turns in an iron collar, a jib, a geared winch."""
     m.box((1.7, .30, 1.7), STN2, STONE, .05, pos=(0, .12, 0)); m.box((1.3, .22, 1.3), STN, STONE, .04, pos=(0, .36, 0)); m.lathe([(.38, .46), (.38, .52), (.30, .54), (.30, .60), (.24, .62)], IRONB, METAL, 18, solid=False)
-    m.box((.30, 4.4, .30), WOODD, WOOD, .03, pos=(0, 2.68, 0), fine=True)
+    m.box((.30, 4.4, .30), '#7d6a55', DEAD, .03, pos=(0, 2.68, 0), fine=True)
     for y in (.80, 2.2, 4.0, 4.72): m.box((.325, .09, .325), IRONB, METAL, .008, pos=(0, y, 0), fine=True, solid=False)
     foot, tip = np.array([0, 3.05, .10]), np.array([0, 6.30, 4.10]); d = tip - foot; L = np.linalg.norm(d); el = math.degrees(math.atan2(d[1], d[2]))
     with m.at((foot + tip) / 2, pitch=-el):
-        m.box((.22, .24, L + .2), WOODC, WOOD, .022, fine=True)
+        m.box((.22, .24, L + .2), '#8a7459', DEAD, .022, fine=True)
         for z in (-L / 2 + .15, 0, L / 2 - .2): m.box((.24, .26, .08), IRONB, METAL, .008, pos=(0, 0, z), fine=True, solid=False)
     for s in (-1, 1): m.tube([(s * .17, 4.78, 0), (s * .10, 6.22, 3.95)], .018, IRONB, METAL, 7, solid=False); m.tube([(s * .17, 4.78, -.05), (s * .30, .40, -.56)], .018, IRONB, METAL, 7, solid=False)      # stays
     m.lathe([(.19, 4.88), (.17, 4.96), (.05, 5.02), (0, 5.03)], IRONB, METAL, 12, solid=False)
@@ -750,7 +752,7 @@ def crane(m, rng):
     top = hook + (0, -.255, 0); cr = np.array([0, 2.42, hook[2]])                     # a crate, slung
     for sx in (-1, 1):
         for sz in (-1, 1): m.tube([tuple(top), tuple(cr + (sx * .325, .64, sz * .325)), tuple(cr + (sx * .325, -.012, sz * .30)), tuple(cr + (0, -.014, 0))], .012, ROPE, CLOTH, 6, solid=False)
-    with m.at(cr, yaw=0): crate(m, rng, lid=True)
+    with m.at(cr, yaw=0): crate(m, rng, lid=True, hung=True)
 
 def gear(m, r, w, n, pos):
     """Teeth and all; axle along y."""
@@ -1120,15 +1122,32 @@ def desk(m, rng):
     for i in range(2): plank(m, (1.15, .026, .125), WOODL, (0, .40, .48 + i * .13), rng, .006, .1, solid=False)
     m.box((1.15, .72, .50), WOODL, WOOD, pos=(0, .36, -.02)); drop(m); m.box((1.15, .41, .28), WOODL, WOOD, pos=(0, .205, .54)); drop(m)
 
+def felloe(m, r0, r1, th, a0, a1, color, n=6, kind=DEAD):
+    """One of the curved pieces that make a wooden rim, lying flat about y: sawn from a plank, so the grain runs round it."""
+    q = np.linspace(a0, a1, n + 1); D = np.stack([np.cos(q), q * 0, np.sin(q)], 1); up = np.array([0, th / 2, 0]); b = .012; P, N, A, B = [], [], [], []
+    def strip(f, g, nf, w0, w1):
+        for i in range(n):
+            quad = [f[i], f[i + 1], g[i + 1], g[i]]; s_ = [q[i] * r1, q[i + 1] * r1, q[i + 1] * r1, q[i] * r1]; w = [w0, w0, w1, w1]; nn = [nf(i), nf(i + 1), nf(i + 1), nf(i)]
+            for t in ((0, 1, 2), (0, 2, 3)): P.append([quad[j] for j in t]); N.append([nn[j] for j in t]); A.append([s_[j] for j in t]); B.append([w[j] for j in t])
+    W = r1 - r0
+    for s in (-1, 1):
+        strip(D * (r0 + b) + up * s, D * (r1 - b) + up * s, lambda i: np.array([0, s, 0.]), 0, W)
+        strip(D * (r1 - b) + up * s, D * r1 + up * s * (1 - 2 * b / th), lambda i: norm(D[i] + (0, s, 0)), W, W + b); strip(D * (r0 + b) + up * s, D * r0 + up * s * (1 - 2 * b / th), lambda i: norm(-D[i] + (0, s, 0)), 0, -b)
+    lo, hi = -up * (1 - 2 * b / th), up * (1 - 2 * b / th); strip(D * r1 + lo, D * r1 + hi, lambda i: D[i], W + b, W + th); strip(D * r0 + lo, D * r0 + hi, lambda i: -D[i], -b, -th)
+    for i, s in ((0, -1), (n, 1)):
+        t = np.array([-D[i][2], 0, D[i][0]]) * s; quad = [D[i] * r0 - up, D[i] * r1 - up, D[i] * r1 + up, D[i] * r0 + up]
+        for j in ((0, 1, 2), (0, 2, 3)): P.append([quad[k] for k in j]); N.append([t] * 3); A.append([(0, .02, .02, 0)[k] for k in j]); B.append([(0, W, W, 0)[k] for k in j])
+    m.tris(P, N, color, kind, 0, False, (np.array(A), np.array(B)))
+
 def waterwheel(m, rng, R=3.3, W=1.5):
     """An iron-bound breast wheel turning about z."""
     n = 24
     for s in (-1, 1):
         with m.at((0, 0, s * W / 2), pitch=90):
-            m.lathe([(R - .46, -.05), (R, -.05), (R, .05), (R - .46, .05), (R - .46, -.05)], WOODC, WOOD, 48, solid=False)
+            for i in range(8): felloe(m, R - .46, R, .10, (i + .5) * TAU / 8 + .003, (i + 1.5) * TAU / 8 - .003, tint('#8d7459', rng, .80, 1.12))
             for r in (R + .004, R - .46): m.lathe([(r - .012, -.058), (r + .012, -.058), (r + .012, .058), (r - .012, .058), (r - .012, -.058)], IRONB, METAL, 48, solid=False)
         for i in range(8):
-            a = i * TAU / 8 + .13; c = np.array([C(a), Sn(a), 0]); z = np.array([0, 0, s * (W / 2 + (.09 if i % 2 else -.09))]); beam(m, c * .12 + z, c * (R - .08) + z, .15, .10, WOODC, rng, .012)
+            a = i * TAU / 8 + .13; c = np.array([C(a), Sn(a), 0]); z = np.array([0, 0, s * (W / 2 + (.09 if i % 2 else -.09))]); beam(m, c * .12 + z, c * (R - .08) + z, .15, .10, '#8a7258', rng, .012, 0, DEAD)
             q = c * (R - .23) + np.array([0, 0, s * (W / 2 + .06)]); m.ball(.035, IRONB, METAL, tuple(q), seg=8, rings=5, solid=False)
         for i in range(8):                                    # straps over the joints in the rim
             a = (i + .5) * TAU / 8
@@ -1138,15 +1157,15 @@ def waterwheel(m, rng, R=3.3, W=1.5):
         with m.at(roll=a):
             for k in range(3):
                 if rng.random() < .10: continue
-                with m.at((R - .13, .0, 0), roll=52): plank(m, (.15, .028, W - .12), WOODL, (-.23 + k * .155, 0, 0), rng, .006, .15, solid=False)
-            if rng.random() > .08: plank(m, (.028, 2 * math.pi * (R - .44) / n - .01, W - .12), WOODD, (R - .44, .34, 0), rng, .006, .1, solid=False)
-    with m.at((0, 0, -W / 2 - .85), pitch=90): m.lathe([(0, 0), (.19, 0), (.19, W + 1.35), (0, W + 1.35)], WOODD, WOOD, 12, solid=False); [m.lathe([(.19, y), (.215, y), (.215, y + .09), (.19, y + .09)], IRONB, METAL, 12, solid=False) for y in (.02, .5, .85, W + .75, W + 1.22)]
+                with m.at((R - .13, .0, 0), roll=52): plank(m, (.15, .028, W - .12), '#9a8468', (-.23 + k * .155, 0, 0), rng, .006, .15, solid=False, kind=DEAD)
+            if rng.random() > .08: plank(m, (.028, 2 * math.pi * (R - .44) / n - .01, W - .12), '#77634e', (R - .44, .34, 0), rng, .006, .1, solid=False, kind=DEAD)
+    with m.at((0, 0, -W / 2 - .85), pitch=90): m.lathe([(0, 0), (.175, 0), (.19, .02), (.19, W + 1.33), (.175, W + 1.35), (0, W + 1.35)], '#7d6a55', DEAD, 20, solid=False); [m.lathe([(.19, y), (.215, y), (.215, y + .09), (.19, y + .09)], IRONB, METAL, 12, solid=False) for y in (.02, .5, .85, W + .75, W + 1.22)]
     for i in range(14):                                       # weed still hanging from the rim
         a = rng.uniform(0, TAU); z = rng.uniform(-W / 2, W / 2); L = rng.uniform(.2, .6); x, y = (R - .02) * C(a), (R - .02) * Sn(a); m.tube([(x, y, z), (x + .02, y - L * .5, z + .02), (x, y - L, z)], [.014, .010, .004], WEEDC, CLOTH, 4, solid=False)
 
 def millrace(m, rng, far, h0, hb):
     """What carries the wheel's axle along +z from the wall at the origin: a frame on the quay at z = hb, a pier in the river at z = far. h0: from the axle down to the quay."""
-    m.tube([(0, 0, -.3), (0, 0, far - 1.4)], .155, WOODD, WOOD, 28, solid=False)
+    m.tube([(0, 0, -.3), (0, 0, far - 1.4)], .155, '#7d6a55', DEAD, 28, solid=False)
     m.box((.92, .92, .10), STN, STONE, .02, pos=(0, 0, .01), solid=False, fine=True)                 # a stone let into the wall, and the cast bearing bolted to it
     with m.at((0, 0, .06), pitch=90):
         m.lathe([(.36, 0), (.36, .022), (.35, .030), (.245, .034), (.225, .050), (.215, .110), (.205, .122), (.175, .122), (.168, .114), (.168, .06)], IRONB, METAL, 44, solid=False)

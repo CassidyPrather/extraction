@@ -47,6 +47,9 @@ def thin(job):
     h, b = read(path); h = h['parts'][part]; f = open(path, 'rb')
     g = lambda k, t: (f.seek(b + h[k][0]), np.frombuffer(f.read(h[k][1]), t))[1]
     P, N, C, U, W = (g(k, '<f4').reshape(-1, w) for k, w in (('p', 3), ('n', 3), ('c', 4), ('uv', 2), ('uv2', 2))); I = g('i', '<i4').reshape(-1, 3)
+    if part.startswith('cast'):                          # shape is all that matters: one point where several met, and no colour
+        _, first, i = np.unique(np.round(P * 2e3), axis=0, return_index=True, return_inverse=True); P = P[first]; I = i.reshape(-1).astype('<i4')[I]
+        I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; N, C, U, W = (np.broadcast_to(np.zeros(1, '<f4'), (len(P), q)).copy() for q in (3, 4, 2, 2)); N[:, 1] = 1
     small, far = '~' in part, part.startswith('shore')
     cell = 160. if far else 72. if part == 'ground' else 15. if not small else 20. if part.endswith('2') else 12.
     t = np.floor(P[I[:, 0]][:, [0, 2]] / cell).astype(int); _, own = np.unique(t, axis=0, return_inverse=True); own = own.reshape(-1); out = {}
@@ -56,7 +59,8 @@ def thin(job):
         p, a = np.ascontiguousarray(P[use]), np.ascontiguousarray(seen[use]); size = np.ptp(p, 0).max()
         # how much of each may change: a mistake of `err` metres is as bad as this much turn, tint, light
         w = lambda err, turn, tint: err / size * np.array([1 / turn] * 3 + [1 / tint] * 6 + [4.] * 2)
-        if part not in ('ground', 'meadow'): i = fewer(i, p, a, w(.0015, .05, .012), .0015)
+        if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .02)
+        elif part not in ('ground', 'meadow'): i = fewer(i, p, a, w(.0015, .05, .012), .0015)
         lods = []
         if part != 'ground' and not small and len(i) > 900:
             last = len(i); kind = np.floor(a[i[::3], 9] + .5); twig, roof, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, (kind != WEED) & (kind != TILE))); r = leaves(twig, p) if len(twig) else None
