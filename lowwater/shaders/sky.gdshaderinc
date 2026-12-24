@@ -51,7 +51,7 @@ vec3 sky_color(vec3 d, float detail) {
 		float fi = float(i);
 		float top = (0.155 - fi * 0.043) * (0.35 + 1.15 * ridge(az, 0.17 + fi * 0.29, 1.0 + fi)) - 0.012;
 		float el = d.y / length(d.xz);
-		float m = smoothstep(top + 0.0016, top - 0.0016, el);
+		float edge = 0.0016 + 0.022 * detail, m = smoothstep(top + edge, top - edge, el);          // ripples blur an outline
 		vec3 hc = mix(g_cloud * vec3(0.62, 0.72, 0.95), sky_base(vec3(d.x, 0.02, d.z)), 0.62 - fi * 0.2);
 		hc = mix(hc, sky_base(vec3(d.x, 0.0, d.z)), 0.55 * smoothstep(top, 0.0, el));      // haze in the valleys
 		c = mix(c, hc, m);

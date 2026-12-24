@@ -78,7 +78,7 @@ func _ready() -> void:
 			if part.begins_with("lite"):          # the light version of the town: shadows, and what the pools see
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.4
 				for street in POOLS: if part in POOLS[street]: pool(r, street)
-			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: reflect(r).lod_bias = 0.35
+			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r); seen.lod_bias = 0.35; seen.set_instance_shader_parameter("room", 0.10 if part == "shore" else 0.02)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.22
@@ -135,7 +135,7 @@ func pool(m: Mesh, street: float) -> void:
 func set_water(y: float) -> void:
 	water = y; wet = maxf(wet, y); lake.position.y = y
 	for p in pooled: p[0].visible = y < p[1]
-	for q in mirrored: q.visible = y > -9.0 or q.get_parent() != self or q.get_aabb().get_center().z > 70.0       # only the far bank can see itself in the river
+	for q in mirrored: q.visible = y > -19.0 or q.get_parent() != self or q.get_aabb().get_center().z > 70.0 or q.get_aabb().end.x > 200.0       # the river sees only the far bank and the dam
 	RenderingServer.global_shader_parameter_set("g_water", y); RenderingServer.global_shader_parameter_set("g_wet", wet)
 
 func drown(eye: Vector3) -> void:       # looking along the lake you see the sky in it, not the streets below: don't draw them

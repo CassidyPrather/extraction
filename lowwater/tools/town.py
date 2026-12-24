@@ -6,7 +6,7 @@ import numpy as np
 from kit import *
 import props as pr
 from boats import hull
-import church
+import church, dam
 from props import lamp_post, plank_door
 
 UPPER, SQUARE, LOWER, QUAY, RIVER = -10.5, -17.5, -21.5, -25.0, -28.0
@@ -1027,28 +1027,9 @@ def shore():
     homes = []
     for i in range(17):
         x = -190 + i * 25 + rng.uniform(-7, 7); z = 232 + rng.uniform(-4, 22); y = float(height(x, z))
-        with m.at((x, y, z), yaw=180 + rng.uniform(-20, 20), scale=1.5):
-            m.box((6, 3, 4.6), [CHALK, CREAM, ROSE, OCHRE][i % 4], PLASTER, .04, pos=(0, 1.4, 0), solid=False)
-            for sz in (-1, 1): m.quad(*(((-3.3, 2.75, sz * 2.7), (3.3, 2.75, sz * 2.7), (3.3, 4.6, 0), (-3.3, 4.6, 0)) if sz > 0 else ((3.3, 2.75, -2.7), (-3.3, 2.75, -2.7), (-3.3, 4.6, 0), (3.3, 4.6, 0))), TERRA2, TILE, solid=False)
-            for sx in (-1, 1): m.tris([[(sx * 3, 2.8, -2.3), (sx * 3, 2.8, 2.3), (sx * 3, 4.4, 0)]], [[(sx, 0, 0)] * 3], CREAM, PLASTER, solid=False)
-            m.box((.6, 1.6, .6), STN, STONE, pos=(1.6, 4.4, 0), solid=False)
-            for q in (-1.6, 1.6): m.box((.9, 1.1, .06), '#2b3336', GLASS, .01, pos=(q, 1.6, 2.32), solid=False); homes.append([*map(float, m.point((q, 1.6, 2.4)))])
+        with m.at((x, y + .15, z), yaw=180 + rng.uniform(-20, 20), scale=1.5): dam.cottage(m, i, rng, homes)
     MARKS['homes'] = homes
-    # the dam: a curved wall, buttresses and a walkway, far enough to be a presence
-    P = lambda t, y, o=0: np.stack([np.asarray(300 + 46 * np.cos(np.radians(t)) - 46 + o + y * 0), np.asarray(y, float) + 0 * t, 58 + np.asarray(t) * 3.9], -1)
-    m.grid(lambda u, v: P(-48 + u * 96, -40 + v * 47, -(1 - v) * 12), 48, 8, '#c9bfaa', ASHLAR, solid=False)
-    m.N[-1] = np.where((m.N[-1][..., :1] > 0), -m.N[-1], m.N[-1])
-    m.grid(lambda u, v: P(-48 + u * 96, 7 + v * 0, v * 7), 48, 1, '#cfc8b6', STONE, solid=False); m.N[-1][:] = (0, 1, 0)
-    for i in range(25):
-        t = -48 + i * 4.0; p = P(np.array(t), np.array(0.0))
-        m.box((3.4, 50, 2.6), '#a59e8f', STONE, .3, pos=(p[0] - 3.5, -16, p[2]), solid=False, taper=.75)
-        m.box((4.6, 1.0, 3.6), '#cfc8b6', STONE, .2, pos=(p[0] - 2, 9.0, p[2]), solid=False)
-    for t in (-14, 0, 14):
-        p = P(np.array(t), np.array(0.0))
-        m.box((9, 13, 11), '#c9c2b2', STONE, .5, pos=(p[0], 13, p[2]), solid=False); m.box((11, 1.4, 13), SLATE, STONE, .3, pos=(p[0], 20, p[2]), solid=False)
-        m.box((.6, 5, 6), '#33211f', GLASS, .1, pos=(p[0] - 4.6, 14, p[2]), solid=False)
-        MARKS.setdefault('dam', []).append([float(p[0]) - 6.0, 16.0, float(p[2])])
-    MARKS['spill'] = [[float(q[0]) - 5, float(q[2])] for q in (P(np.array(float(t)), np.array(0.0)) for t in (-7, 7))]
+    dam.build(m, rng, dial, MARKS)
     return m
 
 
@@ -1264,7 +1245,7 @@ def bake(job):
     name, m, P, C, lamps, rays, gl = job
     sc = Scene(P, C, lamps, load_glow(gl))
     if name.startswith('lite'): return name, {name: finish(m, sc, 6.0, 12)}
-    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
+    lim = (lambda q: np.where((q[..., 0] > 235) & (np.abs(q[..., 2] - 58) < 40) & (q[..., 1] > 6), 2.6, np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40]))) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
     # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels
     k = np.array([3 if q[0] in (WEED, GLOW) or name in ('ground', 'shore', 'meadow') else int(np.searchsorted(SMALL, np.linalg.norm(np.ptp(p.reshape(-1, 3), 0)))) for p, q in zip(m.P, m.K)]); out = {}
     for b in range(4):

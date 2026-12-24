@@ -11,7 +11,7 @@ var t := 0.0
 var alarm := false
 var falling := false              # the lake is on the move
 var cry := 4.0
-var spills: Array[MeshInstance3D] = []
+var spills: Array[MeshInstance3D] = []; var open := 0.0
 
 func _init() -> void: name = "Life"
 static var glow_tex: Texture2D
@@ -45,7 +45,7 @@ func _ready() -> void:
 	for d: Array in World.it.marks.dam: var h := halo(Color(1.0, 0.12, 0.05), 26.0, 0.9); alarms.add_child(h); h.position = Vector3(d[0] - 2.0, d[1], d[2])
 	alarms.visible = false
 	for d: Array in World.it.marks.spill:
-		var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 1.6; c.bottom_radius = 6.0; c.height = 46; c.radial_segments = 14; c.rings = 8; m.mesh = c; var s := ShaderMaterial.new(); s.shader = load("res://shaders/spill.gdshader"); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = Vector3(d[0] - 6.0, -10, d[1]); m.visible = false; add_child(m); spills.append(m)
+		var m := MeshInstance3D.new(); var c := QuadMesh.new(); c.size = Vector2(64, 46); m.mesh = c; var s := ShaderMaterial.new(); s.shader = load("res://shaders/spill.gdshader"); m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.position = Vector3(d[0], d[1] + 12.0, d[2]); m.rotation.y = -PI / 2; m.visible = false; add_child(m); spills.append(m)      # the water leaves on the far side: all you see is the spray
 	for k in ["wind", "day", "night", "roar", "lap"]: loops[k] = Sound.loop(k, self)
 
 func strand() -> void:                                # the lake has just left: some of it forgot to go
@@ -81,7 +81,8 @@ func _process(d: float) -> void:
 		b[1] += Vector3(sin(b[2]) * 0.1, 0, -0.55) * d; b[2] += d * 0.2; b[0].position = Vector3(b[1].x, w.water + 0.02 + sin(t + b[2] * 3.0) * 0.02, maxf(b[1].z, -54.0 + 12.0 * sin(b[2] * 7.0))); b[0].rotation.y = b[2]
 	alarms.visible = alarm
 	if alarm: for i in alarms.get_child_count(): (alarms.get_child(i) as MeshInstance3D).scale = Vector3.ONE * (0.4 + 0.7 * pow(maxf(sin(t * 2.6 + i * 0.7), 0.0), 2.0))
-	for s in spills: s.visible = falling
+	open = move_toward(open, 1.0 if falling else 0.0, d * 0.25)
+	for s in spills: s.visible = open > 0.0; (s.material_override as ShaderMaterial).set_shader_parameter("open", open)
 	# what the air sounds like
 	var lake := w.water > -2.0; var set_db := func(k: String, db: float) -> void: if loops[k]: loops[k].volume_db = move_toward(loops[k].volume_db, db, d * 14.0)
 	set_db.call("wind", -21.0 if w.water < -10 else -26.0); set_db.call("day", lerpf(-24.0, -70.0, night)); set_db.call("night", lerpf(-70.0, -20.0, smoothstep(0.45, 0.9, e))); set_db.call("roar", -13.0 if falling else -70.0); set_db.call("lap", -24.0 if lake else -70.0)

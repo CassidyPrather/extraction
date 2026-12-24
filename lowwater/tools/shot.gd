@@ -20,7 +20,7 @@ func _ready() -> void:
 		w.set_evening(v.evening); w.wet = -100; w.set_water(v.water); w.set_wet(v.get("wet", v.water))
 		m.boat.s = v.get("boat", 1.0 if v.water < -0.5 else 0.0); m.boat.place(); m.boat.set_physics_process(false); m.boat.plank_a = 1.0 if m.boat.aground or m.boat.s <= 0.0 else 0.0; m.boat.swing()
 		for l in m.letters.windows.values(): l.visible = v.get("lit", false)
-		m.life.falling = v.get("falling", false); m.life.alarm = v.get("falling", false)
+		m.life.falling = v.get("falling", false); m.life.alarm = v.get("falling", false); m.life.open = 1.0 if m.life.falling else 0.0
 		for f in m.life.fish: f.n.visible = false
 		if v.water < -20: m.life.strand()
 		for h in m.herons: h.queue_free()
