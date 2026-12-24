@@ -592,7 +592,7 @@ def rock(m, x, y, z, s, seed, color='#93897a'):
         m.grid(lambda u, v: f(1 - u, v), *((38, 24) if near else (14, 9)), col, STONE)
         if near:
             for _ in range(int(rng.integers(2, 6))):
-                a, r, b = rng.uniform(0, 6.28), rng.uniform(1.0, 1.5), rng.uniform(.06, .17); w = rng.uniform(0, 9); g = m.point((math.cos(a) * r, 0, math.sin(a) * r * sq[2])); g = (float(height(g[0], g[2])) - y) / s if y < 20 else -.1; m.grid(lambda u, v: np.stack([np.cos((1 - u) * 6.28318) * np.sin(v * math.pi), -np.cos(v * math.pi) * .62, np.sin((1 - u) * 6.28318) * np.sin(v * math.pi)], -1) * b * (.78 + .44 * noise(np.stack([np.cos(u * 6.28318) * 1.6 + w, v * 3, np.sin(u * 6.28318) * 1.6], -1)))[..., None] + (math.cos(a) * r, g + b * .25, math.sin(a) * r * sq[2]), 9, 6, rgb(color) * tone * rng.uniform(.75, 1.0), STONE, solid=False)
+                a, r, b = rng.uniform(0, 6.28), rng.uniform(1.0, 1.5), rng.uniform(.06, .17); w = rng.uniform(0, 9); g = m.point((math.cos(a) * r, 0, math.sin(a) * r * sq[2])); g = (float(height(g[0], g[2])) - y) / s if y < 20 else -.1; m.grid(lambda u, v: np.stack([np.cos((1 - u) * 6.28318) * np.sin(v * math.pi), -np.cos(v * math.pi) * .62, np.sin((1 - u) * 6.28318) * np.sin(v * math.pi)], -1) * b * (.78 + .44 * noise(np.stack([np.cos(u * 6.28318) * np.sin(v * math.pi) * 1.6 + w, v * 3, np.sin(u * 6.28318) * np.sin(v * math.pi) * 1.6], -1)))[..., None] + (math.cos(a) * r, g + b * .25, math.sin(a) * r * sq[2]), 10, 6, rgb(color) * tone * rng.uniform(.75, 1.0), STONE, solid=False)
 
 
 def streets(x, z):

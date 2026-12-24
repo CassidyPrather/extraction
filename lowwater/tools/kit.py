@@ -258,7 +258,12 @@ class Mesh:
         u, v = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij')
         V = f(u, v)
         du = np.gradient(V, axis=0); dv = np.gradient(V, axis=1)
+        if nu > 2 and np.ptp(V[[0, -1]], axis=0).max() < 1e-6: du[0] = du[-1] = (V[1] - V[-2]) / 2          # it closes on itself: no seam in the light
+        if nv > 2 and np.ptp(V[:, [0, -1]], axis=1).max() < 1e-6: dv[:, 0] = dv[:, -1] = (V[:, 1] - V[:, -2]) / 2
         M = norm(np.cross(du, dv))
+        for e, i in ((0, 1), (-1, -2)):                                 # it comes to a point: which way that faces is up to its neighbours
+            if nv > 1 and np.ptp(V[:, e], axis=0).max() < 1e-6: M[:, e] = norm(M[:-1, i].mean(0) + 1e-9)
+            if nu > 1 and np.ptp(V[e], axis=0).max() < 1e-6: M[e] = norm(M[i, :-1].mean(0) + 1e-9)
         idx = [(slice(None, -1), slice(None, -1)), (slice(1, None), slice(None, -1)), (slice(1, None), slice(1, None)), (slice(None, -1), slice(1, None))]
         def pick(A): return [A[i].reshape(-1, *A.shape[2:]) for i in idx]
         p, n = pick(V), pick(M)
