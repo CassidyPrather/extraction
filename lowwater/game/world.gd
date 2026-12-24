@@ -77,7 +77,7 @@ func _ready() -> void:
 			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
 			if part.begins_with("cast"):          # the town as plain shapes, seen by the sun alone. Both sides stop light, or it comes in behind a wall
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.22; m.material_override = both
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.35; m.material_override = both
 			if part.begins_with("lite"):          # the light version of the town: what the pools see
 				m.visible = false
 				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)

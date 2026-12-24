@@ -91,9 +91,25 @@ def quoins(m, w, d, h, sides=((-1, 1), (1, 1), (-1, -1), (1, -1))):
             y += 0.40; k += 1
 
 
+def rooted(m, pts, near=.45):
+    """The same places moved onto the nearest thing already built there; dropped if there's nothing within reach."""
+    R, o = m.stack[-1]; W = np.asarray(pts, float) @ R.T + o; lo, hi = W.min(0) - near, W.max(0) + near
+    T = [p[((p.max(1) > lo) & (p.min(1) < hi)).all(1)] for p, k in zip(m.P, m.K) if k[0] != WEED and len(p)]; T = np.concatenate([t for t in T if len(t)] or [np.zeros((0, 3, 3))]); out = []
+    for w in W:
+        t = T[((T.max(1) > w - near) & (T.min(1) < w + near)).all(1)]
+        if not len(t): continue
+        a, e, f = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; n = np.cross(e, f); nn = (n * n).sum(1) + 1e-12; d = w - a; u = (np.cross(d, f) * n).sum(1) / nn; v = (np.cross(e, d) * n).sum(1) / nn; ins = (u >= 0) & (v >= 0) & (u + v <= 1)
+        c = [np.where(ins[:, None], a + e * u[:, None] + f * v[:, None], 1e9)]
+        for i, j in ((0, 1), (1, 2), (2, 0)): g = t[:, j] - t[:, i]; s = np.clip(((w - t[:, i]) * g).sum(1) / ((g * g).sum(1) + 1e-12), 0, 1); c.append(t[:, i] + g * s[:, None])
+        c = np.concatenate(c); q = np.linalg.norm(c - w, axis=1); k = q.argmin()
+        if q[k] < near: out.append((c[k] - o) @ R / (np.linalg.norm(R[0]) ** 2))
+    return np.array(out)
+
+
 def hank(m, pts, rng, n, length=(.5, 1.6), width=.045, color=WEEDC):
     """Weed the lake left hanging: strands gathered at a tuft, ragged, twisting a little, wet ends drawn to a point."""
-    pts = np.asarray(pts, float); K = 6; q = np.linspace(0, 1, K + 1); P, N, S, C = [], [], [], []
+    pts = rooted(m, pts); K = 6; q = np.linspace(0, 1, K + 1); P, N, S, C = [], [], [], []
+    if not len(pts): return
     while n > 0:
         root = pts[rng.integers(len(pts))]; big = rng.uniform(.45, 1.15); k = int(min(n, rng.integers(9, 18))); n -= k; drift = rng.normal(0, .07, 2); base = rgb(color) * (1 - (t := rng.random() * .6)) + rgb(WEEDL) * t
         for j in range(k):
@@ -323,10 +339,11 @@ def rooms(m, w, d, n, sh, kind, rng):
         k = int((x0 + iw) / .16)
         for i in range(1, k): baluster(-iw + .05 + (x0 + iw - .05) * i / k, sh + .08, top, .92)
         m.box((x0 + iw - .05, .055, .075), WOODL, WOOD, .012, pos=((x0 - iw + .05) / 2, sh + 1.02, top), fine=True); m.box((x0 + iw, .9, .05), WOODL, WOOD, pos=((x0 - iw) / 2, sh + .55, top)); pr.drop(m)
-    wall = lambda x, y, yaw=0, z=None: m.at((x, y, z) if z is not None else (x, y, -idp + .06), yaw=yaw)            # on the back wall; yaw 90 on the left one
+    wall = lambda x, y, yaw=0, z=None: m.at((x, y, z) if z is not None else (x, y, -idp - .048), yaw=yaw)            # on the back wall, its face .35 in from the outside
     beamy = sh - .17
     def sit(fn, x, y, z, yaw=0, *a, **q):
         j = len(m.P)
+        if fn == 'herbs' and y == beamy: k = min(max(round((x + iw - .4) / .8), 0), int((w - 1) // .8) - 1); x = -iw + .4 + k * .8 + float(np.clip(x + iw - .4 - k * .8, -.035, .035))          # from a joist, not from between two
         with m.at((x, y, z), yaw=yaw), m.tag(fn): getattr(pr, fn)(m, rng, *a, **q)
         pr.weather(m, j, float(rng.uniform(.22, .42)))            # years at the bottom of a lake, though out of the sun
     if kind == 'bakery':
@@ -356,9 +373,9 @@ def rooms(m, w, d, n, sh, kind, rng):
         with m.at((0, sh + .08, 0)): f('bed', -iw + .75, -idp + 1.2, y=.002); f('crate', iw - 1.8, -idp + .5, y=.002, lid=True); mark(m, 'finds', 'blue_up', (iw - 1.8, .638, -idp + .5))
         with m.at((-.9, sh + .092, -idp + 1.35), yaw=4): pr.rug(m, rng, 1.7, 1.15)
         with m.at((.35, sh + .082, -idp + .26)): pr.dresser(m, rng, 1.1)
-        with m.at((-.75, sh + 1.63, -idp + .06)): pr.picture(m, rng, .50, .38, 'boat')
-        with m.at((iw - .55, sh + 1.63, -idp + .06)): pr.pegs(m, rng, .8, 4)
-        with m.at((iw - .72, sh + 1.58, -idp + .14)): pr.coat(m, rng, '#8c4a38', .8)
+        with m.at((-.75, sh + 1.63, -idp - .048)): pr.picture(m, rng, .50, .38, 'boat')
+        with m.at((iw - .55, sh + 1.63, -idp - .048)): pr.pegs(m, rng, .8, 4)
+        with m.at((iw - .72, sh + 1.58, -idp + .052)): pr.coat(m, rng, '#8c4a38', .8)
     elif kind == 'school':
         for i in range(2):
             for j in range(2): stand(m, 'desk', -2.05 + i * 1.75, .03, .75 + j * 1.35, rng.normal(0, 3), rng)
@@ -366,11 +383,11 @@ def rooms(m, w, d, n, sh, kind, rng):
         with wall(-.6, 1.62):                               # the last day's sum
             for k, (x, y, w_, h_) in enumerate(((-1.1, .30, .5, .018), (-1.1, .16, .8, .018), (-1.1, .02, .65, .018), (.36, .25, .016, .24), (.45, .25, .016, .24), (.54, .25, .016, .24), (.63, .25, .016, .24))): m.box((w_, h_, .002), '#c9cdc2', PLAIN, 0, pos=(x + w_ / 2, y, .028), solid=False)
             with m.at((.505, .25, .029), roll=28): m.box((.44, .018, .002), '#c9cdc2', PLAIN, 0, solid=False)
-        with wall(-iw + .95, 1.0, z=.0) if False else m.at((iw - .02, 2.15, -1.7), yaw=-90): pr.wallmap(m, rng)
+        with wall(-iw + .95, 1.0, z=.0) if False else m.at((iw + .046, 2.15, -1.7), yaw=-90): pr.wallmap(m, rng)
         f('shelf', iw - .85, -idp + .2, books=.95); sit('globe', .35, 1.0, -idp + 1.15, 20)
         for j in range(3):
             with m.at((-1.25 + j * .004, .996 + j * .037, -idp + 1.2), yaw=8 - j * 9): pr.bookflat(m, rng, .23 - j * .01, .034, .16)
-        with m.at((-iw + .02, 1.45, .15), yaw=90): pr.pegs(m, rng, 1.3, 5)
+        with m.at((-iw - .048, 1.45, .15), yaw=90): pr.pegs(m, rng, 1.3, 5)
         for z in (-.38, .40):
             with m.at((-iw + .05, 1.47, z), yaw=90): pr.satchel(m, rng)
         f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
@@ -393,7 +410,7 @@ def rooms(m, w, d, n, sh, kind, rng):
             f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .3, -idp + .62, y=.002); sit('mortar', .75, .806, -idp + .55, 30); f('shelf', 2.0, -idp + .22, y=-.018, books=.15); f('barrel', iw - .6, -idp + .6, y=.002); stand(m, 'chair', .3, .002, -idp + 1.34, 170, rng)
             for x in (-.25, -.12, .05, .22, .38): sit('jar', x, .806, -idp + .52 + .07 * math.sin(x * 20), 0, 1.2)
             for z in (-.75, -1.65):
-                q = np.linspace(0, 1, 21); y = 2.12 - .16 * np.sin(q * np.pi); m.tube(np.stack([-iw + .05 + q * (iw * 2 - .1), y, np.full(21, z)], 1), .006, '#a08a62', CLOTH, 5, solid=False)
+                q = np.linspace(0, 1, 21); y = 2.12 - .16 * np.sin(q * np.pi); m.tube(np.stack([-iw - .055 + q * (iw * 2 + .11), y, np.full(21, z)], 1), .006, '#a08a62', CLOTH, 5, solid=False)
                 for t in np.arange(.08, .95, .075):
                     if rng.random() < .8: sit('herbs', -iw + .05 + t * (iw * 2 - .1), 2.12 - .16 * math.sin(t * math.pi) + .01, z, rng.uniform(0, 180))
         with wall(-iw + 2.1, sh + 1.7): pr.picture(m, rng, .40, .50, 'flowers')
@@ -460,6 +477,9 @@ def bandstand(m, x, y, z, rng):
                         x_ = -L / 2 + (j + 1) * L / 11; m.tube([(x_ + .052 * math.cos(t), 1.692 + .052 * math.sin(t), 0) for t in np.linspace(0, 6.2832, 13)], .0065, '#4f7f7a', METAL, 5, solid=False)
         with m.at((0, 0, 0), yaw=22.5):
             for i in range(4): m.box((1.7, .19, .40), pr.tint(STN if i % 2 else CREAM, rng), STONE, .022, pos=(0, .10 + i * .195, R + 1.02 - i * .30), solid=False, fine=True)
+            for i in range(1, 4):                            # each tread bedded on courses that go down to the ground
+                for k in range(i):
+                    for g in ((-.41, .41) if (i + k) % 2 else (-.55, 0, .55)): m.box((.815 if (i + k) % 2 else .545, .192, .34), pr.tint(STN2, rng, .86, 1.04), STONE, .014, pos=(g, .098 + k * .195, R + 1.02 - i * .30 - .005), solid=False, fine=True)
         m.col.append(np.array([[m.point(rot(22.5) @ np.array(q)) for q in t] for t in (((-.9, 0, R + 1.5), (.9, 0, R + 1.5), (.9, .82, R)), ((-.9, 0, R + 1.5), (.9, .82, R), (-.9, .82, R)))]))
         for i, a in enumerate((100, 160, 250)):
             with m.at((1.5 * math.cos(math.radians(a)), .811 + (.225 if i == 1 else 0), 1.5 * math.sin(math.radians(a))), yaw=90 - a + 180, roll=0 if i != 1 else 88): furniture(m, 'chair', rng)
@@ -711,7 +731,7 @@ def tower(m, x, z, rng):
                     m.box((.3, 3.1, .3), STN, STONE, .05, pos=(2.6, 17.6 + 1.9, .02), solid=False)
                     m.box((1.5, .16, .4), STN, STONE, .04, pos=(1.62, 18.05, .05), solid=False); m.box((1.5, .16, .4), STN, STONE, .04, pos=(3.57, 18.05, .05), solid=False)
                     if side in (0, 3):                         # clock faces, stopped at the hour the valves closed
-                        with m.at((W / 2, 12.9, .06), pitch=90, scale=1.25): dial(m)
+                        with m.at((W / 2, 12.9, .020), pitch=90, scale=1.25): dial(m)
         quoins(m, W, W, 17.1)
         # spire: eight sides, tiled in bands
         s0, sh = W / 2 + .3, 9.0
@@ -790,7 +810,7 @@ def nave(m, x, z, rng):
                     with m.at((D / 2 - sd * .99, 0, -.46), yaw=an): church.door_leaf(m, .97, 2.4, .97, rng, '#3f6470', sd)
                 pr.arch(m, D / 2, 2.4, 1., 1., 11, .32, -.09, .17, STN, CHALK, rng)
                 for s in (-1, 1): m.box((.3, 2.4, .26), STN, STONE, .03, pos=(D / 2 + s * 1.15, 1.2, .04), solid=False)
-                with m.at((D / 2, 5.3, .05), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)], STN, STONE, 20, solid=False); m.lathe([(.6, .03), (0, .03)], '#26363c', GLASS, 20, solid=False)
+                with m.at((D / 2, 5.3, -.012), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)], STN, STONE, 20, solid=False); m.lathe([(.6, .03), (0, .03)], '#26363c', GLASS, 20, solid=False)
         rise = D / 2 * math.tan(math.radians(34))
         m.tris([[(L / 2, H, -D / 2), (L / 2, H, D / 2), (L / 2, H + rise, 0)]], [[(1, 0, 0)] * 3], CREAM, PLASTER); m.tris([[(L / 2 - .5, H, D / 2), (L / 2 - .5, H, -D / 2), (L / 2 - .5, H + rise, 0)]], [[(-1, 0, 0)] * 3], CHALK, PLASTER)
         # the south slope has fallen in: light falls on the pews
@@ -828,10 +848,10 @@ def nave(m, x, z, rng):
                 with m.at((-.45, 1.312, z_)): pr.candlestick(m, rng)
             with m.at((-.62, 1.31, 0)): m.box((.05, .95, .06), BRASSY, METAL, .008, pos=(0, .55, 0), solid=False, fine=True); m.box((.05, .06, .52), BRASSY, METAL, .008, pos=(0, .72, 0), solid=False, fine=True); m.box((.18, .10, .22), WOODC, WOOD, .010, pos=(0, .05, 0), solid=False, fine=True)
         stand(m, 'font', L / 2 - 2.6, .04, -2.9, 0, rng)
-        for x_ in (-2.6, 2.2):
-            with m.at((x_, H + .0, 0)), m.tag('chandelier'): pr.chandelier(m, rng)
+        for x_ in (-L / 4, L / 4):                           # from the tie beams
+            with m.at((x_, H - .032, 0)), m.tag('chandelier'): pr.chandelier(m, rng)
         with m.at((-L / 2 + 2.6, .04, 2.6), yaw=62):               # the lectern
-            m.lathe([(.24, 0), (.24, .05), (.06, .10), (.045, .18), (.045, .98), (.07, 1.02)], WOODC, WOOD, 12, solid=False)
+            m.lathe([(.24, 0), (.24, .05), (.06, .10), (.045, .18), (.045, 1.05), (.07, 1.118)], WOODC, WOOD, 12, solid=False)
             with m.at((0, 1.12, 0), pitch=24): m.box((.56, .03, .42), WOODL, WOOD, .008, solid=False, fine=True); m.box((.56, .05, .03), WOODC, WOOD, .006, pos=(0, .03, .20), solid=False, fine=True); [m.grid(lambda u, v, s=s: np.stack([s * u * .20, .020 + .030 * np.sin(np.clip(u, 0, 1) * 2.6) ** .7, (v - .5) * .28], -1), 8, 1, '#e6dcc0', PLAIN, True, solid=False) for s in (-1, 1)]
         with m.at((-L / 2, 0, 0), yaw=-90), m.at((-D / 2, 0, 0)): m.wall(D, H, [], .4, CREAM, CHALK, inset=.4); m.tris([[(0, H, 0), (D, H, 0), (D / 2, H + D / 2 * math.tan(math.radians(34)), 0)]], [[(0, 0, 1)] * 3], CREAM, PLASTER); m.tris([[(D, H, -.4), (0, H, -.4), (D / 2, H + D / 2 * math.tan(math.radians(34)), -.4)]], [[(0, 0, -1)] * 3], CHALK, PLASTER)
         mark(m, 'finds', 'church', (-L / 2 + 1.4, 1.312, .4)); mark(m, 'rooms', 'church', (0, 0, 0))
@@ -848,6 +868,7 @@ def walls():
     m = Mesh(); rng = np.random.default_rng(5)
     retaining(m, -36, 45, -22.9, SQUARE, UPPER, rng, gaps=[(12.0, 16.4)], arches=False)
     retaining(m, -36, 45, 17.1, LOWER, SQUARE, rng, gaps=[(12.2, 16.2)], arches=True)
+    m.quad(*((x, SQUARE + .010, z) for x, z in ((-36, 17.2), (45, 17.2), (45, 14.985), (-36, 14.985))), '#6d6455', STONE, (0, 1, 0), solid=False)          # what they're bedded in
     for i in range(65):                                      # flagstones over the arches
         for j, (z0, z1) in enumerate(((15.02, 16.115), (16.13, 17.26))): m.box((1.235, .16, z1 - z0), np.asarray(rgb(STN2)) * rng.uniform(.84, 1.08), STONE, .02, pos=(-36 + (i + .5) * 81 / 65, SQUARE - .055 + rng.normal(0, .004), (z0 + z1) / 2))
     retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)])
@@ -1277,7 +1298,7 @@ def boathouse():
         pr.beam(m, (-1.62, deck(z) - .255, z - .13), (1.62, deck(z) - .255, z - .13), .10, .17, '#75634f', rj, .012, 0, DEAD)          # a bearer, bolted to both
         for sx in (-1, 1): pr.nail(m, (sx * 1.36, deck(z) - .255, z - .181), 2, -1, .022)
     with m.at((-1.36, .75, -66.2)):
-        pr.yard_lamp(m, rng)
+        pr.yard_lamp(m, rng, down=.75 - float(lies(-1.36, -66.2)) + .5)
         with m.at((.50, 2.51, 0)): MARKS['lamps'].append([*map(float, m.point((0, .0, 0)))])
     weeds(m, [(x, float(lies(x, z)) - .02, z) for x in np.arange(-6, 6.1, .45) for z in np.arange(-92, -78, .5) if -1.9 < lies(x, z) < -.12], rng, 220, (.5, 1.2), .03, '#9a9a4a')
     return m
@@ -1312,11 +1333,12 @@ def lite(built):
             for i, e in zip(ends, ends[1:]):
                 if K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
+            back = np.array([.88, -.10, -.39]) * (.06 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own
             k = np.concatenate(keep)
-            for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
+            for l, x in (('P', P + back), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
             c.K.append(K[k[::3] // 3])
             for _, q in src.proxy:
-                for l, x in zip('PNCKSG', q): getattr(m, l).append(x); getattr(c, l).append(x)
+                for l, x in zip('PNCKSG', q): getattr(m, l).append(x); getattr(c, l).append(x + back if l == 'P' else x)
         yield 'lite_' + part, m
         yield 'cast_' + part, c
 

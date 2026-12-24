@@ -91,7 +91,7 @@ def barrel(m, rng, lid=None, h=.92):
         m.lathe([(ri + .004, y - .004), (0, y - .004)], '#1d140d', WOOD, 18, solid=False, flip=False); m.N[-1] = np.abs(m.N[-1])
         turned(m, [(.030, y), (.030, y + .012), (.024, y + .018), (0, y + .018)], WOODL, 10, solid=False)
         m.lathe([(ri + .01, y), (0, y)], WOODC, WOOD, 12, flip=False); drop(m)
-    else: m.lathe([(ri + .02, h * .72), (0, h * .72)], '#22302c', GLASS, 20, solid=False)
+    else: m.lathe([(R(h * .72) - .012, h * .72), (0, h * .72)], '#22302c', GLASS, 20, solid=False)
     la = rng.uniform(0, TAU)
     for y0, y1 in ((.012, .058), (.135, .172), (.285, .322), (h - .322, h - .285), (h - .172, h - .135), (h - .062, h - .016)): band(m, R, y0, y1, IRONB if rng.random() < .8 else '#5a4438', 26, lap=la + rng.normal(0, .2))
     with m.at((0, h * .5, 0), yaw=math.degrees(la) + 140):            # the bung
@@ -666,8 +666,8 @@ def bollard(m, rng, h=1.0, down=3.0, rope=None):
             with m.at((0, h - .08, 0), yaw=a * 90 + 20): nail(m, (0, 0, r * 1.10), 2, 1, .013)
         if rope:
             a = np.linspace(0, TAU * 3.2, 60); m.tube(np.stack([(r * .90 + .016) * np.cos(a), h * .50 + a / TAU * .036, (r * .90 + .016) * np.sin(a)], 1), .017, ROPE, LAID, 7, solid=False)
-            t = np.linspace(.2, TAU * 2.35, 62); q = .19 - .045 * t / TAU; heap = np.stack([r + .34 + q * -np.cos(t) * 1.15, .019 + .034 * np.clip(np.sin(t * .5 + 2.6), 0, 1) * (t > 5), q * np.sin(t) + .02], 1)      # slack thrown down in a heap
-            rod(m, [((r + .010) * C(a[0]), h * .50, 0), (r + .025, h * .40, -.012), (r + .045, h * .22, -.02), (r + .07, .07, -.01), (r + .11, .022, .01)], .017, ROPE, LAID, 7); m.tube(np.concatenate([[(r + .11, .022, .01)], heap]), .017, ROPE, LAID, 7, solid=False)
+            t = np.linspace(.2, TAU * 2.35, 62); q = .19 - .045 * t / TAU; heap = np.stack([r + .50 + q * -np.cos(t) * 1.15, .019 + .034 * np.clip(np.sin(t * .5 + 2.6), 0, 1) * (t > 5), q * np.sin(t) + .02], 1)      # slack thrown down in a heap
+            rod(m, [((r + .010) * C(a[0]), h * .50, 0), (r + .025, h * .40, -.012), (r + .040, h * .24, -.02), (r + .062, .115, -.012), (r + .105, .080, .0), (r + .165, .080, .008), (r + .225, .062, .012), (r + .262, .030, .02)], .017, ROPE, LAID, 7); m.tube(np.concatenate([[(r + .262, .030, .02)], heap]), .017, ROPE, LAID, 7, solid=False)
     weather(m, first, .8)
 
 def wheel(m, r, rng, spokes=12, w=.05):
@@ -998,7 +998,7 @@ def pendant(m, drop_, color=GREEN):
     m.tube([(0, .20, 0), (0, drop_, 0)], .005, INK, CLOTH, 6, solid=False); m.lathe([(.006, drop_ - .036), (.030, drop_ - .034), (.045, drop_ - .028), (.05, drop_ - .012), (.05, drop_)], CREAM, PLAIN, 14, solid=False)
     m.lathe([(.022, .215), (.026, .21), (.026, .14), (.045, .125), (.050, .105)], BRASS, METAL, 14, solid=False)
     m.lathe([(.048, .115), (.075, .105), (.135, .070), (.185, .022), (.192, .004), (.196, .0), (.196, -.006)], color, METAL, 24, solid=False); m.lathe([(.194, -.006), (.190, .002), (.130, .062), (.072, .097), (.045, .105)], '#efe7d6', METAL, 24, solid=False, flip=True); inward(m)
-    m.lathe([(0, -.048), (.018, -.045), (.034, -.030), (.040, -.006), (.036, .016), (.022, .042), (.017, .058), (.017, .085)], '#ffdc9a', GLOW, 14, solid=False)
+    m.lathe([(0, -.048), (.018, -.045), (.034, -.030), (.040, -.006), (.036, .016), (.022, .042), (.017, .058), (.017, .128)], '#ffdc9a', GLOW, 14, solid=False)
 
 def inward(m, i=-1):
     R, t = m.stack[-1]; q = (m.P[i] - t) @ R; q[..., 1] = 0; n = m.N[i] @ R; s = (n * q).sum(-1).mean()
@@ -1107,9 +1107,9 @@ def jetty_post(m, rng, y0, y1, rope=False):
         a = np.linspace(0, TAU * 3.4, 90); m.tube(np.stack([(.127 - .004 * (a / TAU % 1)) * np.cos(a), y1 - .46 + a / TAU * .031, (.127 - .004 * (a / TAU % 1)) * np.sin(a)], 1), .0155, ROPE, LAID, 9, solid=False)
     m.warp(lambda p: p + np.stack([.02 * np.sin(p[:, 1] * 2), p[:, 1] * 0, .02 * np.cos(p[:, 1] * 2.4)], 1), i0)
 
-def yard_lamp(m, rng, h=2.75):
+def yard_lamp(m, rng, h=2.75, down=1.6):
     """A timber post with an iron bracket; the bulb hangs at (.50, h - .18, 0)."""
-    pole(m, h + .12, .070, .055, rng, bend=.012, start=-1.6)
+    pole(m, h + .12, .070, .055, rng, bend=.012, start=-down)
     rod(m, [(.05, h, 0), (.20, h + .10, 0), (.42, h + .08, 0), (.50, h - .02, 0)], .013, IRONB); rod(m, [(.055, h - .34, 0), (.16, h - .10, 0), (.24, h + .08, 0)], .010, IRONB); collar(m, h - .02, .062); collar(m, h - .34, .064)
     with m.at((.50, h - .18, 0)): pendant(m, .19, GREEN)
 
@@ -1476,8 +1476,9 @@ def millstones(m, rng):
 def hopper(m, rng):
     """Over the stones: a square funnel on a frame, with its shoe."""
     for sx in (-1, 1):
-        for sz in (-1, 1): beam(m, (sx * .52, 0, sz * .52), (sx * .44, .95, sz * .44), .07, .07, WOODC, rng)
-    for s in (-1, 1): beam(m, (-.5, .74, s * .455), (.5, .74, s * .455), .06, .08, WOODC, rng); beam(m, (s * .455, .74, -.5), (s * .455, .74, .5), .06, .08, WOODC, rng)
+        for sz in (-1, 1): beam(m, (sx * .54, 0, sz * .54), (sx * .478, 1.09, sz * .478), .07, .07, WOODC, rng)
+    for s in (-1, 1): beam(m, (-.5, .34, s * .520), (.5, .34, s * .520), .05, .07, WOODC, rng); beam(m, (s * .520, .34, -.5), (s * .520, .34, .5), .05, .07, WOODC, rng)
+    for s in (-1, 1): beam(m, (-.5, 1.045, s * .478), (.5, 1.045, s * .478), .055, .08, WOODC, rng); beam(m, (s * .478, 1.045, -.5), (s * .478, 1.045, .5), .055, .08, WOODC, rng)          # it hangs by its shoulders
     a, b = .50, .09
     for k in range(4):
         with m.at(yaw=k * 90):
@@ -1546,7 +1547,7 @@ def waterwheel(m, rng, R=3.3, W=1.5):
             if rng.random() > .08: plank(m, (.028, 2 * math.pi * (R - .44) / n - .01, W - .12), '#77634e', (R - .44, .34, 0), rng, .006, .1, solid=False, kind=DEAD)
     with m.at((0, 0, -W / 2 - .85), pitch=90): m.lathe([(0, 0), (.175, 0), (.19, .02), (.19, W + 1.33), (.175, W + 1.35), (0, W + 1.35)], '#7d6a55', DEAD, 20, solid=False); [m.lathe([(.19, y), (.215, y), (.215, y + .09), (.19, y + .09)], IRONB, METAL, 12, solid=False) for y in (.02, .5, .85, W + .75, W + 1.22)]
     for i in range(14):                                       # weed still hanging from the rim
-        a = rng.uniform(0, TAU); z = rng.uniform(-W / 2, W / 2); L = rng.uniform(.2, .6); x, y = (R - .02) * C(a), (R - .02) * Sn(a); m.tube([(x, y, z), (x + .02, y - L * .5, z + .02), (x, y - L, z)], [.014, .010, .004], WEEDC, CLOTH, 4, solid=False)
+        a = rng.uniform(0, TAU); z = float(rng.choice([-1, 1])) * W / 2; L = rng.uniform(.2, .6); x, y = (R - .02) * C(a), (R - .02) * Sn(a); m.tube([(x, y, z), (x + .02, y - L * .5, z + .02), (x, y - L, z)], [.014, .010, .004], WEEDC, CLOTH, 4, solid=False)
 
 def millrace(m, rng, far, h0, hb):
     """What carries the wheel's axle along +z from the wall at the origin: a frame on the quay at z = hb, a pier in the river at z = far. h0: from the axle down to the quay."""

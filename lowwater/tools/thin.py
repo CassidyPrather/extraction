@@ -6,6 +6,7 @@ import ctypes, json, struct, sys, time
 from multiprocessing import Pool
 import numpy as np
 from scipy.sparse import coo_matrix
+from scipy.spatial import cKDTree
 from scipy.sparse.csgraph import connected_components
 import meshoptimizer as mo
 from meshoptimizer import simplifier
@@ -46,6 +47,20 @@ def delicate(i, p, kind):
     k = np.floor(kind[T[:, 0]] + .5); far = np.linalg.norm(hi - lo, axis=1); return (((far < .5) | (edge < .035)).astype(int) + ((far < .2) & (edge < .02)))[l] * ~np.isin(k, (WEED, TILE))
 
 
+def recorner(i, p, a, more):
+    """A slab's top, simplified, may be left standing on the corners of its rounded rim, and is then shaded as if it were folded.
+    Where a corner leans well away from its triangle and a point close by lies as the triangle does, it gets a copy of its own:
+    the same place, that point's looks. `more` gathers the copies as (place, looks, lie)."""
+    T = i.reshape(-1, 3).copy(); f = np.cross(p[T[:, 2]] - p[T[:, 0]], p[T[:, 1]] - p[T[:, 0]]); f /= np.linalg.norm(f, axis=1, keepdims=True) + 1e-12; n, kind = a[:, :3], np.floor(a[:, 9] + .5)
+    bad = np.argwhere(np.einsum('ijk,ik->ij', n[T], f) < .93)
+    if not len(bad): return i
+    v = T[bad[:, 0], bad[:, 1]]; near = cKDTree(p).query(p[v], k=24, distance_upper_bound=.05)[1]; ok = near < len(p); near = np.where(ok, near, 0)
+    fit = np.einsum('ijk,ik->ij', n[near], f[bad[:, 0]]); fit[~ok | (kind[near] != kind[v][:, None])] = -1; lies = fit > .97; use = lies.any(1)
+    same = lies & (np.abs(a[near, 3:9] - a[v, None, 3:9]).max(2) < .22) & (np.abs(a[near, 10:] - a[v, None, 10:]).max(2) < .3)          # and is as light, or only its lie is borrowed
+    for k in np.flatnonzero(use): b = int(near[k, lies[k].argmax()]); c = int(near[k, same[k].argmax()]) if same[k].any() else int(v[k]); T[bad[k, 0], bad[k, 1]] = len(p) + more.setdefault((int(v[k]), c, c if same[k].any() else b), len(more))
+    return T.reshape(-1)
+
+
 def tidy(I, count):
     out = np.zeros(len(I), np.uint32); mo.optimize_vertex_cache(out, I.astype(np.uint32), len(I), count); return out
 
@@ -70,18 +85,20 @@ def thin(job):
         if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .03)
         elif part not in ('ground', 'meadow'):               # a hair off a wall is nothing, but it's more than the thickness of a label on a tin
             fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e) for k, e in ((fine == 0, .0015), (fine == 1, .0004), (fine == 2, .00012)) if k.any()])
-        lods = []
+        lods, more = [], {}
         if not small and len(i) > 900:
             last = len(i); kind = np.floor(a[i[::3], 9] + .5); twig, roof, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, (kind != WEED) & (kind != TILE))); r = leaves(twig, p) if len(twig) else None
             for e, part_ in zip(STEPS, LEAVES):
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1), e, part != 'ground', part == 'ground') if len(rest) else rest
+                if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02))]          # tiles get plainer but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
                 if len(j) < last * .8 and len(j): lods.append((e * 1.04, j)); last = len(j)
-        keep, _ = np.unique(i, return_inverse=True); new = np.zeros(len(use), np.int32); new[keep] = np.arange(len(keep)); src = use[keep]
-        d = dict(p=P[src], n=N[src], c=C[src], uv=U[src], uv2=W[src], i=tidy(new[i], len(keep)).astype('<i4'))
-        for n, (e, j) in enumerate(lods): d[f'l{n}'] = tidy(new[j], len(keep)).astype('<i4')
+        keep, _ = np.unique(i, return_inverse=True); new = np.zeros(len(use), np.int32); new[keep] = np.arange(len(keep)); src = lie = use[keep]; at = src
+        if more: q_ = use[np.array(list(more))]; at, src, lie = np.r_[at, q_[:, 0]], np.r_[src, q_[:, 1]], np.r_[lie, q_[:, 2]]; new = np.r_[new, len(keep) + np.arange(len(q_), dtype=np.int32)]
+        d = dict(p=P[at], n=N[lie], c=C[src], uv=U[src], uv2=W[src], i=tidy(new[i], len(at)).astype('<i4'))
+        for n, (e, j) in enumerate(lods): d[f'l{n}'] = tidy(new[j], len(at)).astype('<i4')
         d['errs'] = [e for e, _ in lods]; out[f'{part}.{q}'] = d
     if 'col' in h: out[f'{part}.0']['col'] = g('col', '<f4')
     return part, len(I), out
