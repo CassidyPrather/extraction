@@ -14,6 +14,10 @@ SHOW.update(barrel=(lambda m, r: p.barrel(m, r, lid=True), 1.9), wash=(p.wash_po
 SHOW.update(stand=(lambda m, r: town.bandstand(m, 0, 0, 0, r), 9.5), hull=(lambda m, r: town.hull(m, 5.2, 1.7, .75, BLUE, r), 5.2), wheel=(lambda m, r: m.at((0, 3.4, 0)).__enter__() and (p.waterwheel(m, r), m.stack.pop()), 9.0), seat=(lambda m, r: p.treebench(m, r), 6.0), oven=(p.oven, 3.6), dresser=(p.dresser, 3.0), desk=(p.desk, 2.4), rack=(p.bread_rack, 3.0), sack=(p.sack, 1.4), hopper=(p.hopper, 2.4), font=(p.font, 2.0))
 G = ['#d9a441', '#c98a35', '#7f8c45']
 SHOW.update(poplar=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 3, G, True, 2), 13.0), oak=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 4, G, False, 2), 9.0), oak1=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 7, G, False, 1), 9.0), oak0=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 8, G, False, 0), 9.0), poplar0=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 3, G, True, 0), 13.0), rock=(lambda m, r: town.rock(m, 0, .3, 0, 1, 5), 3.6))
+SHOW.update(bench2=(p.workbench, 3.4), tins=(lambda m, r: [m.at((i * .22, 0, 0)).__enter__() and (p.tin(m, r), m.stack.pop()) for i in range(-1, 2)], .8), coat=(lambda m, r: m.at((0, 1.4, 0)).__enter__() and (p.coat(m, r, '#7a5a34'), m.stack.pop()), 2.2),
+            ring=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.life_ring(m, r), m.stack.pop()), 1.4), rug=(p.rug, 3.4), yard=(p.yard_lamp, 4.0), loaf=(p.loaf, .6), plate=(p.plate, .5), mug=(p.mug, .4), candle=(p.candle, .5),
+            picture=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.picture(m, r), m.stack.pop()), 1.0), mortar=(p.mortar, .5), ladder=(p.ladder, 3.6), globe=(p.globe, .7), satchel=(lambda m, r: m.at((0, .78, 0)).__enter__() and (p.satchel(m, r), m.stack.pop()), 1.1),
+            candlestick=(p.candlestick, 1.1), peel=(p.peel, 2.4), frame=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.shutter(m, 1, .5, 1.2, '#4f8a94', r), m.stack.pop()), 2.2))
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):
@@ -22,5 +26,5 @@ if __name__ == '__main__':
             m.quad((-6, 0, 6), (6, 0, 6), (6, 0, -6), (-6, 0, -6), '#8f8a80', PLAIN)
             f(m, np.random.default_rng(5))
         P = np.concatenate(m.P); q = P[2:]; lo, hi = q.min((0, 1)), q.max((0, 1))
-        res[n] = finish(m, Scene(P, np.concatenate(m.C)), .5, 24); meta[n] = dict(at=[x, Y, z], hi=float(hi[1] - Y), d=d, tris=len(P) - 2)
+        res[n] = finish(m, Scene(P, np.concatenate(m.C)), .5, 48, soft=.25); meta[n] = dict(at=[x, Y, z], hi=float(hi[1] - Y), d=d, tris=len(P) - 2)
     write('../build/show.bin', res, meta); print({k: v['tris'] for k, v in meta.items()})

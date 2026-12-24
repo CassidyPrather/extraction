@@ -176,9 +176,11 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.42 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
 	vec3 v = normalize(eye - wp);
 	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0);
-	vec3 r = reflect(-v, o.normal); r.y = abs(r.y);
+	vec3 r = reflect(-v, o.normal); float down = smoothstep(0.30, -0.25, r.y); r.y = abs(r.y);
 	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
-	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * (k == 7 ? mix(vec3(1.0), c * 2.4, 0.7) : vec3(1.0)) * shine * smoothstep(0.05, 0.55, sk);
+	float gleam = k == 7 ? smoothstep(2.0, 3.2, c.g / max(c.b, 0.004)) * smoothstep(2.6, 2.1, c.r / max(c.g, 0.004)) : 0.0;                  // brass and gilt: bare, not enamelled
+	shine = mix(shine, (0.62 + 0.45 * fr) * (1.0 - 0.80 * down), gleam); e *= 1.0 - 0.35 * gleam;
+	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * smoothstep(0.05, 0.55, sk);
 	if (k == 7 && !lake) {                              // bare metal in the hand shows you the sky more than itself
 		vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.02);
 		e = e * 0.50 + sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * hue * (0.05 + 0.80 * max(c.r, max(c.g, c.b))) * (0.42 + 0.55 * fr) * smoothstep(0.03, 0.5, sk) * (0.65 + 0.5 * fine.b);

@@ -86,7 +86,8 @@ def quoins(m, w, d, h, sides=((-1, 1), (1, 1), (-1, -1), (1, -1))):
         y, k = 0.6, 0
         while y < h - 0.2:
             a, b = (0.62, 0.36) if k % 2 else (0.36, 0.62)
-            m.box((a, 0.36, b), STN if k % 3 else STN2, STONE, 0.035, pos=(sx * (w / 2 - a / 2 + 0.05), y + 0.19, sz * (d / 2 - b / 2 + 0.05)), solid=False)
+            c = STN if k % 3 else STN2                      # two flat stones to a corner: one solid block would come out inside the room
+            m.box((a, .36, .30), c, STONE, .035, pos=(sx * (w / 2 - a / 2 + .05), y + .19, sz * (d / 2 - .10)), solid=False); m.box((.30, .36, b - .02), c, STONE, .035, pos=(sx * (w / 2 - .102), y + .19, sz * (d / 2 - b / 2 + .038)), solid=False)
             y += 0.40; k += 1
 
 
@@ -1255,7 +1256,7 @@ def lite(built):
             # for the sun, what is made of many small faces is drawn with fewer: only leave some out and light gets in
             ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
             for i, e in zip(ends, ends[1:]):
-                if K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.45 if n[0] == 'h' or n == 'civic' else .16): continue
+                if K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
             k = np.concatenate(keep)
             for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))

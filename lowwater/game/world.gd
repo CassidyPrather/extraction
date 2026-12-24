@@ -77,10 +77,10 @@ func _ready() -> void:
 			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
 			if part.begins_with("cast"):          # the town as plain shapes, seen by the sun alone. Both sides stop light, or it comes in behind a wall
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.4; m.material_override = both
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.28; m.material_override = both
 			if part.begins_with("lite"):          # the light version of the town: what the pools see
 				m.visible = false
-				for street in POOLS: if part in POOLS[street]: pool(r, street)
+				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)
 				var plain := reflect(r); plain.lod_bias = 0.3; plain.name = "lite_%d" % mirrored.size()
 			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r); seen.lod_bias = 0.35; seen.set_instance_shader_parameter("room", 0.10 if part == "shore" else 0.02); if part == "civic": seen.set_meta("civic", true)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
@@ -111,12 +111,20 @@ func lit(at: Vector3) -> float:
 		s += (c.r * c.r + 0.5 * c.g * c.g + c.b * c.b) * w
 	return s
 
+# How much of the sky can be seen from here, 0 to 1. The baked air is too coarse to ask: beside a wall it mixes in the far side.
+func sky_seen(at: Vector3) -> float:
+	var space := get_world_3d().direct_space_state; var n := 0
+	for i in 16:
+		var y := 0.25 + 0.75 * (float(i) + 0.5) / 16.0; var a := float(i) * 2.39996; var r := sqrt(1.0 - y * y)
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3(r * cos(a), y, r * sin(a)) * 30.0, 1)).is_empty(): n += 1
+	return float(n) / 16.0
+
 # Eyes get used to the dark: how open to the sky is it here?
 func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
-	var s := lit(at)
+	var open := sky_seen(at); var inside := open < 0.2; var s := minf(lit(at), 0.10 + open) if inside else lit(at)
 	if facing != Vector3.ZERO:                             # looking out from under a roof, it is the brightness out there that counts
 		var to := at + facing * 14.0; var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, to, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
-		if far > 6.5: for k: float in [0.35, 0.7, 1.0]: s = maxf(s, lit(at + facing * far * k) * 0.62)
+		if far > (11.0 if inside else 6.5): for k: float in [0.35, 0.7, 1.0]: s = maxf(s, lit(at + facing * far * k) * 0.62)
 	var want := lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
 	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); sun.light_energy = sun_power * eyes
 	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * eyes
@@ -138,7 +146,6 @@ func pool(m: Mesh, street: float) -> void:
 
 func set_water(y: float) -> void:
 	water = y; wet = maxf(wet, y); lake.position.y = y
-	for p in pooled: p[0].visible = y < p[1]
 	for q in mirrored:
 		if q.get_parent() != self: continue
 		var b := q.get_aabb(); var plain := q.name.begins_with("lite")                 # full: the tower as it is. Falling: the whole town, plainly. Down: only what the river sees
@@ -147,6 +154,7 @@ func set_water(y: float) -> void:
 
 func drown(eye: Vector3) -> void:       # looking along the lake you see the sky in it, not the streets below: don't draw them
 	var up := maxf(eye.y - water, 0.0)
+	for p in pooled: p[0].visible = water < p[1] and eye.y > p[1]          # a pool overhead can't be seen, nor what it would mirror
 	for m in town:
 		var b := m.get_aabb(); var p := Vector2(clampf(eye.x, b.position.x, b.end.x) - eye.x, clampf(eye.z, b.position.z, b.end.z) - eye.z)
 		m.visible = b.end.y > water - 0.05 or p.length() < 18.0 + up * 8.0
