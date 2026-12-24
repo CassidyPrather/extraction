@@ -180,6 +180,7 @@ func add_hint() -> void:
 func _process(d: float) -> void:
 	if not started: return
 	world.adapt(rig.cam.global_position, d)
+	if Engine.get_process_frames() % 7 == 0: world.drown(rig.cam.global_position)
 	if not vr:
 		var mv := Vector2(Input.get_axis("ui_left", "ui_right"), 0) if false else Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
 		if DisplayServer.get_name() != "headless" and rig.aim_at == Vector3.INF and not "--bot" in OS.get_cmdline_user_args():

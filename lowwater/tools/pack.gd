@@ -56,7 +56,7 @@ func pack(name: String) -> void:
 			U[i] = Vector2(u[i * 2], u[i * 2 + 1]); W[i] = Vector2(w[i * 2], w[i * 2 + 1])
 		# cut into tiles so what is behind you isn't drawn
 		var small: bool = "~" in part
-		var cell := 1000.0 if name != "town" else 160.0 if part.begins_with("shore") else 40.0 if not small else 20.0 if part.ends_with("2") else 12.0
+		var cell := 1000.0 if name != "town" else 160.0 if part.begins_with("shore") or part == "meadow" else 40.0 if not small else 20.0 if part.ends_with("2") else 12.0
 		var bins := {}
 		for t in range(0, idx.size(), 3):
 			var m := V[idx[t]]

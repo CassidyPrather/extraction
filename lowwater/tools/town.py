@@ -730,11 +730,11 @@ def nave(m, x, z, rng):
             a, b, c, e = (-L / 2, H - .4, sz * (D / 2 + .6)), (L / 2 + .4, H - .4, sz * (D / 2 + .6)), (L / 2 + .4, H + rise + .05, 0), (-L / 2, H + rise + .05, 0)
             if sz < 0: a, b, c, e = b, a, e, c
             m.tiles(a, b, c, e, TERRA2, rng, .34, .46, holes=hs)
-            if not hs: m.quad(a, b, c, e, np.asarray(rgb(TERRA2)) * .7, WOOD); m.quad(b, a, e, c, WOODC, WOOD)
+            if not hs: m.quad(a, b, c, e, np.asarray(rgb(TERRA2)) * .7, WOOD); m.quad(*(np.asarray(q, float) - (0, .07, 0) for q in (b, a, e, c)), WOODC, WOOD)          # below the lowest corner of any tile
             else:                                                  # boards under the tiles, but for where it all came down
-                A, B, D_, E_ = (np.asarray(q, float) for q in (a, b, c, e)); at = lambda u, v: (A + (B - A) * u) * (1 - v) + (E_ + (D_ - E_) * u) * v; n = 40
+                A, B, D_, E_ = (np.asarray(q, float) for q in (a, b, c, e)); at = lambda u, v: (0, -.07, 0) + (A + (B - A) * u) * (1 - v) + (E_ + (D_ - E_) * u) * v; n = 40
                 for k in range(n):
-                    u0, u1 = k / n, (k + 1) / n - .0008; mid = (u0 + u1) / 2; gaps = sorted((max(h[1] - math.sqrt(max(h[2] ** 2 - ((mid - h[0]) * L / 6.3) ** 2, 0)) * 1.05, 0), min(h[1] + math.sqrt(max(h[2] ** 2 - ((mid - h[0]) * L / 6.3) ** 2, 0)) * 1.05, 1)) for h in hs if abs(mid - h[0]) * L / 6.3 < h[2]); v = 0
+                    u0, u1 = k / n, (k + 1) / n; mid = (u0 + u1) / 2; gaps = sorted((max(h[1] - math.sqrt(max(h[2] ** 2 - ((mid - h[0]) * L / 6.3) ** 2, 0)) * 1.05, 0), min(h[1] + math.sqrt(max(h[2] ** 2 - ((mid - h[0]) * L / 6.3) ** 2, 0)) * 1.05, 1)) for h in hs if abs(mid - h[0]) * L / 6.3 < h[2]); v = 0
                     for g0, g1 in gaps + [(1, 1)]:
                         if g0 > v + .02: v1 = min(g0 + (rng.uniform(-.03, .04) if g0 < 1 else 0), 1); m.quad(at(u1, v), at(u0, v), at(u0, v1), at(u1, v1), pr.tint(WOODC, rng, .8, 1.1), WOOD, solid=False)
                         v = max(v, g1)
@@ -952,6 +952,27 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
         m.tube([(hw * np.sign(q) * abs(q) ** .75, .06 + .1 * s * s * H + (H * .97) * abs(q) ** 2.3, z) for q in a], .025, WOODC, WOOD, 5, solid=False)
 
 
+def meadow():
+    """Grass and flowers on the bank by the house: a piece of its own, so it isn't drawn from the town, or reflected."""
+    m = Mesh(); rng = np.random.default_rng(77); m.solid = False
+    # the bank by the house: grass, thicker away from the water
+    q = rng.uniform((-46, 0, -126), (46, 0, -90), (9000, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .35) & (fbm(q * .35 + 2, 2) + .10 * np.clip(q[:, 1], 0, 3) > .50)]; q = q[~((np.abs(q[:, 0]) < 4.2) & (q[:, 2] > -95.6))]; n = len(q) * 13
+    b = np.repeat(q, 13, 0) + rng.normal(0, .10, (n, 3)) * (1, 0, 1); a = rng.random(n) * 6.28; L = rng.uniform(.16, .46, n)[:, None]; side = np.stack([np.cos(a), a * 0, np.sin(a)], 1) * .016; bend = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * L * rng.uniform(.1, .6, n)[:, None]; mid = b + bend * .35 + (0, 1, 0) * L * .6; tip = b + bend + (0, 1, 0) * L; b = b - (0, .04, 0)
+    T = np.stack([b - side, b + side, tip], 1); T = np.concatenate([T, T[:, ::-1]]); c = np.stack([rgb(h) for h in ('#8f9a4a', '#a89a52', '#6f8442')])[rng.integers(0, 3, n)] * rng.uniform(.75, 1.15, (n, 1)); C = np.stack([c * .6, c * .6, c * 1.12], 1); C = np.concatenate([C, C[:, ::-1]])
+    m.tris(T, np.broadcast_to([0., 1., 0.], T.shape), '#d9a441', WEED, solid=False); m.C[-1] = C
+    # flowers in it, each kind in drifts of its own
+    for k, (c, r0, h0) in enumerate((('#f2ead2', .021, .30), ('#c8503c', .026, .36), ('#6f86c0', .017, .26), ('#e6bb3c', .019, .22))):
+        q = rng.uniform((-40, 0, -122), (40, 0, -90), (5200, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .5) & (fbm(q * .22 + 9 * k, 2) + rng.normal(0, .035, len(q)) > .60) & ~((np.abs(q[:, 0]) < 4.4) & (q[:, 2] > -95.8))][:520]; n = len(q)
+        h = rng.uniform(.7, 1.25, n)[:, None] * h0; a = rng.random(n) * 6.28; top = q + np.stack([np.cos(a) * .05, h[:, 0], np.sin(a) * .05], 1); w = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * .003
+        S = np.stack([q - w, q + w, top], 1); m.tris(np.concatenate([S, S[:, ::-1]]), np.broadcast_to([0., 1., 0.], (n * 2, 3, 3)), '#6f8442', WEED, solid=False)
+        up = norm(np.stack([np.cos(a) * .35, np.ones(n), np.sin(a) * .35], 1)); e0 = norm(np.cross(up, [[1., 0, .2]])); e1 = np.cross(up, e0); R = (r0 * rng.uniform(.8, 1.3, n))[:, None]; P = []; K = []
+        for j in range(5):
+            u, v = j * 1.2566, (j + 1) * 1.2566; mid = (u + v) / 2; tip = lambda t, l, y: top + (e0 * math.cos(t) + e1 * math.sin(t)) * R * l + up * R * y
+            P += [np.stack([top, tip(u + .12, .72, .16), tip(mid, 1.12, .34)], 1), np.stack([top, tip(mid, 1.12, .34), tip(v - .12, .72, .16)], 1)]; K += [np.stack([np.broadcast_to(rgb(c) * .72, (n, 3)), np.broadcast_to(rgb(c), (n, 3)), np.broadcast_to(rgb(c), (n, 3))], 1)] * 2
+        P, K = np.concatenate(P), np.concatenate(K); m.tris(np.concatenate([P, P[:, ::-1]]), np.broadcast_to([0., 1., 0.], (len(P) * 2, 3, 3)), c, WEED, solid=False); m.C[-1] = np.concatenate([K, K[:, ::-1]])
+    return m
+
+
 def shore():
     """The home shore (north) with the boathouse, the far shore (south), the dam."""
     m = Mesh(); rng = np.random.default_rng(31)
@@ -978,21 +999,6 @@ def shore():
         far = z > 0
         cols = [gold, olive, olive, rust][int(rng.integers(4))]
         leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.6 if far else 1), i, cols, tall=rng.random() < .22, detail=0 if far or abs(x) > 130 else 3 if math.hypot(x, z + 97) < 36 else 2 if abs(x) < 48 and z > -128 else 1)
-    # the bank by the house: grass, thicker away from the water
-    q = rng.uniform((-46, 0, -126), (46, 0, -90), (9000, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .35) & (fbm(q * .35 + 2, 2) + .10 * np.clip(q[:, 1], 0, 3) > .50)]; q = q[~((np.abs(q[:, 0]) < 4.2) & (q[:, 2] > -95.6))]; n = len(q) * 13
-    b = np.repeat(q, 13, 0) + rng.normal(0, .10, (n, 3)) * (1, 0, 1); a = rng.random(n) * 6.28; L = rng.uniform(.16, .46, n)[:, None]; side = np.stack([np.cos(a), a * 0, np.sin(a)], 1) * .016; bend = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * L * rng.uniform(.1, .6, n)[:, None]; mid = b + bend * .35 + (0, 1, 0) * L * .6; tip = b + bend + (0, 1, 0) * L; b = b - (0, .04, 0)
-    T = np.stack([b - side, b + side, tip], 1); T = np.concatenate([T, T[:, ::-1]]); c = np.stack([rgb(h) for h in ('#8f9a4a', '#a89a52', '#6f8442')])[rng.integers(0, 3, n)] * rng.uniform(.75, 1.15, (n, 1)); C = np.stack([c * .6, c * .6, c * 1.12], 1); C = np.concatenate([C, C[:, ::-1]])
-    m.tris(T, np.broadcast_to([0., 1., 0.], T.shape), gold[0], WEED, solid=False); m.C[-1] = C
-    # flowers in it, each kind in drifts of its own
-    for k, (c, r0, h0) in enumerate((('#f2ead2', .021, .30), ('#c8503c', .026, .36), ('#6f86c0', .017, .26), ('#e6bb3c', .019, .22))):
-        q = rng.uniform((-40, 0, -122), (40, 0, -90), (5200, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .5) & (fbm(q * .22 + 9 * k, 2) + rng.normal(0, .035, len(q)) > .60) & ~((np.abs(q[:, 0]) < 4.4) & (q[:, 2] > -95.8))][:520]; n = len(q)
-        h = rng.uniform(.7, 1.25, n)[:, None] * h0; a = rng.random(n) * 6.28; top = q + np.stack([np.cos(a) * .05, h[:, 0], np.sin(a) * .05], 1); w = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * .003
-        S = np.stack([q - w, q + w, top], 1); m.tris(np.concatenate([S, S[:, ::-1]]), np.broadcast_to([0., 1., 0.], (n * 2, 3, 3)), '#6f8442', WEED, solid=False)
-        up = norm(np.stack([np.cos(a) * .35, np.ones(n), np.sin(a) * .35], 1)); e0 = norm(np.cross(up, [[1., 0, .2]])); e1 = np.cross(up, e0); R = (r0 * rng.uniform(.8, 1.3, n))[:, None]; P = []; K = []
-        for j in range(5):
-            u, v = j * 1.2566, (j + 1) * 1.2566; mid = (u + v) / 2; tip = lambda t, l, y: top + (e0 * math.cos(t) + e1 * math.sin(t)) * R * l + up * R * y
-            P += [np.stack([top, tip(u + .12, .72, .16), tip(mid, 1.12, .34)], 1), np.stack([top, tip(mid, 1.12, .34), tip(v - .12, .72, .16)], 1)]; K += [np.stack([np.broadcast_to(rgb(c) * .72, (n, 3)), np.broadcast_to(rgb(c), (n, 3)), np.broadcast_to(rgb(c), (n, 3))], 1)] * 2
-        P, K = np.concatenate(P), np.concatenate(K); m.tris(np.concatenate([P, P[:, ::-1]]), np.broadcast_to([0., 1., 0.], (len(P) * 2, 3, 3)), c, WEED, solid=False); m.C[-1] = np.concatenate([K, K[:, ::-1]])
     m.solid = True
     # far cottages; five of them are the people you write to
     homes = []
@@ -1056,7 +1062,8 @@ def boathouse():
                 if x > 0 and y < -1.2: pr.beam(m, (x, y + .4, z + .13), (x - 2.4 if x > 3 else -1.3, -.45, z + .13), .07, .12, WOODD, rp)
         for x in np.linspace(-3.9, 3.9, 14): pr.beam(m, (x, -.14, -3.45), (x, -.14, 3.45), .08, .13, WOODD, rp)
         for i in range(11):                                  # a dry stone footing where the bank meets the back wall
-            for k in range(3): m.box((.74, .27, .42), pr.tint(STN, rp, .75, 1.1), STONE, .05, pos=(-3.75 + i * .75 + (k % 2) * .2 - .1, -.20 - k * .27, -3.42), solid=False)
+            low = min(g(-3.75 + i * .75 + t, z) for t in (-.4, 0, .4) for z in (-3.65, -3.2))
+            for k in range(int(np.ceil((-.06 - low) / .27)) + 1): m.box((.74, .27, .42), pr.tint(STN, rp, .75, 1.1), STONE, .05, pos=(-3.75 + i * .75 + (k % 2) * .2 - .1, -.20 - k * .27, -3.42), solid=False)
         def planks(L, h, holes, color):
             n = round(L / .22)
             for i in range(n):
@@ -1084,7 +1091,7 @@ def boathouse():
             for z in np.arange(-D / 2 - .2, D / 2 + .7, .72): pr.beam(m, (sx * (W / 2 + .5), H - .30, z), (sx * .04, H + rise - .14, z), .07, .11, WOODD, rng)
         m.tube([(0, H + rise + .05, D / 2 + .8), (0, H + rise + .05, -D / 2 - .4)], .13, TERRA, TILE, 8, solid=False)
         for z in (D / 2, -D / 2):
-            m.tris([[(-W / 2, H, z), (W / 2, H, z), (0, H + rise - .1, z)]], [[(0, 0, 1)] * 3], '#4f8a94', WOOD); m.tris([[(W / 2, H, z - .06), (-W / 2, H, z - .06), (0, H + rise - .1, z - .06)]], [[(0, 0, -1)] * 3], WOODC, WOOD)
+            m.tris([[(-W / 2, H, z), (W / 2, H, z), (0, H + rise - .1, z)]], [[(0, 0, 1)] * 3], '#4f8a94', WOOD); m.tris([[(W / 2, H, z - .06), (-W / 2, H, z - .06), (0, H + rise - .1, z - .06)]], [[(0, 0, -1)] * 3], '#4f8a94' if z < 0 else WOODC, WOOD)
         for z in np.linspace(-D / 2 + .5, D / 2 - .1, 5):       # trusses: tie beam, king post in an iron strap, two struts
             m.box((W, .17, .15), WOODD, WOOD, .014, pos=(0, H, z), solid=False, fine=True); m.box((.13, rise - .16, .13), WOODD, WOOD, .012, pos=(0, H + rise / 2 - .02, z), solid=False, fine=True); m.box((.145, .16, .165), pr.IRONB, METAL, .006, pos=(0, H + .10, z), solid=False, fine=True)
             for s in (-1, 1): pr.beam(m, (s * .05, H + .22, z), (s * 1.75, H + .98, z), .09, .09, WOODD, rng)
@@ -1165,7 +1172,7 @@ def boathouse():
     return m
 
 
-CHUNKS = dict(ground=ground, civic=civic, walls=walls, props=street, shore=shore, boathouse=boathouse,
+CHUNKS = dict(ground=ground, civic=civic, walls=walls, props=street, shore=shore, meadow=meadow, boathouse=boathouse,
               **{f'h_{k}': (lambda k=k: houses(k)) for k in ('upper', 'middle', 'square', 'lower', 'west', 'quay')})
 
 
@@ -1226,15 +1233,15 @@ def bake(job):
     name, m, P, C, lamps, rays, gl = job
     sc = Scene(P, C, lamps, load_glow(gl))
     if name.startswith('lite'): return name, {name: finish(m, sc, 6.0, 12)}
-    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
+    lim = (lambda q: np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40])) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
     # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels
-    k = np.array([3 if q[0] in (WEED, GLOW) or name in ('ground', 'shore') else int(np.searchsorted(SMALL, np.linalg.norm(np.ptp(p.reshape(-1, 3), 0)))) for p, q in zip(m.P, m.K)]); out = {}
+    k = np.array([3 if q[0] in (WEED, GLOW) or name in ('ground', 'shore', 'meadow') else int(np.searchsorted(SMALL, np.linalg.norm(np.ptp(p.reshape(-1, 3), 0)))) for p, q in zip(m.P, m.K)]); out = {}
     for b in range(4):
         w = np.flatnonzero(k == b)
         if not len(w): continue
         t = Mesh()
         for l in 'PNCKSG': setattr(t, l, [getattr(m, l)[i] for i in w])
-        out[name + ('' if b == 3 else f'~{b}')] = finish(t, sc, lim, 40 if name == 'boathouse' else rays, soft=(.16 if name == 'boathouse' else .10) if name not in ('ground', 'shore') else 0)
+        out[name + ('' if b == 3 else f'~{b}')] = finish(t, sc, lim, 40 if name == 'boathouse' else rays, soft=(.16 if name == 'boathouse' else .10) if name not in ('ground', 'shore', 'meadow') else 0)
     d = out[name]
     if m.col: d['col'] = np.concatenate(m.col).reshape(-1, 3)
     return name, out
@@ -1256,9 +1263,9 @@ if __name__ == '__main__':
                 elif isinstance(b, list): marks[a] = marks.get(a, []) + [q for q in b if q not in marks.get(a, [])]
         print('built %.1fs' % (time.time() - t), {n: sum(map(len, m.P)) for n, m, _ in built})
         # weeds don't block light; everything else does
-        occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
-        occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
-        occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, m.K) if k[0] != WEED or n == 'shore']) for n, m, _ in built])
+        occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, m.K) if k[0] != WEED or n in ('shore', 'meadow')]) for n, m, _ in built])
+        occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n in ('shore', 'meadow')]) for n, m, _ in built])
+        occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, m.K) if k[0] != WEED or n in ('shore', 'meadow')]) for n, m, _ in built])
         fl = (np.cross(occP[:, 1] - occP[:, 0], occP[:, 2] - occP[:, 0]) * occN.sum(1)).sum(1) < 0; occP[fl] = occP[fl][:, ::-1]          # so a ray can tell the outside of a thing from the inside
         lamps = [(l, 4.4) for l in marks['lamps']]; gl = '../build/cache/glow.npy'
         if same or not sys.argv[3:] or not os.path.exists(gl): glow(pool, occP, occN, occC, lamps, gl); print('glow %.1fs' % (time.time() - t))

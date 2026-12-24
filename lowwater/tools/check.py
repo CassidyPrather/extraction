@@ -13,7 +13,7 @@ def scene(P): s = rs.EmbreeScene(); TriangleMesh(s, P.astype('f4')); return s
 parts, names = [], []                                      # one entry a piece of the town, tagged ones apart
 things = []
 for n in CHUNKS:
-    if n == 'shore': continue
+    if n in ('shore', 'meadow'): continue
     m = pickle.load(open(f'../build/cache/{n}.mesh', 'rb'))[1]; owner = np.full(len(m.P), -1)
     for t, a, b in m.tags:
         if t.startswith('house') and any(x >= a and y <= b and x != a for _, x, y in m.tags): pass

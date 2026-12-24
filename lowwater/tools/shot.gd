@@ -8,7 +8,7 @@ func _ready() -> void:
 	for h in OS.get_environment("HIDE").split(",", false):        # HIDE=lake,mirror,ground: what makes that mark on the picture?
 		if h == "lake": w.lake.visible = false
 		elif h == "mirror": for q in w.mirrored: q.visible = false
-		else: for c in w.get_children(): if c.name.begins_with(h): c.visible = false
+		else: for c in w.get_children(): if c.name.begins_with(h): c.visible = false; w.town.erase(c)
 	var cam := Camera3D.new(); cam.near = 0.05; cam.far = 1500; add_child(cam); cam.make_current()
 	var views: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("VIEWS") if OS.has_environment("VIEWS") else "res://tools/views.json"))
 	await get_tree().physics_frame; await get_tree().physics_frame
@@ -30,6 +30,7 @@ func _ready() -> void:
 		var p := Vector3(v.eye[0], v.eye[1], v.eye[2]); var t := Vector3(v.look[0], v.look[1], v.look[2])
 		if v.get("stand", false): p = w.ground(p) + Vector3.UP * 1.65
 		if v.has("down"): t = p + Vector3(t.x - p.x, -v.down, t.z - p.z)
+		if not OS.has_environment("ALL"): w.drown(p)
 		w.adapt(p, 0.0); lit.light_energy = m.lamp.light_energy; lit.visible = v.get("lantern", false); lit.position = p + (t - p).normalized() * 0.35 + (t - p).cross(Vector3.UP).normalized() * 0.3 - Vector3.UP * 0.35
 		cam.fov = v.get("fov", 62.0); cam.look_at_from_position(p, t)
 		var own: Node3D = body(v.me, cam) if v.has("me") else null

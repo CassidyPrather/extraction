@@ -27,6 +27,7 @@ var mirrored: Array[MeshInstance3D] = []
 var globe: ShaderMaterial
 var held: ShaderMaterial
 var pool_mat: ShaderMaterial
+var town: Array[MeshInstance3D] = []
 var pooled := []
 
 # keys: evening -> colours (linear)
@@ -70,12 +71,14 @@ func _ready() -> void:
 		else:
 			var part: String = f.split(".")[1]
 			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = paint; m.name = part; add_child(m, true)
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part == "ground" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part != "ground" and part != "shore": town.append(m)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
+			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
 			if part.begins_with("lite"):          # the light version of the town: shadows, and what the pools see
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.4
 				for street in POOLS: if part in POOLS[street]: pool(r, street)
-			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: reflect(r)
+			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: reflect(r).lod_bias = 0.35
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.22
@@ -117,14 +120,21 @@ func pool(m: Mesh, street: float) -> void:
 	if pool_mat == null:
 		var b: ShaderMaterial = mirror.duplicate(); b.set_shader_parameter("pools", true)
 		pool_mat = depth.duplicate(); pool_mat.set_shader_parameter("pools", true); pool_mat.next_pass = b
-	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat
+	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat; r.lod_bias = 0.5
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 30.0
 	add_child(r); r.set_instance_shader_parameter("level", street + 0.05); pooled.append([r, street])
 
 func set_water(y: float) -> void:
 	water = y; wet = maxf(wet, y); lake.position.y = y
 	for p in pooled: p[0].visible = y < p[1]
+	for q in mirrored: q.visible = y > -9.0 or q.get_parent() != self or q.get_aabb().get_center().z > 70.0       # only the far bank can see itself in the river
 	RenderingServer.global_shader_parameter_set("g_water", y); RenderingServer.global_shader_parameter_set("g_wet", wet)
+
+func drown(eye: Vector3) -> void:       # looking along the lake you see the sky in it, not the streets below: don't draw them
+	var up := maxf(eye.y - water, 0.0)
+	for m in town:
+		var b := m.get_aabb(); var p := Vector2(clampf(eye.x, b.position.x, b.end.x) - eye.x, clampf(eye.z, b.position.z, b.end.z) - eye.z)
+		m.visible = b.end.y > water - 0.05 or p.length() < 18.0 + up * 8.0
 
 func set_wet(y: float) -> void:
 	wet = y; RenderingServer.global_shader_parameter_set("g_wet", y)

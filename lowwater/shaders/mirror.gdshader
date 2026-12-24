@@ -33,6 +33,7 @@ void fragment() {
 	vec3 n = normalize(wn);
 	Paint p = paint(wp, n, eye, COLOR, UV, UV2, true);
 	vec3 c = p.emit + p.albedo * g_bounce * max(dot(n, g_sun), 0.0) * UV.x * 1.2;
+	c = max(c, p.albedo * g_amb * 0.55 * smoothstep(25.0, 90.0, distance(wp, eye)));       // far off, the dark between the leaves is finer than a pixel
 	vec3 s = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, v = eye - s; float L = length(v); v /= L;
 	vec4 fg = air(wp, eye);
 	float f = 0.03 + 0.97 * pow(1.0 - clamp(v.y, 0.0, 1.0), 4.2);
