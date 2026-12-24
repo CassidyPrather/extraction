@@ -415,7 +415,7 @@ def rooms(m, w, d, n, sh, kind, rng):
             with m.at((iw - 1.6, .0, -idp + .16), pitch=-8): pr.ladder(m, rng, 2.3)
 
 def put(m, k, x, z, yaw, rng, y=.03, **q):
-    with m.at((x, y, z), yaw=yaw + rng.normal(0, 2)): furniture(m, k, rng, **q)
+    with m.at((x, y, z), yaw=yaw + rng.normal(0, 2) * (.3 if k == 'shelf' else 1)): furniture(m, k, rng, **q)
 
 
 def sign_bread(m): pr.shop_sign(m, 'pretzel', '#6d3527', np.random.default_rng(3))

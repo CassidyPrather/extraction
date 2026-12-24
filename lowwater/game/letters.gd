@@ -94,6 +94,7 @@ func pin(text: String, i: int) -> void:
 	while px > 0.0055 / 64:                               # as large as the page allows
 		if f.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, (right - left) / px, 64).y <= f.get_height(64) * (room + 0.5): break
 		px *= 0.97
+	l.mesh.visibility_range_end = 9.0; t.visibility_range_end = 9.0
 	t.text = line; t.pixel_size = px; t.width = (right - left) / px; t.line_spacing = PITCH / px - f.get_height(64); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.autowrap_trim_flags = 0; t.modulate = Color(HANDS[i][2]); t.outline_size = 0
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.vertical_alignment = VERTICAL_ALIGNMENT_TOP; t.position = Vector3(left, FIRST + f.get_ascent(64) * px, 0.0016); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
 	var m: Array = World.it.marks.rooms.letters; var b := Basis(Vector3.UP, deg_to_rad(m[3])); var row := i / 3; var col := i % 3

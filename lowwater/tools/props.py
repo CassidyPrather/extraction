@@ -1249,6 +1249,7 @@ def mortar(m, rng):
 
 def ladder(m, rng, h=2.6, w=.42):
     """Rails from one pole split down the middle, rungs driven through them and wedged."""
+    rng.random(int(h / .30) + 1); rng = np.random.default_rng(int(h * 100))          # what the room draws after it stays where it was
     rail = tint(WOODL, rng, .9, 1.0); X = lambda s, y: s * w / 2 * (1 - .10 * y / h) + .006 * math.sin(y * 2.1 + s) * (0 < y < h)
     for s in (-1, 1):
         a = np.linspace(math.pi / 2, math.pi * 1.5, 9); n = 13; P, N, U, V = [], [], [], []                       # flat side inwards

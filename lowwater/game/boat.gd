@@ -43,7 +43,7 @@ func _ready() -> void:
 	plank_col = CollisionShape3D.new(); var ps := BoxShape3D.new(); ps.size = Vector3(1.0, 0.08, 2.7); plank_col.shape = ps; add_child(plank_col)
 	buoy = World.thing("buoy", get_parent()); World.it.reflect(buoy.mesh, buoy)
 	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; get_parent().add_child(corks)
+	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; corks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; get_parent().add_child(corks)
 	for i in 7: var to := lines if i < 5 else stays; to.append(World.thing("line", get_parent()))
 	World.it.reflect(load("res://build/things.boat.0.res"), visual)
 	lap = Sound.loop("lap", self, -14.0, 3.0); place()

@@ -680,11 +680,11 @@ def cork(m):                   # a net float on the ferry rope, z along it: roun
     rng = np.random.default_rng(12)
     for i, (z, r) in enumerate(((-.048, .062), (-.017, .073), (.017, .075), (.048, .063))):
         c = rgb('#b0543f') * .9 if i == 1 else rgb(('#a9794c', '#b58454', '#a37246', '#ae7d4e')[i]) * rng.uniform(.92, 1.06); j = len(m.P)
-        with m.at((0, 0, z), pitch=90): m.lathe([(.020, -.0145), (r - .008, -.0145), (r, -.007), (r + .0015, .001), (r, .008), (r - .009, .0145), (.020, .0145)], '#ffffff', PLAIN, 30, solid=False)
+        with m.at((0, 0, z), pitch=90): m.lathe([(.020, -.0145), (r - .007, -.0145), (r, -.006), (r, .007), (r - .008, .0145), (.020, .0145)], '#ffffff', PLAIN, 15, solid=False)
         for k in range(j, len(m.P)):
             q = m.P[k]; pit = noise(q * 210 + i * 7); m.C[k] = c * (.94 + .16 * noise(q * 55 + i))[..., None] * np.where(pit > .66, .55, 1)[..., None]
     for z in (-.075, .075):
-        with m.at((0, 0, z), pitch=90): m.lathe([(.016, -.012), (.024, -.010), (.027, 0), (.024, .010), (.016, .012)], '#8d7a58', CLOTH, 18, solid=False)
+        with m.at((0, 0, z), pitch=90): m.lathe([(.016, -.012), (.026, -.004), (.026, .004), (.016, .012)], '#8d7a58', CLOTH, 9, solid=False)
 
 @part
 def paperboat(m):              # a floating lantern, for the last night
