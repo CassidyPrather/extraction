@@ -78,7 +78,7 @@ def thin(job):
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02))]          # tiles get plainer but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
-                if len(j) < last * .8 and len(j): lods.append((e * 1.1, j)); last = len(j)
+                if len(j) < last * .8 and len(j): lods.append((e * 1.04, j)); last = len(j)
         keep, _ = np.unique(i, return_inverse=True); new = np.zeros(len(use), np.int32); new[keep] = np.arange(len(keep)); src = use[keep]
         d = dict(p=P[src], n=N[src], c=C[src], uv=U[src], uv2=W[src], i=tidy(new[i], len(keep)).astype('<i4'))
         for n, (e, j) in enumerate(lods): d[f'l{n}'] = tidy(new[j], len(keep)).astype('<i4')

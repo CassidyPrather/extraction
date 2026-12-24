@@ -219,14 +219,22 @@ def crate(m, rng, s=.62, lid=None, hung=False):
     if lid:
         for i in range(4): plank(m, (s + .02, .018, s / 4 - rng.uniform(.004, .012)), c, (0, hh + .006, -s / 2 + (i + .5) * s / 4), rng, wob=.5, nails=[(q, .0) for q in (-.9, .9)], solid=False, face=1)
     else:                                                    # straw, and whatever was packed in it
-        m.grid(lambda u, v: np.stack([(u - .5) * (s - .05), hh - .16 + .07 * noise(np.stack([u * 5, v * 5, u * 0 + 3], -1)), (.5 - v) * (s - .05)], -1), 8, 8, '#b59b58', CLOTH, solid=False)
-        for i in range(26):
-            p = np.array([rng.uniform(-.24, .24), hh - .10, rng.uniform(-.24, .24)]); d = np.array([rng.normal(0, .09), rng.uniform(.0, .05), rng.normal(0, .09)]); p[[0, 2]] *= s / .62; d *= s / .62; d[[0, 2]] = np.clip(p[[0, 2]] + d[[0, 2]], -s / 2 + .04, s / 2 - .04) - p[[0, 2]]; p[[0, 2]] = np.clip(p[[0, 2]] - d[[0, 2]], -s / 2 + .04, s / 2 - .04) + d[[0, 2]]; m.tube([p - d, p + d + (0, .02, 0)], .003, '#cdb26a', CLOTH, 3, solid=False)
+        q0 = rng.uniform(0, 50); e = s / 2 - .035
+        def bed(x, z): return hh - .150 + .085 * noise(np.stack([x * 11 + q0, z * 11, x * 0], -1)) + .030 * noise(np.stack([x * 34 + q0, z * 34, x * 0 + 5], -1))
+        m.grid(lambda u, v: np.stack([(u - .5) * 2 * e, bed((u - .5) * 2 * e, (.5 - v) * 2 * e), (.5 - v) * 2 * e], -1), 14, 14, lambda V: rgb('#8a7038') * (.35 + 1.0 * noise(V * 21 + q0) * np.clip((V[..., 1] - hh + .17) / .09, .2, 1))[..., None], CLOTH, solid=False)
+        for i in range(74):                                  # every stalk its own way, some caught between the boards
+            c0 = rng.uniform(-e, e, 2) * .92; a = rng.uniform(0, TAU); L = rng.uniform(.05, .13) * s / .62; t = np.linspace(-1, 1, 4)[:, None]; b = np.array([math.cos(a), math.sin(a)]); xz = np.clip(c0 + b * t * L + np.array([-b[1], b[0]]) * (t * t) * rng.normal(0, .018), -e, e)
+            y = bed(xz[:, 0], xz[:, 1]).max() * .5 + bed(xz[:, 0], xz[:, 1]) * .5 + .002 + rng.uniform(0, .010) + t[:, 0] * rng.normal(0, .012); m.tube(np.stack([xz[:, 0], y, xz[:, 1]], 1), rng.uniform(.0016, .0027), tint('#c2a55c', rng, .55, 1.12), CLOTH, 3, solid=False)
     if hung:
         for i in range(4): plank(m, (s, .016, s / 4 - rng.uniform(.004, .012)), c, (0, .004, -s / 2 + (i + .5) * s / 4), rng, wob=.3, nails=[(q, .0) for q in (-.9, .9)], solid=False, face=-1)          # its floor, for one you can get under
-    with m.at((0, hh * .52, s / 2 - .001)):                         # a stencilled mark
-        for a in (0, 60, 120):
-            with m.at(roll=a): m.box((.15, .018, .002), INK, PLAIN, 0, solid=False)
+    with m.at((rng.uniform(-.05, .05) * s, .012 + 2.5 * bh - .002, s / 2 - .0008), roll=rng.normal(0, 3), scale=bh * .74):          # an anchor, stencilled on one board with the breaks a stencil needs
+        ink = lambda V: rgb(INK) * (1.0 + 1.5 * (noise(V * 26 + s * 9) > .66))[..., None]
+        def patch(f, n=1): m.grid(lambda u, v: np.concatenate([f(u, v), 0 * u[..., None]], -1), n, 1, ink, PLAIN, solid=False)
+        def bar(x0, y0, x1, y1): patch(lambda u, v: np.stack([x0 + (x1 - x0) * u, y0 + (y1 - y0) * v], -1), 3)
+        def arc(cx, cy, r0, r1, a0, a1, n=8): patch(lambda u, v: np.stack([cx + (r0 + (r1 - r0) * v) * np.cos(a0 + (a1 - a0) * (1 - u)), cy + (r0 + (r1 - r0) * v) * np.sin(a0 + (a1 - a0) * (1 - u))], -1), n)
+        for g in (0, math.pi): arc(0, .385, .050, .105, g + .22, g + math.pi - .22)
+        bar(-.036, -.34, .036, .15); bar(-.22, .175, .22, .235); arc(0, -.05, .33, .41, -math.pi / 2 + .16, -.30); arc(0, -.05, .33, .41, math.pi + .30, math.pi * 1.5 - .16)
+        for g in (-1, 1): m.tris([[(g * .27, -.10, 0), (g * .47, -.10, 0), (g * .40, .06, 0)][::g]], [[(0, 0, 1)] * 3], INK, PLAIN, 0.0, False)
 
 
 # ---- the joiner ----

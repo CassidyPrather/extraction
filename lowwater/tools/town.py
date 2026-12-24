@@ -937,11 +937,14 @@ def street():
     stand(m, 'treebench', -19, SQUARE, 3.5, 0, rng, 2.0)
     bandstand(m, 19.5, SQUARE, 3.6, rng)
     dead_tree(m, -51, float(hill(-22.6)) + .1, -22.6, 1.2, 9)      # a gap in the west row, so the low sun gets into the hill
-    def wedge(r0, r1, a, da, c, y=0.0):                   # a slab cut to fit a round
-        j = len(m.P); m.box((r1 - r0, .09, 1.0), np.asarray(rgb(c)) * rng.uniform(.82, 1.08), STONE, .02, pos=((r0 + r1) / 2, 0, 0), solid=False)
-        def bend(p):
-            r = p[:, 0]; t = a + p[:, 2] * (da - .03 / np.maximum(r, .3)); return np.stack([2 + r * np.cos(t), SQUARE - .018 + y + p[:, 1], 1 + r * np.sin(t)], 1)
-        m.warp(bend, j)
+    def wedge(r0, r1, a, da, c, y=0.0):                   # a slab cut to fit a round, its edges worn over and let down into the ground
+        c = np.asarray(rgb(c)) * rng.uniform(.82, 1.08); w = rng.uniform(0, 60); tilt = rng.normal(0, .0025, 2); g = .007; n = max(5, int(np.ceil((r0 + r1) / 2 * da / .16)) + 4)
+        def knots(k, L): e = .016 / L; return np.concatenate([[0, e * .35, e], np.linspace(e, 1 - e, k - 3)[1:-1], [1 - e, 1 - e * .35, 1]])
+        def f(u, v):
+            ku = knots(7, r1 - r0); kv = knots(n + 1, (r0 + r1) / 2 * da); iu, iv = np.rint(u * 7).astype(int), np.rint(v * (n + 1)).astype(int); q, t = ku[iu], kv[iv]
+            r = r0 + g + q * (r1 - r0 - 2 * g); side = np.minimum(np.minimum(iu, 7 - iu), np.minimum(iv, n + 1 - iv)); t = a + (t - .5) * (da - 2 * g / np.maximum(r, .12))
+            P = np.stack([2 + r * np.cos(t), SQUARE + .016 + y + np.array([-.060, -.0045, 0, 0, 0, 0])[np.minimum(side, 5)] + (q - .5) * tilt[0] + (v - .5) * tilt[1], 1 + r * np.sin(t)], -1); P[..., 1] += .003 * (noise(P * (5, 0, 5) + w) - .5) * (side > 0); return P
+        m.grid(lambda u, v: f(u, 1 - v), 7, n + 1, lambda V: c * (.86 + .26 * noise(V * 3.1 + w))[..., None], STONE, solid=False)
     for r0, r1, k, c in ((.05, .7, 4, STN), (.73, 1.7, 8, CREAM), (1.73, 2.1, 16, STN2), (4.3, 4.85, 32, STN), (4.88, 5.2, 48, CREAM), (9.1, 9.65, 64, STN)):   # paving round where the boat comes down
         for i in range(k): wedge(r0, r1, (i + .5) * 2 * math.pi / k, 2 * math.pi / k, c, rng.normal(0, .002))
     for i in range(16):                                      # spokes
@@ -1184,6 +1187,16 @@ def boathouse():
         m.box((1.15, .012, 1.30), pr.IRONB, METAL, .003, pos=(-W / 2 + .66, .006, -2.62), solid=False)
         with m.at((-W / 2 + 1.32, .012, -3.12)): pr.bucket(m, rng)
         with m.at((-W / 2 + .7, .012, -2.62), yaw=90): furniture(m, 'stove', rng, back=.70)
+        iron = lambda: pr.tint(pr.IRONB, rp, .85, 1.1)
+        with m.at((-W / 2, 2.142, -2.92)):                    # the flue outside: a plate, a tee with a soot cap, a stack stood clear of the eave
+            m.box((.022, .34, .34), iron(), METAL, .004, pos=(-.030, 0, 0), solid=False, fine=True); [m.ball(.012, pr.IRONL, METAL, (-.042, y, z), .7, 7, 4, solid=False) for y in (-.14, .14) for z in (-.14, .14)]
+            m.tube([(-.10, 0, 0), (-.88, 0, 0)], .0725, iron(), METAL, 14, solid=False); m.tube([(-.72, 0, 0), (-.76, 0, 0)], .078, pr.IRONL, METAL, 14, solid=False)
+            with m.at((-.88, 0, 0)):
+                m.lathe([(0, -.200), (.082, -.200), (.082, -.150), (.074, -.150), (.074, .12), (.080, .125), (.080, .150), (.073, .155), (.073, .66), (.079, .665), (.079, .70), (.072, .705), (.072, 1.42), (.062, 1.42), (.062, 1.30), (0, 1.30)], iron(), METAL, 18, solid=False, crease=30)
+                for k in range(4): q = (k + .5) * math.pi / 2; m.tube([(.071 * math.cos(q), 1.36, .071 * math.sin(q)), (.095 * math.cos(q), 1.50, .095 * math.sin(q))], .007, pr.IRONL, METAL, 6, solid=False)
+                m.lathe([(0, 1.485), (.155, 1.485), (.160, 1.497), (.012, 1.600), (.010, 1.62), (0, 1.625)], iron(), METAL, 20, solid=False)
+                for y in (.40, .585): m.lathe([(.075, y), (.081, y), (.081, y + .03), (.075, y + .03)], pr.IRONL, METAL, 16, solid=False)
+            for y in (.415, ): [m.tube([(-.02, y - .02, sg * .20), (-.80, y, sg * .076), (-.90, y, sg * .076)], .0095, pr.IRONB, METAL, 6, solid=False) for sg in (-1, 1)]; [m.box((.014, .10, .05), pr.IRONB, METAL, .003, pos=(-.020, y - .02, sg * .20), solid=False, fine=True) for sg in (-1, 1)]
         with m.at((-W / 2 + .75, 0, .4), yaw=0): furniture(m, 'bed', rng)
         with m.at((-W / 2 + .5, 0, 2.6)): furniture(m, 'barrel', rng)
         with m.at((-.92, 1.62, -D / 2 + .06)):            # letter board, first thing you see

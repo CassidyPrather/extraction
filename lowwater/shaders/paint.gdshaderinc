@@ -132,7 +132,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		c = mix(c, fields(c, wp.xz, smoothstep(60.0, 220.0, distance(wp, eye))), smoothstep(1.2, 2.6, wp.y + broad.g) * smoothstep(110.0, 130.0, abs(wp.z - 55.0)));
 	} else if (k == 10) {
 		// read a little soft: joints a pixel wide crawl when you turn your head
-		vec4 cb = texture(g_cobble, wp.xz * 0.275, 0.6); vec3 sn;
+		vec4 cb = texture(g_cobble, wp.xz * 0.275, 0.95); vec3 sn;
 		vec3 mud = silt(c, wp, broad, fine, n, sn);
 		c = vec3(0.41, 0.335, 0.245) * (0.40 + 0.72 * cb.b) * (0.70 + 0.6 * broad.r) * (0.80 + 0.36 * cb.a) * mix(vec3(0.88, 0.96, 1.12), vec3(1.14, 1.0, 0.84), fract(cb.a * 7.3));
 		float fill = smoothstep(-0.16, 0.16, kind.y * 1.55 - 0.16 + (fine.r - 0.5) * 0.6 + (broad.b - 0.5) * 0.5 - cb.b);      // silt settles in the joints, then over the stones
