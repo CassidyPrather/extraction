@@ -1,6 +1,7 @@
 // One idea of the sky, used by the sky, the fog, the water and wet stone.
 global uniform vec3 g_zen; global uniform vec3 g_mid; global uniform vec3 g_hor; global uniform vec3 g_glow;
 global uniform vec3 g_cloud; global uniform vec3 g_sun; global uniform float g_night;
+global uniform float g_eyes;      // how far eyes have opened to the dark. Applied here, not after: the picture is kept in ten bits, and the dark would come out in bands
 global uniform sampler2D g_noise : repeat_enable, filter_linear_mipmap;
 
 vec3 sky_base(vec3 d) {

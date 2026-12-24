@@ -909,11 +909,17 @@ def candlestick(m, rng, h=.62):
 
 def chandelier(m, rng, r=.75):
     """An iron ring of candles on three chains from the origin."""
-    m.lathe([(r - .012, -1.62), (r + .012, -1.62), (r + .012, -1.56), (r - .012, -1.56), (r - .012, -1.62)], IRONB, METAL, 30, solid=False); m.tube([(0, 0, 0), (0, -.9, 0)], .012, IRONB, METAL, 6, solid=False)
-    for i in range(3): a = i * TAU / 3; m.tube([(0, -.9, 0), (r * C(a), -1.58, r * Sn(a))], .008, IRONB, METAL, 5, solid=False)
-    for i in range(9):
-        a = (i + .5) * TAU / 9; k = rng.uniform(.05, .13)
-        with m.at((r * C(a), -1.56, r * Sn(a))): m.lathe([(.034, 0), (.040, .012), (.012, .008)], IRONB, METAL, 10, solid=False, flip=False); m.lathe([(.014, .004), (.014, k), (0, k)], '#e8dcc0', PLAIN, 8, solid=False)
+    m.lathe([(r - .014, -1.64), (r + .014, -1.64), (r + .014, -1.54), (r - .014, -1.54), (r - .014, -1.64)], IRONB, METAL, 36, solid=False); m.tube([(0, 0, 0), (0, -.9, 0)], .012, IRONB, METAL, 6, solid=False)
+    for y in (-1.645, -1.535): loop_ = [(r * C(a), y, r * Sn(a)) for a in np.linspace(0, TAU, 37)]; m.tube(loop_, .014, IRONB, METAL, 6, solid=False)
+    for i in range(3):
+        a = i * TAU / 3; m.tube([(0, -.9, 0), (r * C(a), -1.54, r * Sn(a))], .009, IRONB, METAL, 5, solid=False); m.tube([(0, -1.59, 0), (r * C(a), -1.59, r * Sn(a))], .012, IRONB, METAL, 6, solid=False)
+    m.ball(.05, IRONB, METAL, pos=(0, -1.59, 0), seg=10, rings=6, solid=False); m.ball(.04, IRONB, METAL, pos=(0, -.9, 0), seg=10, rings=6, solid=False)
+    for i in range(12):
+        a = (i + .5) * TAU / 12; k = rng.uniform(.06, .19)
+        with m.at((r * C(a), -1.53, r * Sn(a))):
+            m.lathe([(.012, 0), (.030, .012), (.062, .020), (.066, .036), (.050, .028), (0, .026)], IRONB, METAL, 12, solid=False)
+            if rng.random() < .85: m.lathe([(.030, .026), (.024, .040), (.021, k), (.012, k + .010), (0, k + .004)], '#e8dcc0', PLAIN, 9, solid=False); m.tube([(0, k, 0), (.003, k + .028, 0)], .0025, '#2a2019', PLAIN, 4, solid=False)
+
 
 def font(m, rng):
     m.lathe([(.36, 0), (.36, .10), (.28, .14), (.16, .20), (.13, .30), (.13, .62), (.18, .70), (.34, .82), (.38, .88), (.38, 1.02), (.30, 1.02), (.24, .90), (0, .86)], STN, STONE, 8, crease=30); m.lathe([(.285, .97), (0, .97)], '#1d3a40', GLASS, 8, solid=False)

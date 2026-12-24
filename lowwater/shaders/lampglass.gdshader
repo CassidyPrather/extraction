@@ -12,5 +12,5 @@ void fragment() {
 	float smoke = 0.05 + 0.40 * smoothstep(0.55, 1.05, up);                         // it always smokes a little
 	vec3 halo = vec3(1.0, 0.62, 0.26) * lit * (0.10 + 0.55 * pow(c, 3.0) * smoothstep(1.0, 0.25, abs(up - 0.40)));
 	float a = clamp(fr + smoke * 0.55 + lit * 0.16, 0.0, 0.92);
-	ALBEDO = (sky_color(normalize(r), 2.0) * fr + halo + vec3(0.02, 0.015, 0.01) * smoke) / max(a, 0.05); ALPHA = a;
+	ALBEDO = (sky_color(normalize(r), 2.0) * fr + halo + vec3(0.02, 0.015, 0.01) * smoke) * g_eyes / max(a, 0.05); ALPHA = a;
 }

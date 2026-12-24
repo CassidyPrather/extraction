@@ -20,7 +20,8 @@ vec3 fields(vec3 c, vec2 p, float soft) {
 	vec2 q = vec2(p.x * 0.93 + p.y * 0.37, p.y * 0.93 - p.x * 0.37) / vec2(44.0, 30.0); q.y -= 6.0;
 	float row = floor(q.y); q.x += fract(row * 0.618); vec2 f = fract(q); float id = fract(floor(q.x) * 0.381 + row * 0.729);
 	vec3 t = id < 0.3 ? vec3(0.80, 0.95, 0.62) : id < 0.55 ? vec3(1.32, 1.08, 0.66) : id < 0.75 ? vec3(1.05, 1.08, 0.82) : id < 0.9 ? vec3(0.72, 0.80, 0.60) : vec3(1.18, 0.86, 0.62);
-	float furrow = id > 0.3 && id < 0.9 ? sin(f.y * 190.0) * 0.07 * (1.0 - soft) : 0.0;
+	if (p.y < 0.0) t = mix(t, vec3(0.60, 0.80, 0.58), 0.80);                    // nobody ploughs our side
+	float furrow = p.y > 0.0 && id > 0.3 && id < 0.9 ? sin(f.y * 190.0) * 0.07 * (1.0 - soft) : 0.0;
 	float e = min(min(f.x, 1.0 - f.x) * 44.0, min(f.y, 1.0 - f.y) * 30.0);
 	return c * mix(vec3(0.62, 0.66, 0.5), t * (1.0 + furrow), smoothstep(0.6, 2.6, e));
 }
@@ -113,7 +114,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 			c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.25, 1.2, 1.08) + 0.05, bleach * 0.5);
 			float moss = below * smoothstep(-1.6, -3.4, edge) * (1.0 - smoothstep(-13.0, -18.0, wp.y) * 0.5);
 			float grow = smoothstep(0.42, 0.92, broad.r * 0.55 + broad.b * 0.25 + fine.g * 0.20 + 0.12 * n.y + 0.22 * (1.0 - baked.x));
-			c = mix(c, vec3(0.055, 0.125, 0.055) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.62 : 0.8));
+			c = mix(c, vec3(0.085, 0.120, 0.052) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.58 : k == 10 || k == 5 ? 0.30 : 0.72));
 			c = mix(c, c * vec3(0.62, 0.90, 0.92), smoothstep(-5.0, -26.0, wp.y) * 0.62);   // colour tells you depth
 			if (k != 10 && k != 5) c = mix(c, vec3(0.33, 0.27, 0.17) * (0.7 + 0.5 * fine.b), up * below * smoothstep(0.38, 0.72, broad.r * 0.62 + fine.b * 0.38) * 0.62);
 		}
@@ -171,5 +172,5 @@ vec4 air(vec3 wp, vec3 eye) {
 	vec3 fc = sky_base(normalize(vec3(d.x, 0.03, d.z)));
 	fc = mix(fc, g_amb, 0.25);
 	float t = 1.0 - (1.0 - w) * (1.0 - f);
-	return vec4((wc * w * (1.0 - f) + fc * f) / max(t, 1e-4), t);
+	return vec4((wc * w * (1.0 - f) + fc * f) / max(t, 1e-4) * g_eyes, t);
 }

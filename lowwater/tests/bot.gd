@@ -128,7 +128,9 @@ func t_home() -> void:                                # the whole evening, done 
 
 func t_miss() -> void:                                # late, and the lake doesn't wait
 	strict = true; await bake(); await aboard(); await ride(); await ashore(); await fetch("tin"); await walk(Vector3(20, -17.5, 6), 1.0)
-	m.pace = 8.0; await until(func() -> bool: return m.clock > 636.0, 100); m.pace = 1.0; ok(await until(func() -> bool: return m.stats.swept > 0, 60), "swept away at %.0f s, %s" % [m.clock, m.rig.global_position.snappedf(0.1)]); await m.woke; await settle(0.3)
+	m.pace = 8.0; await until(func() -> bool: return m.clock > 200.0, 100)
+	for h: Heron in m.herons: h.queue_free()                      # nobody lasts nine minutes in the open with one about, and this is about the lake
+	m.herons.clear(); await until(func() -> bool: return m.clock > 636.0, 100); m.pace = 1.0; ok(await until(func() -> bool: return m.stats.swept > 0, 60), "swept away at %.0f s, %s, hurt %d times" % [m.clock, m.rig.global_position.snappedf(0.1), m.stats.hurt]); await m.woke; await settle(0.3)
 	ok(m.rig.bag.is_empty() and m.letters.finds.tin.where == "" and m.letters.finds.tin.global_position.distance_to(m.letters.finds.tin.home.origin) < 0.01, "woke with an empty bag; the tin is back in the bakery"); ok(m.rig.holstered == m.gun, "still have the gun")
 
 func t_bag() -> void:                                 # what goes in comes out, and nothing needs a steady hand

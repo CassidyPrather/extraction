@@ -324,7 +324,7 @@ func carry(d: float) -> void:
 		limb(l.thigh, hip, kn, L1 + 0.05, -1.0); limb(l.shin, kn, ank, L2, -1.0); l.foot.global_transform = Transform3D(global_basis, ank); l.knee.global_position = kn
 		var b: MeshInstance3D = l.blob; b.global_position = l.at + Vector3.UP * 0.035; b.visible = l.k >= 1.0 or l.k < 0.12
 	var e := World.it.evening; var on := 0.0 if blind or state == DOWN else 1.0; var hot := 1.0 if state in [HUNT, STRIKE] else smoothstep(0.1, 1.0, alarm) * 0.7
-	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; lamp.light_energy = on * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0
+	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; lamp.light_energy = World.it.eyes * on * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0
 	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot)); lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
 	if whine: whine.volume_db = lerpf(-60.0, -8.0, sqrt(alarm)) if on > 0 else -80.0; whine.pitch_scale = 0.7 + alarm * 0.7
 

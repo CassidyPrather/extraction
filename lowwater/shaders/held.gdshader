@@ -27,5 +27,5 @@ void fragment() {
 	ALBEDO = p.albedo; ROUGHNESS = p.rough; SPECULAR = 0.4; METALLIC = k == 7 ? 0.75 * close : 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(p.normal, 0.0)).xyz);
 	EMISSION = p.emit + glow.rgb * glow.a;
-	FOG = air(wp, eye);
+	EMISSION *= g_eyes; FOG = air(wp, eye);
 }

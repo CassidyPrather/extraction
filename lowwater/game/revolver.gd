@@ -14,6 +14,7 @@ var pulled := false
 var kick := 0.0
 var feed := 0.0
 var turn := 0.0
+var blaze := 0.0
 var flash: OmniLight3D
 var shots := 0
 
@@ -45,7 +46,7 @@ func pull() -> void:
 	if opening or open > 0.1: return
 	at = (at + 1) % 6; turn += 1.0
 	if chamber[at] != 1: Sound.at("dry", global_position, -10); if hand: hand.buzz(0.25, 0.03); return
-	chamber[at] = 2; show_rounds(); shots += 1; kick = 1.0; flash.light_energy = 6.0
+	chamber[at] = 2; show_rounds(); shots += 1; kick = 1.0; blaze = 6.0
 	var m := muzzle(); Sound.at("shot", m.origin, 2.0, 0.92, 14.0); if hand: hand.buzz(1.0, 0.12)
 	Fx.smoke(m.origin, -m.basis.z); Main.it.noise(m.origin, 60.0)
 	var q := PhysicsRayQueryParameters3D.create(global_position, m.origin - m.basis.z * 160.0, 1 | 4); q.collide_with_areas = true
@@ -67,7 +68,7 @@ func _process(d: float) -> void:
 	var e := open * open * (3.0 - 2.0 * open)
 	barrel.rotation.x = -e * 0.95
 	turn = move_toward(turn, 0.0, d * 12.0); cyl.rotation.z = -(at - turn) * TAU / 6.0
-	kick = move_toward(kick, 0.0, d * 6.0); flash.light_energy = move_toward(flash.light_energy, 0.0, d * 90.0)
+	kick = move_toward(kick, 0.0, d * 6.0); blaze = move_toward(blaze, 0.0, d * 90.0); flash.light_energy = blaze * World.it.eyes
 	hammer.rotation.x = 0.75 * (hand.trigger if hand and not opening and not pulled else 0.0) ; trig.rotation.x = -0.35 * (hand.trigger if hand else 0.0)
 	if open > 0.75 and chamber.has(2):
 		for i in 6: if chamber[i] == 2: chamber[i] = 0; Fx.casing(rounds[i].global_transform, global_basis * Vector3(randf_range(-0.4, 0.4), 1.5, 0.9))

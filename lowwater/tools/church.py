@@ -1,0 +1,224 @@
+"""What is inside the church, and the gate at the head of the great stair."""
+import math
+import numpy as np
+from kit import *
+import props as pr
+from props import tint, WOODC, WOODL, WOODD, IRONB, C, Sn, TAU
+STN, STN2, CHALK, CREAM, MUST, TERRA2 = '#b5a88e', '#978b76', '#e8dfca', '#e4d2a4', '#d39a35', '#b9553a'
+GOLD, INK = '#d2a044', '#27404e'
+PANES = ['#d9912f', '#3f7f9c', '#a8433a', '#5f8f56', '#dccf9a', '#c9785a']
+
+
+def flags(m, L, D, rng, y=.04):
+    """Worn flagstones, laid square, with a paler run up the middle."""
+    m.quad((-L / 2, y - .05, D / 2), (L / 2, y - .05, D / 2), (L / 2, y - .05, -D / 2), (-L / 2, y - .05, -D / 2), '#2c2620', PLAIN, (0, 1, 0))
+    nz = 13; w = D / nz; nx = round(L / w); l = L / nx
+    for i in range(nx):
+        for j in range(nz):
+            mid = abs(j - nz // 2) <= 1; c = (['#e2d3b0', '#a58a70'][(i + j) % 2] if mid else '#c2b190'); d = rng.normal(0, .0035)
+            with m.at((-L / 2 + (i + .5) * l, y - .05 + d, -D / 2 + (j + .5) * w), pitch=rng.normal(0, .25), roll=rng.normal(0, .25)):
+                a, b = l / 2 - .004, w / 2 - .004; m.quad((-a, .05, b), (a, .05, b), (a, .05, -b), (-a, .05, -b), tint(c, rng, .86, 1.12), STONE, (0, 1, 0), solid=False)
+    m.quad((-L / 2, y, D / 2), (L / 2, y, D / 2), (L / 2, y, -D / 2), (-L / 2, y, -D / 2), STN, STONE, (0, 1, 0)); pr.drop(m)
+
+
+def glazing(m, c, y0, w, spring, r, rng, keep=.5):
+    """Leaded lights in a round-headed window, z = 0 in the middle of the wall: what glass is left still takes the light."""
+    top = lambda x: spring + math.sqrt(max(r * r - (x - c) ** 2, 0)) if r > 0 else spring
+    nx = 4; dx = w / nx; dy = .30
+    for i in range(1, nx): x = c - w / 2 + i * dx; m.box((.035 if i == nx // 2 else .016, top(x) - y0, .04 if i == nx // 2 else .016), IRONB if i != nx // 2 else STN, METAL if i != nx // 2 else STONE, .003, pos=(x, (top(x) + y0) / 2, 0), solid=False)
+    y = y0 + dy
+    while y < spring + r - .1:
+        h = w / 2 if y < spring else math.sqrt(max(r * r - (y - spring) ** 2, 0)); k = round((y - y0) / dy) % 4 == 0
+        m.box((h * 2, .03 if k else .014, .03 if k else .014), IRONB, METAL, .003, pos=(c, y, 0), solid=False); y += dy
+    for i in range(nx):
+        for j in range(int((spring + r - y0) / dy) + 1):
+            xa, xb = c - w / 2 + i * dx + .010, c - w / 2 + (i + 1) * dx - .010; ya, yb = y0 + j * dy + .008, y0 + (j + 1) * dy - .008; low = min(top(xa), top(xb))
+            edge = 1.35 - .5 * abs((j + .5) * dy / (spring + r - y0) - .15)              # what the water couldn't reach round the edges stayed in best
+            if ya > low - .03 or rng.random() > keep * edge: continue
+            yb1, yb2 = min(yb, top(xa)), min(yb, top(xb)); col = np.asarray(rgb(PANES[(i * 2 + j * 3 + int(c * 7)) % 6 if (i + j) % 2 else 4])) * rng.uniform(.8, 1.1)
+            P = [(xa, ya), (xb, ya), (xb, yb2), (xa, yb1)]
+            if rng.random() < .3: P.pop(int(rng.integers(0, 4)))                          # half a pane
+            for s in (1, -1):
+                q = [(p[0], p[1], .002 * s) for p in (P if s > 0 else P[::-1])]
+                m.tris([[q[0], q[a], q[a + 1]] for a in range(1, len(q) - 1)], [[(0, 0, s)] * 3] * (len(q) - 2), col, WEED, solid=False)
+
+
+def truss(m, D, H, rise, rng):
+    """King post, struts and a tie on stone corbels."""
+    b = lambda p, q, w, h: pr.beam(m, p, q, w, h, WOODD, rng, .012)
+    b((0, H + .10, -D / 2), (0, H + .10, D / 2), .20, .26); b((0, H + .2, 0), (0, H + rise - .12, 0), .18, .18)
+    for s in (-1, 1):
+        b((0, H - .12, s * D / 2), (0, H + rise - .18, 0), .18, .22); b((0, H + .45, s * .06), (0, H + rise * .54, s * D * .23), .12, .14)
+        b((0, H - 1.15, s * (D / 2 - .56)), (0, H + .02, s * (D / 2 - 1.55)), .15, .15)                              # a brace down to the corbel
+        with m.at((0, H - 1.3, s * (D / 2 - .5))):
+            for k, (d, h) in enumerate(((.40, .13), (.29, .12), (.17, .12))): m.box((.34 - k * .05, h, d), STN, STONE, .02, pos=(0, .06 - k * .125, -s * d / 2), solid=False)
+        with m.at((-.11, H + .14, s * .0)): m.box((.012, .34, .05), IRONB, METAL, .003, pos=(-.002, .1, s * .07), solid=False)
+
+
+def vessel(m, rng, hull):
+    """A model boat hung up in thanks, as they do in churches by the water. Hangs from the origin."""
+    m.tube([(0, 0, 0), (0, -1.55, 0)], .006, IRONB, METAL, 5, solid=False)
+    with m.at((0, -2.62, 0), yaw=78, roll=3):
+        for z in (-.42, .42): m.tube([(0, 1.08, 0), (0, .34, z)], .004, '#8a7a5c', CLOTH, 5, solid=False)
+        hull(m, 1.15, .40, .24, '#a8433a', rng)
+        m.box((.012, .10, .74), '#3a3029', WOOD, .003, pos=(0, .00, 0), solid=False)
+        m.lathe([(.016, .05), (.010, .98), (0, 1.0)], WOODL, WOOD, 8, solid=False); m.tube([(0, .30, .56), (0, .42, .86)], .008, WOODL, WOOD, 6, solid=False)
+        for y, w in ((.40, .50), (.84, .36)): m.tube([(-w / 2, y, .02), (w / 2, y, .02)], .007, WOODL, WOOD, 6, solid=False)
+        m.grid(lambda u, v: np.stack([(u - .5) * (.48 - .13 * v), .41 + .42 * v, .03 + .075 * np.sin(v * math.pi) * (1 - .5 * (2 * u - 1) ** 2)], -1), 8, 7, '#e3d8bd', CLOTH, True, solid=False)
+        m.grid(lambda u, v: np.stack([.004 * np.sin(v * 9), .32 + (.62 * (1 - u)) * v + .10 * u, .05 + .78 * u + .001 * v], -1), 7, 5, '#e3d8bd', CLOTH, True, solid=False)
+        for s in (-1, 1):
+            for z in (-.14, .02, .16): m.tube([(s * .19, .24, z), (0, .92, 0)], .0025, '#5c4a34', CLOTH, 4, solid=False)
+        m.tris([[(0, .98, 0), (0, .91, 0), (0, .94, -.16)], [(0, .91, 0), (0, .98, 0), (0, .94, -.16)]], [[(1, 0, 0)] * 3, [(-1, 0, 0)] * 3], '#3f6f8f', CLOTH, solid=False)
+
+
+def reredos(m, rng):
+    """Painted boards behind the altar: a net, a boat, and more stars than fish. Faces +z."""
+    W, H = 3.9, 2.9
+    for i, (x, w, h) in enumerate(((-1.36, 1.10, 2.15), (0, 1.46, 2.75), (1.36, 1.10, 2.15))):
+        n = 5
+        for k in range(n):
+            bw = w / n; bx = x - w / 2 + (k + .5) * bw; a = lambda q: h - .38 + math.sqrt(max((w / 2) ** 2 - (q - x) ** 2, 0)) * .76
+            q = bx - bw / 2 + .003, bx + bw / 2 - .003; mids = np.linspace(q[0], q[1], 4); col = tint(['#356078', '#2b4d66', '#356078'][i], rng, .86, 1.1)
+            for u, v in zip(mids, mids[1:]): m.quad((u, .9, .04), (v, .9, .04), (v, a(v), .04), (u, a(u), .04), col, PAINT, (0, 0, 1), solid=False)
+        ar = [(x + w / 2 * math.cos(t), h - .38 + w / 2 * .76 * math.sin(t), .055) for t in np.linspace(0, math.pi, 15)]
+        m.tube([(x + w / 2, .9, .055)] + ar + [(x - w / 2, .9, .055)], .034, GOLD, WOOD, 7, solid=False)
+        m.box((w + .06, .07, .10), GOLD, WOOD, .012, pos=(x, .90, .05), solid=False)
+        for s in (-1, 1):                                                       # small turned shafts with ball tops
+            with m.at((x + s * (w / 2 + .03), .9, .07)): m.lathe([(.045, 0), (.045, .06), (.028, .10), (.032, (h - .4) * .55), (.026, h - 1.36), (.05, h - 1.30), (.05, h - 1.25), (.02, h - 1.22), (.045, h - 1.17), (0, h - 1.12)], WOODC, WOOD, 10, solid=False)
+    def star(x, y, r, c=GOLD):
+        a = np.arange(10) * TAU / 10 + math.pi / 2; R = np.where(np.arange(10) % 2 == 0, r, r * .42); p = np.stack([x + R * np.cos(a), y + R * np.sin(a), np.full(10, .046)], 1)
+        m.tris([[(x, y, .050), p[k], p[(k + 1) % 10]] for k in range(10)], [[(0, 0, 1)] * 3] * 10, c, PLAIN, solid=False)
+    for _ in range(46):
+        i = int(rng.integers(0, 3)); x, w, h = ((-1.36, 1.0, 1.85), (0, 1.3, 2.55), (1.36, 1.0, 1.85))[i]; star(x + rng.uniform(-.45, .45) * w, rng.uniform(1.72, h), rng.uniform(.014, .034))
+    star(0, 2.42, .13)
+    for x, w in ((-1.36, 1.04), (0, 1.40), (1.36, 1.04)):                       # water, in three combed bands
+        for k, c in enumerate(('#6fa0a8', '#4f8594', '#8fb8b4')):
+            u = np.linspace(-w / 2, w / 2, 25); y = 1.42 - k * .15 + .028 * np.sin(u * 15 + k * 2 + x)
+            m.tube(np.stack([x + u, y, np.full(25, .044)], 1), .013, c, PLAIN, 5, solid=False, flat=.5)
+        for k in range(3):                                                      # fish
+            fx, fy, s = x + rng.uniform(-.32, .32), 1.27 - k * .115, rng.choice([-1, 1]); t = np.linspace(0, TAU, 13)[:-1]; e = [(fx + .075 * math.cos(q), fy + .024 * math.sin(q), .049) for q in t]
+            m.tris([[(fx, fy, .049), e[a], e[(a + 1) % 12]] for a in range(12)], [[(0, 0, 1)] * 3] * 12, '#d8c890', PLAIN, solid=False)
+            T = [(fx - s * .066, fy, .049), (fx - s * .12, fy + .032, .049), (fx - s * .12, fy - .032, .049)]; m.tris([T if s > 0 else T[::-1]], [[(0, 0, 1)] * 3], '#d8c890', PLAIN, solid=False)
+    hullp = [(-.46, 1.62), (-.34, 1.44), (.30, 1.44), (.48, 1.66)]; m.tris([[(hullp[0][0], hullp[0][1], .052), (hullp[a][0], hullp[a][1], .052), (hullp[a + 1][0], hullp[a + 1][1], .052)] for a in (1, 2)], [[(0, 0, 1)] * 3] * 2, '#a8433a', PLAIN, solid=False)
+    m.box((.022, .72, .008), '#6b4a30', PLAIN, 0, pos=(0, 1.94, .05), solid=False)
+    m.tris([[(.03, 1.70, .052), (.36, 1.72, .052), (.03, 2.24, .052)], [(-.03, 1.70, .052), (-.03, 2.16, .052), (-.28, 1.72, .052)]], [[(0, 0, 1)] * 3] * 2, '#e8dfca', PLAIN, solid=False)
+
+
+def pulpit(m, rng):
+    """Six panelled sides on a stem, with four steps up the back."""
+    m.lathe([(.36, 0), (.36, .10), (.20, .18), (.13, .34), (.13, .78), (.24, .94), (.50, 1.06), (.50, 1.10), (0, 1.10)], WOODC, WOOD, 12, solid=False)
+    r = .62
+    for i in range(6):
+        if i == 3: continue
+        with m.at((0, 1.10, 0), yaw=i * 60 + 90):
+            with m.at((0, 0, r * .866)): pr.panel(m, r - .03, .92, WOODL, (0, .48, 0), rng, frame=.075, th=.035); m.box((r + .06, .06, .13), WOODC, WOOD, .015, pos=(0, .98, .01), solid=False, fine=True); m.box((r + .05, .07, .10), WOODC, WOOD, .015, pos=(0, .02, .01), solid=False, fine=True); m.quad((r / 2, .04, -.02), (-r / 2, .04, -.02), (-r / 2, .95, -.02), (r / 2, .95, -.02), WOODD, WOOD, (0, 0, -1), solid=False)
+        a = math.radians(i * 60 + 120)
+        with m.at((r * math.sin(a), 1.10, r * math.cos(a))): m.lathe([(.05, -.03), (.05, .05), (.032, .10), (.036, .5), (.030, .86), (.05, .92), (.05, 1.02), (0, 1.03)], WOODC, WOOD, 9, solid=False)
+    m.lathe([(0, 1.115), (.60, 1.115)], WOODC, WOOD, 6, solid=False); m.box((1.1, 1.0, 1.1), WOODC, WOOD, pos=(0, 1.55, 0)); pr.drop(m); m.lathe([(.4, 0), (.4, 1.1), (0, 1.1)], WOODC, WOOD, 8); pr.drop(m)
+    for k in range(4):
+        m.box((.28, .05, .62), WOODL, WOOD, .012, pos=(-.74 - (3 - k) * .26, .26 + k * .27, 0), fine=True)
+    for s in (-1, 1): pr.beam(m, (-1.72, 0, s * .28), (-.52, 1.24, s * .28), .05, .16, WOODC, rng); m.tube([(-1.62, 1.02, s * .31), (-.60, 2.02, s * .31)], .022, WOODC, WOOD, 7, solid=False); [m.tube([(-1.62 + q * 1.02, .14 + q * 1.04, s * .31), (-1.62 + q * 1.02, 1.02 + q, s * .31)], .012, IRONB, METAL, 6, solid=False) for q in (0, .33, .67)]
+
+
+def fallen(m, rng, r=1.9):
+    """Where a piece of roof came down: tiles, a snapped rafter, laths."""
+    for i in range(74):
+        a, d = rng.uniform(0, TAU), r * abs(rng.normal(0, .42)); y = max(.0, .20 - d * .16) * rng.random(); whole = rng.random() < .45; l = .38 if whole else rng.uniform(.12, .26)
+        with m.at((d * C(a), y + .055, d * Sn(a) * .8), yaw=rng.uniform(0, 360), pitch=rng.normal(90, 13), roll=rng.normal(0, 16) + (180 if rng.random() < .3 else 0)):
+            j = len(m.P); m.lathe([(.085, 0), (.098, l), (.086, l), (.073, 0), (.085, 0)], tint(TERRA2, rng, .62, 1.12), WOOD if False else STONE, 7, arc=165, solid=False)
+    pr.beam(m, (-1.5, .10, -.7), (.75, .62, .55), .15, .17, WOODD, rng); pr.beam(m, (.2, .08, 1.0), (1.55, .10, -.55), .13, .15, WOODD, rng)
+    for i in range(7): a = rng.uniform(0, TAU); q = np.array([rng.normal(0, .8), .10 + rng.random() * .1, rng.normal(0, .6)]); pr.beam(m, q - (.5 * C(a), 0, .5 * Sn(a)), q + (.5 * C(a), rng.uniform(-.05, .22), .5 * Sn(a)), .035, .018, WOODL, rng)
+
+
+def door_leaf(m, w, spring, r, rng, color, side):
+    """Half of a round-headed door. Hinge at x = 0, runs to x = side*w; its inner edge is the tall one."""
+    n = 5
+    for i in range(n):
+        x0, x1 = w * i / n + .003, w * (i + 1) / n - .003; hh = lambda x: spring + math.sqrt(max(r * r - (r - x) ** 2, 0)) - .03
+        c = tint(color, rng, .82, 1.1); a, b = side * x0, side * x1
+        for z, s in ((.035, 1), (-.035, -1)):
+            q = np.linspace(x0, x1, 4)
+            for u, v in zip(q, q[1:]): m.quad((side * u, .03, z), (side * v, .03, z), (side * v, hh(v), z), (side * u, hh(u), z), c, PAINT, (0, 0, s), solid=False)
+        m.quad((b, .03, -.035), (b, .03, .035), (b, hh(x1), .035), (b, hh(x1), -.035), c * .7, WOOD, (side, 0, 0), solid=False)
+        m.quad((a, .03, -.035), (a, .03, .035), (a, hh(x0), .035), (a, hh(x0), -.035), c * .7, WOOD, (-side, 0, 0), solid=False)
+    m.box((w, spring, .07), color, WOOD, pos=(side * w / 2, spring / 2, 0)); pr.drop(m)
+    for y in (.45, 1.35, 2.25):
+        for z in (.046, -.046):
+            m.box((w * .84, .075, .014), IRONB, METAL, .004, pos=(side * w * .42, y, z), solid=False, fine=True)
+            for k in range(4): pr.nail(m, (side * w * (.12 + k * .2), y, z + math.copysign(.006, z)), 2, math.copysign(1, z), .015)
+            with m.at((side * w * .86, y, z), pitch=90): m.lathe([(.034, -.006), (.05, -.006), (.05, .006), (.034, .006), (.034, -.006)], IRONB, METAL, 12, solid=False)
+    for z in (.06, -.06): m.tube([(side * (w - .10) + .055 * C(t), 1.12 + .055 * Sn(t), z) for t in np.linspace(0, TAU, 15)], .009, IRONB, METAL, 6, solid=False)
+
+
+def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
+    flags(m, L - .9, D - .9, rng)
+    band = (('#8c4a38', 0, 1.18), ('#d9b36a', 1.18, 1.235), ('#8c4a38', 1.265, 1.285))                      # a painted dado, limewash above
+    for s in (1, -1):
+        with m.at((0, 0, 0), yaw=0 if s > 0 else 180), m.at((-L / 2 + T, 0, -D / 2 + T + .002)):
+            for c, a, b in band: m.quad((0, a, 0), (L - T * 2, a, 0), (L - T * 2, b, 0), (0, b, 0), c, PLASTER, (0, 0, 1), solid=False)
+            m.box((L - T * 2, .16, .07), STN2, STONE, .02, pos=((L - T * 2) / 2, .10, .02), solid=False)
+            for x in wins:                                                                              # stone round each window, inside too
+                x = x - T
+                m.box((1.55, .10, .16), STN, STONE, .025, pos=(x, 1.65, .05), solid=False)
+                for k in (-1, 1): m.box((.15, 2.95, .06), STN, STONE, .02, pos=(x + k * .685, 3.16, .012), solid=False)
+                for i in range(9):
+                    an = math.radians(180 - (i + .5) * 20)
+                    with m.at((x + .69 * math.cos(an), 4.6 + .69 * math.sin(an), .012), roll=math.degrees(an) - 90): m.box((.25, .15, .07), STN if i != 4 else CHALK, STONE, .018, solid=False)
+    for k in range(7):                                                                                  # plaster gone, bricks showing
+        s, x, y = rng.choice([-1, 1]), rng.uniform(-L / 2 + 1, L / 2 - 1), rng.uniform(1.5, H - .8)
+        if min(abs(abs(x) - abs(w - L / 2)) for w in wins) < 1.1: continue
+        for r_ in range(3):
+            for c in range(int(rng.integers(1, 4))): m.box((.34, .13, .03), '#a8674c', STONE, .012, pos=(x + c * .36 + (r_ % 2) * .17, y + r_ * .15, s * (D / 2 - T - .004)), solid=False)
+    with m.at((-L / 2 + .45, -.25, 0), yaw=90, scale=1.45): reredos(m, rng)
+    with m.at((-L / 2 + 3.6, .04, -3.0), yaw=12): pulpit(m, rng)
+    with m.at((-1.0, H + .02, 0)): vessel(m, rng, hull)
+    with m.at((.0, .04, 1.9), yaw=62): fallen(m, rng, 1.6)
+    with m.at((-L / 2 + 4.7, 2.35, -D / 2 + .53)):                                                       # the numbers of the last hymns
+        m.box((.52, .92, .035), '#33291f', WOOD, .008, solid=False, fine=True); pr.frame(m, .56, .96, WOODC, .05, .045); m.box((.62, .08, .06), WOODC, WOOD, .015, pos=(0, .53, .01), solid=False)
+        for k, t in enumerate(('217', '40', '88')):
+            for j, ch in enumerate(t):
+                with m.at((-.12 + j * .12, .26 - k * .27, .021)):
+                    m.box((.10, .16, .004), '#e6dcc0', PLAIN, 0, solid=False); seg = {'0': 'abcdef', '1': 'bc', '2': 'abged', '4': 'fgbc', '7': 'abc', '8': 'abcdefg'}[ch]
+                    for q in seg: x, y, w, h = dict(a=(0, .05, .05, .012), b=(.022, .026, .012, .05), c=(.022, -.026, .012, .05), d=(0, -.05, .05, .012), e=(-.022, -.026, .012, .05), f=(-.022, .026, .012, .05), g=(0, 0, .05, .012))[q]; m.box((w, h, .002), '#2a2019', PLAIN, 0, pos=(x, y, .003), solid=False)
+    for k, (x, c, e) in enumerate(((-2.7 + L / 2 - 2.0, '#3f6f8f', 0), )):                                # the guild's banner
+        with m.at((x - L / 2 + 2.0, 3.75, D / 2 - .56), yaw=180):
+            m.tube([(-.55, .02, .06), (.55, .02, .06)], .018, WOODC, WOOD, 7, solid=False); [m.ball(.032, GOLD, METAL, pos=(q * .56, .02, .06), seg=8, rings=5, solid=False) for q in (-1, 1)]
+            m.grid(lambda u, v: np.stack([(u - .5) * .98, -v * (1.55 + .30 * np.abs(np.sin(u * math.pi * 1.5))), .06 + .035 * np.sin(u * 15 + v * 2) * (.25 + v)], -1), 24, 12, c, CLOTH, True, solid=False)
+            m.grid(lambda u, v: np.stack([(u - .5) * .60 * np.sin(np.clip(v, .001, .999) * math.pi) ** .6, -.40 - v * .62, .085 + .035 * np.sin(((u - .5) * .6 + .5) * 15 + (.4 + v * .62) / 1.7 * 2) * .6], -1), 12, 12, '#e3d8bd', CLOTH, True, solid=False)
+
+
+def gate(m, W, D, rng, tiles=True):
+    """A gate over the head of the stairs. x = 0 is the middle of the way through, W wide; z = 0 the middle of its thickness."""
+    P, R, sp = 1.05, W / 2, 2.65; T = W / 2 + P; top = sp + R + .95
+    for s in (-1, 1):
+        x = s * (W / 2 + P / 2)
+        m.box((P, top, D), '#c98a72', PLASTER, .02, pos=(x, top / 2, 0))
+        m.box((P + .14, .62, D + .14), STN2, STONE, .05, pos=(x, .31, 0), solid=False)
+        m.box((P + .16, .20, D + .16), STN, STONE, .05, pos=(x, sp - .06, 0), solid=False); m.box((P + .08, .08, D + .08), STN, STONE, .02, pos=(x, sp - .20, 0), solid=False)
+        y, k = .66, 0
+        while y < top - .5:
+            if abs(y + .17 - sp + .1) > .32:
+                for zz in (-1, 1): m.box((.50 if k % 2 else .32, .33, .32 if k % 2 else .50), tint(STN, rng, .88, 1.08), STONE, .03, pos=(s * (T - (.25 if k % 2 else .16) + .03), y + .17, zz * (D / 2 - (.16 if k % 2 else .25) + .03)), solid=False)
+            y += .365; k += 1
+    n = 24; q = np.linspace(math.pi, 0, n + 1)                                                        # wall over the arch
+    for a, b in zip(q, q[1:]):
+        A, B = (R * math.cos(a), sp + R * math.sin(a)), (R * math.cos(b), sp + R * math.sin(b))
+        for z in (D / 2, -D / 2): m.quad((A[0], A[1], z), (B[0], B[1], z), (B[0], top, z), (A[0], top, z), '#c98a72', PLASTER, (0, 0, np.sign(z)))
+        m.quad((A[0], A[1], D / 2), (B[0], B[1], D / 2), (B[0], B[1], -D / 2), (A[0], A[1], -D / 2), CHALK, PLASTER, (0, -1, 0)); pr.point_out(m, m.point((0, 99, 0))) if False else None
+    k = 17
+    for i in range(k):                                                                                 # cut stones, right through
+        a = math.pi * (i + .5) / k; key = i == k // 2; h = .62 if key else .46 if i % 2 else .38
+        with m.at(((R + h / 2 - .03) * math.cos(a), sp + (R + h / 2 - .03) * math.sin(a), 0), roll=math.degrees(a) - 90): m.box((math.pi * R / k * 1.075, h, D + (.16 if key else .08)), tint(CHALK if key else STN, rng, .88, 1.08), STONE, .035, taper=1.0, solid=False)
+    m.box((T * 2 + .28, .16, D + .34), STN, STONE, .05, pos=(0, top + .06, 0), solid=False); m.box((T * 2 + .14, .10, D + .18), STN2, STONE, .03, pos=(0, top - .06, 0), solid=False)
+    rh = (D / 2 + .34) * .62; hw = T + .22; e = D / 2 + .34; y0 = top + .14
+    for s in (1, -1):
+        a, b, c, d = (-hw * s, y0, s * e), (hw * s, y0, s * e), (hw * s, y0 + rh, 0), (-hw * s, y0 + rh, 0); m.tiles(a, b, c, d, TERRA2, rng, .30, .42); m.quad(a, b, c, d, '#5a3226', WOOD); 
+        m.tris([[(s * (hw - .08), y0, e - .1), (s * (hw - .08), y0, -e + .1), (s * (hw - .08), y0 + rh - .06, 0)][::s]], [[(s, 0, 0)] * 3], '#c98a72', PLASTER)
+    for i in range(int(hw * 2 / .34)):
+        with m.at((-hw + (i + .5) * .34, y0 + rh - .02, 0), yaw=90, pitch=90): m.lathe([(.13, -.19), (.145, .19)], tint(TERRA2, rng, .85, 1.1), STONE, 8, arc=360, solid=False)
+    for z, s in ((D / 2 + .012, 1), (-D / 2 - .012, -1)):                                              # a carved fish on the keystone's shoulders
+        with m.at((0, sp + R + .10, z + s * .07), yaw=0 if s > 0 else 180):
+            m.grid(lambda u, v: np.stack([(u - .5) * .30, .055 * np.sin(np.clip(u * 1.18, 0, 1) * math.pi) ** .8 * (v * 2 - 1) + .045 * (v * 2 - 1) * np.clip((u - .84) * 6, 0, 1), .028 * np.sin(v * math.pi) * np.sin(np.clip(u * 1.1, 0.02, .98) * math.pi) + .003], -1), 14, 8, STN2, STONE, solid=False)
+    with m.at((0, sp + R - .02, 0)):                                                                   # a lantern on a chain
+        m.tube([(0, 0, 0), (0, -.55, 0)], .010, IRONB, METAL, 6, solid=False); m.lathe([(0, -.52), (.05, -.56), (.17, -.66), (.17, -.69), (.02, -.69)], IRONB, METAL, 6, solid=False); m.lathe([(.10, -1.02), (.13, -1.05), (.10, -1.08), (0, -1.12)], IRONB, METAL, 6, solid=False)
+        for i in range(6): a = i * TAU / 6; m.tube([(.15 * C(a), -.69, .15 * Sn(a)), (.11 * C(a), -1.03, .11 * Sn(a))], .009, IRONB, METAL, 5, solid=False)

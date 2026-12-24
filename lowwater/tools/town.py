@@ -5,6 +5,7 @@ from multiprocessing import Pool
 import numpy as np
 from kit import *
 import props as pr
+import church
 from props import lamp_post, plank_door
 
 UPPER, SQUARE, LOWER, QUAY, RIVER = -10.5, -17.5, -21.5, -25.0, -28.0
@@ -151,7 +152,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                             ww, wh, y0 = (.95, 1.35, f * sh + .95) if f < n - 1 or n == 1 else (.8, 1.05, f * sh + 1.0)
                             if inside and f == 0: ww, wh, y0 = 1.05, 1.4, .95
                             ops.append((q - ww / 2, y0, q + ww / 2, y0 + wh)); wins.append((q - ww / 2, y0, ww, wh))
-                    m.wall(L, H, ops, T, wall, inner)
+                    m.wall(L, H, ops, T, wall, inner, inset=T)
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8))
                     if dx is not None:
                         q0 = dx - .58
@@ -312,6 +313,11 @@ def rooms(m, w, d, n, sh, kind, rng):
         f('crate', -iw + 1.45, -idp + .42, lid=False)
         mark(m, 'finds', 'blue', (-.2, .828, .4))
         with m.at((0, sh + .08, 0)): f('bed', -iw + .75, -idp + 1.2, y=.002); f('crate', iw - 1.8, -idp + .5, y=.002, lid=True); mark(m, 'finds', 'blue_up', (iw - 1.8, .638, -idp + .5))
+        with m.at((-.9, sh + .092, -idp + 1.35), yaw=4): pr.rug(m, rng, 1.7, 1.15)
+        with m.at((.35, sh + .082, -idp + .26)): pr.dresser(m, rng, 1.1)
+        with m.at((-.75, sh + 1.63, -idp + .06)): pr.picture(m, rng, .44, .34)
+        with m.at((iw - .55, sh + 1.63, -idp + .06)): pr.pegs(m, rng, .8, 4)
+        with m.at((iw - .72, sh + 1.58, -idp + .14)): pr.coat(m, rng, '#8c4a38', .8)
     elif kind == 'school':
         for i in range(2):
             for j in range(2): stand(m, 'desk', -2.05 + i * 1.75, .03, .75 + j * 1.35, rng.normal(0, 3), rng)
@@ -415,7 +421,7 @@ def dead_tree(m, x, y, z, s=1.0, seed=0, color='#8d7d6c', weedy=True):
 def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1):
     """A shore tree. The crown is one skin stretched over a heap of round clumps, so nothing hides
     inside it and nothing comes loose; close to, leaves stand off it. detail: 0 far, 1, 2 by the house."""
-    rng = np.random.default_rng(seed); nu, nv = ((13, 9), (14, 9), (18, 12))[detail]
+    rng = np.random.default_rng(seed); nu, nv = ((13, 9), (14, 9), (18, 12), (22, 15))[detail]
     with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
         base = rgb(cols[int(rng.integers(len(cols)))]) * rng.uniform(.88, 1.12)
         if tall:
@@ -439,12 +445,12 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1):
             d = np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1); o = np.broadcast_to(mid, d.shape); r = out(o, d); return o + d * (r * (1 + .10 * (fbm(d * 5 + seed, 2) - .5)))[..., None]
         def puff(c): return norm(c - bc[own[0]])              # which way the clump under each point faces
         def shade(c, f): hi = np.clip((c[..., 1] - mid[1]) / (H * .5 if tall else 1.7) * .5 + .5, 0, 1); return base * ((.60 + .42 * hi) * (.80 + .22 * f[..., 1]) * (.84 + .34 * noise(c * 2.3 + seed)))[..., None]
-        off = rng.random() * 6.28; core = (1.0, .90, .86)[detail]; u, v = np.meshgrid(np.linspace(0, 1, nu + 1) * 6.28318 + off, (np.linspace(0, 1, nv + 1) - .5) * math.pi, indexing='ij'); V = skin(u, v); f = puff(V); ax = mid if not tall else np.stack([V[..., 0] * 0, V[..., 1], V[..., 0] * 0], -1); C = shade(V, f) * (1.0, .72, .55)[detail]; V = ax + (V - ax) * core
+        off = rng.random() * 6.28; core = (1.0, .90, .86, .84)[detail]; u, v = np.meshgrid(np.linspace(0, 1, nu + 1) * 6.28318 + off, (np.linspace(0, 1, nv + 1) - .5) * math.pi, indexing='ij'); V = skin(u, v); f = puff(V); ax = mid if not tall else np.stack([V[..., 0] * 0, V[..., 1], V[..., 0] * 0], -1); C = shade(V, f) * (1.0, .72, .55, .50)[detail]; V = ax + (V - ax) * core
         cut = lambda A: np.concatenate([np.stack([A[:-1, :-1], A[1:, 1:], A[1:, :-1]], 2), np.stack([A[:-1, :-1], A[:-1, 1:], A[1:, 1:]], 2)]).reshape(-1, 3, 3)
         m.tris(cut(V), cut(f), base, WEED, solid=False); m.C[-1] = cut(C)
-        n = (0, 210, 1500)[detail]
+        n = (0, 210, 1500, 5200)[detail]
         if n:                                                 # leaves: sprays that stand off the clumps, lit as the clumps are
-            a = rng.random(n) * 6.28; e = (rng.random(n) - .5) * 3.1 if tall else np.arcsin(rng.uniform(-1, 1, n)); c = skin(a, e); d = puff(c); L = rng.uniform(.105, .21, n)[:, None] * (2.8 if detail == 1 else 1.0); c = c + d * rng.uniform(-.16, .10, n)[:, None]
+            a = rng.random(n) * 6.28; e = (rng.random(n) - .5) * 3.1 if tall else np.arcsin(rng.uniform(-1, 1, n)); c = skin(a, e); d = puff(c); L = rng.uniform(.105, .21, n)[:, None] * (1, 2.8, 1.0, .56)[detail]; c = c + d * rng.uniform(-.16, .10, n)[:, None]
             t = norm(np.cross(d, rng.normal(0, 1, (n, 3)))); face = norm(d + t * rng.normal(0, .55, n)[:, None]); t = norm(np.cross(face, np.cross(t, face))); b = np.cross(face, t); q = lambda x, y, z: c + t * L * y + b * L * x + face * L * z
             Q = np.stack([q(0, -1, -.25), q(.52, -.1, .10), q(.0, 1.1, -.15), q(-.52, -.1, .10)], 1); T = Q[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3, 3); G = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); bad = (G * np.repeat(d, 2, 0)).sum(1) < 0; T[bad] = T[bad][:, ::-1]
             m.tris(T, np.repeat(np.repeat(norm(d * .8 + face * .3), 2, 0)[:, None], 3, 1), base, WEED, solid=False); m.C[-1] = np.repeat(np.repeat(shade(c, d) * rng.uniform(.80, 1.25, n)[:, None], 2, 0)[:, None], 3, 1)
@@ -666,26 +672,22 @@ def nave(m, x, z, rng):
             with m.at((0, 0, 0), yaw=yw):
                 with m.at((-L / 2, 0, D / 2)):
                     wi = [(L * (i + .5) / 4 - .6, 1.7, L * (i + .5) / 4 + .6, 5.2, .6) for i in range(4)]
-                    m.wall(L, H, wi, .5, CREAM, CHALK)
+                    m.wall(L, H, wi, .5, CREAM, CHALK, inset=.5)
                     for o in wi:
                         c = (o[0] + o[2]) / 2
                         for i in range(9):
                             an = math.radians(180 - (i + .5) * 20)
                             with m.at((c + .72 * math.cos(an), 4.6 + .72 * math.sin(an), .03), roll=math.degrees(an) - 90): m.box((.27, .22, .2), STN, STONE, .03, solid=False)
                         for s in (-1, 1): m.box((.2, 2.9, .2), STN, STONE, .03, pos=(c + s * .7, 3.15, .02), solid=False)
-                        m.box((1.8, .16, .4), STN, STONE, .04, pos=(c, 1.62, .06), solid=False); m.box((.09, 3.4, .1), STN, STONE, .02, pos=(c, 3.4, -.25), solid=False)
-                        for q in (2.7, 3.7): m.box((1.2, .07, .08), STN, STONE, .02, pos=(c, q, -.25), solid=False)
+                        m.box((1.8, .16, .4), STN, STONE, .04, pos=(c, 1.62, .06), solid=False)
+                        with m.at((0, 0, -.27)): church.glazing(m, c, 1.7, 1.2, 4.6, .6, rng)
                     for i in range(5):
                         with m.at((L * i / 4, 0, .3)): m.box((.6, 4.6, .8), STN2, STONE, .06, pos=(0, 2.3, 0)); m.box((.7, .2, 1.0), STN, STONE, .05, pos=(0, 4.65, 0), solid=False)
         with m.at((0, 0, 0), yaw=90):
             with m.at((-D / 2, 0, L / 2)):
-                m.wall(D, H, [(D / 2 - 1, 0, D / 2 + 1, 3.4, 1.0)], .5, CREAM, CHALK)
-                if rng.random() < .65:                       # store doors, some of them left open
-                    dc = rng.choice(['#5d8790', '#7f9a72', '#b5735a', '#b9a57a'])
-                    for i in range(8):
-                        if i > 3 and rng.random() < .25: continue
-                        m.box((.29, o[3] - rng.uniform(0, .25), .06), np.asarray(rgb(dc)) * rng.uniform(.75, 1.1), WOOD, .012, pos=(o[0] + .16 + i * .305, o[3] / 2 - .1, -.62), solid=False)
-                    for y in (.55, 1.75): m.box((2.4, .16, .05), WOODD, WOOD, .01, pos=(c, y, -.56), solid=False)
+                m.wall(D, H, [(D / 2 - 1, 0, D / 2 + 1, 3.4, 1.0)], .5, CREAM, CHALK, inset=.5)
+                for sd, an in ((1, 101), (-1, -84)):
+                    with m.at((D / 2 - sd * .99, 0, -.46), yaw=an): church.door_leaf(m, .97, 2.4, .97, rng, '#3f6470', sd)
                 for i in range(9):
                     an = math.radians(180 - (i + .5) * 20)
                     with m.at((D / 2 + 1.15 * math.cos(an), 2.4 + 1.15 * math.sin(an), .04), roll=math.degrees(an) - 90): m.box((.42, .3, .26), STN if i != 4 else CHALK, STONE, .03, solid=False)
@@ -699,17 +701,26 @@ def nave(m, x, z, rng):
             if sz < 0: a, b, c, e = b, a, e, c
             m.tiles(a, b, c, e, TERRA2, rng, .34, .46, holes=hs)
             if not hs: m.quad(a, b, c, e, np.asarray(rgb(TERRA2)) * .7, WOOD); m.quad(b, a, e, c, WOODC, WOOD)
-        for i in range(8):
-            x0 = -L / 2 + .6 + i * L / 7.4
-            for sz in (-1, 1):
-                p0, p1 = np.array((x0, H - .2, sz * D / 2)), np.array((x0, H + rise - .1, 0))
-                with m.at((p0 + p1) / 2, pitch=34 * sz): m.box((.2, .26, np.linalg.norm(p1 - p0)), WOODD, WOOD, .02, solid=False)
-            m.box((.2, .26, D), WOODD, WOOD, .02, pos=(x0, H + .1, 0), solid=False)
-        m.quad((-L / 2, .04, D / 2), (L / 2, .04, D / 2), (L / 2, .04, -D / 2), (-L / 2, .04, -D / 2), '#a89c86', COBBLE, (0, 1, 0))
+            else:                                                  # boards under the tiles, but for where it all came down
+                A, B, D_, E_ = (np.asarray(q, float) for q in (a, b, c, e)); at = lambda u, v: (A + (B - A) * u) * (1 - v) + (E_ + (D_ - E_) * u) * v; n = 40
+                for k in range(n):
+                    u0, u1 = k / n, (k + 1) / n - .0008; mid = (u0 + u1) / 2; gaps = sorted((max(h[1] - math.sqrt(max(h[2] ** 2 - ((mid - h[0]) * L / 6.3) ** 2, 0)) * 1.05, 0), min(h[1] + math.sqrt(max(h[2] ** 2 - ((mid - h[0]) * L / 6.3) ** 2, 0)) * 1.05, 1)) for h in hs if abs(mid - h[0]) * L / 6.3 < h[2]); v = 0
+                    for g0, g1 in gaps + [(1, 1)]:
+                        if g0 > v + .02: v1 = min(g0 + (rng.uniform(-.03, .04) if g0 < 1 else 0), 1); m.quad(at(u1, v), at(u0, v), at(u0, v1), at(u1, v1), pr.tint(WOODC, rng, .8, 1.1), WOOD, solid=False)
+                        v = max(v, g1)
+        for i in range(5):                                         # trusses stand over the buttresses, clear of the windows
+            with m.at((np.clip(-L / 2 + L * i / 4, -L / 2 + .62, L / 2 - .72), 0, 0)): church.truss(m, D, H, rise, rng)
+        for sz in (-1, 1):
+            sl = lambda t, x, o=0: (x, H - .22 + (rise + .08) * t - o * .83, sz * (D / 2 * (1 - t) - o * .56))
+            for t in (.34, .68): pr.beam(m, sl(t, -L / 2 + .5, .02), sl(t, L / 2 - .5, .02), .13, .15, WOODD, rng)
+            for x in np.arange(-L / 2 + .9, L / 2 - .7, .52):
+                br = sz > 0 and any(abs((x + L / 2) / L - u) < w for u, w in ((.42, .09), (.6, .10), (.52, .06)))         # snapped where the tiles came through
+                for t0, t1 in (((0, rng.uniform(.10, .22)), (rng.uniform(.80, .9), 1)) if br else ((0, 1),)): pr.beam(m, sl(t0, x), sl(t1, x), .07, .09, WOODC, rng)
+        church.inside(m, L, D, H, rise, [L * (i + .5) / 4 for i in range(4)], rng, hull)
         for i in range(5):
             for s in (-1, 1):
                 if (i, s) == (2, 1): continue
-                with m.at((L / 2 - 4.6 - i * 1.5, .042, s * 2.35), yaw=-90 + rng.normal(0, 3)): furniture(m, 'pew', rng); 
+                with m.at((L / 2 - 4.6 - i * 1.5, .042, s * 2.35), yaw=-90 + rng.normal(0, 3)): furniture(m, 'pew', rng)
         with m.at((-L / 2 + 1.6, 0, 0)):
             m.box((2.4, .2, 5), STN, STONE, .04, pos=(0, .1, 0)); m.box((.9, 1.0, 2.2), CHALK, STONE, .05, pos=(-.2, .7, 0)); m.box((1.1, .12, 2.5), STN, STONE, .04, pos=(-.2, 1.25, 0))
             m.grid(lambda u, v: np.stack([-.2 + .575 + 0 * u, 1.315 - v * .42 - .03 * np.sin(u * 34) * v, (.5 - u) * 1.5], -1) if False else np.stack([.362 + .012 * np.sin(u * 30) * v, 1.316 - v * (.40 + .05 * np.cos(u * 44)), (.5 - u) * 1.6], -1), 40, 5, '#e6dcc6', CLOTH, True, solid=False); m.box((1.13, .008, 1.6), '#e6dcc6', CLOTH, 0, pos=(-.2, 1.315, 0), solid=False)
@@ -722,10 +733,7 @@ def nave(m, x, z, rng):
         with m.at((-L / 2 + 2.6, .04, 2.6), yaw=62):               # the lectern
             m.lathe([(.24, 0), (.24, .05), (.06, .10), (.045, .18), (.045, .98), (.07, 1.02)], WOODC, WOOD, 12, solid=False)
             with m.at((0, 1.12, 0), pitch=24): m.box((.56, .03, .42), WOODL, WOOD, .008, solid=False, fine=True); m.box((.56, .05, .03), WOODC, WOOD, .006, pos=(0, .03, .20), solid=False, fine=True); [m.grid(lambda u, v, s=s: np.stack([s * u * .20, .020 + .030 * np.sin(np.clip(u, 0, 1) * 2.6) ** .7, (v - .5) * .28], -1), 8, 1, '#e6dcc0', PLAIN, True, solid=False) for s in (-1, 1)]
-        for s in (-1, 1):                                          # the west end, closed up to the tower
-            pass
-        with m.at((-L / 2, 0, 0), yaw=-90), m.at((-D / 2, 0, 0)): m.wall(D, H, [], .4, CREAM, CHALK); m.tris([[(0, H, 0), (D, H, 0), (D / 2, H + D / 2 * math.tan(math.radians(34)), 0)]], [[(0, 0, 1)] * 3], CREAM, PLASTER); m.tris([[(D, H, -.4), (0, H, -.4), (D / 2, H + D / 2 * math.tan(math.radians(34)), -.4)]], [[(0, 0, -1)] * 3], CHALK, PLASTER)
-        with m.at((-L / 2 + .42, 3.6, 0), yaw=90): m.lathe([(0, 0)], CHALK) if False else None
+        with m.at((-L / 2, 0, 0), yaw=-90), m.at((-D / 2, 0, 0)): m.wall(D, H, [], .4, CREAM, CHALK, inset=.4); m.tris([[(0, H, 0), (D, H, 0), (D / 2, H + D / 2 * math.tan(math.radians(34)), 0)]], [[(0, 0, 1)] * 3], CREAM, PLASTER); m.tris([[(D, H, -.4), (0, H, -.4), (D / 2, H + D / 2 * math.tan(math.radians(34)), -.4)]], [[(0, 0, -1)] * 3], CHALK, PLASTER)
         mark(m, 'finds', 'church', (-L / 2 + 1.4, 1.312, .4)); mark(m, 'rooms', 'church', (0, 0, 0))
 
 
@@ -750,12 +758,7 @@ def walls():
         if hi - lo < .5: continue
         m.box((1.1, hi - lo + 1.3 + .8, 2.0), STN, ASHLAR, .01, pos=(-35.55, (lo + hi + .8 - 1.3) / 2, z + 1)); m.box((1.25, .16, 2.02), STN, STONE, .05, pos=(-35.55, hi + .88, z + 1), solid=False)
     z = steps(m, 14.2, -23.6, UPPER, SQUARE, 4.0, rng); z = steps(m, 14.2, 16.2, SQUARE, LOWER, 3.8, rng); steps(m, 14.2, 35.2, LOWER, QUAY, 3.8, rng)
-    # an arch over the head of the great stair
-    with m.at((11.6, UPPER, -25.2)):
-        m.wall(5.2, 5.6, [(.6, 0, 4.6, 4.4, 1.7)], 1.2, ROSE, CHALK); m.box((5.7, .24, 1.6), STN, STONE, .05, pos=(2.6, 5.7, -.6))
-        for i in range(11):
-            an = math.radians(180 - (i + .5) * 180 / 11)
-            with m.at((2.6 + 2.15 * math.cos(an), 2.7 + 1.85 * math.sin(an), .03), roll=math.degrees(an) - 90): m.box((.62, .36, .24), STN if i != 5 else CHALK, STONE, .04, solid=False)
+    with m.at((14.2, UPPER, -23.75)): church.gate(m, 4.0, 1.15, rng)
     # the bridge over the old river
     with m.at((-41, QUAY, 57), yaw=90):
         L = 22
@@ -866,6 +869,11 @@ def street():
         with m.at((x, y, z), yaw=yw, roll=rl): hull(m, 5.2, 1.7, .75, c, rng)
     for x in np.arange(-32, 27, 5.9): stand(m, 'bollard', x, QUAY, 50.2, 0, rng)
     retaining(m, -36, 45, 51.0, RIVER - .6, QUAY, rng, parapet=False)
+    x = -36.1                                                # big worn stones along the edge, over the joint between wall and street
+    while x < 45:
+        w = min(rng.uniform(1.05, 1.75), 45.1 - x)
+        with m.at((x + w / 2, QUAY - .10 + rng.normal(0, .006), 50.52), yaw=rng.normal(0, .25)): m.box((w - .018, .32, 1.34), pr.tint(STN if rng.random() < .7 else STN2, rng, .84, 1.08), STONE, .045, solid=False)
+        x += w
     stand(m, 'crane', -4, QUAY, 44, 20, rng)
     # washing lines across the lower street, still up: a loop of cord over two pulleys at each end
     for (x, z0, z1) in ((-14, 18.5, 26.5), (-24.4, 18.5, 26.7), (20.2, 18.5, 26.5)):
@@ -939,12 +947,22 @@ def shore():
         if fbm(np.array([[x * .03, 1, z * .03]]))[0] < (.60 if z > 0 else .53): continue
         far = z > 0
         cols = [gold, olive, olive, rust][int(rng.integers(4))]
-        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.6 if far else 1), i, cols, tall=rng.random() < .22, detail=0 if far or abs(x) > 130 else 2 if abs(x) < 48 and z > -128 else 1)
+        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.6 if far else 1), i, cols, tall=rng.random() < .22, detail=0 if far or abs(x) > 130 else 3 if math.hypot(x, z + 97) < 36 else 2 if abs(x) < 48 and z > -128 else 1)
     # the bank by the house: grass, thicker away from the water
     q = rng.uniform((-46, 0, -126), (46, 0, -90), (9000, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .35) & (fbm(q * .35 + 2, 2) + .10 * np.clip(q[:, 1], 0, 3) > .50)]; q = q[~((np.abs(q[:, 0]) < 4.2) & (q[:, 2] > -95.6))]; n = len(q) * 13
     b = np.repeat(q, 13, 0) + rng.normal(0, .10, (n, 3)) * (1, 0, 1); a = rng.random(n) * 6.28; L = rng.uniform(.16, .46, n)[:, None]; side = np.stack([np.cos(a), a * 0, np.sin(a)], 1) * .016; bend = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * L * rng.uniform(.1, .6, n)[:, None]; mid = b + bend * .35 + (0, 1, 0) * L * .6; tip = b + bend + (0, 1, 0) * L; b = b - (0, .04, 0)
     T = np.stack([b - side, b + side, tip], 1); T = np.concatenate([T, T[:, ::-1]]); c = np.stack([rgb(h) for h in ('#8f9a4a', '#a89a52', '#6f8442')])[rng.integers(0, 3, n)] * rng.uniform(.75, 1.15, (n, 1)); C = np.stack([c * .6, c * .6, c * 1.12], 1); C = np.concatenate([C, C[:, ::-1]])
     m.tris(T, np.broadcast_to([0., 1., 0.], T.shape), gold[0], WEED, solid=False); m.C[-1] = C
+    # flowers in it, each kind in drifts of its own
+    for k, (c, r0, h0) in enumerate((('#f2ead2', .021, .30), ('#c8503c', .026, .36), ('#6f86c0', .017, .26), ('#e6bb3c', .019, .22))):
+        q = rng.uniform((-40, 0, -122), (40, 0, -90), (5200, 3)); q[:, 1] = height(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .5) & (fbm(q * .22 + 9 * k, 2) + rng.normal(0, .035, len(q)) > .60) & ~((np.abs(q[:, 0]) < 4.4) & (q[:, 2] > -95.8))][:520]; n = len(q)
+        h = rng.uniform(.7, 1.25, n)[:, None] * h0; a = rng.random(n) * 6.28; top = q + np.stack([np.cos(a) * .05, h[:, 0], np.sin(a) * .05], 1); w = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * .003
+        S = np.stack([q - w, q + w, top], 1); m.tris(np.concatenate([S, S[:, ::-1]]), np.broadcast_to([0., 1., 0.], (n * 2, 3, 3)), '#6f8442', WEED, solid=False)
+        up = norm(np.stack([np.cos(a) * .35, np.ones(n), np.sin(a) * .35], 1)); e0 = norm(np.cross(up, [[1., 0, .2]])); e1 = np.cross(up, e0); R = (r0 * rng.uniform(.8, 1.3, n))[:, None]; P = []; K = []
+        for j in range(5):
+            u, v = j * 1.2566, (j + 1) * 1.2566; mid = (u + v) / 2; tip = lambda t, l, y: top + (e0 * math.cos(t) + e1 * math.sin(t)) * R * l + up * R * y
+            P += [np.stack([top, tip(u + .12, .72, .16), tip(mid, 1.12, .34)], 1), np.stack([top, tip(mid, 1.12, .34), tip(v - .12, .72, .16)], 1)]; K += [np.stack([np.broadcast_to(rgb(c) * .72, (n, 3)), np.broadcast_to(rgb(c), (n, 3)), np.broadcast_to(rgb(c), (n, 3))], 1)] * 2
+        P, K = np.concatenate(P), np.concatenate(K); m.tris(np.concatenate([P, P[:, ::-1]]), np.broadcast_to([0., 1., 0.], (len(P) * 2, 3, 3)), c, WEED, solid=False); m.C[-1] = np.concatenate([K, K[:, ::-1]])
     m.solid = True
     # far cottages; five of them are the people you write to
     homes = []

@@ -37,7 +37,7 @@ void fragment() {
 	vec4 fg = air(wp, eye);
 	float f = 0.03 + 0.97 * pow(1.0 - clamp(v.y, 0.0, 1.0), 4.2);
 	float shim = texture(g_noise, s.xz * vec2(0.5) + TIME * 0.03).r;
-	ALBEDO = mix(c, fg.rgb, fg.a); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0) * smoothstep(0.2, 0.42, shim + 0.12);
+	ALBEDO = mix(c * g_eyes, fg.rgb, fg.a); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0) * smoothstep(0.2, 0.42, shim + 0.12);
 	FOG = vec4(0.0);
 	}
 }

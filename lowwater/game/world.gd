@@ -8,7 +8,8 @@ const LOW := -27.4
 var marks: Dictionary
 var things: Dictionary                # what tools/things.py says about the models: how the glove hangs on its bones
 var air: Image; var eyes := 1.0     # baked light in the air, and how far your eyes have opened
-const EYES := 4.0
+const EYES := 5.0
+static var glows := {}                            # plain materials that shine, and how bright each is by day
 var marks_y := -17.5              # where the boat comes to rest
 # street height -> what its pools can see
 const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.0: ["lite_square", "lite_low"]}
@@ -16,7 +17,7 @@ const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.
 var evening := 0.0
 var water := FULL
 var wet := FULL
-var sun: DirectionalLight3D
+var sun: DirectionalLight3D; var sun_power := 1.0
 var env: Environment
 var lake: MeshInstance3D
 var paint: ShaderMaterial
@@ -102,8 +103,9 @@ func adapt(at: Vector3, dt: float) -> void:
 			var o := Vector3i(i & 1, (i >> 1) & 1, i >> 2); var c := air.get_pixel(b.x + o.x, (b.y + o.y) * int(g.n[2]) + b.z + o.z); var w := (f.x if o.x else 1.0 - f.x) * (f.y if o.y else 1.0 - f.y) * (f.z if o.z else 1.0 - f.z)
 			s += (c.r * c.r + 0.5 * c.g * c.g + c.b * c.b) * w
 		want = lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
-	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); env.tonemap_exposure = eyes
-	Main.it.lamp.light_energy = 1.6 * minf(1.0, 1.9 / eyes)            # the lantern shouldn't dazzle eyes that are used to the dark
+	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); sun.light_energy = sun_power * eyes
+	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * eyes
+	Main.it.lamp.light_energy = 1.6 * minf(eyes, 1.9)            # the lantern shouldn't dazzle eyes that are used to the dark
 
 func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:
 	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = depth
@@ -141,7 +143,7 @@ func set_evening(e: float) -> void:
 	var d := Vector3(h.x, sin(el), h.y)
 	RenderingServer.global_shader_parameter_set("g_sun", d); RenderingServer.global_shader_parameter_set("g_night", float(k.night))
 	RenderingServer.global_shader_parameter_set("g_mist", float(k.mist))
-	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun.light_energy = k.power; sun.visible = k.power > 0.02
+	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun_power = k.power; sun.light_energy = sun_power * eyes; sun.visible = k.power > 0.02
 
 func ground(p: Vector3) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 40, 1)      # the world only, not whoever is standing there

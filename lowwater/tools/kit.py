@@ -274,17 +274,19 @@ class Mesh:
             self.tris(both(p)[:, ::-1], -both(n)[:, ::-1], cc[:, ::-1] if c else cc, kind, both(s)[:, ::-1], False, g and [x[:, ::-1] for x in g])
 
     # ---- walls with openings ----
-    def wall(self, w, h, holes, thick, outer, inner, kind=PLASTER, ikind=PLASTER, cap=True, solid=None):
+    def wall(self, w, h, holes, thick, outer, inner, kind=PLASTER, ikind=PLASTER, cap=True, solid=None, inset=0.0):
         """A wall in the xy plane, x in 0..w, outside facing +z at z=0.
         holes: (x0, y0, x1, y1, arch) with arch = rise of a curved head."""
         xs = sorted({0.0, w, *[q for o in holes for q in (o[0], o[2])]})
         ys = sorted({0.0, h, *[q for o in holes for q in (o[1], o[3])]})
+        # inset: the inner face stops where the next wall begins, or its last corners are out in the daylight
         def inside(x, y): return any(o[0] < x < o[2] and o[1] < y < o[3] for o in holes)
         for x0, x1 in zip(xs, xs[1:]):
             for y0, y1 in zip(ys, ys[1:]):
                 if inside((x0 + x1) / 2, (y0 + y1) / 2): continue
                 self.quad((x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0), outer, kind, (0, 0, 1), solid=solid)
-                self.quad((x1, y0, -thick), (x0, y0, -thick), (x0, y1, -thick), (x1, y1, -thick), inner, ikind, (0, 0, -1), solid=solid)
+                e = max(inset - .004, 0); a0, a1 = max(x0, e), min(x1, w - e)
+                if a1 > a0: self.quad((a1, y0, -thick), (a0, y0, -thick), (a0, y1, -thick), (a1, y1, -thick), inner, ikind, (0, 0, -1), solid=solid)
         for o in holes:
             x0, y0, x1, y1 = o[:4]; arch = o[4] if len(o) > 4 else 0
             t = thick

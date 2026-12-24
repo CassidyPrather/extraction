@@ -21,7 +21,7 @@ static func halo(c: Color, size: float, k := 0.6) -> MeshInstance3D:
 		for y in 64: for x in 64: var r := clampf(1.0 - Vector2(x - 31.5, y - 31.5).length() / 31.5, 0, 1); img.set_pixel(x, y, Color(1, 1, 1, r * r * (0.35 + 0.65 * r * r)))
 		glow_tex = ImageTexture.create_from_image(img)
 	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * size; m.mesh = q; var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; s.billboard_keep_scale = true; s.albedo_texture = glow_tex; s.albedo_color = Color(c.r, c.g, c.b, k); s.disable_fog = true; m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m
+	s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; s.billboard_keep_scale = true; s.albedo_texture = glow_tex; s.albedo_color = Color(c.r, c.g, c.b, k); s.disable_fog = true; World.glows[s] = k; m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m
 
 func _ready() -> void:
 	for i in 9:

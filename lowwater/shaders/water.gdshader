@@ -18,7 +18,7 @@ void fragment() {
 	vec3 c = sky_color(r, 1.0);
 	c += g_glow * pow(max(dot(r, g_sun), 0.0), 420.0) * 5.0;
 	vec4 fg = air(wp + vec3(0.0, 0.01, 0.0), eye);
-	ALBEDO = mix(c, fg.rgb, fg.a); ALPHA = clamp(f + 0.05, 0.0, 1.0);
-	if (!FRONT_FACING) { ALBEDO = g_deep * 2.0; ALPHA = 0.7; }
+	ALBEDO = mix(c * g_eyes, fg.rgb, fg.a); ALPHA = clamp(f + 0.05, 0.0, 1.0);
+	if (!FRONT_FACING) { ALBEDO = g_deep * 2.0 * g_eyes; ALPHA = 0.7; }
 	FOG = vec4(0.0);
 }
