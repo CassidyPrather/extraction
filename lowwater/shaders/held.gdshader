@@ -24,8 +24,9 @@ void fragment() {
 	int k = int(UV2.x + 0.5);
 	if (close > 0.5 && k == 11) { vec4 a = tri(g_noise, op * 24.0, m); n = normalize(n + (a.rgb - a.gbr) * 0.34); }            // leather and cloth have a tooth
 	Paint p = paint_at(wp, n, grit, m, eye, c, vec2(UV.x * max(light.r, inside * 0.3), UV.y * light.r + UV.x * light.g), UV2, false);
-	ALBEDO = p.albedo; ROUGHNESS = p.rough; SPECULAR = 0.4; METALLIC = k == 7 ? 0.75 * close : 0.0;
-	NORMAL = normalize((VIEW_MATRIX * vec4(p.normal, 0.0)).xyz);
+	ALBEDO = p.albedo; float far = smoothstep(7.0, 32.0, distance(eye, wp));      // struts a pixel wide would only twinkle
+	ROUGHNESS = mix(settle(p.rough, p.normal), 0.9, far); SPECULAR = mix(0.4, 0.12, far); METALLIC = k == 7 ? 0.75 * close : 0.0;
+	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
 	EMISSION = p.emit + glow.rgb * glow.a;
 	EMISSION *= g_eyes; FOG = air(wp, eye);
 }

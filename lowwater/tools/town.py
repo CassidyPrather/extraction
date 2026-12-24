@@ -640,6 +640,33 @@ def steps(m, x, z_top, y_top, y_bot, w, rng, run=.34, rise=.175):
     return z1
 
 
+def dial(m):
+    """The church clock, a metre across the numerals: stone ring, enamel face, gilt hands. It stopped at the hour the valves closed."""
+    INK = '#22262c'; o = dict(solid=False)
+    m.lathe([(1.215, -.02), (1.215, .100), (1.195, .125), (1.150, .130), (1.120, .118), (1.075, .118), (1.050, .100), (1.045, .060)], CHALK, STONE, 72, **o)
+    m.lathe([(1.050, .060), (1.0, .064), (.5, .068), (0, .070)], '#ddd6c2', METAL, 60, **o)
+    for r in (1.000, .915): m.lathe([(r + .007, .060), (r + .007, .0725), (r - .007, .0725), (r - .007, .060)], INK, METAL, 72, **o)
+    for i in range(60):
+        a = i * math.pi / 30; w, l = (.034, .070) if i % 5 == 0 else (.012, .070)
+        with m.at((.9575 * math.sin(a), 0, -.9575 * math.cos(a)), yaw=-math.degrees(a)): m.box((w, .016, l), INK, METAL, 0, pos=(0, .064, 0), **o)
+    W_ = {'I': .058, 'V': .150, 'X': .150}; S_ = {'I': ((.5, .5, .034),), 'V': ((.12, .5, .036), (.88, .5, .017)), 'X': ((.12, .88, .036), (.88, .12, .017))}
+    for i, n in enumerate(['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']):
+        a = i * math.pi / 6
+        with m.at((.765 * math.sin(a), .070, -.765 * math.cos(a)), yaw=-math.degrees(a)):
+            k = .82 if len(n) > 3 else 1.0; x = -sum(W_[c] for c in n) * k / 2; wide = -2 * x
+            for q in (-.118, .118): m.box((wide + .01, .012, .012), INK, METAL, 0, pos=(0, 0, q), **o)
+            for c in n:
+                w = W_[c] * k
+                for x0, x1, t in S_[c]: p0, p1 = x + x0 * w, x + x1 * w; L = math.hypot(p1 - p0, .236); h_ = m.at(((p0 + p1) / 2, 0, 0), yaw=math.degrees(math.atan2(p1 - p0, .236))); h_.__enter__(); m.box((t * k, .012, L), INK, METAL, 0, **o); h_.__exit__(None, None, None)
+                x += w
+    for an, l, wd, up in ((205, .56, .085, .088), (62, .86, .060, .108)):          # spade hands
+        with m.at((0, up, 0), yaw=an):
+            m.box((.030, .012, .55 * l + .19), '#c79a3e', METAL, .003, pos=(0, 0, (.19 - .55 * l) / 2), **o); m.box((.064, .014, .07), '#c79a3e', METAL, .004, pos=(0, 0, .17), **o)
+            z0, z1, z2 = -.54 * l, -.69 * l, -l; t = [[(0, .012, z0), (wd * .62, 0, z1), (0, .016, z1)], [(0, .012, z0), (0, .016, z1), (-wd * .62, 0, z1)], [(0, .016, z1), (wd * .62, 0, z1), (0, .002, z2)], [(0, .016, z1), (0, .002, z2), (-wd * .62, 0, z1)]]
+            m.tris(t, [[(s_ * .2, .98, 0)] * 3 for s_ in (1, -1, 1, -1)], '#c79a3e', METAL, solid=False)
+    m.lathe([(.055, .06), (.055, .118), (.045, .130), (0, .134)], '#c79a3e', METAL, 24, **o)
+
+
 def tower(m, x, z, rng):
     """The church tower: belfry just clear of the full lake."""
     W, base = 5.2, SQUARE
@@ -663,12 +690,7 @@ def tower(m, x, z, rng):
                     m.box((.3, 3.1, .3), STN, STONE, .05, pos=(2.6, 17.6 + 1.9, .02), solid=False)
                     m.box((1.5, .16, .4), STN, STONE, .04, pos=(1.62, 18.05, .05), solid=False); m.box((1.5, .16, .4), STN, STONE, .04, pos=(3.57, 18.05, .05), solid=False)
                     if side in (0, 3):                         # clock faces, stopped at the hour the valves closed
-                        with m.at((W / 2, 12.9, .06), pitch=90, scale=1.25):
-                            m.lathe([(0, .1), (.95, .1), (1.0, .04), (1.1, .1), (1.18, .1), (1.2, 0)], CHALK, PLAIN, 28, solid=False)
-                            for i in range(12):
-                                a = i * math.pi / 6; m.box((.06, .03, .2 if i % 3 == 0 else .12), DARK, PLAIN, .005, pos=(.8 * math.sin(a), .115, .8 * math.cos(a) * -1), solid=False)
-                            for an, l, t in ((205, .5, .07), (62, .74, .05)):
-                                with m.at((0, .13, 0), yaw=an): m.box((t, .03, l), DARK, PLAIN, .01, pos=(0, 0, -l / 2 + .06), solid=False)
+                        with m.at((W / 2, 12.9, .06), pitch=90, scale=1.25): dial(m)
         quoins(m, W, W, 17.1)
         # spire: eight sides, tiled in bands
         s0, sh = W / 2 + .3, 9.0

@@ -66,11 +66,21 @@ vec3 grain(vec2 q, float px) {
 	return vec3((0.74 + 0.30 * r + 0.34 * (fib.g - 0.5) + 0.34 * (mid.g - 0.5) + 0.22 * (slow.b - 0.5)) * (1.0 - 0.55 * knot), r, crack);
 }
 
+// At the rim of a thin triangle the smoothed normal can point away from you, and highlights blow up into single white dots.
+vec3 facing(vec3 n, vec3 v) { return normalize(n + v * max(0.015 - dot(n, v), 0.0)); }
+
+// Where the surface turns faster than the pixels can follow, one glint must stand for many: spread it out.
+float settle(float rough, vec3 n) {
+	vec3 a = dFdx(n), b = dFdy(n); float r2 = rough * rough;
+	return sqrt(sqrt(clamp(r2 * r2 + min(0.5 * (dot(a, a) + dot(b, b)), 0.25), 0.0, 1.0)));
+}
+
 struct Paint { vec3 albedo; vec3 normal; float rough; vec3 emit; float wet; };
 
 // op, on: where the pattern is read. Things that move carry theirs with them, and finer.
 Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lake) {
 	Paint o; int k = int(kind.x + 0.5);
+	col = clamp(col, 0.0, 1.0); baked = clamp(baked, 0.0, 2.0);          // the same rim can overshoot what was baked
 	vec3 c = col.rgb * col.rgb; float lamp = col.a * col.a * 4.0;
 	vec4 broad = tri(g_noise, op * 0.11, on), fine = tri(g_noise, op * 0.63, on);
 	float tint = 1.0; o.rough = 0.9; o.normal = n;
@@ -93,14 +103,15 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		c = silt(c, wp, broad, fine, n, o.normal);
 		c = mix(c, fields(c, wp.xz, smoothstep(60.0, 220.0, distance(wp, eye))), smoothstep(1.2, 2.6, wp.y + broad.g) * smoothstep(110.0, 130.0, abs(wp.z - 55.0)));
 	} else if (k == 10) {
-		vec4 cb = texture(g_cobble, wp.xz * 0.275); vec3 sn;
+		// read a little soft: joints a pixel wide crawl when you turn your head
+		vec4 cb = texture(g_cobble, wp.xz * 0.275, 0.6); vec3 sn;
 		vec3 mud = silt(c, wp, broad, fine, n, sn);
 		c = vec3(0.41, 0.335, 0.245) * (0.40 + 0.72 * cb.b) * (0.70 + 0.6 * broad.r) * (0.80 + 0.36 * cb.a) * mix(vec3(0.88, 0.96, 1.12), vec3(1.14, 1.0, 0.84), fract(cb.a * 7.3));
 		float fill = smoothstep(-0.16, 0.16, kind.y * 1.55 - 0.16 + (fine.r - 0.5) * 0.6 + (broad.b - 0.5) * 0.5 - cb.b);      // silt settles in the joints, then over the stones
 		c = mix(c, mud, fill); o.normal = normalize(mix(n + vec3(cb.r - 0.5, 0.0, cb.g - 0.5) * 1.1, sn, fill));
 	} else if (k == 12) {
 		bool side = abs(n.x) > abs(n.z); vec2 q = abs(n.y) > 0.7 ? wp.xz : vec2(side ? wp.z : wp.x, -wp.y);
-		vec4 st = texture(g_ashlar, q * 0.25); vec2 t = (st.rg - 0.5) * 1.5;
+		vec4 st = texture(g_ashlar, q * 0.25, 0.4); vec2 t = (st.rg - 0.5) * 1.5;
 		o.normal = normalize(n + (abs(n.y) > 0.7 ? vec3(t.x, 0.0, t.y) : vec3(side ? 0.0 : t.x, -t.y, side ? t.x : 0.0)));
 		tint = (0.36 + 0.78 * smoothstep(0.1, 0.85, st.b)) * (0.72 + 0.36 * st.a + 0.22 * broad.r); c *= mix(vec3(0.93, 0.97, 1.05), vec3(1.10, 1.0, 0.86), fract(st.a * 5.3));
 	} else if (k == 7) { o.rough = lake ? 0.45 : 0.30 + 0.34 * fine.r; tint = lake ? 0.85 + 0.3 * fine.r : 0.80 + 0.20 * fine.g + 0.22 * broad.r; }

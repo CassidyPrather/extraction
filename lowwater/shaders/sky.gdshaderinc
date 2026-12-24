@@ -42,6 +42,8 @@ vec3 sky_color(vec3 d, float detail) {
 		}
 	}
 	float disc = dot(d, g_sun);
+	float near = max(disc, 0.0);           // the air round the sun shines too, most of all close in
+	c += g_glow * (pow(near, 1800.0) * 1.1 + pow(near, 260.0) * 0.42 + pow(near, 36.0) * 0.16) * smoothstep(-0.02, 0.03, g_sun.y);
 	c += g_glow * smoothstep(0.99965, 0.99985, disc) * 9.0 * step(0.0, d.y + 0.05);
 	// three ridges of hills, each paler than the one in front
 	float az = atan(d.z, d.x) / 6.2831853;

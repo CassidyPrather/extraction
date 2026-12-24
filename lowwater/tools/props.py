@@ -1088,9 +1088,15 @@ def waterwheel(m, rng, R=3.3, W=1.5):
 
 def millrace(m, rng, far, h0, hb):
     """What carries the wheel's axle along +z from the wall at the origin: a frame on the quay at z = hb, a pier in the river at z = far. h0: from the axle down to the quay."""
-    m.lathe([(0, 0)], STN) if False else None
-    m.tube([(0, 0, -.3), (0, 0, far - 1.4)], .155, WOODD, WOOD, 12, solid=False)
-    with m.at((0, 0, .02), pitch=90): m.lathe([(.16, 0), (.34, 0), (.34, .05), (.24, .07), (.24, .12), (.16, .12)], IRONB, METAL, 18, solid=False)
+    m.tube([(0, 0, -.3), (0, 0, far - 1.4)], .155, WOODD, WOOD, 28, solid=False)
+    m.box((.92, .92, .10), STN, STONE, .02, pos=(0, 0, .01), solid=False, fine=True)                 # a stone let into the wall, and the cast bearing bolted to it
+    with m.at((0, 0, .06), pitch=90):
+        m.lathe([(.36, 0), (.36, .022), (.35, .030), (.245, .034), (.225, .050), (.215, .110), (.205, .122), (.175, .122), (.168, .114), (.168, .06)], IRONB, METAL, 44, solid=False)
+        for i in range(8):
+            a = i * TAU / 8 + .39
+            with m.at((.298 * C(a), .030, .298 * Sn(a)), yaw=-math.degrees(a)): m.lathe([(.034, 0), (.034, .005), (.022, .006)], IRONB, METAL, 16, solid=False); m.lathe([(.021, .004), (.021, .022), (.017, .026), (0, .027)], IRONB, METAL, 6, solid=False)
+            with m.at((0, 0, 0), yaw=-math.degrees(a) + 22.5): m.box((.10, .050, .016), IRONB, METAL, .004, pos=(.262, .052, 0), solid=False)
+    for z in (.30, hb - .24, hb + .24): m.tube([(0, 0, z - .03), (0, 0, z + .03)], .164, IRONB, METAL, 28, solid=False)
     for s in (-1, 1): beam(m, (s * .62, -h0, hb), (s * .20, .16, hb), .20, .22, WOODD, rng, .012, .06, solid=True); m.box((.42, .16, .42), STN, STONE, .02, pos=(s * .62, -h0 + .06, hb), solid=False)
     m.box((1.10, .20, .26), WOODC, WOOD, .014, pos=(0, -.27, hb), solid=False, fine=True); m.box((.44, .13, .20), IRONB, METAL, .012, pos=(0, -.165, hb), solid=False, fine=True); m.lathe([(0, 0)], STN) if False else None
     y0 = -h0 - 3.6; rows = 11; H_ = -.16 - y0                     # the pier: courses stepping in, a cap with the bearing
