@@ -142,6 +142,19 @@ def stand(m, name, x, y, z, yaw, rng, *a, **k):
     with m.at((x, y, z), yaw=yaw), m.tag(name): getattr(pr, name)(m, rng, *a, **k)
 
 
+ROOMS = dict(school=('#dfe3cc', '#5f8071', '#c9b071'), bakery=('#f0dfb8', '#b0603f', '#e8c987'), blue=('#cfdde0', '#4f7893', '#e6dcc0'), apothecary=('#e6e2c8', '#6f8a5e', '#d8c9a0'), mill=('#e9dfc9', '#8f7f63', '#c9b48a'))          # limewash above, a painted dado, and the line between
+
+
+def skirt(m, L, T, doors, dado, line, up, side):
+    """What dresses the inside of a wall: a painted dado as high as the sills with a line along its top, and a skirting board on each floor."""
+    e = T - .012; gaps = sorted((o[0], o[2]) for o in doors); xs = [e] + [q for g in gaps for q in g] + [L - e]; z = -T - .009
+    for a, b in zip(xs[::2], xs[1::2]):
+        if b - a < .05: continue
+        for y0, y1, c in ((.02, .86, dado), (.86, .885, line), (.91, .92, line)): m.quad((b, y0, z), (a, y0, z), (a, y1, z), (b, y1, z), c, PLASTER, (0, 0, -1), solid=False)
+        m.box((b - a, .13, .022), WOODC, WOOD, .006, pos=((a + b) / 2, .095, -T - .010), solid=False, fine=True)
+    if up and side == 2: m.box((L - 2 * e, .12, .022), WOODC, WOOD, .006, pos=(L / 2, up + .14, -T - .010), solid=False, fine=True)
+
+
 def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, door=0.5, inside=None,
           ridge='x', holes=(), chimney=True, balcony=False, sign=None, sh=2.9, door_color=None, back=True):
     """Front faces local +z. `door` is where along the front, 0..1, or None."""
@@ -150,7 +163,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
     c0 = len(m.col); old = {k: {n: list(v) for n, v in MARKS[k].items()} for k in ('finds', 'rooms')}
     MARKS.setdefault('lots', []).append([x, z, base, w, d, yaw, seed])
     H = n * sh; T = .35
-    inner = CHALK if inside else DARK
+    lime, dado, line = ROOMS.get(inside, (CHALK if inside else DARK, None, None)); inner = lime
     shell = Mesh.at
     with m.at((x, base, z), yaw=yaw):
         doors = []
@@ -174,6 +187,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                             if inside and f == 0: ww, wh, y0 = 1.05, 1.4, .95
                             ops.append((q - ww / 2, y0, q + ww / 2, y0 + wh)); wins.append((q - ww / 2, y0, ww, wh))
                     m.wall(L, H, ops, T, wall, inner, inset=T)
+                    if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], dado, line, (n > 1) * sh, side)
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8))
                     if dx is not None:
                         q0 = dx - .58

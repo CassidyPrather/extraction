@@ -8,7 +8,7 @@ const LOW := -27.4
 var marks: Dictionary
 var things: Dictionary                # what tools/things.py says about the models: how the glove hangs on its bones
 var air: Image; var eyes := 1.0     # baked light in the air, and how far your eyes have opened
-const EYES := 5.0
+const EYES := 8.0
 static var glows := {}                            # plain materials that shine, and how bright each is by day
 var marks_y := -17.5              # where the boat comes to rest
 # street height -> what its pools can see
@@ -127,8 +127,13 @@ func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 	var open := sky; var inside := open < 0.12; var s := minf(lit(at), 0.05 + open * 1.5) if open < 0.3 else lit(at)
 	s = maxf(s, 0.5 * smoothstep(0.13, 0.28, open))          # a belfry has a roof, but it's no cellar
 	if facing != Vector3.ZERO:                             # looking out from under a roof, it is the brightness out there that counts
-		var to := at + facing * 14.0; var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, to, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
-		if far > (11.0 if inside else 6.5): for k: float in [0.35, 0.7, 1.0]: s = maxf(s, lit(at + facing * far * k) * 0.62)
+		var side := facing.cross(Vector3.UP).normalized(); var rise := side.cross(facing); var space := get_world_3d().direct_space_state; var out := 0.0; var glare := 0.0
+		for q: Vector2 in [Vector2.ZERO, Vector2(-0.30, 0.04), Vector2(0.30, 0.04), Vector2(-0.14, 0.18), Vector2(0.14, 0.18), Vector2(-0.14, -0.14), Vector2(0.14, -0.14)]:       # most of the view, not one pane of a window across the room
+			var to := (facing + side * q.x + rise * q.y).normalized(); var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + to * 14.0, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
+			if far > (11.0 if inside else 6.5):
+				out += 1.0 / 7.0
+				for k: float in [0.35, 0.7, 1.0]: glare = maxf(glare, lit(at + to * far * k) * 0.62)
+		s = lerpf(s, maxf(s, glare), smoothstep(0.40, 0.75, out))
 	var want := lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
 	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); sun.light_energy = sun_power * eyes
 	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * eyes
