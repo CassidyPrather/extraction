@@ -23,9 +23,9 @@ runtime) is running, and at a desk if not. Add `-- --desk` to force the desk.
 
 ## Build
 
-    pip install numpy scipy embreex Pillow scikit-image
+    pip install numpy scipy embreex Pillow scikit-image meshoptimizer
     python3 tools/textures.py && python3 tools/sounds.py
-    cd tools && python3 things.py ../build/things.bin && python3 town.py ../build/town.bin 32 && cd ..
+    cd tools && python3 things.py ../build/things.bin && python3 town.py ../build/town.bin 32 && python3 thin.py ../build/town.bin ../build/town_thin.bin && cd ..
     godot --headless --path . -s tools/pack.gd
     godot --headless --path . --export-release Windows export/LowWater.exe
 

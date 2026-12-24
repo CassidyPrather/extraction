@@ -1,0 +1,90 @@
+"""python3 thin.py ../build/town.bin ../build/town_thin.bin     What is baked, cut into blocks and drawn with as few triangles as will do.
+
+A triangle goes only where shape, colour and baked light stay as they were. Each block then gets versions for further
+off, each with the size of its worst mistake in metres, so the game can pick the one whose mistakes are under a pixel or two."""
+import ctypes, json, struct, sys, time
+from multiprocessing import Pool
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+import meshoptimizer as mo
+from meshoptimizer import simplifier
+
+TILE, WEED = 4, 6
+LEAVES = [1, 1, .85, .6, .42, .28, .15, .06]             # leaves can't be merged: a tree further off has fewer
+STEPS = [.008, .02, .045, .1, .22, .5, 1.1, 2.5]
+OPT = mo.SIMPLIFY_ERROR_ABSOLUTE
+
+
+def read(path):
+    f = open(path, 'rb'); n = struct.unpack('<I', f.read(4))[0]; h = json.loads(f.read(n)); return h, 4 + n
+
+
+V, Z = ctypes.c_void_p, ctypes.c_size_t
+simplify = simplifier.lib.meshopt_simplifyWithAttributes; simplify.restype = Z          # the package forgets to say what the arguments are
+simplify.argtypes = [V, V, Z, V, Z, Z, V, Z, V, Z, V, Z, ctypes.c_float, ctypes.c_uint, V]
+
+
+def fewer(I, P, A, W, err, prune=False):
+    out, W = np.zeros(len(I), np.uint32), W.astype(np.float32)
+    n = simplify(out.ctypes.data, I.ctypes.data, len(I), P.ctypes.data, len(P), 12, A.ctypes.data, A.shape[1] * 4, W.ctypes.data, len(W), None, 0, err, OPT | (mo.SIMPLIFY_PRUNE if prune else 0), None)
+    return out[:n].copy()
+
+
+def leaves(i, p):
+    """How soon each leaf may go, 0 to 1: big ones stay longest, and otherwise it's chance."""
+    T = i.reshape(-1, 3).astype(np.int64); _, l = connected_components(coo_matrix((np.ones(len(T) * 2), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), (len(p), len(p))), directed=False); l = l[T[:, 0]]
+    _, l = np.unique(l, return_inverse=True); l = l.reshape(-1); area = np.bincount(l, np.linalg.norm(np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]), axis=1))
+    r = np.argsort(np.argsort(-area * np.random.default_rng(5).uniform(.4, 1, len(area)))) / len(area); return r[l]
+
+
+def tidy(I, count):
+    out = np.zeros(len(I), np.uint32); mo.optimize_vertex_cache(out, I.astype(np.uint32), len(I), count); return out
+
+
+def thin(job):
+    path, part = job
+    h, b = read(path); h = h['parts'][part]; f = open(path, 'rb')
+    g = lambda k, t: (f.seek(b + h[k][0]), np.frombuffer(f.read(h[k][1]), t))[1]
+    P, N, C, U, W = (g(k, '<f4').reshape(-1, w) for k, w in (('p', 3), ('n', 3), ('c', 4), ('uv', 2), ('uv2', 2))); I = g('i', '<i4').reshape(-1, 3)
+    small, far = '~' in part, part.startswith('shore') or part == 'meadow'
+    cell = 160. if far else 72. if part == 'ground' else 15. if not small else 20. if part.endswith('2') else 12.
+    t = np.floor(P[I[:, 0]][:, [0, 2]] / cell).astype(int); _, own = np.unique(t, axis=0, return_inverse=True); own = own.reshape(-1); out = {}
+    seen = np.concatenate([N, np.sqrt(np.clip(C, 0, 4)), np.sqrt(np.clip(U, 0, 4)), W], 1).astype(np.float32)         # as the eye takes it
+    for q in range(own.max() + 1):
+        use, i = np.unique(I[own == q], return_inverse=True); i = i.reshape(-1).astype(np.uint32)
+        p, a = np.ascontiguousarray(P[use]), np.ascontiguousarray(seen[use]); size = np.ptp(p, 0).max()
+        # how much of each may change: a mistake of `err` metres is as bad as this much turn, tint, light
+        w = lambda err, turn, tint: err / size * np.array([1 / turn] * 3 + [1 / tint] * 6 + [4.] * 2)
+        if part not in ('ground', 'meadow'): i = fewer(i, p, a, w(.0015, .05, .012), .0015)
+        lods = []
+        if part != 'ground' and not small and len(i) > 900:
+            last = len(i); kind = np.floor(a[i[::3], 9] + .5); twig, roof, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, (kind != WEED) & (kind != TILE))); r = leaves(twig, p) if len(twig) else None
+            for e, part_ in zip(STEPS, LEAVES):
+                j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1), e, True) if len(rest) else rest
+                if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02))]          # tiles get plainer but never go, or there'd be holes
+                if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
+                j = j.astype(np.uint32)
+                if len(j) < last * .8 and len(j): lods.append((e * 1.6, j)); last = len(j)
+        keep, _ = np.unique(i, return_inverse=True); new = np.zeros(len(use), np.int32); new[keep] = np.arange(len(keep)); src = use[keep]
+        d = dict(p=P[src], n=N[src], c=C[src], uv=U[src], uv2=W[src], i=tidy(new[i], len(keep)).astype('<i4'))
+        for n, (e, j) in enumerate(lods): d[f'l{n}'] = tidy(new[j], len(keep)).astype('<i4')
+        d['errs'] = [e for e, _ in lods]; out[f'{part}.{q}'] = d
+    if 'col' in h: out[f'{part}.0']['col'] = g('col', '<f4')
+    return part, len(I), out
+
+
+if __name__ == '__main__':
+    t = time.time(); path, to = sys.argv[1:3]; head, _ = read(path); parts = sorted(head['parts'], key=lambda k: -head['parts'][k]['i'][1])
+    with Pool(4) as pool, open(to + '.raw', 'wb') as raw:
+        done, at, was, now, far = {}, 0, 0, 0, 0
+        for part, n, out in pool.imap_unordered(thin, [(path, p) for p in parts], chunksize=1):
+            was += n
+            for k, d in out.items():
+                e = {'errs': d.pop('errs')}; now += len(d['i']) // 3
+                for l, a in d.items(): b = np.ascontiguousarray(a).tobytes(); e[l] = [at, len(b)]; raw.write(b); at += len(b)
+                done[k] = e
+    j = json.dumps(dict(meta=head['meta'], parts=done)).encode()
+    import os, shutil
+    with open(to, 'wb') as f: f.write(struct.pack('<I', len(j))); f.write(j); shutil.copyfileobj(open(to + '.raw', 'rb'), f)
+    os.remove(to + '.raw'); print('thinned %.1fs: %d triangles to %d, %d blocks' % (time.time() - t, was, now, len(done)))

@@ -27,13 +27,13 @@ func _init() -> void:
 			var o := AudioStreamOggVorbis.load_from_file(p); o.loop = k in LOOPS
 			ResourceSaver.save(o, "res://build/snd/%s_%d.res" % [k, i])
 	for f in DirAccess.get_files_at("res://build"):
-		if f.ends_with(".bin") and f != "show.bin": pack(f.get_basename())
+		if f.ends_with(".bin") and f not in ["show.bin", "town_thin.bin"]: pack(f.get_basename())
 	quit()
 
 func pack(name: String) -> void:
 	for f in DirAccess.get_files_at("res://build"):         # what an earlier, larger build left would be drawn too
 		if f.begins_with(name + ".") and f.ends_with(".res"): DirAccess.remove_absolute("res://build/" + f)
-	var f := FileAccess.open("res://build/%s.bin" % name, FileAccess.READ)
+	var f := FileAccess.open("res://build/%s.bin" % (name if name != "town" else "town_thin"), FileAccess.READ)      # tools/thin.py has cut the town up already
 	var n := f.get_32()
 	var head: Dictionary = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
 	var base := 4 + n
@@ -54,38 +54,18 @@ func pack(name: String) -> void:
 			V[i] = Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); N[i] = Vector3(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2])
 			C[i] = Color(sqrt(c[i * 4]), sqrt(c[i * 4 + 1]), sqrt(c[i * 4 + 2]), sqrt(minf(c[i * 4 + 3], 4.0) / 4.0))
 			U[i] = Vector2(u[i * 2], u[i * 2 + 1]); W[i] = Vector2(w[i * 2], w[i * 2 + 1])
-		# cut into tiles so what is behind you isn't drawn
-		var small: bool = "~" in part
-		var cell := 1000.0 if name != "town" else 160.0 if part.begins_with("shore") or part == "meadow" else 40.0 if not small else 20.0 if part.ends_with("2") else 12.0
-		var bins := {}
-		for t in range(0, idx.size(), 3):
-			var m := V[idx[t]]
-			var key := Vector2i(int(floor(m.x / cell)), int(floor(m.z / cell))) if name == "town" else Vector2i.ZERO
-			if not bins.has(key): bins[key] = PackedInt32Array()
-			bins[key].append_array(idx.slice(t, t + 3))
-		var am := ArrayMesh.new()
-		var meshes: Array[ArrayMesh] = []
-		for key in bins:
-			var remap := PackedInt32Array(); remap.resize(cnt); remap.fill(-1)
-			var a := []; a.resize(Mesh.ARRAY_MAX)
-			var vv := PackedVector3Array(); var vn := PackedVector3Array(); var vc := PackedColorArray(); var vu := PackedVector2Array(); var vw := PackedVector2Array(); var ni := PackedInt32Array(); var vi := PackedInt32Array(); var vq := PackedFloat32Array()
-			for q in bins[key]:
-				if remap[q] < 0:
-					remap[q] = vv.size(); vv.append(V[q]); vn.append(N[q]); vc.append(C[q]); vu.append(U[q]); vw.append(W[q])
-					if boned: vi.append_array(bi.slice(q * 4, q * 4 + 4)); vq.append_array(bw.slice(q * 4, q * 4 + 4))
-				ni.append(remap[q])
-			a[Mesh.ARRAY_VERTEX] = vv; a[Mesh.ARRAY_NORMAL] = vn; a[Mesh.ARRAY_COLOR] = vc; a[Mesh.ARRAY_TEX_UV] = vu; a[Mesh.ARRAY_TEX_UV2] = vw; a[Mesh.ARRAY_INDEX] = ni
-			if boned: a[Mesh.ARRAY_BONES] = vi; a[Mesh.ARRAY_WEIGHTS] = vq
-			if part == "ground" or small or boned or ni.size() < 900:
-				var one := ArrayMesh.new(); one.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); meshes.append(one)
-			else:
-				var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(25.0, 60.0, []); meshes.append(im.get_mesh())
-		var i := 0
-		for one in meshes:
-			ResourceSaver.save(one, "res://build/%s.%s.%d.res" % [name, part, i], ResourceSaver.FLAG_COMPRESS); i += 1
+		var a := []; a.resize(Mesh.ARRAY_MAX); var mesh := ArrayMesh.new()
+		a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_TEX_UV2] = W; a[Mesh.ARRAY_INDEX] = idx
+		if boned: a[Mesh.ARRAY_BONES] = bi; a[Mesh.ARRAY_WEIGHTS] = bw
+		if h.has("errs"):
+			var lods := {}; for l in h.errs.size(): f.seek(base + int(h["l%d" % l][0])); lods[float(h.errs[l])] = f.get_buffer(int(h["l%d" % l][1])).to_int32_array()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods)
+		elif boned or idx.size() < 900: mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		else: var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(25.0, 60.0, []); mesh = im.get_mesh()
+		ResourceSaver.save(mesh, "res://build/%s.%s%s.res" % [name, part, "" if name == "town" else ".0"], ResourceSaver.FLAG_COMPRESS)
 		if h.has("col"):
 			var q: PackedFloat32Array = get_f.call("col"); var faces := PackedVector3Array(); faces.resize(q.size() / 3)
 			for j in faces.size(): faces[j] = Vector3(q[j * 3], q[j * 3 + 1], q[j * 3 + 2])
 			var s := ConcavePolygonShape3D.new(); s.set_faces(faces); s.backface_collision = true
-			ResourceSaver.save(s, "res://build/%s.%s.col.res" % [name, part], ResourceSaver.FLAG_COMPRESS)
+			ResourceSaver.save(s, "res://build/%s.%s.col.res" % [name, part.get_slice(".", 0)], ResourceSaver.FLAG_COMPRESS)
 	print("packed ", name, " ", head.parts.size())
