@@ -10,7 +10,8 @@ the grain and the kind carries metres across it, in tenths (3.05 = WOOD, 0.5 m).
 import json, math, struct
 import numpy as np
 
-PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR, PAINT = range(14)
+PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR, PAINT, DEAD = range(15)          # DEAD: timber the lake has had for sixty years, silver and split
+GRAINED = WOOD, PAINT, DEAD
 SUN = np.array([-0.88, 0.27, 0.39]); SUN = SUN / np.linalg.norm(SUN)   # towards the sun
 
 CREAM, ROSE, OCHRE, CHALK, SAGE, SKY = '#ecd8b2', '#dd9f86', '#e0ae5c', '#efe7d6', '#b3ba94', '#a9c0c4'
@@ -111,7 +112,7 @@ class Mesh:
         N = np.asarray(N, float).reshape(-1, 3, 3)
         c = rgb(color) if isinstance(color, str) else np.asarray(color, float)
         G = np.zeros(P.shape[:2])
-        if kind in (WOOD, PAINT):
+        if kind in GRAINED:
             if kind == WOOD and not bare(c): kind = PAINT
             n = len(self.P); c = c * (1 + .13 * math.sin(n * 2.39996)) * (1 + np.array([.03, 0, -.04]) * math.sin(n * 1.7))      # no two boards alike
             if grain is None:                     # it runs the long way, and shows its rings at the cut ends
@@ -217,7 +218,7 @@ class Mesh:
                 nq = [r * n[0] + np.array([0, n[1], 0]) for _, r, n in q]
                 P += [[pq[0], pq[1], pq[2]], [pq[0], pq[2], pq[3]]]
                 N += [[nq[0], nq[1], nq[2]], [nq[0], nq[2], nq[3]]]; A += [[a[s], a[s], a[s + 1]], [a[s], a[s + 1], a[s + 1]]]
-        self.tris(P, N, color, kind, 0, solid, (np.array(P)[..., 1], np.array(A) * prof[:, 0].max()) if kind in (WOOD, PAINT) else None)
+        self.tris(P, N, color, kind, 0, solid, (np.array(P)[..., 1], np.array(A) * prof[:, 0].max()) if kind in GRAINED else None)
 
     def tube(self, pts, r, color, kind=PLAIN, seg=8, solid=None, flat=1.0, sway=0.0):
         """Sweep a circle along points. `r` may be one radius or one a point."""
@@ -244,7 +245,7 @@ class Mesh:
                 for s in range(seg):
                     tri = [pts[e], V[e, s], V[e, s + 1]] if sgn > 0 else [pts[e], V[e, s + 1], V[e, s]]
                     P.append(tri); N.append([t[e] * sgn] * 3); S.append([sw[e]] * 3); A.append([0, .5 * r[e], .5 * r[e]]); B.append([0, a[s], a[s + 1]])
-        self.tris(P, N, color, kind, np.array(S), solid, (np.array(A), np.array(B) * r.max()) if kind in (WOOD, PAINT) else None)
+        self.tris(P, N, color, kind, np.array(S), solid, (np.array(A), np.array(B) * r.max()) if kind in GRAINED else None)
 
     def ball(self, r, color, kind=PLAIN, pos=(0, 0, 0), squash=1.0, seg=12, rings=7, solid=None):
         a = np.linspace(-90, 90, rings + 1)
@@ -266,7 +267,7 @@ class Mesh:
         if flat: c = [c[0]] * 4
         def both(q): return np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[0], q[2], q[3]], 1)])
         cc = both(c) if c else color; g = None
-        if kind in (WOOD, PAINT):
+        if kind in GRAINED:
             Lu, Lv = (np.linalg.norm(np.diff(V, axis=i), axis=2).sum(i).max() for i in (0, 1))
             g = [both(pick(x)) for x in ((u * Lu, (v - .5) * Lv) if Lu > Lv else (v * Lv, (u - .5) * Lu))]
         self.tris(both(p), both(n), cc, kind, both(s), solid, g)

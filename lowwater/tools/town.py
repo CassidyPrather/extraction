@@ -206,7 +206,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             m.quad(*q, WOODC if inside else DARK, WOOD, (0, 1, 0))
             if inside: pr.drop(m); boards(m, *q, int(d / .21), rng, WOODL)
         if inside and roof:                              # a plate on the wall head, up to the tiles, so no daylight comes in under the eaves
-            for s in (-1, 1): m.box(((w, .30, .26) if ridge == 'x' else (.26, .30, d)), WOODD, WOOD, .015, pos=((0, H + .10, s * (d / 2 - .22)) if ridge == 'x' else (s * (w / 2 - .22), H + .10, 0)), solid=False)
+            for s in (-1, 1): m.box(((w - .1, .17, .15) if ridge == 'x' else (.15, .17, d - .1)), WOODD, WOOD, .015, pos=((0, H + .035, s * (d / 2 - .275)) if ridge == 'x' else (s * (w / 2 - .275), H + .035, 0)), solid=False)          # no taller, or it comes out through the tiles
             with m.at((0, H, 0), yaw=0 if ridge == 'x' else 90):        # and a timber up each rake
                 l_, d_ = (w, d) if ridge == 'x' else (d, w); r_ = d_ / 2 * math.tan(math.radians(31))
                 for sx in (-1, 1):
@@ -1094,7 +1094,7 @@ def boathouse():
             for x in xs_:
                 y = g(x, z); pr.turned(m, [], WOODD) if False else None
                 if y > -.5: m.box((.62, 1.0, .62), pr.tint(STN, rp), STONE, .05, pos=(x, min(-.42, y) - .48 + .06, z)); continue
-                m.tube([(x, y - .5, z), (x, -.40, z)], [.135, .115], pr.tint(WOODD, rp), WOOD, 10); m.box((.55, .22, .55), pr.tint(STN2, rp), STONE, .05, pos=(x, y + .02, z), solid=False)
+                pr.log(m, (x, y - .5, z), (x, -.38, z), .140, .118, rp, bend=.02, cap=False); m.box((.55, .22, .55), pr.tint(STN2, rp), STONE, .05, pos=(x, y + .02, z), solid=False)
                 if x > 0 and y < -1.2: pr.beam(m, (x, y + .4, z + .13), (x - 2.4 if x > 3 else -1.3, -.45, z + .13), .07, .12, WOODD, rp)
         for x in np.linspace(-3.9, 3.9, 14): pr.beam(m, (x, -.14, -3.45), (x, -.14, 3.45), .08, .13, WOODD, rp)
         for i in range(11):                                  # a dry stone footing where the bank meets the back wall
@@ -1205,11 +1205,22 @@ def boathouse():
     for i in range(74):
         z = z0 + 3.5 + .15 + i * .3
         if z > -66: break
-        m.box((2.6 + rng.uniform(-.06, .06), .07, .27), WOODL if i % 4 else WOODC, WOOD, .014, pos=(0, 1.1 - smooth(-86, -80, z) * .45 + rng.normal(0, .008), z), solid=True)
+        rj = np.random.default_rng(900 + i); dy = 1.1 - smooth(-86, -80, z) * .45; nz, w_ = rng.normal(0, .008), rng.uniform(-.06, .06)
+        with m.at((rj.normal(0, .015), dy + nz * .5, z), yaw=rj.normal(0, .5), roll=rj.normal(0, .12), pitch=-math.degrees(math.atan2(float(smooth(-86, -80, z + .1) - smooth(-86, -80, z - .1)) * .45, .2)) * -1):
+            m.box((2.6 + w_, .06, rj.uniform(.262, .284)), pr.tint(('#a18a6e', '#948069', '#ab9474')[i % 3], rj, .84, 1.1), DEAD, .012, solid=True, fine=True)
+            for sx in (-1, 1):
+                for q in (-.07, .07): pr.nail(m, (sx * (1.14 + rj.normal(0, .012)), .030, q + rj.normal(0, .008)), 1, 1, .008)
+    rj = np.random.default_rng(899); deck = lambda z: 1.1 - float(smooth(-86, -80, z)) * .45 - .03; cuts = [z0 + 3.45, *np.arange(-87, -66, 3.3), -65.95]
+    for a_, b_ in zip(cuts, cuts[1:]):                       # stringers under the boards, scarfed over a bearer at each pair of posts
+        for sx in (-1, 1):
+            ks = np.linspace(a_ - .10, b_ + .10, 5 if a_ < -79 else 2)
+            for c_, d_ in zip(ks, ks[1:]): pr.beam(m, (sx * 1.14, deck(c_) - .085, c_), (sx * 1.14, deck(d_) - .085, d_), .09, .17, '#7d6b56', rj, .010, .03, DEAD)
     for z in np.arange(-87, -65, 3.3):
         for sx in (-1, 1):
             y = float(height(sx * 1.2, z)); t = 1.75 if (round(z * 10) // 33) % 2 else 1.0
             with m.at((sx * 1.36, 0, z)): pr.jetty_post(m, rng, y - .4, t, t > 1.5 and rng.random() < .5)
+        pr.beam(m, (-1.62, deck(z) - .255, z - .13), (1.62, deck(z) - .255, z - .13), .10, .17, '#75634f', rj, .012, 0, DEAD)          # a bearer, bolted to both
+        for sx in (-1, 1): pr.nail(m, (sx * 1.36, deck(z) - .255, z - .181), 2, -1, .022)
     with m.at((-1.36, .75, -66.2)):
         pr.yard_lamp(m, rng)
         with m.at((.50, 2.51, 0)): MARKS['lamps'].append([*map(float, m.point((0, .0, 0)))])

@@ -9,7 +9,7 @@ func _init() -> void:
 	var only := OS.get_cmdline_user_args()               # -- show: just that one
 	if only.size(): for f in only: pack(f)
 	if only.size(): quit(); return
-	for n in ["noise", "cobble", "ashlar", "grit"]:
+	for n in ["noise", "cobble", "ashlar", "grit", "drift"]:
 		var img := Image.load_from_file("res://build/%s.png" % n)
 		img.generate_mipmaps()
 		ResourceSaver.save(ImageTexture.create_from_image(img), "res://build/%s.res" % n)

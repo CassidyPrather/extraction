@@ -5,6 +5,7 @@ global uniform vec3 g_amb; global uniform vec3 g_bounce; global uniform vec3 g_d
 global uniform float g_lamp; global uniform float g_water; global uniform float g_wet; global uniform float g_mist;
 global uniform sampler2D g_cobble : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_grit : repeat_enable, filter_linear_mipmap_anisotropic;
+global uniform sampler2D g_drift : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_ashlar : repeat_enable, filter_linear_mipmap_anisotropic;
 
 global uniform vec4 g_boat;
@@ -102,6 +103,14 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 			c = mix(c * (0.90 + 0.30 * (g.x - 0.74)) * (0.86 + 0.28 * broad.g), vec3(0.225, 0.175, 0.125) * g.x, off); tint = 1.0 - 0.5 * g.z * off; o.rough = mix(0.55, 0.85, off);
 		}
 	}
+	else if (k == 14) {                              // timber sixty years in the lake: silver outside, split along the grain, its fibres standing up
+		vec2 q = vec2(kind.y, (kind.x - 14.0) * 10.0); vec4 w = texture(g_drift, q / vec2(2.4, 0.6));
+		vec3 px = dFdx(wp), py = dFdy(wp); vec2 qx = dFdx(q), qy = dFdy(q); float det = sign(qx.x * qy.y - qy.x * qx.y);          // which way the grain runs on this facet
+		vec3 al = (px * qy.y - py * qx.y) * det, ac = (py * qx.x - px * qy.x) * det; al -= n * dot(al, n); ac -= n * dot(ac, n);
+		o.normal = normalize(n + al / max(length(al), 1e-9) * (w.r - 0.5) * 2.0 + ac / max(length(ac), 1e-9) * (w.g - 0.5) * 3.1);
+		c = mix(c, vec3(dot(c, vec3(0.34))) * vec3(1.16, 1.12, 1.04), 0.62 * smoothstep(0.30, 0.62, texture(g_noise, vec2(q.x * 0.16, q.y * 0.55)).b));       // silver, but not everywhere
+		tint = (0.62 + 0.62 * w.a + 0.36 * (broad.g - 0.5)) * (0.16 + 0.84 * w.b); o.rough = 0.96;
+	}
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);
@@ -153,6 +162,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	}
 	c *= mix(1.0, k == 6 ? 0.8 : 0.60, o.wet);
 	o.rough = mix(o.rough, mix(0.52, 0.22, smoothstep(0.3, 0.8, abs(n.y))), o.wet);      // water runs off a wall; it isn't a mirror
+	if (k == 14) o.rough = max(o.rough, 0.74);
 	if (k == 11) o.rough = max(o.rough, 0.84);                                                    // and cloth never shines, wet or dry
 	float puddle = pool;
 	vec2 rip = texture(g_noise, wp.xz * 0.35 + TIME * 0.012).rg - 0.5;

@@ -18,7 +18,7 @@ func _ready() -> void:
 			box = b if first else box.merge(b); first = false
 		var c := o.position + box.get_center(); var r := box.size.length() * 0.5
 		var yaw := deg_to_rad(float(bits[2])) if bits.size() > 2 else -2.3
-		cam.look_at_from_position(c + Vector3(sin(yaw), 0.35, cos(yaw)).normalized() * r / tan(deg_to_rad(15)) * 1.02, c)
+		cam.look_at_from_position(c + Vector3(sin(yaw), float(bits[3]) if bits.size() > 3 else 0.35, cos(yaw)).normalized() * r / tan(deg_to_rad(15)) * 1.02, c)
 		for i in 3: await RenderingServer.frame_post_draw
 		shots.append(get_viewport().get_texture().get_image()); o.queue_free()
 	var k := ceili(sqrt(shots.size())); var s := shots[0].get_size(); var rows := ceili(shots.size() / float(k))

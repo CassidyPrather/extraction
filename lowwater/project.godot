@@ -61,3 +61,4 @@ g_noise={"type":"sampler2D","value":"res://build/noise.res"}
 g_cobble={"type":"sampler2D","value":"res://build/cobble.res"}
 g_ashlar={"type":"sampler2D","value":"res://build/ashlar.res"}
 g_grit={"type":"sampler2D","value":"res://build/grit.res"}
+g_drift={"type":"sampler2D","value":"res://build/drift.res"}

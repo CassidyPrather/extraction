@@ -104,7 +104,8 @@ def lantern(m):     # a storm lantern, held by the bail; origin at the top of it
     m.lathe([(.056, y + .118), (.060, y + .117), (.0625, y + .1185), (.0615, y + .122), (.052, y + .130), (.047, y + .138), (.047, y + .150), (.050, y + .152), (.050, y + .156), (.040, y + .160), (.040, y + .182)], GREEN, METAL, 40, solid=False)
     m.lathe([(.040, y + .182), (.058, y + .180), (.0605, y + .182), (.059, y + .186), (.042, y + .197), (.030, y + .201), (.014, y + .203), (0, y + .2035)], soot(GREEN, .62), METAL, 36, solid=False)
     for i in range(12): q = i * .5236; m.box((.006, .013, .003), '#15120e', PLAIN, 0, pos=(.0402 * math.cos(q), y + .171, .0402 * math.sin(q)), solid=False) if i % 3 == 0 else m.ball(.0035, '#15120e', PLAIN, (.0388 * math.cos(q), y + .171, .0388 * math.sin(q)), seg=8, rings=5, solid=False)
-    m.lathe([(.054, y + .1185), (.050, y + .112), (.044, y + .112)], TIN, METAL, 32, solid=False); m.lathe([(.045, y - .046), (.054, y - .046), (.056, y - .042), (.054, y - .038)], TIN, METAL, 32, solid=False)
+    m.lathe([(.054, y + .1185), (.050, y + .112), (.044, y + .112)], TIN, METAL, 32, solid=False); m.lathe([(.045, y - .046), (.054, y - .046), (.056, y - .042), (.054, y - .038), (.0515, y - .038), (.053, y - .042), (.045, y - .0435)], TIN, METAL, 32, solid=False)
+    m.lathe([(0, y + .180), (.036, y + .179), (.0385, y + .160), (.0455, y + .151), (.0455, y + .138), (.0505, y + .129), (.0590, y + .1195)], '#1c1712', METAL, 32, flip=False, solid=False)          # its sooty inside, seen up through the glass
     # wires that keep the globe from knocks
     for h, R in ((y + .012, .0800), (y + .072, .0785)): sweep(m, [(R * math.cos(a_), h, R * math.sin(a_)) for a_ in np.linspace(.28, math.pi - .28, 25)] , .0017, TIN, seg=7, solid=False); sweep(m, [(R * math.cos(a_), h, -R * math.sin(a_)) for a_ in np.linspace(.28, math.pi - .28, 25)], .0017, TIN, seg=7, solid=False); [m.tube([(R * math.cos(q), h, R * math.sin(q)), (.097 * s_, h, .004 * np.sign(math.sin(q)))], .0017, TIN, METAL, 7, solid=False) for q, s_ in ((.28, 1), (-.28, 1), (math.pi - .28, -1), (math.pi + .28, -1))]
     for s in (-1, 1): sweep(m, [(0, y - .046, s * .050), (0, y - .010, s * .078), (0, y + .040, s * .0835), (0, y + .085, s * .075), (0, y + .118, s * .056)], .0017, TIN, seg=7, solid=False)
@@ -611,7 +612,7 @@ def paperboat(m):              # a floating lantern, for the last night
         with m.at(yaw=k * 90):
             f = lambda u, v: np.stack([(u - .5) * 2 * (a + (b - a) * v), .024 + v * (H - .024), a + (b - a) * v - .004 * np.sin(u * math.pi) * np.sin(v * math.pi)], -1)
             glow = lambda V: rgb('#ffb867') * (1.02 * np.exp(-(((V[..., 1] - .085) / .085) ** 2 + (V[..., 0] / .075) ** 2)) + .16)[..., None]
-            m.grid(f, 12, 16, glow, GLOW, solid=False)
+            m.grid(f, 12, 16, glow, GLOW, True, solid=False)          # seen from above, so the far walls show their insides
             ink = [[(-.036, .078), (.036, .078), (.026, .064)], [(-.036, .078), (.026, .064), (-.026, .064)], [(-.002, .084), (-.002, .140), (-.030, .084)], [(.003, .084), (.026, .084), (.003, .128)], [(-.044, .054), (.044, .054), (.044, .0510)], [(-.044, .054), (.044, .0510), (-.044, .0510)]]       # a boat, brushed on
             m.tris([[(x, y, a + (b - a) * (y - .024) / (H - .024) + .0006) for x, y in t] for t in ink], [[(0, 0, 1)] * 3] * 6, rgb('#8a4a24') * .55, GLOW, 0.0, False)
             m.tube([(a, .016, a), (b, H + .012, b)], .0042, WOODC, WOOD, 6, solid=False); m.tube([(-b - .008, H, b), (b + .008, H, b)], .0034, WOODC, WOOD, 6, solid=False); m.tube([(-a, .026, a), (a, .026, a)], .0034, WOODC, WOOD, 6, solid=False)

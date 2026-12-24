@@ -471,14 +471,24 @@ def plank_door(m, x, y, w, h, color, ang, rng, solid=True):
             m.tube(loop(.036, 17, 'xy', (w - .10, 1.015, z + s * .014)), .0055, IRONL, METAL, 6, solid=False); m.ball(.011, IRONL, METAL, (w - .10, 1.053, z + s * .009), seg=8, rings=5, solid=False); m.box((.007, .018, .002), '#0d0e10', PLAIN, 0, pos=(w - .10, .965, z + s * .003), solid=False)
 
 
-def pole(m, h, r0, r1, rng, color=WOODD, bend=.03, solid=None, seg=10, start=0.0):
-    """A felled pole with the bark off: tapered, a bit crooked, split at the top."""
-    n = 9; q = np.linspace(0, 1, n); a, b = rng.uniform(0, 6, 2)
-    p = np.stack([bend * np.sin(q * 3.1 + a) * q ** .7, start + q * (h - start), bend * np.sin(q * 2.5 + b) * q ** .7], 1); p[:, [0, 2]] -= p[0, [0, 2]]
-    r = (r0 + (r1 - r0) * q) * (1 + rng.normal(0, .025, n)); r[0] = max(r[0], r0 * 1.06)
-    m.tube(p, r, tint(color, rng), WOOD, seg, solid=solid)
-    top = p[-1]; m.lathe([(r[-1], 0), (r[-1] * .72, r1 * .28), (0, r1 * .34)], tint(color, rng, .7, .8), WOOD, seg, solid=False); m.P[-1] = m.P[-1] + (m.stack[-1][0] @ top)
-    return p[-1]
+def log(m, a, b, r0, r1, rng, color='#8a7a68', bend=.03, solid=False, seg=14, row=.17, knots=1.6, cap=True):
+    """A round timber from a to b as it grew: tapered, crooked, a little out of round, swollen where the branches were lopped. Returns the middle of its top."""
+    a, b = np.asarray(a, float), np.asarray(b, float); d = b - a; L = np.linalg.norm(d); t = d / L; x = norm(np.cross(t, (.31, .2, 1) if abs(t[1]) > .5 else (0, 1, 0))); y = np.cross(t, x)
+    n = max(3, round(L / row)); ph = rng.uniform(0, 6, 5); K = [(rng.uniform(.06, .92), rng.uniform(0, 1), rng.uniform(.10, .26)) for _ in range(rng.poisson(L * knots * .6))]; c = tint(color, rng)
+    mid = lambda u: a + d * u[..., None] + (x * (bend * np.sin(u * 3.1 + ph[0]))[..., None] + y * (bend * np.sin(u * 2.5 + ph[1]))[..., None] - x * bend * math.sin(ph[0]) - y * bend * math.sin(ph[1])) * (u ** .7)[..., None]
+    def f(u, v):
+        q = v * TAU; r = (r0 + (r1 - r0) * u) * (1 + .035 * np.sin(2 * q + ph[2] + u * 2) + .025 * np.sin(3 * q + ph[3] - u * 5) + .03 * np.sin(u * L * 4 + ph[4]))
+        for ku, kv, kr in K: r = r + r1 * kr * np.exp(-((u - ku) * L / .075) ** 2 - (((v - kv + .5) % 1 - .5) * TAU / .42) ** 2)
+        return mid(u) + (x * np.cos(q)[..., None] + y * np.sin(q)[..., None]) * r[..., None]
+    m.grid(f, n, seg, c, DEAD, solid=solid); face_out(m)
+    if cap:                                                  # sawn off, and weathered round at the rim
+        e = f(np.full(seg + 1, 1.), np.linspace(0, 1, seg + 1)); o = mid(np.array(1.)); h = o + t * r1 * .24; e2 = o + (e - o) * .76 + t * r1 * .16
+        T = [[e[i], e[i + 1], e2[i + 1]] for i in range(seg)] + [[e[i], e2[i + 1], e2[i]] for i in range(seg)] + [[e2[i], e2[i + 1], h] for i in range(seg)]
+        k = lambda p_: norm(norm(p_ - o) + t * .8); Q = np.array(T); m.tris(Q, np.array([[k(p_) for p_ in tr] for tr in T]), c * .72, DEAD, 0, False, ((Q - o) @ x, (Q - o) @ y))
+    return mid(np.array(1.))
+
+def pole(m, h, r0, r1, rng, color='#8a7a68', bend=.03, solid=None, start=0.0):
+    return log(m, (0, start, 0), (0, h, 0), r0, r1, rng, color, bend, solid)
 
 def collar(m, y, r, h=.05, color=IRONB):
     band(m, lambda q: r, y - h / 2, y + h / 2, color, 14, .007)
@@ -486,7 +496,7 @@ def collar(m, y, r, h=.05, color=IRONB):
 def wash_pole(m, rng, h=4.75, arm=.62):
     """One end of a washing line: a pole with a braced arm and two pulleys, in a stone shoe."""
     m.lathe([(.30, -.05), (.30, .16), (.26, .22), (.17, .25), (0, .25)], STN2, STONE, 7)
-    pole(m, h, .078, .055, rng, '#6b4f38', .035, start=.1); collar(m, .30, .080); collar(m, h - .33, .062, .06)
+    pole(m, h, .092, .058, rng, bend=.045, start=.1); collar(m, .30, .098); collar(m, h - .33, .068, .06)
     y = h - .33
     for s in (-1, 1):
         plank(m, (arm, .062, .05), WOODC, (0, y, s * .062), rng, .008, 0, solid=False)
@@ -871,15 +881,15 @@ def frame(m, w, h, color=WOODC, t=.055, d=.035):
 
 def jetty_post(m, rng, y0, y1, rope=False):
     i0 = len(m.P)
-    m.lathe([(.125, y0), (.118, y1 * .5 + y0 * .5), (.110, y1 - .06), (.095, y1 - .01), (0, y1 + .012)], tint('#5b4433', rng), WOOD, 11, crease=60);
-    collar(m, y1 - .16, .111, .05)
+    log(m, (0, y0, 0), (0, y1, 0), .128, .106, rng, bend=.0, solid=None)
+    collar(m, y1 - .16, .116, .05)
     if rope:
         a = np.linspace(0, TAU * 2.6, 46); m.tube(np.stack([.128 * np.cos(a), y1 - .42 + a / TAU * .034, .128 * np.sin(a)], 1), .015, ROPE, CLOTH, 6, solid=False)
     m.warp(lambda p: p + np.stack([.02 * np.sin(p[:, 1] * 2), p[:, 1] * 0, .02 * np.cos(p[:, 1] * 2.4)], 1), i0)
 
 def yard_lamp(m, rng, h=2.75):
     """A timber post with an iron bracket; the bulb hangs at (.50, h - .18, 0)."""
-    pole(m, h + .12, .070, .055, rng, WOODD, .012, start=-1.6)
+    pole(m, h + .12, .070, .055, rng, bend=.012, start=-1.6)
     rod(m, [(.05, h, 0), (.20, h + .10, 0), (.42, h + .08, 0), (.50, h - .02, 0)], .013, IRONB); rod(m, [(.055, h - .34, 0), (.16, h - .10, 0), (.24, h + .08, 0)], .010, IRONB); collar(m, h - .02, .062); collar(m, h - .34, .064)
     with m.at((.50, h - .18, 0)): pendant(m, .19, GREEN)
 
@@ -1170,6 +1180,7 @@ def tree(m, rng, s=1.0, color='#8d7d6c', vox=.036):
             if k == 0: q = a * TAU / 4 + .5 + rng.normal(0, .2); side = np.array([C(q), .1, Sn(q)]); turn = [.55, 1.0, .8, 1.15][a]
             grow(P[i], norm(D[i] + side * turn), L * (rng.uniform(.80, 1.0) if k == 0 else rng.uniform(.60, .78)), rr[i] * (.90 if a == 0 else .64), k + 1)
     grow(np.array([.0, -.3, 0]), np.array([.06, 1, .03]), 3.1, .43, 0); trunk = limbs[0][0]
+    first = len(limbs)
     for i in range(7):                                       # roots
         a = i * TAU / 7 + rng.normal(0, .16); e = np.array([C(a), 0, Sn(a)]); w = np.array([-Sn(a), 0, C(a)]) * rng.normal(0, .16); R = rng.uniform(.95, 1.22)
         limbs.append((curve([e * .10 + (0, .62, 0), e * .36 + (0, .26, 0), e * .66 + w * .5 + (0, .05, 0), e * R + w + (0, -.12, 0)], 3), np.interp(np.linspace(0, 1, 10), [0, .4, 1], [.20, .15, .05])))
@@ -1193,7 +1204,7 @@ def tree(m, rng, s=1.0, color='#8d7d6c', vox=.036):
     if out < 0: T = T[:, ::-1]; N = -N
     e = np.abs(noise(V * (7, .85, 7) + 9) - .5); V = V + N * (rad * (.34 * (fbm(V * (3.0, .7, 3.0) + 3, 3) - .5) - .55 * (.13 - e).clip(0)))[:, None]; N = normals(V)       # fluted, and cracked as it dried
     K = col * (.74 + .46 * fbm(V * (3.5, .8, 3.5) + 5, 3))[:, None] * np.where((noise(V * (2, .9, 2) + 7) > .66)[:, None], (1.14, 1.12, 1.05), 1) * (1 - 2.2 * (.13 - e).clip(0))[:, None]
-    U, W = np.zeros(T.shape), np.zeros(T.shape); mid = V[T].mean(1); o = np.stack([near(mid, P, r)[0] for P, r in limbs], 1).argmin(1)       # the grain runs along whichever limb a facet is nearest
+    U, W = np.zeros(T.shape), np.zeros(T.shape); mid = V[T].mean(1); o = np.stack([near(mid, P, r)[0] for P, r in limbs], 1); o[:, first:first + 7] += .30 * np.clip((mid[:, 1:2] + .02) / .34, 0, 1); o = o.argmin(1)       # the grain runs along whichever limb a facet is nearest
     for i, (P, r) in enumerate(limbs):
         g = o == i
         if not g.any(): continue
@@ -1201,8 +1212,8 @@ def tree(m, rng, s=1.0, color='#8d7d6c', vox=.036):
         U[g] = t.reshape(-1, 3) * np.linalg.norm(P[1] - P[0]) * s + i * 1.7; W[g] = a * r.mean() * s
     with m.at(scale=s):
         m.tube([(0, -.2, 0), (.03, 1.2, .01), (.08, 2.6, .05)], [.62, .44, .36], color, WOOD, 8); drop(m)
-        m.tris(V[T], N[T], K[T], WOOD, 0.0, False, (U, W))
-        for P, r in twigs: m.tube(P[::2], np.maximum(r[::2], .004), col * rng.uniform(.8, 1.05), WOOD, 5, solid=False)
+        m.tris(V[T], N[T], K[T], DEAD, 0.0, False, (U, W))
+        for P, r in twigs: m.tube(P[::2], np.maximum(r[::2], .004), col * rng.uniform(.8, 1.05), DEAD, 5, solid=False)
     return tips
 
 def treebench(m, rng, r=1.75, n=8):

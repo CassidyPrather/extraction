@@ -51,3 +51,24 @@ sand = hue(300, 25) * .5 + hue(130, 26) * .5
 h = soft(chip * .55 - pit * .75 + sand * .085, 330); gx, gy = np.clip(np.gradient(h, axis=1) * 2.6, -.5, .5), np.clip(np.gradient(h, axis=0) * 2.6, -.5, .5)
 hollow = np.clip(.62 + sand * .10 - pit * .62 + (h - soft(h, 14)) * .55, 0, 1); fleck = np.clip(.5 + hue(210, 27) * .16 + hue(24, 28) * .12, 0, 1)
 Image.fromarray((np.stack([.5 - gx, .5 - gy, hollow, fleck], -1) * 255).astype('uint8'), 'RGBA').save('build/grit.png')
+
+# weathered timber, 2.4 m along the grain (x) by 60 cm round (y): long splits that taper out, fibres standing up, two knots the grain bends round
+from scipy.ndimage import gaussian_filter1d as g1, map_coordinates
+q = np.random.default_rng(31); LX, LY = 2.4, .6; y, x = np.mgrid[0:M, 0:M] / M; X, Y = x * LX, y * LY; wrap = lambda a, L: (a + L / 2) % L - L / 2
+def slow(s, cx, cy): a = np.fft.ifft2(np.fft.fft2(np.random.default_rng(s).normal(size=(M, M))) * np.exp(-(np.abs(f2)[None] / cx) ** 2 - (np.abs(f2)[:, None] / cy) ** 2)).real; return (a - a.mean()) / a.std()
+def fibre(s, along, across): a = g1(g1(np.random.default_rng(s).normal(size=(M, M)), along, axis=1, mode='wrap'), across, axis=0, mode='wrap'); return (a - a.mean()) / a.std()
+bendy = slow(32, 3, 3) * .0055; ring = np.zeros((M, M)); eye = np.zeros((M, M))
+for kx, ky, kr in ((.62, .17, .020), (1.83, .44, .015)):              # lines of grain pushed aside by a knot
+    dx, dy = wrap(X - kx, LX), wrap(Y - ky, LY); near = np.exp(-(dx / (kr * 4.2)) ** 2 - (dy / (kr * 3.4)) ** 2); bendy = bendy - np.sign(dy) * near * kr * .85 * np.minimum(np.abs(dy) / (kr * .35), 1)
+    r_ = np.hypot(dx * .62, dy) / kr; eye = np.maximum(eye, np.clip(1.25 - r_, 0, 1)); ring += np.where(r_ < 1.35, np.sin(r_ * 17) * np.clip(1.35 - r_, 0, 1), 0)
+H = np.zeros((M, M)); dark = np.zeros((M, M))
+for i in range(150):                                          # each split is a lens, opening where the timber dried last
+    L = q.uniform(.12, 1.0) ** 1.3 * .95 if i < 46 else q.uniform(.04, .22); w = (q.uniform(.0016, .0050) if i < 46 else q.uniform(.0006, .0014)) * (L / .5) ** .4; cx, cy = q.random() * LX, q.random() * LY; ph = q.uniform(0, 6, 3)
+    dx = wrap(X - cx, LX); t = np.clip(1 - (2 * dx / L) ** 2, 0, 1); dy = wrap(Y - cy - .0018 * np.sin(dx * 23 + ph[0]) - .0008 * np.sin(dx * 71 + ph[1]), LY)
+    k = np.clip(1 - np.abs(dy) / np.maximum(w * t ** .8 * (1 + .3 * np.sin(dx * 47 + ph[2])), 1e-6), 0, 1) * (t > .001); H = np.minimum(H, -k ** .7 * w * 1.5); dark = np.maximum(dark, k ** .5 * min(1, w / .0014))
+fib = fibre(33, 70, 1.1) * .45 + fibre(34, 130, 3.2) * .55 + fibre(35, 36, .7) * .25; plump = fibre(36, 170, 13)
+H = H + fib * .00016 + plump * .00055 - np.clip(-fibre(37, 90, 2.0) - 1.2, 0, 1) * .0007
+at = [(y * M - bendy / LY * M), x * M]; H, dark, fib = (map_coordinates(a, at, order=1, mode='grid-wrap') for a in (H, dark, fib))
+H = H * (1 - eye) + (ring * .0007 + eye * .0015); dark = np.maximum(dark * (1 - eye), eye * .42 + .25 * ring * eye)
+gx, gy = np.gradient(H, LX / M, axis=1), np.gradient(H, LY / M, axis=0)
+Image.fromarray((np.stack([np.clip(.5 - gx * .5, 0, 1), np.clip(.5 - gy * .32, 0, 1), np.clip(1 - dark * .92, 0, 1), np.clip(.5 + fib * .17, 0, 1)], -1) * 255).astype('uint8'), 'RGBA').save('build/drift.png')
