@@ -23,7 +23,7 @@ runtime) is running, and at a desk if not. Add `-- --desk` to force the desk.
 
 ## Build
 
-    pip install numpy scipy embreex Pillow
+    pip install numpy scipy embreex Pillow scikit-image
     python3 tools/textures.py && python3 tools/sounds.py
     cd tools && python3 things.py ../build/things.bin && python3 town.py ../build/town.bin 32 && cd ..
     godot --headless --path . -s tools/pack.gd

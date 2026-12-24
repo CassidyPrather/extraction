@@ -179,7 +179,7 @@ func add_hint() -> void:
 
 func _process(d: float) -> void:
 	if not started: return
-	world.adapt(rig.cam.global_position, d)
+	world.adapt(rig.cam.global_position, d, -rig.cam.global_basis.z)
 	if Engine.get_process_frames() % 7 == 0: world.drown(rig.cam.global_position)
 	if not vr:
 		var mv := Vector2(Input.get_axis("ui_left", "ui_right"), 0) if false else Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))

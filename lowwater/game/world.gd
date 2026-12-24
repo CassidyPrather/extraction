@@ -97,15 +97,23 @@ func _ready() -> void:
 	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(lake)
 	set_evening(0.0); set_water(FULL)
 
+# How much baked light there is in the air at a point.
+func lit(at: Vector3) -> float:
+	var g: Dictionary = marks.probe; var q := (at - Vector3(g.lo[0], g.lo[1], g.lo[2])) / Vector3(g.step[0], g.step[1], g.step[2]) - Vector3.ONE * 0.5; var s := 0.0
+	if not (q.x > 0 and q.y > 0 and q.z > 0 and q.x < g.n[0] - 1 and q.y < g.n[1] - 1 and q.z < g.n[2] - 1): return 1.0
+	var b := Vector3i(q.floor()); var f := q - Vector3(b)
+	for i in 8:
+		var o := Vector3i(i & 1, (i >> 1) & 1, i >> 2); var c := air.get_pixel(b.x + o.x, (b.y + o.y) * int(g.n[2]) + b.z + o.z); var w := (f.x if o.x else 1.0 - f.x) * (f.y if o.y else 1.0 - f.y) * (f.z if o.z else 1.0 - f.z)
+		s += (c.r * c.r + 0.5 * c.g * c.g + c.b * c.b) * w
+	return s
+
 # Eyes get used to the dark: how open to the sky is it here?
-func adapt(at: Vector3, dt: float) -> void:
-	var g: Dictionary = marks.probe; var q := (at - Vector3(g.lo[0], g.lo[1], g.lo[2])) / Vector3(g.step[0], g.step[1], g.step[2]) - Vector3.ONE * 0.5; var want := 1.0
-	if q.x > 0 and q.y > 0 and q.z > 0 and q.x < g.n[0] - 1 and q.y < g.n[1] - 1 and q.z < g.n[2] - 1:
-		var b := Vector3i(q.floor()); var f := q - Vector3(b); var s := 0.0
-		for i in 8:
-			var o := Vector3i(i & 1, (i >> 1) & 1, i >> 2); var c := air.get_pixel(b.x + o.x, (b.y + o.y) * int(g.n[2]) + b.z + o.z); var w := (f.x if o.x else 1.0 - f.x) * (f.y if o.y else 1.0 - f.y) * (f.z if o.z else 1.0 - f.z)
-			s += (c.r * c.r + 0.5 * c.g * c.g + c.b * c.b) * w
-		want = lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
+func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
+	var s := lit(at)
+	if facing != Vector3.ZERO:                             # looking out from under a roof, it is the brightness out there that counts
+		var to := at + facing * 14.0; var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, to, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
+		if far > 6.5: for k: float in [0.35, 0.7, 1.0]: s = maxf(s, lit(at + facing * far * k) * 0.62)
+	var want := lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
 	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); sun.light_energy = sun_power * eyes
 	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * eyes
 	Main.it.lamp.light_energy = 1.6 * minf(eyes, 1.9)            # the lantern shouldn't dazzle eyes that are used to the dark
@@ -120,7 +128,7 @@ func pool(m: Mesh, street: float) -> void:
 	if pool_mat == null:
 		var b: ShaderMaterial = mirror.duplicate(); b.set_shader_parameter("pools", true)
 		pool_mat = depth.duplicate(); pool_mat.set_shader_parameter("pools", true); pool_mat.next_pass = b
-	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat; r.lod_bias = 0.5
+	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat; r.lod_bias = 0.3
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 30.0
 	add_child(r); r.set_instance_shader_parameter("level", street + 0.05); pooled.append([r, street])
 

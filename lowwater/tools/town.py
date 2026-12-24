@@ -90,8 +90,27 @@ def quoins(m, w, d, h, sides=((-1, 1), (1, 1), (-1, -1), (1, -1))):
             y += 0.40; k += 1
 
 
+def hank(m, pts, rng, n, length=(.5, 1.6), width=.045, color=WEEDC):
+    """Weed the lake left hanging: strands gathered at a tuft, ragged, twisting a little, wet ends drawn to a point."""
+    pts = np.asarray(pts, float); K = 6; q = np.linspace(0, 1, K + 1); P, N, S, C = [], [], [], []
+    while n > 0:
+        root = pts[rng.integers(len(pts))]; big = rng.uniform(.45, 1.15); k = int(min(n, rng.integers(9, 18))); n -= k; drift = rng.normal(0, .07, 2); base = rgb(color) * (1 - (t := rng.random() * .6)) + rgb(WEEDL) * t
+        for j in range(k):
+            off = rng.normal(0, .035, 2); L = rng.uniform(*length) * big * math.exp(-(np.linalg.norm(off) / .06) ** 2 * .5); w = width * rng.uniform(.28, .75); a = rng.uniform(0, 2 * math.pi) + np.cumsum(rng.normal(0, .32, K + 1)); g = 1 + 1.6 * np.sin(np.minimum(q * 4, 1) * math.pi) * .12
+            c = root + np.stack([off[0] * (1 + 1.1 * np.sqrt(q)) * g + drift[0] * q * q * L, .015 - L * q, off[1] * (1 + 1.1 * np.sqrt(q)) * g + drift[1] * q * q * L], 1); c[1:, [0, 2]] += np.cumsum(rng.normal(0, .010, (K, 2)), 0)
+            side = np.stack([np.cos(a), 0 * a, np.sin(a)], 1); W = w * np.sin(np.clip(.16 + q * .95, 0, 1) * math.pi) ** .7 + .0015; W[-1] = .001; l = c - side * (W * rng.uniform(.7, 1.25, K + 1))[:, None]; r = c + side * (W * rng.uniform(.7, 1.25, K + 1))[:, None]; f = np.stack([-side[:, 2], 0 * a + .35, side[:, 0]], 1); f /= np.linalg.norm(f, axis=1, keepdims=True)
+            tint = base * rng.uniform(.62, 1.25); col = tint * (.50 + .62 * q)[:, None]; h = -L * q
+            for o in (1, -1):
+                A = (l, r) if o > 0 else (r, l); fn = f * (o, 1, o)
+                for V, out in ((np.stack([A[0], A[1]], 1), P), (np.stack([fn, fn], 1), N), (np.stack([col, col], 1), C), (np.stack([h, h], 1), S)):
+                    out.append(np.concatenate([np.stack([V[:-1, 0], V[1:, 1], V[:-1, 1]], 1), np.stack([V[:-1, 0], V[1:, 0], V[1:, 1]], 1)]))
+        m.ball(.030 + .012 * rng.random(), base * .55, PLAIN, tuple(root), .6, 7, 5, solid=False)
+    if P: m.tris(np.concatenate(P), np.concatenate(N), np.concatenate(C), WEED, np.concatenate(S), False)
+
+
 def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=False):
     """Ribbons of waterweed. sway = how far along the blade."""
+    if hang: return hank(m, pts, rng, n, length, width, color)
     pts = np.asarray(pts, float)
     P, N, S, C = [], [], [], []
     root, big = None, 1.0
@@ -167,10 +186,13 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     for a, b in segs: m.box((b - a, .6, .14), STN2, STONE, .04, pos=((a + b) / 2, .3, .02), solid=False)
                     for f in range(1, n): m.box((L + .06, .11, .09), STN, STONE, .025, pos=(L / 2, f * sh, .02), solid=False)
                     # stains of bare brick where plaster has gone
-                    for _ in range(int(rng.integers(1, 4))):
-                        px, py = rng.uniform(.8, L - .8), rng.uniform(.7, H - .8)
-                        if any(o[0] - .5 < px < o[2] + .5 and o[1] - .4 < py < o[3] + .4 for o in ops): continue
-                        with m.at((px, py, 0)): pr.fallen(m, wall, rng, rng.uniform(.30, .62), rng.uniform(.20, .36))
+                    got = []
+                    for _ in range(14):                       # clear of the corners, the windows, the ledges and one another
+                        a, b = rng.uniform(.30, .62), rng.uniform(.20, .36); px, py = rng.uniform(.75 + a * 1.4, max(L - .75 - a * 1.4, .76 + a * 1.4)), rng.uniform(.75 + b * 1.4, H - .3 - b * 1.4); A, B = a * 1.4 + .1, b * 1.4 + .1
+                        if px > L - .75 - a * 1.4 or any(o[0] - A - .55 < px < o[2] + A + .55 and o[1] - B - .15 < py < o[3] + B + .25 for o in ops) or any(abs(py - f * sh) < B for f in range(1, n)) or any(abs(px - x_) < 1.6 and abs(py - y_) < 1.0 for x_, y_ in got): continue
+                        got.append((px, py))
+                        with m.at((px, py, 0)): pr.fallen(m, wall, rng, a, b)
+                        if len(got) == 2: break
         m.box((w + .06, 3.4, d + .06), STN2, STONE, .02, pos=(0, -1.68, 0))      # footings, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
@@ -281,8 +303,8 @@ def rooms(m, w, d, n, sh, kind, rng):
             with m.at((x, y, z)): m.box((.09, h, .09), WOODC, WOOD, .010, pos=(0, h / 2, 0), solid=False, fine=True); pr.turned(m, [(.030, h), (.040, h + .02), (.046, h + .05), (.036, h + .085), (0, h + .10)], WOODC, 12, solid=False)
         def baluster(x, y, z, h):
             with m.at((x, y, z)): pr.turned(m, [(.016, 0), (.018, .10), (.012, .13), (.021, .26), (.013, h * .62), (.018, h * .80), (.014, h)], WOODC, 7, solid=False)
-        newel(x0, 0, bot + .03); newel(x0, sh + .08, top); newel(-iw + .05, sh + .08, top); pr.beam(m, (x0, .98, bot), (x0, sh + 1.02, top), .055, .055, WOODL, rng)
-        for i in range(st - 1): baluster(x0, (i + 1) * sh / st + .02, gz + .1 + (st - i - .5) * run * .92, .86)
+        newel(x0 + .02, 0, bot + .03); newel(x0 + .02, sh + .08, top); newel(-iw + .05, sh + .08, top); pr.beam(m, (x0 + .02, .98, bot), (x0 + .02, sh + 1.02, top), .055, .055, WOODL, rng)
+        for i in range(st - 1): baluster(x0 + .02, (i + 1) * sh / st - .05, gz + .1 + (st - i - .5) * run * .92, .93)          # they stand on the string
         k = int((x0 + iw) / .16)
         for i in range(1, k): baluster(-iw + .05 + (x0 + iw - .05) * i / k, sh + .08, top, .92)
         m.box((x0 + iw - .05, .055, .075), WOODL, WOOD, .012, pos=((x0 - iw + .05) / 2, sh + 1.02, top), fine=True); m.box((x0 + iw, .9, .05), WOODL, WOOD, pos=((x0 - iw) / 2, sh + .55, top)); pr.drop(m)
@@ -610,7 +632,7 @@ def steps(m, x, z_top, y_top, y_bot, w, rng, run=.34, rise=.175):
         for i in range(k):
             a, b = i / k, (i + 1) / k
             yt = y_top + (y_bot - y_top) * a + .75
-            m.box((.4, yt - y_bot + .5, (z1 - z_top) / k), STN2, ASHLAR, .02, pos=(x + sx * (w / 2 + .2), (yt + y_bot - .5) / 2, z_top + (a + b) / 2 * (z1 - z_top)))
+            m.box((.4, yt - y_bot + .5, (z1 - z_top) / k), STN2, ASHLAR, 0, pos=(x + sx * (w / 2 + .2), (yt + y_bot - .5) / 2, z_top + (a + b) / 2 * (z1 - z_top)))
             m.box((.54, .14, (z1 - z_top) / k + .1), STN, STONE, .04, pos=(x + sx * (w / 2 + .2), yt + .05, z_top + (a + b) / 2 * (z1 - z_top)), solid=False)
     return z1
 
@@ -890,7 +912,7 @@ def street():
     scatter('bench', [(-8, 14.4, 180), (3, 14.4, 180), (26, 14.4, 178)], SQUARE); scatter('bench', [(-24, -47, 0), (14, -47, 4)], UPPER); scatter('barrel', [(6.4, -46.85, 0), (-33.4, -46.5, 0), (27.6, -47.0, 0)], UPPER)
     scatter('crate', [(-23.6, 27, 5), (-4, 27.0, 40), (18, 19.0, 10)], LOWER); scatter('barrel', [(-25.7, 27.0, 0), (8, 27.1, 0), (28.3, 27.05, 0)], LOWER)
     scatter('crate', [(-14, 47, 5), (-13.0, 47.8, 40), (-13.7, 46.0, 15), (12, 48, 10)], QUAY); scatter('barrel', [(-16, 47.4, 0), (-15.3, 47.9, 0), (-20, 38, 0), (24, 39, 0)], QUAY)
-    with m.at((-13.95, QUAY + .642, 46.9), yaw=20): furniture(m, 'crate', rng)
+    with m.at((-13.95, QUAY + .610, 46.9), yaw=20): furniture(m, 'crate', rng)
     stand(m, 'cart', -2, SQUARE, 6.5, 35, rng)
     # drowned boats on the quay side, a crane, mooring posts
     for (x, y, z, yw, rl, c) in ((-26, QUAY + .1, 45, 62, 24, BLUE), (4, RIVER + .2, 56.5, 100, -14, ROSE), (17, RIVER + .1, 58.5, 74, 20, SAGE), (-62, float(height(-62, 62)) + .2, 62, 30, 18, OCHRE)):

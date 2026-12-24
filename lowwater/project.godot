@@ -29,6 +29,8 @@ common/physics_ticks_per_second=90
 3d/physics_engine="Jolt Physics"
 
 [rendering]
+
+mesh_lod/lod_change/threshold_pixels=2.0
 rendering_device/driver.windows="vulkan"
 renderer/rendering_method="mobile"
 anti_aliasing/quality/msaa_3d=2

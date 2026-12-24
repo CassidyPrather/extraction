@@ -285,7 +285,7 @@ class Mesh:
             for y0, y1 in zip(ys, ys[1:]):
                 if inside((x0 + x1) / 2, (y0 + y1) / 2): continue
                 self.quad((x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0), outer, kind, (0, 0, 1), solid=solid)
-                e = max(inset - .04, 0); a0, a1 = max(x0, e), min(x1, w - e)
+                e = max(inset - .012, 0); a0, a1 = max(x0, e), min(x1, w - e)
                 if a1 > a0: self.quad((a1, y0, -thick), (a0, y0, -thick), (a0, y1, -thick), (a1, y1, -thick), inner, ikind, (0, 0, -1), solid=solid)
         for o in holes:
             x0, y0, x1, y1 = o[:4]; arch = o[4] if len(o) > 4 else 0
@@ -510,12 +510,18 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0):
     if len(dim): more = scene.bake(p[dim], n[dim], 160); sky[dim], bounce[dim] = more[:2]; scene.bad = bad
     if soft and bad.any() and not bad.all():              # a corner that ends inside another thing takes its light from the nearest one that doesn't
         from scipy.spatial import cKDTree
-        d, j = cKDTree(np.concatenate([p, n * .7], 1)[~bad]).query(np.concatenate([p, n * .7], 1)[bad], 4, distance_upper_bound=1.6); ok = np.isfinite(d); w = ok / np.maximum(d, .02); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+        ok_, kd = np.flatnonzero(~bad), np.floor(v[:, 9] + .5); d, j = cKDTree(np.concatenate([p, n * .7], 1)[ok_]).query(np.concatenate([p, n * .7], 1)[bad], min(32, len(ok_)), distance_upper_bound=1.6); d, j = d.reshape(bad.sum(), -1), j.reshape(bad.sum(), -1); ok = np.isfinite(d); j_ = ok_[np.where(ok, j, 0)]
+        same = ok & (kd[j_] == kd[bad][:, None]) & (np.abs(((p[j_] - p[bad][:, None]) * n[bad][:, None]).sum(2)) < .06)      # from its own face if it can, not from some stone out in the daylight
+        near4 = ok & (np.arange(ok.shape[1]) < 4); ok = np.where(same.any(1, keepdims=True), same & (np.cumsum(same, 1) <= 4), near4); w = ok / np.maximum(np.where(ok, d, 1), .02); w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
         for a in (sky, bounce, lamp): g = a[~bad]; new = (g[np.where(ok, j, 0)] * w).sum(1); a[bad] = np.where(ok.any(1), new, a[bad])
+    if soft and len(p) > 12:                              # one point far brighter than all the others on its face has found a crack to look out through
+        from scipy.spatial import cKDTree
+        kd = np.floor(v[:, 9] + .5); _, j = cKDTree(np.concatenate([p, n * 3.0, kd[:, None] * 5], 1)).query(np.concatenate([p, n * 3.0, kd[:, None] * 5], 1), 9, distance_upper_bound=.75, workers=1); ok = (j < len(p)) & (j != np.arange(len(p))[:, None]); j = np.where(ok, j, 0); ok &= np.abs(((p[j] - p[:, None]) * n[:, None]).sum(2)) < .05
+        for a in (sky, bounce): top = np.sort(np.where(ok, a[j], -1), 1)[:, -2]; g = ok.sum(1) >= 4; a[g] = np.minimum(a[g], top[g] * 1.5 + .025)
     if soft:                                              # share light with neighbours on the same face, so boards don't each keep their own
         from scipy.spatial import cKDTree
         q = np.concatenate([p / soft, n * 3.0], 1); _, j = cKDTree(q).query(q, 24, distance_upper_bound=1.0, workers=1); ok = j < len(q); j = np.where(ok, j, 0)
-        flat_ = np.abs(((p[j] - p[:, None]) * n[:, None]).sum(2)) < .05; w = (ok & flat_) * 1.0; w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+        kd = np.floor(v[:, 9] + .5); flat_ = (np.abs(((p[j] - p[:, None]) * n[:, None]).sum(2)) < .05) & (kd[j] == kd[:, None]); w = (ok & flat_) * 1.0; w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
         sky, bounce, lamp = ((a[j] * w).sum(1) for a in (sky, bounce, lamp))
     idx = inv.reshape(-1, 3)
     return dict(p=v[:, :3], n=n, c=np.clip(v[:, 6:9], 0, 1), k=v[:, 9], s=v[:, 10], sky=sky, bounce=bounce, lamp=np.clip(lamp, 0, 1), i=idx[:, ::-1])

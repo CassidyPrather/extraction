@@ -102,10 +102,10 @@ def fallen(m, wall, rng, a=.5, b=.3):
     """Where plaster has come away: the broken edge stands a little proud, and the bricks lie behind it. In the xy plane, facing +z."""
     n = 26; t = np.arange(n) * TAU / n; f = 1 + .16 * np.sin(t * 2 + rng.uniform(0, 6)) + .12 * np.sin(t * 3 + rng.uniform(0, 6)) + rng.normal(0, .06, n)
     E = np.stack([a * f * np.cos(t), b * f * np.sin(t)], 1); q = np.roll(E, -1, 0); O = E * (1 + .07 / np.linalg.norm(E, axis=1, keepdims=True)); oq = np.roll(O, -1, 0); on = lambda p, z: np.column_stack([p, np.full(len(p), z)]); up = np.tile((0., 0., 1.), (n, 3, 1))
-    m.tris(np.stack([on(E * 0, .003), on(E, .003), on(q, .003)], 1), up, '#93836e', STONE, solid=False)                      # mortar
+    m.tris(np.stack([on(E * 0, .014), on(E, .014), on(q, .014)], 1), up, '#93836e', STONE, solid=False)                      # mortar
     e = norm(np.column_stack([O, np.zeros(n)])); w = norm(e * .25 + (0, 0, 1)); w2 = np.roll(w, -1, 0); z = np.tile((0., 0., 1.), (n, 1))
-    m.tris(np.concatenate([np.stack([on(E, .021), on(O, .0005), on(oq, .0005)], 1), np.stack([on(E, .021), on(oq, .0005), on(q, .021)], 1)]), np.concatenate([np.stack([w, z, z], 1), np.stack([w, z, w2], 1)]), wall, PLASTER, solid=False)
-    m.tris(np.concatenate([np.stack([on(E, .003), on(E, .021), on(q, .021)], 1), np.stack([on(E, .003), on(q, .021), on(q, .003)], 1)]), np.tile(-e[:, None], (2, 3, 1)), rgb(wall) * .82 if isinstance(wall, str) else np.asarray(wall) * .82, PLASTER, solid=False)
+    m.tris(np.concatenate([np.stack([on(E, .033), on(O, -.006), on(oq, -.006)], 1), np.stack([on(E, .033), on(oq, -.006), on(q, .033)], 1)]), np.concatenate([np.stack([w, z, z], 1), np.stack([w, z, w2], 1)]), wall, PLASTER, solid=False)
+    m.tris(np.concatenate([np.stack([on(E, .014), on(E, .033), on(q, .033)], 1), np.stack([on(E, .014), on(q, .033), on(q, .014)], 1)]), np.tile(-e[:, None], (2, 3, 1)), rgb(wall) * .82 if isinstance(wall, str) else np.asarray(wall) * .82, PLASTER, solid=False)
     def chord(y):
         X = [p[0] + (y - p[1]) / (r_[1] - p[1]) * (r_[0] - p[0]) for p, r_ in zip(E, q) if (p[1] - y) * (r_[1] - y) < 0]; return (min(X), max(X)) if X else (0, 0)
     H, L = .083, .245
@@ -113,7 +113,7 @@ def fallen(m, wall, rng, a=.5, b=.3):
         lo, hi = [chord(i * H + g) for g in (.004, H - .010)]; x0, x1 = max(lo[0], hi[0]) + .004, min(lo[1], hi[1]) - .004
         for j in range(int(np.floor(x0 / L)) - 1, int(np.ceil(x1 / L)) + 1):
             u, v = max(x0, (j + (i % 2) * .5) * L + .005), min(x1, (j + 1 + (i % 2) * .5) * L - .005)
-            if v - u > .03 and rng.random() > .05: d = rng.uniform(.006, .014); m.box((v - u, H - .012, d), tint(rng.choice(['#a8634a', '#b06a4c', '#98553f', '#b57a58']), rng, .85, 1.1), STONE, 0, pos=((u + v) / 2, (i + .5) * H - .003, .003 + d / 2), solid=False)
+            if v - u > .03 and rng.random() > .05: d = rng.uniform(.005, .012); m.box((v - u, H - .012, d), tint(rng.choice(['#a8634a', '#b06a4c', '#98553f', '#b57a58']), rng, .85, 1.1), STONE, 0, pos=((u + v) / 2, (i + .5) * H - .003, .014 + d / 2), solid=False)
 
 
 def shutter(m, sx, w, h, c, rng):
@@ -1058,41 +1058,55 @@ def millrace(m, rng, far, h0, hb):
     m.box((1.6, H_, .8), STN2, STONE, pos=(0, y0 + H_ / 2, far)); drop(m); m.box((1.55, .16, .86), CREAM, STONE, .03, pos=(0, -.24 + .0, far), solid=False, fine=True); m.box((.46, .15, .30), IRONB, METAL, .012, pos=(0, -.12, far), solid=False, fine=True)
 
 
-def tree(m, rng, s=1.0, color='#8d7d6c'):
-    """A drowned plane tree: fluted trunk, roots, limbs that grow out of one another. Returns the twig points."""
-    tips = []; col = rgb(color)
-    def curve(p, d, L, bend, up, n):
-        P = [np.asarray(p, float)]; d = norm(np.asarray(d, float)); D = [d]
-        for i in range(n): d = norm(d + bend / n + np.array([0, up / n, 0]) + rng.normal(0, .05, 3)); P.append(P[-1] + d * L / n); D.append(d)
-        return np.array(P), np.array(D)
-    def skin(P, D, r, seg, rough, root=False):
-        """A tube with bark on it."""
-        t = np.linspace(0, 1, len(P)); K = int(max(6, len(P) * 1.6)); q = np.linspace(0, 1, K); C_ = np.stack([np.interp(q, t, P[:, i]) for i in range(3)], 1); R_ = np.interp(q, t, r); T = norm(np.gradient(C_, axis=0)); up = norm(np.cross(T[0], [0.31, .2, 1])); X, Y = [], []
-        for k in range(K): x = norm(np.cross(up, T[k])); up = np.cross(T[k], x); X.append(x); Y.append(up)
-        X, Y = np.array(X), np.array(Y); off = rng.uniform(0, 50)
-        def f(u, v):
-            i = np.clip(np.round(v * (K - 1)).astype(int), 0, K - 1); a = u * TAU; c, sn = np.cos(a), np.sin(a); rr = R_[i]; y = i * .3
-            if root: h_ = C_[i][..., 1]; fl = np.exp(-(h_ + .2) * 2.3); rr = rr * (1 + fl * (.35 + 1.75 * (.5 + .5 * np.cos(a * 6 + 1.2 * np.sin(a * 2 + .6))) ** 1.6))      # the foot spreads into roots
-            b = fbm(np.stack([c * 2.4 + off, sn * 2.4, y * .45], -1), 3) - .5; e = np.abs(noise(np.stack([c * 6 + off, sn * 6, y * .30], -1)) - .5)
-            return C_[i] + (X[i] * c[..., None] + Y[i] * sn[..., None]) * (rr * (1 + rough * (b * 1.0 - (.12 - e).clip(0) * 1.2)))[..., None]
-        def paint(V): return col * (.72 + .5 * fbm(V * np.array([3.5, .8, 3.5]) + off, 3))[..., None] * np.where((noise(V * np.array([2, .9, 2]) + 7 + off) > .66)[..., None], np.array([1.16, 1.14, 1.06]), 1)
-        m.grid(f, seg, K - 1, paint, WOOD, solid=False, flat=False); j = len(m.P) - 1; c0 = C_.mean(0)
-        g = m.P[j]; w = (g - m.stack[-1][1]) @ np.linalg.inv(m.stack[-1][0]).T; k = np.argmin(((w[:, :, None] - C_) ** 2).sum(-1), -1); o = w - C_[k]
-        flip = ((m.N[j] @ m.stack[-1][0]) * o).sum(-1, keepdims=True) < 0; m.N[j] = np.where(flip, -m.N[j], m.N[j])
-    def limb(p, d, L, r, k):
-        n = 8; n = 14 if k == 0 else n; bend = rng.normal(0, .55 if k else .16, 3); P, D = curve(p, d, L, bend, .35 if k else .1, n); rr = r * (1 - np.linspace(0, 1, n + 1) * (.42 if k < 3 else .8)); rr[0] *= 1.35 if k else 1
-        if k: rr[1] *= 1.08
-        if k < 3: skin(P, D, rr, [44, 16, 9][k], [.34, .30, .2][k], k == 0)
-        else: m.tube(P[::2], rr[::2], col * rng.uniform(.8, 1.05), WOOD, 4, solid=False)
-        if k == 3: tips.extend(P[3:]); return
-        if k: tips.extend(P[5:])
+def tree(m, rng, s=1.0, color='#8d7d6c', vox=.036):
+    """A drowned plane tree, long bare of bark. Trunk, roots and limbs are one skin, so each grows out of the last. Returns the twig points."""
+    from skimage.measure import marching_cubes
+    col, tips, limbs, twigs = rgb(color), [], [], []
+    def grow(p, d, L, r, k):
+        n = 14 if k == 0 else 9; bend = rng.normal(0, .55 if k else .16, 3); P = [np.asarray(p, float)]; d = norm(np.asarray(d, float)); D = [d]
+        for i in range(n): d = norm(d + bend / n + np.array([0, (.35 if k else .1) / n, 0]) + rng.normal(0, [.045, .10, .13, .15][k], 3)); P.append(P[-1] + d * L / n); D.append(d)
+        P, D = np.array(P), np.array(D); t = np.linspace(0, 1, n + 1); rr = r * (1 - t * (.40 if k < 2 else .62 if k == 2 else .85))
+        (twigs if k == 3 else limbs).append((P, rr))
+        if k == 3: tips.extend(P[4:]); return
+        if k: tips.extend(P[6:])
         for a in range(4 if k < 2 else 3):
-            i = n if a == 0 else int(rng.integers(n - 3, n)) if k == 0 else int(rng.integers(3, n - 1)); side = norm(np.cross(D[i], rng.normal(0, 1, 3))) if a else norm(rng.normal(0, 1, 3)); turn = (.45 if a == 0 else rng.uniform(.8, 1.25)) * (1.1 if k == 0 else 1)
+            i = n if a == 0 else int(rng.integers(n - 4, n)) if k == 0 else int(rng.integers(3, n - 1)); side = norm(np.cross(D[i], rng.normal(0, 1, 3))) if a else norm(rng.normal(0, 1, 3)); turn = (.45 if a == 0 else rng.uniform(.8, 1.25)) * (1.1 if k == 0 else 1)
             if k == 0: q = a * TAU / 4 + .5 + rng.normal(0, .2); side = np.array([C(q), .1, Sn(q)]); turn = [.55, 1.0, .8, 1.15][a]
-            limb(P[i] - D[i] * rr[i] * .7, norm(D[i] + side * turn), L * (rng.uniform(.80, 1.0) if k == 0 else rng.uniform(.60, .78)), rr[i] * (.86 if a == 0 else .66), k + 1)
+            grow(P[i], norm(D[i] + side * turn), L * (rng.uniform(.80, 1.0) if k == 0 else rng.uniform(.60, .78)), rr[i] * (.90 if a == 0 else .64), k + 1)
+    grow(np.array([.0, -.3, 0]), np.array([.06, 1, .03]), 3.1, .43, 0); trunk = limbs[0][0]
+    for i in range(7):                                       # roots
+        a = i * TAU / 7 + rng.normal(0, .16); e = np.array([C(a), 0, Sn(a)]); w = np.array([-Sn(a), 0, C(a)]) * rng.normal(0, .16); R = rng.uniform(.95, 1.22)
+        limbs.append((curve([e * .10 + (0, .62, 0), e * .36 + (0, .26, 0), e * .66 + w * .5 + (0, .05, 0), e * R + w + (0, -.12, 0)], 3), np.interp(np.linspace(0, 1, 10), [0, .4, 1], [.20, .15, .05])))
+    for i, a in ((12, 5.6),):            # limbs that came down long ago
+        e = np.array([C(a), .45, Sn(a)]); limbs.append((np.array([trunk[i], trunk[i] + e * .34, trunk[i] + e * .46]), np.array([.13, .11, .095])))
+    def near(p, P, r):                                       # distance to one limb, how far along, and its thickness there
+        a, b = P[:-1], P[1:]; ab = b - a; h = np.clip(((p[:, None] - a) * ab).sum(-1) / (ab * ab).sum(-1), 0, 1); d = np.linalg.norm(p[:, None] - a - ab * h[..., None], axis=-1); rad = r[:-1] + (r[1:] - r[:-1]) * h; k = (d - rad).argmin(1); I = np.arange(len(p)); return (d - rad)[I, k], k + h[I, k], rad[I, k]
+    lo = np.min([P.min(0) - r.max() for P, r in limbs], 0) - .15; hi = np.max([P.max(0) + r.max() for P, r in limbs], 0) + .15; lo[1] = max(lo[1], -.32); shape = np.ceil((hi - lo) / vox).astype(int) + 1; F = np.full(shape, .3, np.float32)
+    for P, r in limbs:
+        for i in range(0, len(P) - 1, 3):                    # a few joints at a time, so that only the space near them is measured
+            Q, q = P[i:i + 4], r[i:i + 4]; k = .55 * q.min() + .02; g = q.max() + k + .06; A = np.maximum(((Q.min(0) - g - lo) / vox).astype(int), 0); B = np.minimum(((Q.max(0) + g - lo) / vox).astype(int) + 2, shape); sl = tuple(slice(*x) for x in zip(A, B))
+            if (B <= A).any(): continue
+            p = np.stack(np.meshgrid(*[np.arange(a_, b_) for a_, b_ in zip(A, B)], indexing='ij'), -1).reshape(-1, 3) * vox + lo; d = near(p, Q, q)[0].reshape(B - A); f = F[sl]; k = k if i == 0 else .02; h = np.maximum(k - np.abs(f - d), 0) / k; F[sl] = np.minimum(f, d) - h * h * k * .25
+    V, T, _, _ = marching_cubes(F, 0.0, spacing=(vox,) * 3); V = V + lo
+    D = np.stack([near(V, P, r)[0] for P, r in limbs], 1); R = np.stack([near(V, P, r)[2] for P, r in limbs], 1); w = np.exp(-np.maximum(D, 0) / .04) + 1e-9; rad = (R * w).sum(1) / w.sum(1); own = D.argmin(1)
+    def normals(V):
+        f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); N = np.zeros_like(V)
+        for i in range(3): np.add.at(N, T[:, i], f)
+        return norm(N)
+    N = normals(V); out = np.sign((N * (V - np.stack([limbs[o][0][np.argmin(((limbs[o][0] - v) ** 2).sum(1))] for v, o in zip(V, own)]))).sum(1).mean())
+    if out < 0: T = T[:, ::-1]; N = -N
+    e = np.abs(noise(V * (7, .85, 7) + 9) - .5); V = V + N * (rad * (.34 * (fbm(V * (3.0, .7, 3.0) + 3, 3) - .5) - .55 * (.13 - e).clip(0)))[:, None]; N = normals(V)       # fluted, and cracked as it dried
+    K = col * (.74 + .46 * fbm(V * (3.5, .8, 3.5) + 5, 3))[:, None] * np.where((noise(V * (2, .9, 2) + 7) > .66)[:, None], (1.14, 1.12, 1.05), 1) * (1 - 2.2 * (.13 - e).clip(0))[:, None]
+    U, W = np.zeros(T.shape), np.zeros(T.shape); mid = V[T].mean(1); o = np.stack([near(mid, P, r)[0] for P, r in limbs], 1).argmin(1)       # the grain runs along whichever limb a facet is nearest
+    for i, (P, r) in enumerate(limbs):
+        g = o == i
+        if not g.any(): continue
+        ax = norm(P[-1] - P[0]); x = norm(np.cross(ax, (.31, .2, 1))); y = np.cross(ax, x); q = V[T[g]]; t = near(q.reshape(-1, 3), P, r)[1]; c = np.stack([np.interp(t, np.arange(len(P)), P[:, a]) for a in range(3)], 1).reshape(q.shape); a = np.arctan2(((q - c) @ y), ((q - c) @ x)); a = a[:, :1] + (a - a[:, :1] + math.pi) % TAU - math.pi
+        U[g] = t.reshape(-1, 3) * np.linalg.norm(P[1] - P[0]) * s + i * 1.7; W[g] = a * r.mean() * s
     with m.at(scale=s):
         m.tube([(0, -.2, 0), (.03, 1.2, .01), (.08, 2.6, .05)], [.62, .44, .36], color, WOOD, 8); drop(m)
-        limb(np.array([.0, -.3, 0]), np.array([.06, 1, .03]), 3.1, .50, 0)
+        m.tris(V[T], N[T], K[T], WOOD, 0.0, False, (U, W))
+        for P, r in twigs: m.tube(P[::2], np.maximum(r[::2], .004), col * rng.uniform(.8, 1.05), WOOD, 5, solid=False)
     return tips
 
 def treebench(m, rng, r=1.75, n=8):
