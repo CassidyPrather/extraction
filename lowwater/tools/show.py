@@ -32,6 +32,7 @@ def door_(m, r):
     m.wall(2.4, 3, [(.62, 0, 1.78, 2.3, .4)], .35, '#d9a441', town.CHALK); p.arch(m, 1.2, 1.9, .58, .4, 7, .235, -.12, .12, STN, town.CHALK, r)
     for s in (-1, 1): m.box((.2, 1.9, .22), STN, STONE, pos=(1.2 + s * .68, .95, 0), solid=False)
 SHOW.update(arch=(door_, 3.6), millstone=(lambda m, r: m.lathe([(0, 0), (1.25, 0), (1.25, .55), (1.1, .55), (1.1, .9), (0, .9)], STN, STONE, 56), 3.4), altar=(lambda m, r: town.church.reredos(m, r), 4.4))
+SHOW.update(chimney=(lambda m, r: m.at((0, .6, 0)).__enter__() and (p.chimney(m, '#d9a441', STN, .6, r), m.stack.pop()), 3.2), post=(lambda m, r: p.jetty_post(m, r, 0, 1.4, True), 1.8))
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):

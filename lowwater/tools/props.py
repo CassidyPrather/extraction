@@ -579,13 +579,18 @@ def log(m, a, b, r0, r1, rng, color='#8a7a68', bend=.03, solid=False, seg=14, ro
         e = f(np.full(seg + 1, 1.), np.linspace(0, 1, seg + 1)); o = mid(np.array(1.)); h = o + t * r1 * .24; e2 = o + (e - o) * .76 + t * r1 * .16
         T = [[e[i], e[i + 1], e2[i + 1]] for i in range(seg)] + [[e[i], e2[i + 1], e2[i]] for i in range(seg)] + [[e2[i], e2[i + 1], h] for i in range(seg)]
         k = lambda p_: norm(norm(p_ - o) + t * .8); Q = np.array(T); m.tris(Q, np.array([[k(p_) for p_ in tr] for tr in T]), c * .72, DEAD, 0, False, ((Q - o) @ x, (Q - o) @ y))
+        if r1 > .05:                                         # rings, and a crack from the heart
+            up = lambda q_, s_: o + (e[q_ % seg] - o) * s_ + t * (r1 * (.24 - .08 * min(s_ / .76, 1)) + .0012) ; R = []
+            for s_ in np.arange(.12, .76, .105):
+                for i in range(seg): a_, b_, c_, d_ = up(i, s_), up(i + 1, s_), up(i + 1, s_ + .022), up(i, s_ + .022); R += [[a_, b_, c_], [a_, c_, d_]]
+            m.tris(np.array(R), np.tile(t, (len(R), 3, 1)), c * .50, DEAD, 0, False); g_ = int(rng.integers(seg)); u_, w_ = up(g_, .74), up(g_, .0); s2 = norm(np.cross(t, u_ - w_)) * r1 * .035; m.tris(np.array([[w_, u_ - s2, u_ + s2]]) + t * .0008, np.tile(t, (1, 3, 1)), c * .22, DEAD, 0, False)
     return mid(np.array(1.))
 
 def pole(m, h, r0, r1, rng, color='#8a7a68', bend=.03, solid=None, start=0.0):
     return log(m, (0, start, 0), (0, h, 0), r0, r1, rng, color, bend, solid)
 
-def collar(m, y, r, h=.05, color=IRONB):
-    band(m, lambda q: r, y - h / 2, y + h / 2, color, 14, .007)
+def collar(m, y, r, h=.05, color=IRONB, seg=14):
+    band(m, lambda q: r, y - h / 2, y + h / 2, color, seg, .007)
 
 def wash_pole(m, rng, h=4.75, arm=.62):
     """One end of a washing line: a pole with a braced arm and two pulleys, in a stone shoe."""
@@ -997,12 +1002,39 @@ def frame(m, w, h, color=WOODC, t=.055, d=.035):
             for (z0, z1, i0, i1) in ((d, d, 0, 1),): m.quad(*(P(*q, d) for q in o), color, WOOD, (0, 0, 1), solid=False)
             m.quad(P(*o[0], 0), P(*o[1], 0), P(*o[1], d), P(*o[0], d), color, WOOD, (0, -1, 0), solid=False); m.quad(P(*o[3], 0), P(*o[2], 0), P(*o[2], d), P(*o[3], d), color, WOOD, (0, 1, 0), solid=False)
 
+def chimney(m, wall, stone, slope, rng):
+    """A stack through a roof that falls towards +z by `slope`; y = 0 is the tiles at its middle. Plastered, corbelled out in brick at the top, two pots, and mortar worked round where it meets the tiles."""
+    W, D, H = .35, .275, 1.52; y = lambda z: -z * slope
+    m.box((W * 2, H + 1.0, D * 2), wall, PLASTER, .02, pos=(0, H / 2 - .5, 0))
+    for k, (o, h) in enumerate(((.022, .075), (.050, .075), (.078, .075))):                 # three courses, each further out
+        Y = H - .02 + k * .078
+        for (lx, lz, ax) in ((W + o, D + o, 0), (D + o, W + o, 1)):
+            n = 3 if ax == 0 else 2
+            for s in (-1, 1):
+                for i in range(n):
+                    L = lx * 2 / n; q = -lx + (i + .5) * L + (0 if k % 2 == 0 else L * .0); p = (q, Y + h / 2, s * (lz - .055)) if ax == 0 else (s * (lz - .055), Y + h / 2, q)
+                    m.box((L - .008, h, .11) if ax == 0 else (.11, h, L - .008), tint(rng.choice(['#a8634a', '#b06a4c', '#98553f']), rng, .85, 1.1), STONE, .008, pos=p, solid=False)
+        m.box((W * 2 + o * 2 - .02, h + .004, D * 2 + o * 2 - .02), '#8d7e6a', STONE, 0, pos=(0, Y + h / 2 + .002, 0), solid=False)
+    m.box((W * 2 + .20, .075, D * 2 + .20), stone, STONE, .02, pos=(0, H + .25, 0), solid=False)
+    for q in (-.17, .17):
+        with m.at((q, H + .285, 0), roll=rng.normal(0, 1.5)):
+            m.lathe([(.15, 0), (.135, .035), (.10, .05)], '#8d7e6a', STONE, 18, solid=False); m.lathe([(.104, .0), (.090, .30), (.098, .31), (.118, .325), (.118, .355), (.100, .365), (.080, .365), (.078, .10), (0, .10)], '#a5583d', TILE, 20, solid=False)
+    P, N = [], []; C_ = [(-1, 1), (1, 1), (1, -1), (-1, -1)]                                # mortar
+    for (a, b), (c, d) in zip(C_, C_[1:] + C_[:1]):
+        n_ = norm(np.array([a + c, 1.6, b + d], float)); I = lambda e, f: (e * (W + .002), y(f * D) + .15, f * D); O = lambda e, f: (e * (W + .10), y(f * (D + .10)) + .015, f * (D + .10))
+        k = 4; mix_ = lambda A, B, t: tuple(np.array(A) * (1 - t) + np.array(B) * t); r_ = rng.uniform(-.014, .014, k + 1); r_[[0, -1]] = 0
+        for i in range(k):
+            t0, t1 = i / k, (i + 1) / k; A, B = mix_(I(a, b), I(c, d), t0), mix_(I(a, b), I(c, d), t1); E_, F_ = mix_(O(a, b), O(c, d), t0), mix_(O(a, b), O(c, d), t1); A, B = (A[0], A[1] + r_[i], A[2]), (B[0], B[1] + r_[i + 1], B[2])
+            P += [[A, E_, F_], [A, F_, B]]; N += [[n_] * 3] * 2
+    m.tris(np.array(P), np.array(N), '#a59a86', STONE, solid=False)
+
+
 def jetty_post(m, rng, y0, y1, rope=False):
     i0 = len(m.P)
     log(m, (0, y0, 0), (0, y1, 0), .128, .106, rng, bend=.0, solid=None)
-    collar(m, y1 - .16, .116, .05)
+    collar(m, y1 - .16, .1135, .05, seg=24)
     if rope:
-        a = np.linspace(0, TAU * 2.6, 46); m.tube(np.stack([.128 * np.cos(a), y1 - .42 + a / TAU * .034, .128 * np.sin(a)], 1), .015, ROPE, CLOTH, 6, solid=False)
+        a = np.linspace(0, TAU * 3.4, 90); m.tube(np.stack([(.127 - .004 * (a / TAU % 1)) * np.cos(a), y1 - .46 + a / TAU * .031, (.127 - .004 * (a / TAU % 1)) * np.sin(a)], 1), .0155, ROPE, CLOTH, 9, solid=False)
     m.warp(lambda p: p + np.stack([.02 * np.sin(p[:, 1] * 2), p[:, 1] * 0, .02 * np.cos(p[:, 1] * 2.4)], 1), i0)
 
 def yard_lamp(m, rng, h=2.75):

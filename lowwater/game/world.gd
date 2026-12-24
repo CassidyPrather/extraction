@@ -112,16 +112,20 @@ func lit(at: Vector3) -> float:
 	return s
 
 # How much of the sky can be seen from here, 0 to 1. The baked air is too coarse to ask: beside a wall it mixes in the far side.
-func sky_seen(at: Vector3) -> float:
+var sky := 1.0
+func sky_seen(at: Vector3, turn: int) -> float:
 	var space := get_world_3d().direct_space_state; var n := 0
-	for i in 16:
-		var y := 0.25 + 0.75 * (float(i) + 0.5) / 16.0; var a := float(i) * 2.39996; var r := sqrt(1.0 - y * y)
+	for i in 24:
+		var y := -0.12 + 1.12 * (float(i) + 0.5) / 24.0; var a := float(i) * 2.39996 + float(turn % 5) * 0.5; var r := sqrt(1.0 - y * y)
 		if space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3(r * cos(a), y, r * sin(a)) * 30.0, 1)).is_empty(): n += 1
-	return float(n) / 16.0
+	return float(n) / 24.0
 
 # Eyes get used to the dark: how open to the sky is it here?
 func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
-	var open := sky_seen(at); var inside := open < 0.2; var s := minf(lit(at), 0.07 + open) if inside else lit(at)
+	if dt <= 0.0: sky = 0.0; for k in 5: sky += sky_seen(at, k) / 5.0
+	else: sky = lerpf(sky, sky_seen(at, Engine.get_process_frames()), 1.0 - exp(-dt * 9.0))          # a few looks a frame, evened out over the next ones
+	var open := sky; var inside := open < 0.12; var s := minf(lit(at), 0.05 + open * 1.5) if open < 0.3 else lit(at)
+	s = maxf(s, 0.5 * smoothstep(0.13, 0.28, open))          # a belfry has a roof, but it's no cellar
 	if facing != Vector3.ZERO:                             # looking out from under a roof, it is the brightness out there that counts
 		var to := at + facing * 14.0; var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, to, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
 		if far > (11.0 if inside else 6.5): for k: float in [0.35, 0.7, 1.0]: s = maxf(s, lit(at + facing * far * k) * 0.62)

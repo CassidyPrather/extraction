@@ -246,10 +246,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             m.barrels((-L / 2 - over * .7 - .05, rise + .05, 0), (L / 2 + over * .7 + .05, rise + .05, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), roof, np.random.default_rng(int(L * 997 + H * 31)), .165, .42, (-14, 194))
             if chimney:
                 cx = L * .28 * (1 if rng.random() < .5 else -1)
-                with m.at((cx, rise * .62, D * .16)):
-                    m.box((.7, 1.9, .55), wall, PLASTER, .03, pos=(0, .75, 0)); m.box((.86, .14, .7), STN, STONE, pos=(0, 1.72, 0), solid=False)
-                    for q in (-.17, .17):
-                        with m.at((q, 1.78, 0)): m.lathe([(.11, 0), (.09, .3), (.12, .34), (.07, .34)], TERRA2, TILE, 9, solid=False)
+                with m.at((cx, rise + .11 - D * .16 * math.tan(pitch), D * .16)): pr.chimney(m, wall, STN, math.tan(pitch), rng)
         if balcony:
             with m.at((0, sh - .02, d / 2)):
                 m.box((2.6, .14, 1.0), STN, STONE, pos=(0, 0, .5))
@@ -438,7 +435,7 @@ def bandstand(m, x, y, z, rng):
         for i in range(8):
             p, q = np.array(P(R - .1, i, .82)), np.array(P(R - .1, i + 1, .82))
             with m.at(p):
-                m.lathe([(.13, 0), (.13, .14), (.065, .2), (.055, 2.5), (.1, 2.62), (.05, 2.7)], '#4f7f7a', METAL, 8)
+                m.lathe([(.135, 0), (.135, .10), (.122, .115), (.122, .15), (.095, .175), (.082, .22), (.090, .235), (.090, .255), (.074, .275), (.064, .60), (.076, .612), (.076, .632), (.062, .646), (.052, 2.22), (.066, 2.236), (.066, 2.262), (.052, 2.28), (.056, 2.36), (.092, 2.46), (.108, 2.50), (.108, 2.56), (.05, 2.57), (.05, 2.7)], '#4f7f7a', METAL, 22)
                 for s in (-1, 1):                    # scrolled brackets under the eaves
                     d = norm((q if s > 0 else np.array(P(R - .1, i - 1, .82))) - p)
                     m.tube([d * .05 + (0, 1.95, 0), d * .16 + (0, 2.25, 0), d * .42 + (0, 2.45, 0), d * .75 + (0, 2.55, 0)], .022, '#4f7f7a', METAL, 5, solid=False)
@@ -447,9 +444,12 @@ def bandstand(m, x, y, z, rng):
             with m.at((mid[0], 0, mid[2]), yaw=-math.degrees(math.atan2(d[2], d[0]))):
                 L = np.linalg.norm(d); m.box((L, .26, .09), '#4f7f7a', METAL, .015, pos=(0, 3.46, 0), solid=False); m.box((L + .1, .06, .16), CHALK, METAL, .012, pos=(0, 3.32, 0), solid=False)
                 if i != 2:
-                    m.box((L, .06, .07), '#4f7f7a', METAL, .012, pos=(0, 1.78, 0)); m.box((L, .04, .04), '#4f7f7a', METAL, .012, pos=(0, .98, 0), solid=False)
-                    for j in range(9): m.box((.03, .8, .03), '#4f7f7a', METAL, .005, pos=(-L / 2 + (j + .5) * L / 9, 1.38, 0), solid=False)
-                    m.box((L, .8, .04), DARK, METAL, 0, pos=(0, 1.38, 40), solid=False) if False else None
+                    m.box((L, .035, .085), '#4f7f7a', METAL, .012, pos=(0, 1.79, 0)); m.box((L, .03, .045), '#4f7f7a', METAL, .010, pos=(0, 1.755, 0), solid=False); m.box((L, .035, .045), '#4f7f7a', METAL, .010, pos=(0, 1.10, 0), solid=False)
+                    for j in range(11):                       # cast balusters: a collar, a swelling, a collar
+                        x_ = -L / 2 + (j + .5) * L / 11
+                        with m.at((x_, 1.10, 0)): m.lathe([(.009, 0), (.009, .22), (.016, .228), (.016, .240), (.010, .25), (.021, .32), (.010, .39), (.016, .40), (.016, .412), (.009, .42), (.009, .64)], '#4f7f7a', METAL, 8, solid=False)
+                    for j in range(10):                       # and a ring between each pair
+                        x_ = -L / 2 + (j + 1) * L / 11; m.tube([(x_ + .052 * math.cos(t), 1.692 + .052 * math.sin(t), 0) for t in np.linspace(0, 6.2832, 13)], .0065, '#4f7f7a', METAL, 5, solid=False)
         with m.at((0, 0, 0), yaw=22.5):
             for i in range(4): m.box((1.7, .19, .40), pr.tint(STN if i % 2 else CREAM, rng), STONE, .022, pos=(0, .10 + i * .195, R + 1.02 - i * .30), solid=False, fine=True)
         m.col.append(np.array([[m.point(rot(22.5) @ np.array(q)) for q in t] for t in (((-.9, 0, R + 1.5), (.9, 0, R + 1.5), (.9, .82, R)), ((-.9, 0, R + 1.5), (.9, .82, R), (-.9, .82, R)))]))
