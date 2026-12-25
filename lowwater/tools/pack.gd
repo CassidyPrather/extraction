@@ -55,6 +55,8 @@ func pack(name: String) -> void:
 			V[i] = Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); N[i] = Vector3(nn[i * 3], nn[i * 3 + 1], nn[i * 3 + 2])
 			C[i] = Color(sqrt(c[i * 4]), sqrt(c[i * 4 + 1]), sqrt(c[i * 4 + 2]), sqrt(minf(c[i * 4 + 3], 4.0) / 4.0))
 			U[i] = Vector2(u[i * 2], u[i * 2 + 1]); W[i] = Vector2(w[i * 2], w[i * 2 + 1])
+		if name == "town":                                    # a quarter of a millimetre is fine enough, and round numbers zip small
+			for i in cnt: V[i] = V[i].snappedf(1.0 / 4096.0); U[i] = U[i].snappedf(1.0 / 4096.0); W[i] = W[i].snappedf(1.0 / 4096.0)
 		var a := []; a.resize(Mesh.ARRAY_MAX); var mesh := ArrayMesh.new()
 		a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_TEX_UV2] = W; a[Mesh.ARRAY_INDEX] = idx
 		if boned: a[Mesh.ARRAY_BONES] = bi; a[Mesh.ARRAY_WEIGHTS] = bw
@@ -63,7 +65,7 @@ func pack(name: String) -> void:
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods)
 		elif boned or idx.size() < 900: mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 		else: var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(25.0, 60.0, []); mesh = im.get_mesh()
-		ResourceSaver.save(mesh, "res://build/%s.%s%s.res" % [name, part, "" if name == "town" else ".0"], ResourceSaver.FLAG_COMPRESS)
+		ResourceSaver.save(mesh, "res://build/%s.%s%s.res" % [name, part, "" if name == "town" else ".0"], 0 if name == "town" else ResourceSaver.FLAG_COMPRESS)          # Godot squeezes in 4 KB blocks, which only gets in the zip's way
 		if h.has("col"):
 			var q: PackedFloat32Array = get_f.call("col"); var faces := PackedVector3Array(); faces.resize(q.size() / 3)
 			for j in faces.size(): faces[j] = Vector3(q[j * 3], q[j * 3 + 1], q[j * 3 + 2])
