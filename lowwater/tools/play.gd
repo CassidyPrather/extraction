@@ -1,0 +1,22 @@
+extends "res://tests/bot.gd"
+# godot --path . --fixed-fps 30 res://tools/play.tscn -- --bot out_dir seconds test     plays an evening and keeps a picture of what the player sees every so often
+var every := 4.0
+var since := 0.0
+var n := 0
+var dir := ""
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args(); dir = a[1]; every = float(a[2]); RenderingServer.render_loop_enabled = false; Engine.max_physics_steps_per_frame = 16
+	m = Main.new(); m.saving = false; add_child(m); await m.woke; await settle(0.5); await call("t_" + a[3]); print("failed: ", fails, ", pictures: ", n); get_tree().quit()
+func _process(delta: float) -> void:
+	since += delta * (0.12 if m and m.pace > 1.0 else 1.0)
+	if since < every or m == null or m.rig == null: return
+	since = 0.0; m.hint.get_parent().hide()
+	get_viewport().disable_3d = false
+	for i in 2: RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_jpg("%s/p%03d.jpg" % [dir, n], 0.9); get_viewport().disable_3d = true
+	print("p%03d  clock %.0f  at %s  water %.1f" % [n, m.clock, m.rig.global_position.snappedf(0.1), m.world.water]); n += 1
+
+func t_walk() -> void:                                # a long stroll with nobody about
+	await bake(); m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 200.0; m.pace = 0.02; m.rig.place(m.world.ground(Vector3(2, -14, -5)), 0.0); await settle(0.3)
+	for b: Vector3 in [m.letters.finds.clock.home.origin, Vector3(34, -17.5, 14), Vector3(0, -21, 40), m.letters.finds.ironcat.home.origin, Vector3(-30, -21, 38), Vector3(-41, -14, -20), Vector3(-34, -10.5, -57.5), Vector3(0, -10.5, -57.3), Vector3(40, -10.5, -57)]:
+		m.rig.flat_pitch = -0.12; print("to ", b.snappedf(0.1), " ", await walk(b + Vector3.DOWN * 0.5, 0.8, true, 60)); m.rig.flat_pitch = 0.1; await settle(0.5)

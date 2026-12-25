@@ -163,11 +163,59 @@ def numeral(m, ch, h, z, ink='#2a2019'):
     a = lambda t0, t1, x, y, rx, ry, n=22: [(x + rx * math.cos(t), y + ry * math.sin(t)) for t in np.radians(np.linspace(t0, t1, n))]
     line = lambda *p: [tuple(np.array(p[i]) * (1 - t) + np.array(p[i + 1]) * t) for i in range(len(p) - 1) for t in np.linspace(0, 1, 7)[(i > 0):]]
     for P in {'0': [a(0, 360, 0, 0, .25, .46, 40)], '1': [line((-.15, .27), (.01, .44)), line((.02, .48), (.02, -.46)), line((-.15, -.46), (.19, -.46))], '2': [a(165, -38, 0, .23, .24, .25) + line((.15, .02), (-.25, -.44)), line((-.25, -.44), (.27, -.44)), line((.27, -.44), (.29, -.32))],
-              '4': [line((.10, .46), (-.28, -.17), (.30, -.17)), line((.10, .48), (.10, -.47))], '7': [line((-.25, .30), (-.25, .44), (.27, .44)), line((.26, .44), (-.07, -.47))], '8': [a(0, 360, 0, .24, .18, .22, 36), a(0, 360, 0, -.23, .24, .235, 36)]}[ch]:
+              '4': [line((.10, .46), (-.28, -.17), (.30, -.17)), line((.10, .48), (.10, -.47))], '6': [a(62, 180, .04, .02, .30, .44) + a(180, 520, .0, -.20, .26, .25, 34)], '9': [a(242, 360, -.04, -.02, .30, .44) + a(0, 340, .0, .20, .26, .25, 34)],
+              '7': [line((-.25, .30), (-.25, .44), (.27, .44)), line((.26, .44), (-.07, -.47))], '8': [a(0, 360, 0, .24, .18, .22, 36), a(0, 360, 0, -.23, .24, .235, 36)]}[ch]:
         P = np.array(P); d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; w = .024 + .052 * np.abs(d[:, 1]) ** 1.6; n = np.column_stack([-d[:, 1], d[:, 0]]) * w[:, None]
         A, B = (np.column_stack([(P + s * n) * h, np.full(len(P), z)]) for s in (1, -1)); T = np.concatenate([np.stack([B[:-1], B[1:], A[1:]], 1), np.stack([B[:-1], A[1:], A[:-1]], 1)])
         up = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] < 0; T[up] = T[up][:, ::-1]; m.tris(T, [[(0, 0, 1)] * 3] * len(T), ink, PLAIN, solid=False)
 
+
+GLYPHS = {'A': '0,0 .27,1 .56,0|.10,.36 .46,.38', 'B': '.04,0 .04,1 .34,.94 .40,.74 .28,.54 .05,.52|.28,.54 .47,.36 .42,.08 .04,0', 'C': '.50,.82 .36,.99 .14,.92 .02,.62 .04,.28 .18,.03 .38,.02 .52,.20', 'D': '.04,0 .04,1 .28,.95 .48,.68 .47,.30 .28,.04 .04,0', 'E': '.46,.98 .04,1 .04,0 .48,.02|.05,.52 .38,.54',
+          'G': '.50,.82 .36,.99 .14,.92 .02,.62 .04,.26 .20,.02 .42,.06 .50,.24 .50,.44 .30,.44', 'H': '.04,0 .04,1|.48,0 .48,1|.04,.52 .48,.50', 'I': '.12,0 .12,1', 'K': '.04,0 .04,1|.46,1 .06,.46 .48,0', 'L': '.04,1 .04,0 .44,.02', 'M': '.02,0 .08,1 .32,.36 .56,1 .62,0', 'N': '.04,0 .04,1 .46,.02 .47,1', 'O': '.26,1 .06,.80 .01,.48 .08,.16 .26,0 .44,.16 .51,.50 .45,.82 .26,1 .20,.99',
+          'P': '.04,0 .04,1 .34,.95 .43,.74 .32,.52 .05,.48', 'R': '.04,0 .04,1 .34,.95 .42,.76 .30,.54 .05,.50|.24,.52 .48,0', 'S': '.44,.86 .28,1 .08,.90 .06,.70 .24,.54 .44,.38 .44,.14 .26,0 .02,.12', 'T': '.0,.98 .50,1|.25,.99 .24,0', 'U': '.03,1 .04,.26 .18,.01 .38,.03 .48,.28 .48,1', 'V': '0,1 .24,0 .50,1', 'W': '0,1 .15,0 .32,.66 .49,0 .66,1', 'Y': '0,1 .24,.50 .50,1|.24,.50 .23,0',
+          '9': '.44,.70 .30,.52 .08,.58 .03,.80 .18,1 .38,.94 .44,.70 .40,.0', '6': '.38,1 .12,.70 .03,.34 .12,.04 .34,.02 .45,.24 .36,.46 .10,.42', '7': '0,.98 .46,1 .16,0', "'": '.06,1 .03,.80', '!': '.10,1 .08,.34|.075,.06 .08,0'}
+
+
+def chalk(m, text, h, rng, color, room=9.0):
+    """Block letters by a child with a lump of chalk, along +x from the origin and flat against z = 0."""
+    x, out = 0.0, []
+    for ch in text:
+        if ch == ' ': x += .42; continue
+        dx, dy, lean, big = rng.normal(0, .02), rng.normal(0, .05), rng.normal(0, .07), rng.uniform(.90, 1.12); wide = 0
+        for s in GLYPHS[ch].split('|'):
+            P = np.array([[float(q) for q in p.split(',')] for p in s.split()]); wide = max(wide, P[:, 0].max()); P = np.asarray(pr.curve([(a, b, 0) for a, b in P], 5))[:, :2] * big if len(P) > 4 else np.concatenate([np.linspace(P[i], P[i + 1], 9)[(i > 0):] for i in range(len(P) - 1)]) * big
+            P = P + [dx, dy] + np.column_stack([P[:, 1] * lean, 0 * P[:, 0]]) + rng.normal(0, .008, P.shape); out.append(P + [x, 0])
+        x += wide * big + .20
+    k = h * min(1.0, room / (x * h))
+    for P in out:
+        P = P * k; d = np.gradient(P, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; n = np.column_stack([-d[:, 1], d[:, 0]])
+        for s, w in ((-.36, .30), (.02, .34), (.40, .26)):                    # three grains of the lump, and where each of them skipped
+            r = k * .075; mid = P + n * (r * s + rng.normal(0, r * .07, len(P)))[:, None]; hw = r * w * rng.uniform(.35, 1.15, len(P))[:, None]
+            A, B = (np.column_stack([mid + q * n * hw, np.zeros(len(P))]) for q in (1, -1)); keep = rng.random(len(P) - 1) > (.10 if abs(s) < .1 else .24)
+            T = np.concatenate([np.stack([B[:-1], B[1:], A[1:]], 1)[keep], np.stack([B[:-1], A[1:], A[:-1]], 1)[keep]]); up = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 2] < 0; T[up] = T[up][:, ::-1]
+            m.tris(T, [[(0, 0, 1)] * 3] * len(T), color, PLAIN, solid=False)
+
+
+def step_stone(m, n, rng):
+    """A stone let into the stair wall: how many steps so far."""
+    m.box((.40, .27, .05), pr.tint(STN, rng, .95, 1.1), STONE, .012, pos=(0, 0, .008), solid=False, fine=True); r = [(-.172, -.107), (.172, -.107), (.172, .107), (-.172, .107), (-.172, -.107)]
+    for a, b in zip(r, r[1:]): m.tube([(*a, .033), (*b, .033)], .0035, '#5d5648', STONE, 4, solid=False)
+    for i, ch in enumerate(str(n)):
+        with m.at(((i - .5) * .125, 0, 0)): numeral(m, ch, .150, .0345, '#3b352b')
+
+
+def clock_weights(m, y, rng):
+    """What drove the clock: two iron weights on lines from pulleys under the belfry floor at y. One had run nearly down."""
+    for x, z, low, h, r in ((-.42, .10, 2.35, .92, .135), (.36, -.22, 10.4, .66, .115)):
+        with m.at((x, 0, z), yaw=float(rng.uniform(-20, 20))):
+            m.box((.30, .06, .16), pr.IRONB, METAL, .008, pos=(0, y - .03, 0), solid=False)
+            for s in (-1, 1): m.box((.05, .26, .012), pr.IRONB, METAL, .003, pos=(0, y - .17, s * .045), solid=False)
+            with m.at((0, y - .24, 0), pitch=90): m.lathe([(0, -.022), (.105, -.022), (.110, -.018), (.094, -.006), (.094, .006), (.110, .018), (.105, .022), (0, .022)], '#6f4b2c', METAL, 22, solid=False); m.lathe([(0, -.06), (.016, -.06), (.016, .06), (0, .06)], pr.IRONB, METAL, 8, solid=False)
+            m.tube([(-.098, low + h + .10, 0), (-.098, (low + y) / 2 + .003, .004), (-.098, y - .24, 0)], .007, '#8d7a58', LAID, 6, solid=False); m.tube([(.098, y - .24, 0), (.098, y + .02, 0)], .007, '#8d7a58', LAID, 6, solid=False); m.tube([(.098 * math.cos(a), y - .24 + .098 * math.sin(a), 0) for a in np.linspace(math.pi, 0, 11)], .007, '#8d7a58', LAID, 6, solid=False)
+            with m.at((-.098, low, 0)):
+                m.lathe([(0, 0), (r - .02, 0), (r, .015), (r, .05), (r - .008, .06), (r - .008, h - .10), (r, h - .09), (r, h - .05), (r - .03, h - .02), (.03, h), (0, h)], "#43413d", METAL, 24, solid=False); m.tube(pr.loop(.036, 15, 'xy', (0, h + .036, 0)), .010, pr.IRONB, METAL, 7, solid=False)
+                m.tube([(0, h + .075, 0), (.012, h + .10, .008), (0, h + .13, .012), (-.012, h + .115, 0), (0, h + .10, -.010)], .008, '#8d7a58', LAID, 6, solid=False)
+        
 
 def banner(m, c, w=.98):
     """The boatmen's banner, hung from its pole along y = 0: a stitched fish over two waves, a gold border and a fringe. Everything on it follows the folds."""

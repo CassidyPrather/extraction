@@ -26,6 +26,8 @@ var fall := 0.0
 var busy := false                      # faded out
 var flat_yaw := PI
 var flat_pitch := 0.0
+var flat_at: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+var flat_drag := Vector2.ZERO
 var move_in := Vector2.ZERO            # flat and bots: x right, y forward
 var run_in := false
 var depth := 0.0                       # water over the feet
@@ -234,6 +236,7 @@ func forget(i: Item) -> void:
 
 ## ---- at a desk ----
 func flat_hands(d: float) -> void:
+	var turned := Vector2(angle_difference(cam.rotation.y, flat_yaw), flat_pitch - cam.rotation.x) / maxf(d, 0.001); flat_drag = flat_drag.lerp((turned * 0.012).limit_length(0.05), 1.0 - exp(-14.0 * d))      # they trail a turn a little, never enough to show where a sleeve ends
 	cam.rotation = Vector3(flat_pitch, flat_yaw, 0); cam.position.y = eye_h
 	for i in 2:
 		var h := hands[i]; var s := h.side; var at := Vector3(0.20 * s, -0.24, -0.46); var b := Basis(Vector3.UP, 0.06 * s)
@@ -243,7 +246,8 @@ func flat_hands(d: float) -> void:
 		var t := cam.global_transform * Transform3D(b, at)
 		if i == 0 and aim_at != Vector3.INF: t.basis = Basis.looking_at(aim_at - (t.origin + Vector3.UP * 0.078), Vector3.UP)
 		elif h.item is Revolver and not (h.item as Revolver).opening: t.basis = Basis.looking_at(cam.global_position - cam.global_basis.z * 30.0 - (t.origin + cam.global_basis.y * 0.078), Vector3.UP)
-		h.global_transform = h.global_transform.interpolate_with(t, 1.0 - exp(-22.0 * d)) if h.last != Transform3D.IDENTITY else t
+		var l := cam.global_transform.affine_inverse() * t; flat_at[i] = flat_at[i].interpolate_with(l, 1.0 - exp(-22.0 * d)) if h.last != Transform3D.IDENTITY else l
+		h.global_transform = cam.global_transform * Transform3D(Basis.from_euler(Vector3(-flat_drag.y, -flat_drag.x, 0)), Vector3.ZERO) * flat_at[i]
 
 func desk_event(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: flat_yaw -= e.relative.x * 0.0022; flat_pitch = clampf(flat_pitch - e.relative.y * 0.0022, -1.4, 1.4)

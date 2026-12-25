@@ -36,8 +36,9 @@ vec4 tri(sampler2D t, vec3 p, vec3 n) {
 // Below zero where a pool stands. Some are placed, the rest lie where the noise is low,
 // and all of them shrink for a while after the lake has gone.
 float basin(vec2 p, float y) {
-	const vec4 dry[7] = vec4[](vec4(36.5, -3.6, 4.2, 4.8), vec4(-20.6, -52.0, 4.8, 4.2), vec4(-18.8, 31.2, 4.8, 3.7), vec4(2.4, 31.2, 5.1, 3.7), vec4(31.0, 43.4, 4.2, 4.8), vec4(1.2, -17.6, 8.0, 4.7), vec4(-9.6, -17.2, 2.8, 2.8));      // no pools indoors
-	for (int i = 0; i < 7; i++) if (abs(p.x - dry[i].x) < dry[i].z && abs(p.y - dry[i].y) < dry[i].w) return 1.0;
+	const vec4 dry[10] = vec4[](vec4(36.5, -3.6, 4.2, 4.8), vec4(-20.6, -52.0, 4.8, 4.2), vec4(-18.8, 31.2, 4.8, 3.7), vec4(2.4, 31.2, 5.1, 3.7), vec4(31.0, 43.4, 4.2, 4.8), vec4(1.2, -17.6, 8.0, 4.7), vec4(-9.6, -17.2, 2.8, 2.8),
+		vec4(14.2, -16.8, 2.4, 6.9), vec4(14.2, 19.9, 2.4, 4.2), vec4(14.2, 38.5, 2.4, 3.8));      // no pools indoors, nor over the stairs
+	for (int i = 0; i < 10; i++) if (abs(p.x - dry[i].x) < dry[i].z && abs(p.y - dry[i].y) < dry[i].w) return 1.0;
 	float low = texture(g_noise, p * 0.021 + 0.31).r * 0.74 + texture(g_noise, p * 0.13).g * 0.18 + texture(g_noise, p * 0.7).g * 0.03;
 	const vec3 at[7] = vec3[](vec3(1.0, -7.5, 5.0), vec3(8.5, 6.0, 3.6), vec3(-13.0, -3.0, 3.4), vec3(-14.0, 22.5, 3.2), vec3(4.0, 23.5, 3.6), vec3(-12.0, 41.5, 4.5), vec3(-41.0, -40.0, 2.6));
 	for (int i = 0; i < 7; i++) { vec2 d = (p - at[i].xy) / at[i].z; low -= 0.24 * exp(-dot(d, d)); }
@@ -92,7 +93,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 	float up = smoothstep(0.55, 0.9, n.y);
 	if (k == 1) {                                   // plaster: clouded, streaked by rain
 		float streak = texture(g_noise, vec2((wp.x + wp.z) * 0.55, wp.y * 0.045)).b;
-		tint = 0.80 + 0.34 * broad.r + 0.10 * (fine.g - 0.5) - 0.20 * smoothstep(0.52, 0.8, streak);
+		tint = 0.80 + 0.34 * broad.r + 0.10 * (fine.g - 0.5) - 0.20 * smoothstep(0.52, 0.8, streak) * smoothstep(0.75, 0.35, abs(n.y));          // rain doesn't run along the underside of an arch
 	} else if (k == 2) tint = 0.74 + 0.30 * broad.g + 0.36 * (fine.r - 0.5) + 0.12;
 	else if (k == 3 || k == 13) {
 		vec2 q = vec2(kind.y, (kind.x - float(k)) * 10.0); vec3 g = grain(q, max(fwidth(q.x), fwidth(q.y)));

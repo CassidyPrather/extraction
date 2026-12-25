@@ -28,6 +28,8 @@ void fragment() {
 	vec3 s = eye + (vec3(wp.x, g - cut, wp.z) - eye) * he / (he + cut);                 // where on the water you see it
 	if (!pools && in_boat(s * vec3(1.0, 0.0, 1.0) + vec3(0.0, g_water + 0.02, 0.0))) discard;
 	if (pools) {
+		vec2 street = level > -20.0 ? vec2(-22.9, 16.6) : level > -24.0 ? vec2(16.6, 35.6) : vec2(35.6, 51.0);          // a street's water stops where the street does, or it would hang in the air over the one below
+		if (s.x < -36.0 || s.x > 47.0 || s.z < street.x || s.z > street.y) discard;
 		float low = basin(s.xz, level), fw = min(fwidth(low), 0.05); hold = smoothstep(0.012 + fw, -0.008 - fw, low);
 		if (hold < 0.02 || g_water > level) discard;
 	}

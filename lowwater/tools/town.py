@@ -663,6 +663,9 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
                 m.box((L, .8, .45), STN2, ASHLAR, .02, pos=(L / 2, H + .4, -.3))
                 k = max(1, round(L / 1.25))
                 for i in range(k): m.box((L / k - .02, .16, .62), STN, STONE, .045, pos=((i + .5) * L / k, H + .87, -.3), solid=False)
+            if parapet and not arches:                       # flat stones along the top, behind the parapet
+                r2 = np.random.default_rng(int(L * 100)); x = 0.0; m.quad((0, H + .012, -.52), (L, H + .012, -.52), (L, H + .012, -1.12), (0, H + .012, -1.12), '#6d6455', STONE, (0, 1, 0), solid=False)
+                while x < L - .01: w = min(r2.uniform(.8, 1.45), L - x); w = L - x if L - x - w < .4 else w; m.box((w - .014, .12, .61), np.asarray(rgb(STN2)) * r2.uniform(.84, 1.08), STONE, .018, pos=(x + w / 2, H - .022 + r2.normal(0, .004), -.822), solid=False); x += w
             weeds(m, [(q, H * rng.uniform(.3, .95), .1) for q in np.linspace(0, L, 24)], rng, int(L * 6), (.4, 1.6), .032, hang=True)
 
 
@@ -697,6 +700,8 @@ def steps(m, x, z_top, y_top, y_bot, w, rng, run=.34, rise=.175):
         m.box((w + rng.uniform(-.03, .03), .22, run + .07), STN if i % 4 else CREAM, STONE, .03, pos=(x + rng.normal(0, .012), y - .11 + rng.normal(0, .006), z_top + (i + .5) * run), solid=False)
         m.box((w, 1.0, run), STN2, STONE, .01, pos=(x, y - .7, z_top + (i + .5) * run), solid=False)
     z1 = z_top + n * run
+    r2 = np.random.default_rng(int(abs(z_top) * 10)); cut = [-w / 2, -w / 2 + w * r2.uniform(.28, .38), w / 2 - w * r2.uniform(.28, .38), w / 2]          # the stones at the head of them, worn like the rest
+    for a, b in zip(cut, cut[1:]): m.box((b - a - .012, .26, .60), np.asarray(rgb(STN)) * r2.uniform(.9, 1.06), STONE, .03, pos=(x + (a + b) / 2, y_top - .115 + r2.normal(0, .003), z_top - .24), solid=False)
     A, B, C, D = (x - w / 2, y_top, z_top - .1), (x + w / 2, y_top, z_top - .1), (x + w / 2, y_bot, z1), (x - w / 2, y_bot, z1)
     m.col.append(np.array([[m.point(q) for q in t] for t in ((A, D, C), (A, C, B))]))
     for sx in (-1, 1):                               # stepped side walls
@@ -734,6 +739,9 @@ def dial(m):
             z0, z1, z2 = -.54 * l, -.69 * l, -l; t = [[(0, .012, z0), (wd * .62, 0, z1), (0, .016, z1)], [(0, .012, z0), (0, .016, z1), (-wd * .62, 0, z1)], [(0, .016, z1), (wd * .62, 0, z1), (0, .002, z2)], [(0, .016, z1), (0, .002, z2), (-wd * .62, 0, z1)]]
             m.tris(t, [[(s_ * .2, .98, 0)] * 3 for s_ in (1, -1, 1, -1)], '#c79a3e', METAL, solid=False)
     m.lathe([(.055, .06), (.055, .118), (.045, .130), (0, .134)], '#c79a3e', METAL, 24, **o)
+
+
+CHALKED = {0: ('#26221f', .16, '96 STEPS'), 1: ('#234a6b', .13, 'TOMAS GOT 97'), 2: ('#26221f', .10, 'TOMAS WAS LATE'), 6: ('#7d2f1d', .12, 'OSKAR SAT DOWN HERE'), 10: ('#26221f', .12, 'INES KNOWS A SHORT CUT'), 11: ('#7d2f1d', .13, "SHE WON'T TELL"), 12: ('#26221f', .13, 'NEARLY'), 13: ('#234a6b', .13, 'HOLD YOUR EARS!')}
 
 
 def tower(m, x, z, rng):
@@ -791,14 +799,22 @@ def tower(m, x, z, rng):
         for i in range(n):
             k, j = divmod(i, 6)
             with m.at((0, (i + 1) * fy / n, 0), yaw=-(k % 4) * 90):
-                m.box((.395, .070, 1.02), pr.tint(STN, rng, .88, 1.08), STONE, .016, pos=(-1.05 + (j + .5) * .35 - .012, -.035, -1.545), solid=False, fine=True)           # a tread with a lip, and the riser under it set back
-                m.box((.36, .25, .985), pr.tint(STN2, rng, .86, 1.0), STONE, .006, pos=(-1.05 + (j + .5) * .35 + .012, -.185, -1.555), solid=False)
+                m.box((.395, .070, 1.10), pr.tint(STN, rng, .88, 1.08), STONE, .016, pos=(-1.05 + (j + .5) * .35 - .012, -.035, -1.585), solid=False, fine=True)           # a tread with a lip, and the riser under it set back
+                m.box((.36, .25, 1.06), pr.tint(STN2, rng, .86, 1.0), STONE, .006, pos=(-1.05 + (j + .5) * .35 + .012, -.185, -1.592), solid=False)
                 if j == 5:
-                    m.box((1.0, .24, 1.0), STN2, STONE, .012, pos=(1.55, -.19, -1.55), solid=False)
-                    for a_, b_, c_, d_ in ((-.02, .46, 0, 1.02), (.47, 1.0, 0, .50), (.47, 1.0, .51, 1.02)): m.box((b_ - a_, .070, d_ - c_), pr.tint(STN, rng, .88, 1.08), STONE, .014, pos=(1.05 + (a_ + b_) / 2, -.035, -2.05 + (c_ + d_) / 2), solid=False, fine=True)
+                    m.box((1.08, .24, 1.08), STN2, STONE, .012, pos=(1.59, -.182, -1.59), solid=False)          # landing: both its walls carry it
+                    for a_, b_, c_, d_ in ((-.02, .466, -.08, 1.02), (.464, 1.08, -.08, .506), (.464, 1.08, .504, 1.02)): m.box((b_ - a_, .070, d_ - c_), pr.tint(STN, rng, .88, 1.08), STONE, .014, pos=(1.05 + (a_ + b_) / 2, -.035, -2.05 + (c_ + d_) / 2), solid=False, fine=True)
+                if j == 5:                                    # pointed with mortar
+                    for a_, b_, c_, d_ in ((.449, .481, -.08, 1.0), (.47, 1.06, .489, .521)): m.box((b_ - a_, .012, d_ - c_), '#6a6152', STONE, 0, pos=(1.05 + (a_ + b_) / 2, -.0115, -2.05 + (c_ + d_) / 2), solid=False)
+                if j == 0 and k in CHALKED:                   # written on the way up, by people who write to you now
+                    c_, h_, words = CHALKED[k]
+                    with m.at((-1.0, 1.36, -2.0478), roll=math.degrees(math.atan2(fy / n, .35))): church.chalk(m, words, h_, rng, c_, 2.05)
+                if j == 5 and k % 4 == 3:
+                    with m.at((1.55, 1.52, -2.05) if k < 15 else (1.85, 1.45, -2.10), scale=1.0 if k < 15 else .9): church.step_stone(m, i + 1, rng)
                 if j == 2:                                    # a rope to hold, through rings in the wall
                     r_ = fy / n / .35; pts = [(-1.15 + 2.2 * t, .92 + (-1.15 + 2.2 * t - (-1.05 + 2.5 * .35)) * r_ - .075 * abs(math.sin(t * 3 * math.pi)), -1.975) for t in np.linspace(0, 1, 25)]; m.tube(pts, .013, '#a08a62', CLOTH, 6, solid=False)
                     for t in range(4): p = pts[t * 8]; m.tube(pr.loop(.026, 13, 'yz', (p[0], p[1] + .006, p[2])), .0055, pr.IRONB, METAL, 5, solid=False); m.box((.05, .07, .012), pr.IRONB, METAL, .003, pos=(p[0], p[1] + .03, -2.046), solid=False); m.tube([(p[0], p[1] + .034, -2.045), (p[0], p[1] + .034, -1.985)], .007, pr.IRONB, METAL, 6, solid=False)
+        church.clock_weights(m, fy - .2, rng)
         # collision as ramps with corner landings
         def ring(t):
             side = int(t + 1e-6) % 4; q = t - int(t + 1e-6)
@@ -894,9 +910,12 @@ def walls():
     m = Mesh(); rng = np.random.default_rng(5)
     retaining(m, -36, 45, -22.9, SQUARE, UPPER, rng, gaps=[(12.0, 16.4)], arches=False)
     retaining(m, -36, 45, 17.1, LOWER, SQUARE, rng, gaps=[(12.2, 16.2)], arches=True)
-    m.quad(*((x, SQUARE + .010, z) for x, z in ((-36, 17.2), (45, 17.2), (45, 14.985), (-36, 14.985))), '#6d6455', STONE, (0, 1, 0), solid=False)          # what they're bedded in
-    for i in range(65):                                      # flagstones over the arches
-        for j, (z0, z1) in enumerate(((15.02, 16.115), (16.13, 17.26))): m.box((1.235, .16, z1 - z0), np.asarray(rgb(STN2)) * rng.uniform(.84, 1.08), STONE, .02, pos=(-36 + (i + .5) * 81 / 65, SQUARE - .055 + rng.normal(0, .004), (z0 + z1) / 2))
+    for a, b, z1 in ((-36, 12.0, 17.2), (12.0, 16.4, 15.9), (16.4, 45, 17.2)): m.quad(*((x, SQUARE + .010, z) for x, z in ((a, z1), (b, z1), (b, 14.985), (a, 14.985))), '#6d6455', STONE, (0, 1, 0), solid=False)          # what they're bedded in
+    for i in range(65):                                      # flagstones over the arches; the stair goes down through the outer row
+        for j, (z0, z1) in enumerate(((15.02, 16.115), (16.13, 17.26))):
+            c, y = np.asarray(rgb(STN2)) * rng.uniform(.84, 1.08), SQUARE - .055 + rng.normal(0, .004); a = -36 + i * 81 / 65 + .0055; b = a + 1.235
+            for a, b in ([(a, b)] if j == 0 else [(a, min(b, 12.0)), (max(a, 16.4), b)] if a < 16.4 and b > 12.0 else [(a, b)]):
+                if b - a > .05: m.box((b - a, .16, (15.94 if j == 0 and a < 16.4 and b > 12.0 else z1) - z0), c, STONE, .02, pos=((a + b) / 2, y, (z0 + (15.94 if j == 0 and a < 16.4 and b > 12.0 else z1)) / 2))
     retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)])
     # side walls of the Long Hill, wherever it stands off the terrace beside it
     back_wall(m, np.random.default_rng(77))

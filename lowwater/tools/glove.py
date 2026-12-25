@@ -120,4 +120,8 @@ def build(m):
     # a jersey sleeve, bunched where it goes into the glove
     def sleeve(u, v): z = .094 + .125 * v; a = u * 6.28318; k = 1 + .045 * np.sin(v * 38 + 1.3 * np.sin(a * 2 + v * 4)) * (1 - v) ** .6 + .02 * np.sin(a * 3 + v * 9); return np.stack([np.cos(a) * np.interp(v, [0, .25, 1], [.028, .034, .044]) * k, np.sin(a) * np.interp(v, [0, .25, 1], [.034, .039, .047]) * k, z], -1)
     m.grid(sleeve, 72, 30, lambda V: rgb('#3f5d6e') * (.80 + .30 * (np.sin(np.arctan2(V[..., 1], V[..., 0]) * 48) > 0) + .1 * np.sin(V[..., 2] * 900))[..., None], CLOTH, True, solid=False)
-    r = sleeve(np.linspace(0, 1, 41), np.ones(41)); c = r.mean(0); m.tris([[r[i], r[i + 1], c] for i in range(40)], [[(0, 0, 1)] * 3] * 40, '#1f313d', PLAIN, solid=False); m.tube(r, .0032, '#35505f', CLOTH, 7, solid=False)
+    U = np.linspace(0, 1, 57); r = sleeve(U, np.ones(57)); mid = r.mean(0) * (1, 1, 0)         # a ribbed hem, turned back, and the lining going away into the dark
+    hem = lambda k, z: mid + (r - mid) * k * (1, 1, 0) + np.stack([0 * U, 0 * U, z + 0 * U], 1)
+    prof = [(1.0, .213), (1.055, .2125), (1.085, .217), (1.09, .226), (1.075, .2335), (1.03, .2365), (.975, .234), (.945, .228), (.93, .216), (.90, .196), (.84, .176), (.70, .160), (.02, .152)]
+    rows = np.stack([hem(k * (1 + (.012 * np.sin(U * 6.28318 * 42)[:, None] if 1 <= q <= 6 else 0)), z) for q, (k, z) in enumerate(prof)]); tint = [.80, .86, .95, 1.0, 1.0, .92, .74, .52, .36, .22, .13, .07, .04]
+    m.grid(lambda u, v: rows[np.clip(np.rint(v * (len(prof) - 1)).astype(int), 0, len(prof) - 1), np.clip(np.rint(u * 56).astype(int), 0, 56)], 56, len(prof) - 1, lambda V: rgb('#466476') * np.repeat(np.asarray(tint)[None, :], V.shape[0], 0)[..., None] if V.shape[1] == len(prof) else rgb('#466476') * np.repeat(np.asarray(tint)[:, None], V.shape[1], 1)[..., None], CLOTH, True, solid=False)
