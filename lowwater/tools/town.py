@@ -244,6 +244,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 for sx in (-1, 1):
                     for sz in (-1, 1): pr.beam(m, (sx * (l_ / 2 - T - .08), -.06, sz * (d_ / 2 - .05)), (sx * (l_ / 2 - T - .08), r_ - .06, 0), .16, .30, WOODD, rng, .012, .1)
         if inside: rooms(m, w, d, n, sh, inside, rng)
+        rng2 = np.random.default_rng(int(w * 100 + d * 10) + n)
         # roof
         over, pitch = .5, math.radians(31)
         L, D = (w, d) if ridge == 'x' else (d, w)
@@ -264,7 +265,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 A_, U_, V_ = np.array(a), np.array(b) - a, np.array(e) - a; k = np.linalg.norm(V_) / np.linalg.norm(U_)          # sheathing under the tiles, all round any hole
                 for (u0, v0, u1, v1) in ([(0, 0, 1, 1)] if not hs else [r_ for hu, hv, hr, _ in hs[:1] for r_ in ((0, 0, 1, hv - hr * 1.15), (0, hv + hr * 1.15, 1, 1), (0, hv - hr * 1.15, hu - hr * 1.2 * k, hv + hr * 1.15), (hu + hr * 1.2 * k, hv - hr * 1.15, 1, hv + hr * 1.15))]):
                     q = [A_ + U_ * u + V_ * v for u, v in ((u1, v0), (u0, v0), (u0, v1), (u1, v1))]; m.quad(q[1], q[0], q[3], q[2], np.asarray(rgb(roof)) * .7, WOOD, nrm); q = [x_ - np.array(nrm) * .1 for x_ in q]
-                    if inside: boards(m, *q, max(2, round(12 * (v1 - v0))), rng)
+                    if inside: boards(m, *q, max(2, round(12 * (v1 - v0))), rng, back=.05)
                     else: m.quad(*q, WOODC, WOOD, -np.array(nrm), solid=False)
                 k = int(L // .75)
                 for i in range(k + 1):              # rafters show at the eaves, and through the holes
@@ -279,7 +280,15 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             m.barrels((-L / 2 - over * .7 - .05, rise + .05, 0), (L / 2 + over * .7 + .05, rise + .05, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), roof, np.random.default_rng(int(L * 997 + H * 31)), .165, .42, (-14, 194))
             if chimney:
                 cx = L * .28 * (1 if rng.random() < .5 else -1)
+                if inside: s_ = -1 if any(h[0] > .5 for h in holes if h[3] == 1) else 1; cx = s_ * (L / 2 - T - .345)          # against the gable, where something can hold it up
                 with m.at((cx, rise + .11 - D * .16 * math.tan(pitch), D * .16)): pr.chimney(m, wall, STN, math.tan(pitch), rng); MARKS.setdefault('perches', []).append([*map(float, m.point((0, 1.807, .27)))])
+                if inside:                               # and what holds it: brick stepped out of the wall
+                    with m.at((s_ * (L / 2 - T), rise + .11 - D * .16 * math.tan(pitch) - 1.0, D * .16)):
+                        for k in range(6):
+                            out = .70 - k * .115; n_ = max(1, round(out / .23))
+                            for i in range(n_):
+                                for zz in (-1, 1): m.box((out / n_ - .006, .074, .275), pr.tint(rng2.choice(['#a8634a', '#b06a4c', '#98553f']), rng2, .8, 1.1), STONE, .008, pos=(-s_ * (i + .5) * out / n_, -.04 - k * .08, zz * .139), solid=False)
+                            m.box((out - .012, .082, .54), '#8d7e6a', STONE, 0, pos=(-s_ * (out - .012) / 2, -.04 - k * .08, 0), solid=False)
         if balcony:
             with m.at((0, sh - .02, d / 2)):
                 m.box((2.6, .14, 1.0), STN, STONE, pos=(0, 0, .5))
@@ -1190,10 +1199,11 @@ def shore():
     return m
 
 
-def boards(m, a, b, c, d, n, rng, color=WOODC):
+def boards(m, a, b, c, d, n, rng, color=WOODC, back=.010):
     """n thin boards over the slope a-b to d-c, seen from the side their corners go round anticlockwise."""
     a, b, c, d = (np.asarray(q, float) for q in (a, b, c, d)); N = norm(np.cross(b - a, d - a))
-    m.quad(a - N * .010, b - N * .010, c - N * .010, d - N * .010, '#17110c', PLAIN, N, solid=False)            # dark behind the joints
+    for i in range(max(1, round(np.linalg.norm(d - a) / .8)) if back > .02 else 1):          # dark behind the joints. A roof sags, so there it goes board by board and well behind, or it finds its way through
+        k = max(1, round(np.linalg.norm(d - a) / .8)) if back > .02 else 1; p, q = ((a + (d - a) * t - N * back, b + (c - b) * t - N * back) for t in (i / k, (i + 1) / k)); m.quad(p[0], p[1], q[1], q[0], '#17110c', PLAIN, N, solid=False)
     for i in range(n):
         g = .010 / np.linalg.norm(d - a); u, v = i / n + g / 2, (i + 1) / n - g / 2; L = lambda t: (a + (d - a) * t, b + (c - b) * t); p, q = L(u), L(v)
         m.quad(p[0], p[1], q[1], q[0], pr.tint(color, rng, .8, 1.15), WOOD, N, solid=False)
