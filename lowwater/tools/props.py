@@ -879,6 +879,10 @@ def crane(m, rng):
     with m.at(hook):
         for s in (-1, 1): m.box((.014, .24, .12), IRONB, METAL, .004, pos=(s * .045, .06, 0), solid=False)
         with m.at((0, .05, 0), roll=90): m.lathe([(0, -.03), (.075, -.03), (.06, 0), (.075, .03), (0, .03)], IRONL, METAL, 14, solid=False)
+        m.tube([(-.062, .05, 0), (.062, .05, 0)], .015, IRONL, METAL, 9, solid=False); m.box((.10, .034, .07), IRONB, METAL, .006, pos=(0, .160, 0), fine=True, solid=False); m.box((.10, .040, .07), IRONB, METAL, .006, pos=(0, -.050, 0), fine=True, solid=False)          # axle, crosshead and the yoke the hook turns in
+        for s in (-1, 1):
+            for y in (.160, -.050, .05): nail(m, (s * .052, y, 0), 0, s, .011 if y != .05 else .019)
+        m.tube(loop(.024, 13, 'xy', (0, .192, 0)), .008, IRONB, METAL, 6, solid=False)
         rod(m, [(0, -.06, 0), (0, -.13, 0), (0, -.17, .05), (0, -.24, .045), (0, -.265, -.01), (0, -.23, -.06)], [*[.016] * 12, *[.018] * 8, *[.014] * 10, .006][:31], IRONB, seg=8, n=6)
     top = hook + (0, -.255, 0); cr = np.array([0, 2.42, hook[2]])                     # a crate, slung
     for sx in (-1, 1):

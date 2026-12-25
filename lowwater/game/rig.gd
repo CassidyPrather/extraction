@@ -47,6 +47,7 @@ func _ready() -> void:
 	cam = XRCamera3D.new() if vr else Camera3D.new(); cam.near = 0.04; cam.far = 1500; cam.fov = 78; origin.add_child(cam); cam.make_current()
 	for s2 in [1.0, -1.0]:
 		var h := Hand.new(s2); h.rig = self; hands.append(h); add_child(h)
+		if not vr: World.thing("arm", h.vis).set_instance_shader_parameter("inside", 1.0)      # out of the picture, not cut off in it
 		if vr:
 			for pose in ["aim", "grip"]:
 				var x := XRController3D.new(); x.tracker = "right_hand" if s2 > 0 else "left_hand"; x.pose = pose; origin.add_child(x)

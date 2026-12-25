@@ -118,10 +118,18 @@ def build(m):
     P = np.array([(X, y, .0605 + z) for y, z in ((-.0085, -.0088), (.0085, -.0088), (.0085, .0088), (-.0085, .0088), (-.0085, -.0088))]); P = np.concatenate([np.linspace(P[i], P[i + 1], 6)[:-1] for i in range(4)] + [P[:1]]); m.tube(P, .0011, BRASS, METAL, 8, solid=False); m.tube([(X - .001, 0 - .0088, .0605), (X + .0006, .0000, .0605), (X, .0088, .0605)], .0009, BRASS, METAL, 7, solid=False)
     tail = np.stack([np.full(12, X + .0008) - np.linspace(0, .010, 12) ** 2 * 60, np.linspace(-.006, .024, 12), np.full(12, .0608)], 1); ribbon(m, tail, .0108, .0018, '#7a4828', CLOTH, (0, 0, 1)); [m.ball(.0009, '#2c1b10', PLAIN, tuple(tail[i] + [.0009, 0, 0]), seg=6, rings=4, solid=False) for i in (5, 7, 9)]
     # a jersey sleeve, bunched where it goes into the glove
-    def sleeve(u, v): z = .094 + .125 * v; a = u * 6.28318; k = 1 + .045 * np.sin(v * 38 + 1.3 * np.sin(a * 2 + v * 4)) * (1 - v) ** .6 + .02 * np.sin(a * 3 + v * 9); return np.stack([np.cos(a) * np.interp(v, [0, .25, 1], [.028, .034, .044]) * k, np.sin(a) * np.interp(v, [0, .25, 1], [.034, .039, .047]) * k, z], -1)
+    def sleeve(u, v): z = .094 + .125 * v; a = u * 6.28318; k = 1 + .020 * np.sin(v * 38 + 1.3 * np.sin(a * 2 + v * 4) + 1.7 * np.sin(v * 5 + a)) * (1 - v) ** .6 * (.65 + .35 * np.sin(a + v * 11)) + .02 * np.sin(a * 3 + v * 9); return np.stack([np.cos(a) * np.interp(v, [0, .25, 1], [.028, .034, .044]) * k, np.sin(a) * np.interp(v, [0, .25, 1], [.034, .039, .047]) * k, z], -1)
     m.grid(sleeve, 72, 30, lambda V: rgb('#3f5d6e') * (.80 + .30 * (np.sin(np.arctan2(V[..., 1], V[..., 0]) * 48) > 0) + .1 * np.sin(V[..., 2] * 900))[..., None], CLOTH, True, solid=False)
     U = np.linspace(0, 1, 57); r = sleeve(U, np.ones(57)); mid = r.mean(0) * (1, 1, 0)         # a ribbed hem, turned back, and the lining going away into the dark
     hem = lambda k, z: mid + (r - mid) * k * (1, 1, 0) + np.stack([0 * U, 0 * U, z + 0 * U], 1)
     prof = [(1.0, .213), (1.055, .2125), (1.085, .217), (1.09, .226), (1.075, .2335), (1.03, .2365), (.975, .234), (.945, .228), (.93, .216), (.90, .196), (.84, .176), (.70, .160), (.02, .152)]
     rows = np.stack([hem(k * (1 + (.012 * np.sin(U * 6.28318 * 42)[:, None] if 1 <= q <= 6 else 0)), z) for q, (k, z) in enumerate(prof)]); tint = [.80, .86, .95, 1.0, 1.0, .92, .74, .52, .36, .22, .13, .07, .04]
     m.grid(lambda u, v: rows[np.clip(np.rint(v * (len(prof) - 1)).astype(int), 0, len(prof) - 1), np.clip(np.rint(u * 56).astype(int), 0, 56)], 56, len(prof) - 1, lambda V: rgb('#466476') * np.repeat(np.asarray(tint)[None, :], V.shape[0], 0)[..., None] if V.shape[1] == len(prof) else rgb('#466476') * np.repeat(np.asarray(tint)[:, None], V.shape[1], 1)[..., None], CLOTH, True, solid=False)
+
+
+def arm(m):
+    """The rest of the sleeve, for a desk, where the arm has to leave the picture. In a headset it isn't there."""
+    def f(u, v):
+        a, z = u * 2 * np.pi, .196 + .62 * v; e = np.exp(-((v - .42) / .16) ** 2); k = 1 + .030 * np.sin(v * 46 + 1.4 * np.sin(a * 2 + v * 5)) * e + .016 * np.sin(a * 3 + v * 13) + .010 * np.sin(v * 71 + a)
+        r = np.interp(v, [0, .06, .4, 1], [.047, .0535, .063, .074]); return np.stack([np.cos(a) * r * .95 * k + .10 * v ** 1.6, np.sin(a) * r * k - .12 * v ** 1.7, z], -1)
+    m.grid(f, 64, 70, lambda V: rgb('#3f5d6e') * (.80 + .30 * (np.sin(np.arctan2(V[..., 1], V[..., 0]) * 48) > 0) + .1 * np.sin(V[..., 2] * 900))[..., None], CLOTH, True, solid=False)

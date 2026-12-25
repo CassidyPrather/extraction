@@ -258,6 +258,9 @@ def holster(m):                # worn on the right hip; origin at the mouth, gun
 GLOVE, CUFF = '#d6a24c', '#7a4526'
 @part
 def glove(m): sculpted.build(m)      # one skin, bent by game/hand.gd
+
+@part
+def arm(m): sculpted.arm(m)
 @part
 def belt(m):                   # hangs round where your hips would be
     a = np.linspace(0, 2 * np.pi, 97); R = lambda o: np.stack([(.185 + o) * np.cos(a), .0014 * np.sin(a * 6), (.135 + o) * np.sin(a)], 1); LC = '#6a3f22'

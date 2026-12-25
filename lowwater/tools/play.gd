@@ -20,3 +20,12 @@ func t_walk() -> void:                                # a long stroll with nobod
 	await bake(); m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 200.0; m.pace = 0.02; m.rig.place(m.world.ground(Vector3(2, -14, -5)), 0.0); await settle(0.3)
 	for b: Vector3 in [m.letters.finds.clock.home.origin, Vector3(34, -17.5, 14), Vector3(0, -21, 40), m.letters.finds.ironcat.home.origin, Vector3(-30, -21, 38), Vector3(-41, -14, -20), Vector3(-34, -10.5, -57.5), Vector3(0, -10.5, -57.3), Vector3(40, -10.5, -57)]:
 		m.rig.flat_pitch = -0.12; print("to ", b.snappedf(0.1), " ", await walk(b + Vector3.DOWN * 0.5, 0.8, true, 60)); m.rig.flat_pitch = 0.1; await settle(0.5)
+
+var foe: Heron
+func t_hunt() -> void:                                # watch one come, hide from nothing, shoot out its lamp
+	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 330.0; m.rig.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.5)
+	foe = Heron.new(["L", "M", "P"]); m.add_child(foe); foe.start("P"); m.herons.append(foe); foe.rotation.y = PI; await settle(0.5); foe.path = Heron.route("P", "M"); foe.enter(Heron.WALK)
+	await until(func() -> bool: look(foe.head.global_position); return m.stats.hurt > 0, 50); print("hit"); m.rig.desk_draw(); await until(func() -> bool: look(foe.head.global_position); return false, 2.5)
+	foe.shot("eye", foe.head.global_position); print("shot"); await until(func() -> bool: look(foe.head.global_position); return false, 6.0)
+	for k in 3: foe.shot("knee%d" % k, foe.global_position); await settle(0.5)
+	await until(func() -> bool: look(foe.body.global_position); return false, 6.0)

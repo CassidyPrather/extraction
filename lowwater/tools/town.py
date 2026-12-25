@@ -1101,19 +1101,33 @@ def meadow():
     return m
 
 
-def drystone(m, A, B, rng, high=.95, thick=.62, step=1.25, gone=.16):
+def drystone(m, A, B, rng, high=.95, thick=.62, step=1.25, gone=.16, cope=False):
     """A field wall from A to B (x, z) over the ground, years after anyone last put a stone back."""
     A, B = np.asarray(A, float), np.asarray(B, float); n = max(2, int(np.linalg.norm(B - A) / step)); t = np.linspace(0, 1, n + 1)[:, None]; q = A + (B - A) * t; side = np.array([-(B - A)[1], (B - A)[0]]) / np.linalg.norm(B - A)
     q = q + side * ((fbm(np.stack([q[:, 0] * .11, q[:, 0] * 0 + 3, q[:, 1] * .11], 1)) - .5) * 1.6)[:, None]
-    f = fbm(np.stack([q[:, 0] * .16, q[:, 0] * 0 + 21, q[:, 1] * .16], 1), 3); h = high * np.clip((f - gone) * 3.4, .10, 1) + rng.uniform(-.13, .10, n + 1); h = np.maximum(np.round(h / .16) * .16 if high > 1.5 else h, .08); w = thick / 2 * (1.5 - .5 * h / high); y = lies(q[:, 0], q[:, 1])
+    f = fbm(np.stack([q[:, 0] * .16, q[:, 0] * 0 + 21, q[:, 1] * .16], 1), 3); h = high * np.clip((f - gone) * 3.4, .10, 1) + rng.uniform(-.13, .10, n + 1) * (1 if high > 1.5 else .35); h = np.maximum(np.round(h / .16) * .16 if high > 1.5 else h, .08); w = thick / 2 * (1.5 - .5 * h / high); y = lies(q[:, 0], q[:, 1])
     ring = lambda k, up: np.stack([q[:, 0] + side[0] * k, y + up, q[:, 1] + side[1] * k], 1)
-    j = lambda e: rng.uniform(-e, e, n + 1); R = [ring(-w * 1.25 + j(.05), -.35), ring(-w + j(.06), h * .55), ring(-w * .62 + j(.05), h + j(.05)), ring(w * .62 + j(.05), h + j(.05)), ring(w + j(.06), h * .55), ring(w * 1.25 + j(.05), -.35)]
+    j = lambda e: rng.uniform(-e, e, n + 1) * .35; R = [ring(-w * 1.25 + j(.05), -.35), ring(-w + j(.06), h * .55), ring(-w * .62 + j(.05), h + j(.05)), ring(w * .62 + j(.05), h + j(.05)), ring(w + j(.06), h * .55), ring(w * 1.25 + j(.05), -.35)]
     P = []
     for a, b in zip(R, R[1:]): P += [np.stack([a[:-1], b[:-1], b[1:]], 1), np.stack([a[:-1], b[1:], a[1:]], 1)]
     P = np.concatenate(P); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); mid = np.stack([np.interp(P.mean(1) @ [B[0] - A[0], 0, B[1] - A[1]], q @ (B - A), v) for v in (q[:, 0], y, q[:, 1])], 1); turn = np.sum(N * (P.mean(1) - mid), 1) < 0
-    P[turn] = P[turn][:, ::-1]; N[turn] *= -1; m.tris(P, np.repeat(norm(N)[:, None], 3, 1), '#b3a68a', ASHLAR, 1.0, solid=bool(q[:, 1].min() < 95)); m.C[-1] = m.C[-1] * np.repeat(np.tile(rng.uniform(.88, 1.10, n), len(P) // n), 3).reshape(-1, 3, 1)
+    V = np.repeat(norm(N)[:, None], 3, 1); V[turn] *= -1
+    for s in (0, 1, 3, 4):                                       # its faces are laid to a line, not folded: light runs along them
+        a, b = slice(2 * s * n, (2 * s + 1) * n), slice((2 * s + 1) * n, (2 * s + 2) * n); g = V[a, 0] + V[b, 0]; e = np.vstack([g[:1], g]) + np.vstack([g, g[-1:]]); e = norm(e); V[a] = np.stack([e[:-1], e[:-1], e[1:]], 1); V[b] = np.stack([e[:-1], e[1:], e[1:]], 1)
+    P[turn] = P[turn][:, ::-1]; V[turn] = V[turn][:, ::-1]; m.tris(P, V, '#b3a68a', ASHLAR, 1.0, solid=bool(q[:, 1].min() < 95)); m.C[-1] = m.C[-1] * np.repeat(np.tile(rng.uniform(.88, 1.10, n), len(P) // n), 3).reshape(-1, 3, 1)
     for k, d in ((0, -1), (-1, 1)):                              # its two ends
         E = np.array([[R[0][k], R[i][k], R[i + 1][k]] for i in range(1, 5)]); o = np.array([(B - A)[0], 0, (B - A)[1]]) * d / np.linalg.norm(B - A); turn = np.cross(E[:, 1] - E[:, 0], E[:, 2] - E[:, 0]) @ o < 0; E[turn] = E[turn][:, ::-1]; m.tris(E, np.broadcast_to(o, E.shape), '#b3a68a', ASHLAR, 1.0, solid=False)
+    if not cope: return
+    r2 = np.random.default_rng(int(abs(A[0] * 131 + A[1] * 17)) + 5); L = np.linalg.norm(B - A); yaw = math.degrees(math.atan2(B[0] - A[0], B[1] - A[1])); s = r2.uniform(0, .2); at = lambda s, v: np.interp(s / L, t[:, 0], v)
+    while s < L - .05:                                           # stones on edge along the top, where they haven't been knocked off, and the ones that have
+        d = r2.uniform(.11, .27); hh = float(at(s, h)); x, z, g = float(at(s, q[:, 0])), float(at(s, q[:, 1])), float(at(s, y)); c = rgb('#b3a68a') * r2.uniform(.72, 1.08)
+        if hh > .45 and r2.random() < .90:
+            u = r2.uniform(.15, .31)
+            with m.at((x, g + hh + u / 2 - .07, z), yaw=yaw + r2.normal(0, 7), pitch=r2.normal(9, 9), roll=r2.normal(0, 4)): m.box((float(at(s, w)) * 1.24 + r2.uniform(-.06, .10), u, d), c, STONE, 0, solid=False, taper=r2.uniform(.72, .95))
+        elif r2.random() < .55:
+            k = r2.choice([-1, 1]) * (float(at(s, w)) + abs(r2.normal(.12, .28))); X, Z = x + side[0] * k, z + side[1] * k; e = r2.uniform(.16, .34)
+            with m.at((X, float(lies(X, Z)) + e * .12, Z), yaw=r2.uniform(0, 360), pitch=r2.normal(0, 14), roll=r2.normal(0, 14)): m.box((e * 1.4, e * .7, e), c, STONE, .035, solid=False, taper=.85)
+        s += d * r2.uniform(.92, 1.15) + (r2.uniform(.1, .7) if r2.random() < .06 else 0)
 
 
 def farm(m):
@@ -1122,7 +1136,7 @@ def farm(m):
     def wall_(p, q):
         for k in range(k_ := max(1, int(np.linalg.norm(q - p) / 11))):
             u, v = p + (q - p) * k / k_, p + (q - p) * (k + 1.02) / k_; c = (u + v) / 2; y = float(height(*c))
-            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05: drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2)
+            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05: drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2, cope=bool(c[1] < 122 and abs(c[0]) < 95))
     for v in range(-5, 3):
         for u in range(-6, 9):
             wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u + 1 - rows(v)) * 44, (v + 6) * 30)); wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u - rows(v)) * 44, (v + 7) * 30))
