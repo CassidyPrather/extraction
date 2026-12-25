@@ -510,7 +510,7 @@ def scales(m, rng):
 
 
 # ---- the smith and the foundry ----
-def stove(m, rng, back=.6):
+def stove(m, rng, back=.6, wall=.02):
     W, D, H = .92, .58, .84; blk = '#34383b'
     m.box((W, H, D), blk, METAL, pos=(0, H / 2, 0)); drop(m)
     for sx in (-1, 1):
@@ -536,6 +536,7 @@ def stove(m, rng, back=.6):
         for y0, y1 in ((.04, .70), (.68, 1.16)): m.lathe([(.070, y0), (.070, y1 - .03), (.074, y1 - .025), (.074, y1)], tint(IRONB, rng, .9, 1.1), METAL, 14)
         out = -(back + fz) - .12; a = np.radians(np.linspace(0, 90, 7)); el = [(0, 1.14 + .15 * math.sin(q), -.15 + .15 * math.cos(q)) for q in a]        # it turns and goes out through the wall
         m.tube([(0, 1.10, 0)] + el + [(0, 1.29, out)], .071, tint(IRONB, rng, .9, 1.1), METAL, 14, solid=False)
+        turned_wall = wall - .02 - (back + fz); m.tube([(0, 1.29, turned_wall - .01), (0, 1.29, turned_wall + .030), (0, 1.29, turned_wall + .034)], [.125, .125, .118], IRONL, METAL, 22, solid=False); m.tube([(0, 1.29, turned_wall), (0, 1.29, turned_wall + .060)], .080, IRONL, METAL, 16, solid=False)       # an iron plate where it meets the plaster
         for q in (1, 3, 5): m.tube([np.array(el[q]) * .97 + np.array(el[q - 1]) * .03, el[q]], .0745, IRONL, METAL, 14, solid=False)
         m.tube([(-.085, .42, 0), (.10, .42, 0)], .008, IRONL, METAL, 6, solid=False); rod(m, [(.10, .42, 0), (.125, .42, .0), (.13, .44, 0), (.13, .47, 0)], .007, BRASS, n=3)
     with m.at((-.24, H + .005, .10), yaw=-35): kettle(m, rng)
@@ -1369,12 +1370,21 @@ def wallmap(m, rng, w=1.3, h=.95):
     """A roller map: the valley, with the river as it was. Hangs on z = 0."""
     for y in (0, -h): m.tube([(-w / 2 - .05, y, .03), (w / 2 + .05, y, .03)], .016, WOODC, WOOD, 9, solid=False); [m.ball(.022, WOODC, WOOD, (s * (w / 2 + .06), y, .03), seg=9, rings=6, solid=False) for s in (-1, 1)]
     m.tube([(-w / 4, 0, .03), (0, .13, .01), (w / 4, 0, .03)], .003, ROPE, LAID, 4, solid=False); nail(m, (0, .13, .004))
-    nu, nv = 34, 24
-    def col(V):
-        i, j = np.meshgrid(np.arange(nu + 1) / nu, np.arange(nv + 1) / nv, indexing='ij'); q = np.stack([i * 5, j * 4, i * 0 + 2], -1); hgt = fbm(q, 3) * .5 + np.abs(j - .5 - .12 * np.sin(i * 7)) * 1.1
-        c = np.where((hgt > .62)[..., None], rgb('#b08a5a'), np.where((hgt > .45)[..., None], rgb('#c2b173'), rgb('#93a36a'))); c = np.where((np.abs(j - .5 - .12 * np.sin(i * 7)) < .028)[..., None], rgb('#5f86a0'), c)
-        e = np.minimum(np.minimum(i, 1 - i) * w, np.minimum(j, 1 - j) * h); return np.where((e < .05)[..., None], rgb('#e6d9b6'), c) * (.94 + .1 * noise(q * 6)[..., None])
-    m.grid(lambda u, v: np.stack([(u - .5) * w, -v * h, .032 + .010 * np.sin(u * 5 + v * 2)], -1), nu, nv, col, CLOTH, True, solid=False, flat=True)
+    nu, nv = 150, 108; bend = lambda i: .5 + .12 * np.sin(i * 7) + .035 * np.sin(i * 17 + 1); band = lambda x, e: np.clip(x / e + .5, 0, 1)[..., None]
+    def col(V):                                              # printed colours: valley floor, slopes and tops, brown contour lines, the river, roads, the town
+        i, j = np.meshgrid(np.arange(nu + 1) / nu, np.arange(nv + 1) / nv, indexing='ij'); q = np.stack([i * 5, j * 4, i * 0 + 2], -1); off = np.abs(j - bend(i)); hgt = fbm(q, 3) * .5 + off * 1.1
+        c = rgb('#9dac74') * np.ones((nu + 1, nv + 1, 1))
+        for k, (at, ink) in enumerate(((.36, '#b3b87c'), (.45, '#c8b87a'), (.54, '#c2a469'), (.64, '#b08a5a'), (.76, '#9c7450'))): g = band(hgt - at, .012); c = c * (1 - g) + rgb(ink) * g
+        d = np.abs((hgt / .045) % 1 - .5) * .045; c = c * (1 - .30 * np.clip(1.4 - np.abs(d - .0225) / .0045, 0, 1)[..., None] * band(hgt - .30, .02))
+        for at, bx, ink in ((.09, .0, '#8c3f34'), (.0, 1.0, '#8c3f34')):                          # one road along the river, one over the hill
+            r = np.abs(j - bend(i) - at - .02 * np.sin(i * 23)) if not bx else np.abs(i - .34 - .10 * np.sin(j * 6 + 1)); g = np.clip(1.5 - r * (h if not bx else w) / .0042, 0, 1)[..., None] * .8; c = c * (1 - g) + rgb(ink) * g
+        g = np.clip(1.6 - off * h / .0085, 0, 1)[..., None]; c = c * (1 - g) + rgb('#4f7f9c') * g
+        for a_, b_, n in ((.55, -.05, 9), (.16, .10, 4), (.83, .11, 5), (.36, -.27, 3)):          # houses, in red
+            for _ in range(n): x, y = a_ + rng.normal(0, .022), bend(a_) + b_ + rng.normal(0, .020); c = np.where(((np.abs(i - x) * w < .0085) & (np.abs(j - y) * h < .0085))[..., None], rgb('#7e2f28'), c)
+        e = np.minimum(np.minimum(i, 1 - i) * w, np.minimum(j, 1 - j) * h); c = np.where((e < .055)[..., None], rgb('#e6d9b6'), c); c = np.where((np.abs(e - .055) < .0045)[..., None], rgb('#4a4038'), c)
+        return c * (.95 + .08 * noise(q * 3)[..., None]) * (1 - .10 * np.exp(-((i[..., None] * w % .31 - .155) / .008) ** 2))
+    m.grid(lambda u, v: np.stack([(.5 - u) * w, -v * h, .032 + .010 * np.sin((1 - u) * 5 + v * 2)], -1), nu, nv, lambda V: col(V)[::-1], CLOTH, solid=False)
+    m.grid(lambda u, v: np.stack([(u - .5) * w, -v * h, .029 + .010 * np.sin(u * 5 + v * 2)], -1), 10, 6, '#cbbd98', CLOTH, solid=False)          # its back is plain linen
 
 def globe(m, rng, r=.13):
     """A schoolroom globe: countries in faded inks, a brass meridian, tilted as it should be."""

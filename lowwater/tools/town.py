@@ -1278,7 +1278,7 @@ def boathouse():
             pr.workbench(m, rng); mark(m, 'rooms', 'bench', (0, .95, 0))
         m.box((1.15, .012, 1.30), pr.IRONB, METAL, .003, pos=(-W / 2 + .66, .006, -2.62), solid=False)
         with m.at((-W / 2 + 1.32, .012, -3.12)): pr.bucket(m, rng)
-        with m.at((-W / 2 + .7, .012, -2.62), yaw=90): furniture(m, 'stove', rng, back=.70)
+        with m.at((-W / 2 + .7, .012, -2.62), yaw=90): furniture(m, 'stove', rng, back=.70, wall=.06)
         iron = lambda: pr.tint(pr.IRONB, rp, .85, 1.1)
         with m.at((-W / 2, 2.142, -2.92)):                    # the flue outside: a plate, a tee with a soot cap, a stack stood clear of the eave
             m.box((.022, .34, .34), iron(), METAL, .004, pos=(-.030, 0, 0), solid=False, fine=True); [m.ball(.012, pr.IRONL, METAL, (-.042, y, z), .7, 7, 4, solid=False) for y in (-.14, .14) for z in (-.14, .14)]
