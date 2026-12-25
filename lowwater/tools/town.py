@@ -174,7 +174,7 @@ def skirt(m, L, T, doors, dado, line, up, side):
 
 
 def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, door=0.5, inside=None,
-          ridge='x', holes=(), chimney=True, balcony=False, sign=None, sh=2.9, door_color=None, back=True):
+          ridge='x', holes=(), chimney=True, balcony=False, sign=None, sh=2.9, door_color=None, back=True, ad=None):
     """Front faces local +z. `door` is where along the front, 0..1, or None."""
     rng = np.random.default_rng(seed)
     start = len(m.P)
@@ -204,7 +204,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                             ww, wh, y0 = (.95, 1.35, f * sh + .95) if f < n - 1 or n == 1 else (.8, 1.05, f * sh + 1.0)
                             if inside and f == 0: ww, wh, y0 = 1.05, 1.4, .95
                             ops.append((q - ww / 2, y0, q + ww / 2, y0 + wh)); wins.append((q - ww / 2, y0, ww, wh))
-                    m.wall(L, H, ops, T, wall, inner, inset=T)
+                    m.wall(L, H, ops, T, wall, inner, inset=T, bare=(.86, sh + .30, L - .86, H - .38) if side == 2 and ad else None)          # what is painted there is the wall
                     if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], dado, line, (n > 1) * sh, side)
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8))
                     if dx is not None:
@@ -223,10 +223,11 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     got = []
                     for _ in range(14):                       # clear of the corners, the windows, the ledges and one another
                         a, b = rng.uniform(.30, .62), rng.uniform(.20, .36); px, py = rng.uniform(.75 + a * 1.4, max(L - .75 - a * 1.4, .76 + a * 1.4)), rng.uniform(.75 + b * 1.4, H - .3 - b * 1.4); A, B = a * 1.4 + .1, b * 1.4 + .1
-                        if px > L - .75 - a * 1.4 or any(o[0] - A - .55 < px < o[2] + A + .55 and o[1] - B - .15 < py < o[3] + B + .25 for o in ops) or any(abs(py - f * sh) < B for f in range(1, n)) or any(abs(px - x_) < 1.6 and abs(py - y_) < 1.0 for x_, y_ in got): continue
+                        if px > L - .75 - a * 1.4 or any(o[0] - A - .55 < px < o[2] + A + .55 and o[1] - B - .15 < py < o[3] + B + .25 for o in ops) or any(abs(py - f * sh) < B for f in range(1, n)) or any(abs(px - x_) < 1.6 and abs(py - y_) < 1.0 for x_, y_ in got) or side == 2 and ad and py > sh: continue
                         got.append((px, py))
                         with m.at((px, py, 0)): pr.fallen(m, wall, rng, a, b)
                         if len(got) == 2: break
+                    if side == 2 and ad: ad(m, L, sh, H, wall)
         m.box((w + .06, 3.4, d + .06), STN2, STONE, .02, pos=(0, -1.68, 0))      # footings, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
@@ -403,13 +404,13 @@ def rooms(m, w, d, n, sh, kind, rng):
     elif kind == 'apothecary':
         f('counter', 0, .3)
         for q in (-iw + .80, -iw + 2.40, -iw + 4.0, -iw + 5.6): f('shelf', q, -idp + .235, books=.10)
-        with m.at((-iw + 5.6, .03, -idp + .80), pitch=-9, yaw=0): pr.ladder(m, rng, 2.5)
+        with m.at((-iw + 5.6, .03, -idp + .85), pitch=-9, yaw=0): pr.ladder(m, rng, 2.5)
         for x in np.arange(-iw + .4, iw - 1.7, .8): [sit('herbs', x + rng.normal(0, .05), beamy, z) for z in (-.55, -1.25) if rng.random() < .7]
         sit('mortar', .15, 1.008, .28)
         for x in (-1.1, -.98, .95, 1.1): sit('jar', x, 1.003, .2 + .1 * math.sin(x * 9), 0, 1.3)
         mark(m, 'finds', 'apothecary', (.7, .995, .3)); stand(m, 'scales', -.75, 1.008, .3, 0, rng); f('barrel', -iw + .5, idp - .5)
         with m.at((0, sh + .08, 0)):                         # drying loft
-            f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .3, -idp + .62, y=.002); sit('mortar', .75, .806, -idp + .55, 30); f('shelf', 2.0, -idp + .22, y=-.018, books=.15); f('barrel', iw - .6, -idp + .6, y=.002); stand(m, 'chair', .3, .002, -idp + 1.34, 170, rng)
+            f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .3, -idp + .62, y=.002); sit('mortar', .75, .806, -idp + .55, 30); f('shelf', 2.0, -idp + .25, y=-.018, books=.15); f('barrel', iw - .6, -idp + .6, y=.002); stand(m, 'chair', .3, .002, -idp + 1.34, 170, rng)
             for x in (-.25, -.12, .05, .22, .38): sit('jar', x, .806, -idp + .52 + .07 * math.sin(x * 20), 0, 1.2)
             for z in (-.75, -1.65):
                 q = np.linspace(0, 1, 21); y = 2.12 - .16 * np.sin(q * np.pi); m.tube(np.stack([-iw - .055 + q * (iw * 2 + .11), y, np.full(21, z)], 1), .006, '#a08a62', CLOTH, 5, solid=False)
@@ -968,9 +969,9 @@ def houses(which):
         ],
         lower=[
             dict(x=-29, z=31.2, base=Lw, w=9, d=7, n=1, yaw=180, wall=ROSE, shut=GREEN, seed=30, door=.4),
-            dict(x=-18.8, z=31.2, base=Lw, w=9, d=7, n=2, yaw=180, wall=CREAM, shut=BLUE, seed=31, door=.38, inside='blue', door_color=BLUE, holes=[(.6, .5, .14, 1)]),
+            dict(x=-18.8, z=31.2, base=Lw, w=9, d=7, n=2, yaw=180, wall=CREAM, shut=BLUE, seed=31, door=.38, inside='blue', ad=pr.ad_bus, door_color=BLUE, holes=[(.6, .5, .14, 1)]),
             dict(x=-8.5, z=31.2, base=Lw, w=8.6, d=7, n=1, yaw=180, wall=OCHRE, shut=PLUM, seed=32, door=.6, holes=[(.5, .5, .24, -1)]),
-            dict(x=2.4, z=31.2, base=Lw, w=9.6, d=7, n=2, yaw=180, wall=SAGE, shut=CHALK, seed=33, door=.4, inside='apothecary', sign=sign_mortar, roof=TERRA2),
+            dict(x=2.4, z=31.2, base=Lw, w=9.6, d=7, n=2, yaw=180, wall=SAGE, shut=CHALK, seed=33, door=.4, inside='apothecary', ad=pr.ad_balsam, sign=sign_mortar, roof=TERRA2),
             dict(x=24, z=31.2, base=Lw, w=10, d=7, n=2, yaw=180, wall=CHALK, shut=GREEN, seed=34, door=.5),
             dict(x=35.4, z=31.2, base=Lw, w=9, d=7, n=1, yaw=180, wall=ROSE, shut=BLUE, seed=35, door=.5, ridge='z'),
         ],
@@ -1136,7 +1137,7 @@ def farm(m):
     def wall_(p, q):
         for k in range(k_ := max(1, int(np.linalg.norm(q - p) / 11))):
             u, v = p + (q - p) * k / k_, p + (q - p) * (k + 1.02) / k_; c = (u + v) / 2; y = float(height(*c))
-            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05: drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2, cope=bool(c[1] < 122 and abs(c[0]) < 95))
+            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05: drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2, cope=bool(c[1] < 108 and abs(c[0]) < 80))
     for v in range(-5, 3):
         for u in range(-6, 9):
             wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u + 1 - rows(v)) * 44, (v + 6) * 30)); wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u - rows(v)) * 44, (v + 7) * 30))
@@ -1390,10 +1391,11 @@ def lite(built):
             for l, x in zip('PNCKSG', all_): getattr(m, l).append(x[k])
             # for the sun, what is made of many small faces is drawn with fewer: only leave some out and light gets in
             ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
-            for i, e in zip(ends, ends[1:]):
-                if K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
+            no = getattr(src, 'shadeless', ())
+            for j, (i, e) in enumerate(zip(ends, ends[1:])):
+                if j in no or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
-            back = np.array([.88, -.10, -.39]) * (.06 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own
+            back = np.array([.88, -.10, -.39]) * (.13 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own
             k = np.concatenate(keep)
             for l, x in (('P', P + back), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
             c.K.append(K[k[::3] // 3])

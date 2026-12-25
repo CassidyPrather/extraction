@@ -151,6 +151,7 @@ def ears(Q):
 
 def fallen(m, wall, rng, a=.5, b=.3):
     """Where plaster has come away: a swollen, broken lip, a ledge of the rough coat that was under it, then bare brick. Cracks run on into the wall. In the xy plane, facing +z."""
+    first = len(m.P)
     n = 46; t = np.arange(n) * TAU / n + rng.normal(0, .025, n); wall = rgb(wall) if isinstance(wall, str) else np.asarray(wall); wave = lambda k, s: s * np.sin(t * k + rng.uniform(0, TAU))
     f = 1 + wave(2, .15) + wave(3, .13) + wave(5, .09) + wave(9, .05) + rng.normal(0, .035, n)
     E = np.stack([a * f * np.cos(t), b * f * np.sin(t)], 1); g = np.clip(.80 + wave(2, .11) + wave(5, .08) + wave(11, .03) + rng.normal(0, .02, n), .55, .965); F = E * g[:, None]
@@ -178,6 +179,69 @@ def fallen(m, wall, rng, a=.5, b=.3):
             q = p + d * (.13 if zp > .03 else rng.uniform(.035, .075)); s_ = np.array([-d[1], d[0]]); v = w * .75; A, B, C, D = (*(p - s_ * w / 2), zp), (*(q - s_ * v / 2), .004), (*(q + s_ * v / 2), .004), (*(p + s_ * w / 2), zp)
             P += [[A, B, C], [A, C, D]]; p, w, zp = q, v, .004; d = norm(d + rng.normal(0, .55, 2))
         m.tris(P, np.tile((0., 0., 1.), (len(P), 3, 1)), wall * .42, PLASTER, solid=False)
+    m.shadeless = getattr(m, 'shadeless', set()) | set(range(first, len(m.P)))          # too shallow to throw a shadow, but made plainer it would throw a false one
+
+
+def capital(ch):
+    """A signwriter's capital, one high: its strokes down their middles, and how wide it is."""
+    bow = lambda x, y, xr, top, bot, k=11: [(x, top), *[(xr - .15 + .15 * math.copysign(abs(math.sin(a)) ** .75, math.sin(a)), (top + bot) / 2 + (top - bot) / 2 * math.copysign(abs(math.cos(a)) ** .75, math.cos(a))) for a in np.linspace(0, math.pi, k)], (x, bot)]
+    egg = lambda a0, a1, k=30: [(.27 + .195 * math.copysign(abs(math.cos(a)) ** .72, math.cos(a)), .5 + .445 * math.copysign(abs(math.sin(a)) ** .72, math.sin(a))) for a in np.linspace(math.radians(a0), math.radians(a1), k)]
+    stem = lambda x: [(x, -.1), (x, 1.1)]; bar = lambda y, a=.075, b=.47: [(a, y), (b, y)]
+    return {'A': ([[(.055, -.1), (.30, 1.06)], [(.545, -.1), (.30, 1.06)], bar(.27, .16, .44)], .60), 'B': ([stem(.075), bow(.075, 0, .43, .945, .53), bow(.075, 0, .47, .53, .055)], .54), 'C': ([egg(38, 322)], .53), 'D': ([stem(.075), bow(.075, 0, .47, .945, .055)], .54),
+            'E': ([stem(.075), bar(.945, b=.45), bar(.51, b=.40), bar(.055, b=.46)], .47), 'F': ([stem(.075), bar(.945, b=.45), bar(.49, b=.39)], .46), 'G': ([egg(38, 360), [(.465, .5), (.465, -.0)], bar(.46, .30, .53)], .56), 'H': ([stem(.075), stem(.475), bar(.51)], .55), 'I': ([stem(.075)], .15), 'K': ([stem(.075), [(.08, .36), (.52, 1.08)], [(.22, .56), (.54, -.1)]], .55),
+            'L': ([stem(.075), bar(.055, b=.44)], .45), 'M': ([stem(.075), stem(.655), [(.075, 1.08), (.365, .22)], [(.655, 1.08), (.365, .22)]], .73), 'N': ([stem(.075), stem(.485), [(.06, 1.1), (.50, -.1)]], .56), 'O': ([egg(0, 360)], .54), 'P': ([stem(.075), bow(.075, 0, .47, .945, .45)], .53), 'R': ([stem(.075), bow(.075, 0, .46, .945, .49), [(.27, .49), (.50, -.1)]], .54),
+            'S': ([[(.27 + .19 * x, y) for x, y in curve([(.95, .74, 0), (.72, .91, 0), (0, .945, 0), (-.85, .87, 0), (-.95, .70, 0), (-.55, .56, 0), (.45, .45, 0), (.98, .30, 0), (.85, .12, 0), (0, .055, 0), (-.75, .09, 0), (-.98, .27, 0)], 4)[:, :2]]], .53), 'T': ([bar(.945, 0, .50), stem(.25)], .50), 'U': ([[(.075, 1.1), (.075, .35), (.09, .17), (.16, .08), (.27, .055), (.38, .08), (.45, .17), (.465, .35), (.465, 1.1)]], .54),
+            'V': ([[(.05, 1.1), (.29, -.04)], [(.53, 1.1), (.29, -.04)]], .58), 'Y': ([[(.04, 1.1), (.28, .44)], [(.52, 1.1), (.28, .44)], [(.28, .52), (.28, -.1)]], .56), ',': ([[(.09, .10), (.03, -.10)]], .13), '.': ([[(.07, -.02), (.07, .13)]], .14), '&': ([[(.55, .02), (.16, .70), (.17, .90), (.28, .955), (.38, .88), (.36, .70), (.10, .42), (.06, .20), (.18, .06), (.34, .08), (.50, .42)]], .56)}[ch]
+
+
+def lettered(m, text, x, y, h, color, z, gap=.13, thick=1.0, wide=1.0):
+    """A line of capitals painted on, its middle at x, standing on y. `color` is asked for each place, so strokes may cross."""
+    L, at = [], 0.
+    for ch in text:
+        if ch == ' ': at += .36; continue
+        s, w = capital(ch); L += [np.asarray(q, float) * (wide, 1) + (at * wide, 0) for q in s]; at += w + gap
+    at -= gap; V = []
+    for q in L:
+        n = np.maximum(1, np.ceil(np.linalg.norm(np.diff(q, axis=0), axis=1) * h / .11)).astype(int) if len(q) < 6 else [1] * (len(q) - 1)
+        c = np.concatenate([np.linspace(a, b, k, endpoint=False) for a, b, k in zip(q, q[1:], n)] + [q[-1:]]); d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; s = np.column_stack([-d[:, 1], d[:, 0]]); hw = np.hypot(s[:, 0] * .078, s[:, 1] * .056)[:, None] * thick
+        A, B, C = (c + s * hw * k for k in (1, 0, -1))
+        for P, Q in ((A, B), (B, C)): V += [np.stack([P[:-1], Q[:-1], Q[1:]], 1), np.stack([P[:-1], Q[1:], P[1:]], 1)]
+    V = np.concatenate(V); V[..., 1] = np.clip(V[..., 1], -.12 if ',' in text else 0, 1); V = np.concatenate([(V - (at * wide / 2, 0)) * h + (x, y), np.full((*V.shape[:2], 1), z)], -1)
+    a = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])[:, 2]; V[a < 0] = V[a < 0][:, ::-1]; V = V[np.abs(a) > 1e-7]; m.tris(V, np.tile((0., 0., 1.), (len(V), 3, 1)), '#ffffff', PLASTER, solid=False); m.C[-1] = color(V)
+
+
+def painted(m, L, y0, y1, wall, seed, ground, ink, lines, picture):
+    """An advertisement painted on the back of a house, forty years of weather and then the lake ago. In the wall's own plane, facing +z."""
+    wall, ground, ink = (rgb(c) if isinstance(c, str) else np.asarray(c, float) for c in (wall, ground, ink)); first = len(m.P)
+    def gone(V, more=0.): q = V * (1, 1, 0); return np.clip(.20 + more + 1.5 * (fbm(q * .55 + seed, 3) - .42) + .75 * (noise(q * (5.5, .5, 1) + seed * 3) - .45) + .25 * np.clip((y0 + .5 - V[..., 1]) / .5, 0, 1), .10, .93)[..., None]
+    paint = lambda c, more=0.: lambda V: c * (.92 + .16 * noise(V * 2.3)[..., None]) * (1 - gone(V, more)) + wall * gone(V, more)
+    flat = lambda a, b, c, d, z, col, n=(1, 1): m.grid(lambda u, v: np.stack([a + (c - a) * u, b + (d - b) * v, 0 * u + z], -1), *n, col, PLASTER, True, solid=False)
+    def disc(x, y, r, z, col, n=20): t = np.arange(n + 1) * TAU / n; q = np.stack([x + r * np.cos(t), y + r * np.sin(t), 0 * t + z], 1); V = np.stack([np.tile((x, y, z), (n, 1)), q[:-1], q[1:]], 1); m.tris(V, np.tile((0., 0., 1.), (n, 3, 1)), '#ffffff', PLASTER, solid=False); m.C[-1] = col(V)
+    x0, x1 = .78, L - .78; flat(x0, y0, x1, y1, .009, paint(ground), (int((x1 - x0) / .14), int((y1 - y0) / .14)))
+    for a, b, c, d in ((x0 + .10, y0 + .10, x1 - .10, y0 + .15), (x0 + .10, y1 - .15, x1 - .10, y1 - .10), (x0 + .10, y0 + .15, x0 + .15, y1 - .15), (x1 - .15, y0 + .15, x1 - .10, y1 - .15)): flat(a, b, c, d, .0125, paint(ink, .05), (max(1, int((c - a) / .2)), max(1, int((d - b) / .2))))
+    for text, x, y, h, wide in lines:
+        if h > .5: lettered(m, text, x + h * .055, y - h * .055, h, paint(ground * .42, .08), .0120, wide=wide)          # and its shadow, as signwriters do
+        lettered(m, text, x, y, h, paint(ink), .0155, wide=wide)
+    picture(flat, disc, paint, ink, ground); m.shadeless = getattr(m, 'shadeless', set()) | set(range(first, len(m.P)))
+
+
+# a sign reaches from .78 to L - .78 and from sh + .22 to H - .30; house() leaves the wall off behind it
+def ad_bus(m, L, sh, H, wall):
+    def bus(flat, disc, paint, ink, ground):
+        x, y = 2.02, sh + .62; red = rgb('#a8452e'); dark = rgb('#2b2622')
+        flat(x - .62, y + .16, x + .62, y + .98, .0155, paint(red), (9, 6)); flat(x - .56, y + .98, x + .50, y + 1.06, .0155, paint(ink), (8, 1)); flat(x + .62, y + .16, x + .80, y + .56, .0155, paint(red), (2, 3)); flat(x - .62, y + .47, x + .62, y + .52, .019, paint(ink), (8, 1))
+        for i in range(4): flat(x - .55 + i * .285, y + .60, x - .55 + i * .285 + .22, y + .87, .019, paint(ink), (2, 2))
+        for q in (-.34, .44): disc(x + q, y + .16, .185, .019, paint(dark)); disc(x + q, y + .16, .085, .0225, paint(ink))
+        for i, w in enumerate((.42, .30, .36)): flat(x - .76 - w * .35, y + .30 + i * .20, x - .70, y + .325 + i * .20, .0155, paint(ink), (2, 1))          # it is going at some speed
+    painted(m, L, sh + .22, H - .30, wall, 5, '#2f5a63', '#f1e3c0', [('THE NOON BUS', L / 2 + .98, sh + 1.42, .72, .86), ('NEVER LATE', L / 2 + .98, sh + .52, .58, .98)], bus)
+
+
+def ad_balsam(m, L, sh, H, wall):
+    def bottle(flat, disc, paint, ink, ground):
+        x, y = L - 1.75, sh + .50; g = rgb('#33604a')
+        flat(x - .30, y, x + .30, y + .95, .0155, paint(g), (4, 7)); disc(x - .12, y + .95, .18, .0155, paint(g)); disc(x + .12, y + .95, .18, .0155, paint(g)); flat(x - .12, y + .95, x + .12, y + 1.36, .0155, paint(g), (2, 3)); flat(x - .16, y + 1.24, x + .16, y + 1.31, .019, paint(g * .7), (2, 1)); flat(x - .10, y + 1.36, x + .10, y + 1.50, .0155, paint(rgb('#9a6b3f')), (2, 1))
+        flat(x - .25, y + .16, x + .25, y + .72, .019, paint(rgb('#f1e3c0')), (3, 4)); flat(x - .019, y + .42, x + .019, y + .64, .0225, paint(g), (1, 2)); [disc(x + a, y + b, .052, .026, paint(ink), 12) for a, b in ((-.10, .44), (0, .40), (.10, .44), (-.055, .33), (.055, .33), (0, .26))]
+    painted(m, L, sh + .22, H - .30, wall, 11, '#e6c98c', '#9c3b2a', [('ELDER BALSAM', L / 2 - .92, sh + 1.42, .72, .92), ('COUGHS, CHILLS & MONDAYS', L / 2 - .92, sh + .60, .42, .92)], bottle)
 
 
 def shutter(m, sx, w, h, c, rng):

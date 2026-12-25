@@ -36,6 +36,7 @@ var stats := {hurt = 0, swept = 0, hauled = 0}
 var sleepy := 0.0
 signal woke
 
+var eye_was := Vector3.INF
 func _init() -> void: it = self; name = "Main"
 
 func _ready() -> void:
@@ -182,7 +183,9 @@ func add_hint() -> void:
 func _process(d: float) -> void:
 	if not started: return
 	world.adapt(rig.cam.global_position, d, -rig.cam.global_basis.z)
-	if Engine.get_process_frames() % 7 == 0: world.drown(rig.cam.global_position)
+	var eye := rig.cam.global_position
+	if Engine.get_process_frames() % 7 == 0 or eye.distance_squared_to(eye_was) > 4.0: world.drown(eye)      # at once, when something has carried you off
+	eye_was = eye
 	if not vr:
 		var mv := Vector2(Input.get_axis("ui_left", "ui_right"), 0) if false else Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
 		if DisplayServer.get_name() != "headless" and rig.aim_at == Vector3.INF and not "--bot" in OS.get_cmdline_user_args():

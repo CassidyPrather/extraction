@@ -29,3 +29,8 @@ func t_hunt() -> void:                                # watch one come, hide fro
 	foe.shot("eye", foe.head.global_position); print("shot"); await until(func() -> bool: look(foe.head.global_position); return false, 6.0)
 	for k in 3: foe.shot("knee%d" % k, foe.global_position); await settle(0.5)
 	await until(func() -> bool: look(foe.body.global_position); return false, 6.0)
+
+func t_still() -> void:                               # stand and watch: washing, weed, what hangs
+	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 200.0; m.pace = 0.01; every = 0.35
+	for v: Array in [[Vector3(-8, -20, 25), Vector3(-9.5, -17.2, 21)], [Vector3(4, -23, 46.5), Vector3(-1.5, -21.5, 48.0)], [Vector3(-17, -16, -4), Vector3(-22, -11, -4)]]:
+		m.rig.place(m.world.ground(v[0]), 0.0); await settle(0.3); look(v[1]); await settle(2.6)
