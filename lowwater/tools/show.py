@@ -5,9 +5,15 @@ import town
 from town import *
 Y = 40.0
 def fur(k): return lambda m, r: furniture(m, k, r)
+def low(m, first, y=1.3):         # only what is near the ground
+    y += m.point((0, 0, 0))[1]
+    for i in range(first, len(m.P)):
+        g = m.P[i][..., 1].max(1) < y
+        for l in 'PNCKSG': getattr(m, l)[i] = getattr(m, l)[i][g]
+
 SHOW = {k: (fur(k), d) for k, d in dict(crate=1.7, table=2.6, chair=2.0, bed=3.2, shelf=3.0, stove=2.6, counter=3.4, bench=2.6, pew=2.6).items()}
 SHOW.update(sign1=(lambda m, r: (m.at((-.5, 1.2, 0)).__enter__(), p.shop_sign(m, 'pretzel', '#6d3527', r), m.stack.pop()), 1.5), sign2=(lambda m, r: (m.at((-.5, 1.2, 0)).__enter__(), p.shop_sign(m, 'mortar', GREEN, r), m.stack.pop()), 1.5), lamp=(lambda m, r: lamp_post(m, 0, 0, 0, 3), 5.0), door=(lambda m, r: plank_door(m, -.6, 0, 1.16, 2.22, '#4f8a94', 0, r), 3.0),
-            tree=(lambda m, r: dead_tree(m, 0, 0, 0, .8, 4), 8.0))
+            tree=(lambda m, r: dead_tree(m, 0, 0, 0, .8, 4), 8.0), roots=(lambda m, r: (n := len(m.P), dead_tree(m, 0, 0, 0, 1.55, 4), low(m, n)), 5.5), roots2=(lambda m, r: (n := len(m.P), p.tree(m, np.random.default_rng(9), 1.2, reach=1.75, land=lambda x, z: -.16 * z), m.quad((-3, .48, -3), (-3, -.48, 3), (3, -.48, 3), (3, .48, -3), '#7a7f52', town.GROUND, solid=False), low(m, n)), 6.0))
 p = town.pr
 SHOW.update(barrel=(lambda m, r: p.barrel(m, r, lid=True), 1.9), wash=(p.wash_pole, 6.0), bollard=(lambda m, r: p.bollard(m, r, down=.0, rope=True), 2.4), cart=(p.cart, 3.6), stall=(lambda m, r: p.stall(m, r, GREEN), 4.4), well=(p.well, 4.6),
             crane=(p.crane, 8.5), basket=(lambda m, r: p.basket(m, r, fill='#a8433a'), .9), onions=(lambda m, r: p.basket(m, r, fill='#c98f34'), .9), cabbages=(lambda m, r: p.basket(m, r, fill='#7d8c3e'), .9), bucket=(p.bucket, .8), scales=(p.scales, .8), kettle=(p.kettle, .6), open=(lambda m, r: p.crate(m, r, lid=False), 1.7), hung=(lambda m, r: [None for i, k in enumerate(('sheet', 'shirt', 'trousers', 'socks')) if m.at((i * .8 - 1.2, 1.3, 0)).__enter__() and (p.garment(m, k, [CHALK, SKY, MUST, ROSE][i], r, .7), m.stack.pop())], 2.6), vat=(lambda m, r: p.barrel(m, r, lid=False), 1.9))

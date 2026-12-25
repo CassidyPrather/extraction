@@ -60,6 +60,18 @@ func _ready() -> void:
 	for i in int(g.n[1]): slices.append(atlas.get_region(Rect2i(0, i * h, atlas.get_width(), h)))
 	var vol := ImageTexture3D.new(); vol.create(atlas.get_format(), atlas.get_width(), h, slices.size(), false, slices); held.set_shader_parameter("probe", vol)
 	held.set_shader_parameter("probe_lo", Vector3(g.lo[0], g.lo[1], g.lo[2])); held.set_shader_parameter("probe_size", Vector3(g.step[0] * g.n[0], g.step[1] * g.n[1], g.step[2] * g.n[2]))
+	var room: Array[Vector4] = [Vector4(1.2, -17.6, 7.35, 4.1), Vector4(-9.6, -17.2, 2.1, 2.1)]; var ends: Array[Vector4] = []; var tall: Array[Vector3] = [Vector3(-17.6, -8.0, 0), Vector3(-17.6, 3.0, 0)]
+	for l: Array in marks.lots:
+		for k: String in ["school", "bakery", "blue", "apothecary", "mill"]:
+			var o: Array = marks.rooms[k]
+			if absf(o[0] - l[0]) + absf(o[2] - l[1]) < 0.1: var turned := absf(fmod(l[5], 180.0)) > 45.0; room.append(Vector4(l[0], l[1], (l[4] if turned else l[3]) / 2.0 - 0.35, (l[3] if turned else l[4]) / 2.0 - 0.35)); tall.append(Vector3(l[2] - 0.1, l[2] + (8.7 if k == "mill" else 6.5), 0))
+	for r in room:
+		var e := Vector4()
+		for a in 2:
+			var lo: float = g.lo[a * 2]; var st: float = g.step[a * 2]; e[a] = lo + (ceilf((r[a] - r[a + 2] + 0.15 - lo) / st - 0.5) + 0.5) * st; e[a + 2] = lo + (floorf((r[a] + r[a + 2] - 0.15 - lo) / st - 0.5) + 0.5) * st
+		ends.append(e)
+	for i in tall.size(): tall[i].z = g.lo[1] + (ceilf((tall[i].x + 0.2 - g.lo[1]) / g.step[1] - 0.5) + 0.5) * g.step[1]
+	held.set_shader_parameter("room", room); held.set_shader_parameter("room_y", tall); held.set_shader_parameter("room_at", ends)
 	it = self
 	mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); mirror.render_priority = 2; mirror.set_shader_parameter("depth_only", false)
 	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = 1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror

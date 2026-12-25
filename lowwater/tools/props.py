@@ -1643,8 +1643,8 @@ def millrace(m, rng, far, h0, hb):
     m.box((1.6, H_, .8), STN2, STONE, pos=(0, y0 + H_ / 2, far)); drop(m); m.box((1.55, .16, .86), CREAM, STONE, .03, pos=(0, -.24 + .0, far), solid=False, fine=True); m.box((.46, .15, .30), IRONB, METAL, .012, pos=(0, -.12, far), solid=False, fine=True)
 
 
-def tree(m, rng, s=1.0, color='#8d7d6c', vox=.036):
-    """A drowned plane tree, long bare of bark. Trunk, roots and limbs are one skin, so each grows out of the last. Returns the twig points."""
+def tree(m, rng, s=1.0, color='#8d7d6c', vox=.036, land=lambda x, z: 0 * x, reach=1.0):
+    """A drowned plane tree, long bare of bark. Trunk, roots and limbs are one skin, so each grows out of the last. `land` is the ground round it, `reach` how far the roots go. Returns the twig points."""
     from skimage.measure import marching_cubes
     col, tips, limbs, twigs = rgb(color), [], [], []
     def grow(p, d, L, r, k):
@@ -1660,14 +1660,23 @@ def tree(m, rng, s=1.0, color='#8d7d6c', vox=.036):
             grow(P[i], norm(D[i] + side * turn), L * (rng.uniform(.80, 1.0) if k == 0 else rng.uniform(.60, .78)), rr[i] * (.90 if a == 0 else .64), k + 1)
     grow(np.array([.0, -.3, 0]), np.array([.06, 1, .03]), 3.1, .43, 0); trunk = limbs[0][0]
     first = len(limbs)
-    for i in range(7):                                       # roots
-        a = i * TAU / 7 + rng.normal(0, .16); e = np.array([C(a), 0, Sn(a)]); w = np.array([-Sn(a), 0, C(a)]) * rng.normal(0, .16); R = rng.uniform(.95, 1.22)
-        limbs.append((curve([e * .10 + (0, .62, 0), e * .36 + (0, .26, 0), e * .66 + w * .5 + (0, .05, 0), e * R + w + (0, -.12, 0)], 3), np.interp(np.linspace(0, 1, 10), [0, .4, 1], [.20, .15, .05])))
+    def root(a, far, thick, start=None):                     # out of the flare, along the ground with its back showing, now under, now over, and away
+        d = np.array([.06, .22, .40, .62, .86, 1.12, 1.40, 1.70, 2.0]) * far; up = np.array([.86, .44, .20, .070, .012, .020, -.030, -.055, -.17]); w = thick * np.array([1.15, 1.0, .82, .64, .53, .44, .35, .26, .16])
+        a = a + np.cumsum(rng.normal(0, .17, 9)) * np.linspace(0, 1, 9); x, z = d * np.cos(a), d * np.sin(a)
+        if start is not None:                                # one that leaves another
+            r = np.hypot(start[0], start[2]); g = d > r + .12; d, up, w = d[g], up[g], w[g]; x, z = start[0] + (d - r) * np.cos(a[g]), start[2] + (d - r) * np.sin(a[g])
+        P = np.stack([x, np.asarray(land(x, z)) + up + rng.normal(0, .014, len(d)) * (d > .6), z], 1)
+        if start is not None: P, w = np.vstack([start, P]), np.r_[w[0] * 1.05, w]
+        X = curve(P, 3); limbs.append((X, np.interp(np.linspace(0, 1, len(X)), np.linspace(0, 1, len(w)), w))); return P
+    for i in range(7):
+        a = i * TAU / 7 + rng.normal(0, .20); far, thick = reach * rng.uniform(.82, 1.12), rng.uniform(.15, .235); P = root(a, far, thick)
+        if reach > 1.2 or i % 3 == 0: q = P[3 + i % 2]; root(math.atan2(q[2], q[0]) + rng.choice([-1, 1]) * rng.uniform(.45, .75), far * rng.uniform(.85, 1.0), thick * .72, q)
+    rooted = len(limbs) - first; limbs.append((np.array([[0, -.75, 0], [0, -.3, 0], [.01, .1, 0]]), np.array([.50, .47, .43])))          # and the foot of the trunk itself, to below the lowest ground
     for i, a in ((12, 5.6),):            # limbs that came down long ago
         e = np.array([C(a), .45, Sn(a)]); limbs.append((np.array([trunk[i], trunk[i] + e * .34, trunk[i] + e * .46]), np.array([.13, .11, .095])))
     def near(p, P, r):                                       # distance to one limb, how far along, and its thickness there
         a, b = P[:-1], P[1:]; ab = b - a; h = np.clip(((p[:, None] - a) * ab).sum(-1) / (ab * ab).sum(-1), 0, 1); d = np.linalg.norm(p[:, None] - a - ab * h[..., None], axis=-1); rad = r[:-1] + (r[1:] - r[:-1]) * h; k = (d - rad).argmin(1); I = np.arange(len(p)); return (d - rad)[I, k], k + h[I, k], rad[I, k]
-    lo = np.min([P.min(0) - r.max() for P, r in limbs], 0) - .15; hi = np.max([P.max(0) + r.max() for P, r in limbs], 0) + .15; lo[1] = max(lo[1], -.32); shape = np.ceil((hi - lo) / vox).astype(int) + 1; F = np.full(shape, .3, np.float32)
+    lo = np.min([P.min(0) - r.max() for P, r in limbs], 0) - .15; hi = np.max([P.max(0) + r.max() for P, r in limbs], 0) + .15; lo[1] = max(lo[1], -.32 if reach < 1.2 else -.80); shape = np.ceil((hi - lo) / vox).astype(int) + 1; F = np.full(shape, .3, np.float32)
     for P, r in limbs:
         for i in range(0, len(P) - 1, 3):                    # a few joints at a time, so that only the space near them is measured
             Q, q = P[i:i + 4], r[i:i + 4]; k = .55 * q.min() + .02; g = q.max() + k + .06; A = np.maximum(((Q.min(0) - g - lo) / vox).astype(int), 0); B = np.minimum(((Q.max(0) + g - lo) / vox).astype(int) + 2, shape); sl = tuple(slice(*x) for x in zip(A, B))
@@ -1683,7 +1692,7 @@ def tree(m, rng, s=1.0, color='#8d7d6c', vox=.036):
     if out < 0: T = T[:, ::-1]; N = -N
     e = np.abs(noise(V * (7, .85, 7) + 9) - .5); V = V + N * (rad * (.34 * (fbm(V * (3.0, .7, 3.0) + 3, 3) - .5) - .55 * (.13 - e).clip(0)))[:, None]; N = normals(V)       # fluted, and cracked as it dried
     K = col * (.74 + .46 * fbm(V * (3.5, .8, 3.5) + 5, 3))[:, None] * np.where((noise(V * (2, .9, 2) + 7) > .66)[:, None], (1.14, 1.12, 1.05), 1) * (1 - 2.2 * (.13 - e).clip(0))[:, None]
-    U, W = np.zeros(T.shape), np.zeros(T.shape); mid = V[T].mean(1); o = np.stack([near(mid, P, r)[0] for P, r in limbs], 1); o[:, first:first + 7] += .30 * np.clip((mid[:, 1:2] + .02) / .34, 0, 1); o = o.argmin(1)       # the grain runs along whichever limb a facet is nearest
+    U, W = np.zeros(T.shape), np.zeros(T.shape); mid = V[T].mean(1); o = np.stack([near(mid, P, r)[0] for P, r in limbs], 1); o[:, first:first + rooted] += .30 * np.clip((mid[:, 1:2] - np.asarray(land(mid[:, 0], mid[:, 2])).reshape(-1, 1) + .02) / .34, 0, 1); o = o.argmin(1)       # the grain runs along whichever limb a facet is nearest
     for i, (P, r) in enumerate(limbs):
         g = o == i
         if not g.any(): continue

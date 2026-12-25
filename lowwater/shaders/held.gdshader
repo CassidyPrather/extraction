@@ -4,6 +4,8 @@ render_mode ambient_light_disabled, specular_schlick_ggx, cull_back;
 #include "paint.gdshaderinc"
 uniform sampler3D probe : filter_linear, repeat_disable;
 uniform vec3 probe_lo; uniform vec3 probe_size;
+uniform vec4 room[7]; uniform vec3 room_y[7];               // middle and half size of each room; floor, ceiling and the first point above the floor
+uniform vec4 room_at[7];                                    // the first and last points of the volume that are inside it, across and along
 uniform bool two_sided = false;
 instance uniform vec4 glow : source_color = vec4(0.0);      // added light: a = how much
 instance uniform float inside = 0.0;                        // 1 in the hand: never quite dark
@@ -20,7 +22,13 @@ void vertex() {
 		VERTEX = p + vec3(0.24, 0.03, 0.0) * step(0.001, s); NORMAL = n;
 	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 q = (wp + wn * 0.1 - probe_lo) / probe_size;
+	vec3 at = wp + wn * 0.1;
+	for (int i = 0; i < 7; i++) {                           // the volume is coarser than a wall is thick: indoors, ask only the points that are indoors too
+		if (wp.y < room_y[i].x || wp.y > room_y[i].y) continue;
+		vec2 d = room[i].zw - abs(wp.xz - room[i].xy); float k = smoothstep(-0.35, 0.0, min(d.x, d.y));
+		at.xz = mix(at.xz, clamp(at.xz, room_at[i].xy, room_at[i].zw), k); at.y = mix(at.y, max(at.y, room_y[i].z), k);
+	}
+	vec3 q = (at - probe_lo) / probe_size;
 	light = textureLod(probe, clamp(q.xzy, 0.004, 0.996), 0.0).rgb; light *= light;
 	if (wp.y > -9.0 && wp.z > -80.0) light = mix(light, vec3(1.0, 0.1, 0.0), smoothstep(-9.0, -5.0, wp.y));
 }
@@ -31,7 +39,7 @@ void fragment() {
 	vec3 grit = op * mix(1.0, 11.0, close); vec3 m = normalize(on);
 	int k = int(UV2.x + 0.5);
 	if (close > 0.5 && k == 11) { vec4 a = tri(g_noise, op * 24.0, m); n = normalize(n + (a.rgb - a.gbr) * 0.34); }            // leather and cloth have a tooth
-	Paint p = paint_at(wp, n, grit, m, eye, c, vec2(UV.x * max(light.r, inside * 0.3), UV.y * light.r + UV.x * light.g), k == 15 ? vec2(UV2.x, lay.x + UV2.y * lay.y) : UV2, false);
+	Paint p = paint_at(wp, n, grit, m, eye, c, vec2(UV.x * max(light.r, inside * 0.3 / max(g_eyes * g_eyes, 1.0)), UV.y * light.r + UV.x * light.g), k == 15 ? vec2(UV2.x, lay.x + UV2.y * lay.y) : UV2, false);
 	ALBEDO = p.albedo; float far = smoothstep(7.0, 32.0, distance(eye, wp));      // struts a pixel wide would only twinkle
 	ROUGHNESS = mix(settle(p.rough, p.normal), 0.9, far); SPECULAR = mix(0.4, 0.12, far); METALLIC = k == 7 ? 0.75 * close : 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);

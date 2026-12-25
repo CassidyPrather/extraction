@@ -8,6 +8,7 @@ const OLD := {"step_stone": "footsteps/concrete", "step_wood": "footsteps/wood",
 func _init() -> void:
 	var only := OS.get_cmdline_user_args()               # -- show: just that one
 	if only.size(): for f in only: pack(f)
+	if "town" in only: ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")
 	if only.size(): quit(); return
 	for n in ["noise", "cobble", "ashlar", "grit", "drift"]:
 		var img := Image.load_from_file("res://build/%s.png" % n)

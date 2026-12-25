@@ -490,10 +490,10 @@ def bandstand(m, x, y, z, rng):
         weeds(m, [P(R + .56, i + j / 6 * 0, 3.32) for i in range(8) for j in range(6)], rng, 46, (.3, 1.1), .045, hang=True)
 
 
-def dead_tree(m, x, y, z, s=1.0, seed=0, color='#8d7d6c', weedy=True):
+def dead_tree(m, x, y, z, s=1.0, seed=0, color='#8d7d6c', weedy=True, reach=1.0, land=False):
     rng = np.random.default_rng(seed)
     with m.at((x, y, z)):
-        tips = pr.tree(m, rng, s, color)
+        tips = pr.tree(m, rng, s, color, reach=reach, land=(lambda u, v: (lies(x + np.asarray(u) * s, z + np.asarray(v) * s) - y) / s) if land else lambda u, v: 0 * u)
         if weedy: weeds(m, [np.asarray(t) * s for t in tips], rng, 420, (.3 * s, 1.5 * s), .032, hang=True)
 
 
@@ -1001,10 +1001,10 @@ def lamp(m, *a):
 WORN = dict(barrel=.42, crate=.60, bench=.66, treebench=.66, chair=.55, wash_pole=.75)
 def street():
     m = Mesh(); rng = np.random.default_rng(21)
-    dead_tree(m, -19, SQUARE, 3.5, 1.55, 4)
+    dead_tree(m, -19, SQUARE, 3.5, 1.55, 4, reach=.58)
     stand(m, 'treebench', -19, SQUARE, 3.5, 0, rng, 2.0)
     bandstand(m, 19.5, SQUARE, 3.6, rng)
-    dead_tree(m, -51, float(hill(-22.6)) + .1, -22.6, 1.2, 9)      # a gap in the west row, so the low sun gets into the hill
+    dead_tree(m, -51, float(hill(-22.6)) + .1, -22.6, 1.2, 9, reach=1.75, land=True)      # a gap in the west row, so the low sun gets into the hill
     def wedge(r0, r1, a, da, c, y=0.0):                   # a slab cut to fit a round, its edges worn over and let down into the ground
         c = np.asarray(rgb(c)) * rng.uniform(.82, 1.08); w = rng.uniform(0, 60); tilt = rng.normal(0, .0025, 2); g = .007; n = max(5, int(np.ceil((r0 + r1) / 2 * da / .16)) + 4)
         def knots(k, L): e = .016 / L; return np.concatenate([[0, e * .35, e], np.linspace(e, 1 - e, k - 3)[1:-1], [1 - e, 1 - e * .35, 1]])
@@ -1115,13 +1115,13 @@ def drystone(m, A, B, rng, high=.95, thick=.62, step=1.25, gone=.16, cope=False)
     V = np.repeat(norm(N)[:, None], 3, 1); V[turn] *= -1
     for s in (0, 1, 3, 4):                                       # its faces are laid to a line, not folded: light runs along them
         a, b = slice(2 * s * n, (2 * s + 1) * n), slice((2 * s + 1) * n, (2 * s + 2) * n); g = V[a, 0] + V[b, 0]; e = np.vstack([g[:1], g]) + np.vstack([g, g[-1:]]); e = norm(e); V[a] = np.stack([e[:-1], e[:-1], e[1:]], 1); V[b] = np.stack([e[:-1], e[1:], e[1:]], 1)
-    P[turn] = P[turn][:, ::-1]; V[turn] = V[turn][:, ::-1]; m.tris(P, V, '#b3a68a', ASHLAR, 1.0, solid=bool(q[:, 1].min() < 95)); m.C[-1] = m.C[-1] * np.repeat(np.tile(rng.uniform(.88, 1.10, n), len(P) // n), 3).reshape(-1, 3, 1)
+    P[turn] = P[turn][:, ::-1]; V[turn] = V[turn][:, ::-1]; m.tris(P, V, '#91866d', ASHLAR, 1.0, solid=bool(q[:, 1].min() < 95)); m.C[-1] = m.C[-1] * np.repeat(np.tile(rng.uniform(.88, 1.10, n), len(P) // n), 3).reshape(-1, 3, 1)
     for k, d in ((0, -1), (-1, 1)):                              # its two ends
-        E = np.array([[R[0][k], R[i][k], R[i + 1][k]] for i in range(1, 5)]); o = np.array([(B - A)[0], 0, (B - A)[1]]) * d / np.linalg.norm(B - A); turn = np.cross(E[:, 1] - E[:, 0], E[:, 2] - E[:, 0]) @ o < 0; E[turn] = E[turn][:, ::-1]; m.tris(E, np.broadcast_to(o, E.shape), '#b3a68a', ASHLAR, 1.0, solid=False)
+        E = np.array([[R[0][k], R[i][k], R[i + 1][k]] for i in range(1, 5)]); o = np.array([(B - A)[0], 0, (B - A)[1]]) * d / np.linalg.norm(B - A); turn = np.cross(E[:, 1] - E[:, 0], E[:, 2] - E[:, 0]) @ o < 0; E[turn] = E[turn][:, ::-1]; m.tris(E, np.broadcast_to(o, E.shape), '#91866d', ASHLAR, 1.0, solid=False)
     if not cope: return
     r2 = np.random.default_rng(int(abs(A[0] * 131 + A[1] * 17)) + 5); L = np.linalg.norm(B - A); yaw = math.degrees(math.atan2(B[0] - A[0], B[1] - A[1])); s = r2.uniform(0, .2); at = lambda s, v: np.interp(s / L, t[:, 0], v)
     while s < L - .05:                                           # stones on edge along the top, where they haven't been knocked off, and the ones that have
-        d = r2.uniform(.11, .27); hh = float(at(s, h)); x, z, g = float(at(s, q[:, 0])), float(at(s, q[:, 1])), float(at(s, y)); c = rgb('#b3a68a') * r2.uniform(.72, 1.08)
+        d = r2.uniform(.11, .27); hh = float(at(s, h)); x, z, g = float(at(s, q[:, 0])), float(at(s, q[:, 1])), float(at(s, y)); c = rgb('#91866d') * r2.uniform(.72, 1.08)
         if hh > .45 and r2.random() < .90:
             u = r2.uniform(.15, .31)
             with m.at((x, g + hh + u / 2 - .07, z), yaw=yaw + r2.normal(0, 7), pitch=r2.normal(9, 9), roll=r2.normal(0, 4)): m.box((float(at(s, w)) * 1.24 + r2.uniform(-.06, .10), u, d), c, STONE, 0, solid=False, taper=r2.uniform(.72, .95))
@@ -1412,8 +1412,8 @@ def probe(job):
     k, glow = job; n, lo, st = PROBE['n'], np.array(PROBE['lo']), np.array(PROBE['step'])
     y, z, x = np.meshgrid(np.arange(k * n[1] // 4, (k + 1) * n[1] // 4), np.arange(n[2]), np.arange(n[0]), indexing='ij')
     p = (np.stack([x, y, z], -1).reshape(-1, 3) + .5) * st + lo
-    s, b, l = lit(load_glow(glow)).bake(p, np.broadcast_to([0, 1.0, 0], p.shape).copy(), 24, 30)
-    return np.stack([s, np.clip(b, 0, 1), np.clip(l, 0, 1)], -1).reshape(-1, n[2], n[0], 3)
+    sc = lit(load_glow(glow)); s, b, l = sc.bake(p, np.broadcast_to([0, 1.0, 0], p.shape).copy(), 64, 30)
+    return np.stack([s, np.clip(b, 0, 1), np.clip(l, 0, 1), sc.bad], -1).reshape(-1, n[2], n[0], 4)
 
 
 ROOM = (np.array([-60., -30., -98.]), np.array([48., 8., 62.]))
@@ -1486,11 +1486,10 @@ if __name__ == '__main__':
     with Pool(4) as pool:
         if same or not sys.argv[3:] or not os.path.exists(gl): glow(pool, occP, occN, gl); print('glow %.1fs' % (time.time() - t))
         res = dict(pool.imap_unordered(bake, [(n, m, rays, gl) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, 12, gl) for n, m in lite(built)], chunksize=1))
-        if same or not sys.argv[3:]:                  # a stack of slices, buried points borrowing from their brightest neighbour
-            v = np.concatenate(pool.map(probe, [(k, gl) for k in range(4)])); w = v.copy()
-            for ax in range(3):
-                for s in (-1, 1): w = np.maximum(w, np.roll(v, s, ax))
-            v = np.where(v[..., :1] < .02, w * .8, v)
+        if same or not sys.argv[3:]:                  # a stack of slices, buried points borrowing from their neighbours
+            v = np.concatenate(pool.map(probe, [(k, gl) for k in range(4)])); bad, v = v[..., 3] > .5, v[..., :3]; best = np.zeros(bad.shape + (1,)); w = np.zeros_like(v)
+            for ax, s, k in ((0, -1, 8.), (0, 1, 1.), (1, -1, 1.), (1, 1, 1.), (2, -1, 1.), (2, 1, 1.)): g = k * ~np.roll(bad, s, ax)[..., None]; w += g * np.roll(v, s, ax); best += g          # the one above, if that's in the air
+            v = np.where(bad[..., None], w / np.maximum(best, 1), v)          # a dark room is not a buried one
             from PIL import Image
             Image.fromarray((np.clip(v, 0, 1).reshape(-1, v.shape[2], 3) ** .5 * 255).astype('uint8'), 'RGB').save('../build/probe.png')
         for n, d in res.items(): pickle.dump(d, open(f'../build/cache/{n}.bake', 'wb'))
