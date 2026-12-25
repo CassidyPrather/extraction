@@ -1728,6 +1728,7 @@ def bandstand_base(m, rng, R=3.1):
                 z = rr * ap; W = 2 * rr * math.sin(math.pi / 8); n = max(2, round(W / lens)); x = -W / 2; ws = rng.uniform(.8, 1.2, n); ws *= W / ws.sum()
                 for w in ws: m.box((w - .012, y1 - y0 - .010, d), tint(c, rng, .82, 1.1), STONE, b, pos=(x + w / 2, (y0 + y1) / 2, z - d / 2 + rng.normal(0, .004)), solid=False); x += w
             course(R + .38, 0, .16, STN2, .45, .9); course(R + .08, .16, .42, STN, .28, .55); course(R + .08, .42, .68, STN, .28, .62); course(R + .24, .68, .82, CREAM, .60, 1.1, b=.028)
+            m.box((2 * (R + .20) * math.sin(math.pi / 8), .10, .56), '#84786a', STONE, 0, pos=(0, .757, (R + .21) * ap - .28), solid=False)          # what the edging is bedded in
             W = 2 * (R + .06) * math.sin(math.pi / 8); m.box((W, .7, .05), '#5b5147', STONE, 0, pos=(0, .35, (R - .02) * ap), solid=False)
             if k == 0 or k == 5: pass
             else:                                            # a grating to let the floor breathe
@@ -1746,7 +1747,13 @@ def bandstand_roof(m, rng, R=3.1, col='#4f7f7a'):
         a0, a1 = k * TAU / 8, (k + 1) * TAU / 8; e0, e1 = np.array([C(a0), 0, Sn(a0)]), np.array([C(a1), 0, Sn(a1)]); nm = np.array([C((a0 + a1) / 2), 0, Sn((a0 + a1) / 2)]); hue = tint('#5f9a90' if k % 2 else '#568f88', rng, .94, 1.06)
         def f(u, v, o=0.0): r, h = prof(v); return (e0 * (1 - u[..., None]) + e1 * u[..., None]) * r[..., None] + np.stack([0 * u, h + o, 0 * u], -1)
         m.grid(f, 6, 9, lambda V: hue * (.88 + .24 * fbm(V * 1.5, 3))[..., None], METAL, solid=False); up = m.stack[-1][0]; m.N[-1] = m.N[-1] * np.sign((m.N[-1] @ up)[..., 1:2] + 1e-9)
-        m.grid(lambda u, v: f(u, v, -.05), 6, 9, WOODC, WOOD, solid=False); m.N[-1] = -m.N[-1] * np.sign((m.N[-1] @ up)[..., 1:2] + 1e-9)
+        m.grid(lambda u, v: f(u, v, -.036), 6, 9, '#33291f', WOOD, solid=False); m.N[-1] = -m.N[-1] * np.sign((m.N[-1] @ up)[..., 1:2] + 1e-9)
+        at = np.linspace(0, .97, 25); g_ = .0045 / 3.3
+        for j, (v0, v1) in enumerate(zip(at, at[1:])):          # lined with narrow boards, painted the colour of the sky they keep off
+            if rng.random() < .035: continue
+            q = np.array([f(np.array(u_), np.array(v_), -.05 - .004 * rng.random()) for u_, v_ in ((0, v0 + g_), (1, v0 + g_), (1, v1 - g_), (0, v1 - g_))]); T = np.array([q[[0, 1, 2]], q[[0, 2, 3]]]); nn = np.cross(q[1] - q[0], q[3] - q[0])
+            if nn[1] > 0: T = T[:, ::-1]; nn = -nn
+            d_ = norm(q[1] - q[0]); s_ = norm(np.cross(nn, d_)); mid = q.mean(0); m.tris(T, np.broadcast_to(norm(nn), T.shape), tint('#a7c0bf', rng, .84, 1.08), PAINT, solid=False, grain=((T - mid) @ d_, (T - mid) @ s_))
         v = np.linspace(0, 1, 10)
         for u in (.25, .5, .75): m.tube(f(np.full(10, u), v, .012), .014, hue * .92, METAL, 5, solid=False)
         m.tube(f(np.zeros(10), v, .02), .036, col, METAL, 7, solid=False); m.tube(f(np.zeros(10), v, -.10), .045, WOODD, WOOD, 6, solid=False); m.tube(f(np.full(10, .5), v, -.085), .032, WOODD, WOOD, 5, solid=False)

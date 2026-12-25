@@ -40,7 +40,7 @@ void fragment() {
 		float rock = (textureLod(g_noise, wp.xz * 0.045 + TIME * 0.009, 2.0).g + textureLod(g_noise, wp.zx * 0.08 - TIME * 0.012, 2.0).r - 1.0) * 0.022 + 0.004, px = max(fwidth(d), 0.0005);
 		float line = smoothstep(0.004 + px, 0.0, abs(d - rock)) * min(0.008 / px, 1.0) * smoothstep(0.30, 0.65, ends) * 0.30;
 		ALBEDO *= 1.0 - 0.42 * smoothstep(0.012, -0.004, d - rock - 0.018) * (1.0 - flat_);
-		EMISSION += vec3(0.42, 0.46, 0.45) * UV.x * mix(line, shore, flat_);
+		EMISSION += (g_amb * 0.9 + g_bounce * 0.25) * UV.x * mix(line, shore, flat_);          // no brighter than the evening it's in
 	}
 	EMISSION *= g_eyes; FOG = air(wp, eye);
 }
