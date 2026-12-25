@@ -209,7 +209,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8))
                     if dx is not None:
                         q0 = dx - .58
-                        for sx in (-1, 1): m.box((.2, 2.1, .22), STN, STONE, pos=(dx + sx * .68, 1.02, 0), solid=False)
+                        for sx in (-1, 1): m.box((.21, 2.1, .22), STN, STONE, pos=(dx + sx * .675, 1.02, 0), solid=False)          # a centimetre into the opening, like the arch, so the plaster behind never shows
                         pr.arch(m, dx, 1.9, .58, .4, 7, .235, -.12, .12, STN, CHALK, rng)
                         m.box((1.5, .14, .5), STN2, STONE, pos=(dx, .0, .2))
                         out = m.point((dx, 0, .75)); drop = base - float(lies(out[0], out[2])) - .07          # steps, where the street lies lower
@@ -861,7 +861,7 @@ def nave(m, x, z, rng):
                 for sd, an in ((1, 101), (-1, -84)):
                     with m.at((D / 2 - sd * .99, 0, -.46), yaw=an): church.door_leaf(m, .97, 2.4, .97, rng, '#3f6470', sd)
                 pr.arch(m, D / 2, 2.4, 1., 1., 11, .32, -.09, .17, STN, CHALK, rng)
-                for s in (-1, 1): m.box((.3, 2.4, .26), STN, STONE, .03, pos=(D / 2 + s * 1.15, 1.2, .04), solid=False)
+                for s in (-1, 1): m.box((.31, 2.4, .26), STN, STONE, .03, pos=(D / 2 + s * 1.145, 1.2, .04), solid=False)
                 with m.at((D / 2, 5.3, -.012), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)], STN, STONE, 20, solid=False); m.lathe([(.6, .03), (0, .03)], '#26363c', GLASS, 20, solid=False)
         rise = D / 2 * math.tan(math.radians(34))
         m.tris([[(L / 2, H, -D / 2), (L / 2, H, D / 2), (L / 2, H + rise, 0)]], [[(1, 0, 0)] * 3], CREAM, PLASTER); m.tris([[(L / 2 - .5, H, D / 2), (L / 2 - .5, H, -D / 2), (L / 2 - .5, H + rise, 0)]], [[(-1, 0, 0)] * 3], CHALK, PLASTER)
