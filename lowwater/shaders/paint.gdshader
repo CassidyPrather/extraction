@@ -26,7 +26,7 @@ void fragment() {
 	vec2 q = (wp.xz - g_boat.xz) / vec2(1.3, 3.2);              // the ferry keeps the sky off what it stands on
 	float under = smoothstep(1.4, 0.3, length(q)) * smoothstep(1.3, 0.0, abs(g_boat.y - wp.y)) * 0.85;
 	Paint p = paint(wp, n, eye, COLOR, UV * (1.0 - under), UV2, lake);
-	ALBEDO = p.albedo; ROUGHNESS = settle(p.rough, p.normal); SPECULAR = wp.y < g_water ? 0.0 : mix(0.25, 0.5, p.wet);
+	ALBEDO = p.albedo; ROUGHNESS = settle(p.rough, p.normal); SPECULAR = wp.y < g_water ? 0.0 : mix(0.25, mix(0.19, 0.5, smoothstep(0.3, 0.8, abs(n.y))), p.wet);
 	if (abs(UV2.x - 6.0) < 0.5) SPECULAR *= 0.25;                        // leaves are dull
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
 	EMISSION = p.emit + glow_add.rgb * glow_add.a;

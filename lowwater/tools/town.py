@@ -1395,12 +1395,12 @@ def lite(built):
             for j, (i, e) in enumerate(zip(ends, ends[1:])):
                 if j in no or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
-            back = np.array([.88, -.10, -.39]) * (.13 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own
+            back = np.array([.88, -.10, -.39]) * (.13 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own. Not a door or a chair, thinner than that: the sun would get in between them and their shadows
             k = np.concatenate(keep)
-            for l, x in (('P', P + back), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
+            for l, x in (('P', P + back * np.isin(K, (PLASTER, STONE, ASHLAR, LAID))[:, None, None]), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
             c.K.append(K[k[::3] // 3])
             for _, q in src.proxy:
-                for l, x in zip('PNCKSG', q): getattr(m, l).append(x); getattr(c, l).append(x + back if l == 'P' else x)
+                for l, x in zip('PNCKSG', q): getattr(m, l).append(x); getattr(c, l).append(x)
         yield 'lite_' + part, m
         yield 'cast_' + part, c
 
