@@ -49,6 +49,7 @@ var gaze := Vector3.ZERO         # where the lamp points
 var look_yaw := 0.0
 var low := 0.0                   # how far it has sat down
 var creel: Array[Item] = []
+var prize: MeshInstance3D          # the light on what it took
 var whine: AudioStreamPlayer3D
 var voice := 6.0
 var sway := randf() * 10.0
@@ -102,6 +103,7 @@ func _ready() -> void:
 	beam.rotation.x = PI / 2; beam.position = Vector3(0, 0.02, -12.45); head.add_child(beam)
 	for q in find_children("*", "MeshInstance3D", true, false): q.layers = 2        # its own beak must not shade its lamp
 	lamp.shadow_caster_mask = 0xFFFFF & ~2; lamp.shadow_normal_bias = 1.5
+	prize = Life.halo(Color(1.0, 0.62, 0.25), 1.5, 0.55); prize.position = Vector3(0, -0.34, -1.15); prize.visible = false; head.add_child(prize)
 	whine = Sound.loop("lens", head, -80, 5.0)
 	lens.set_instance_shader_parameter("glow", Color(1, 0.75, 0.4, 1))
 	set_physics_process(true)
@@ -130,9 +132,19 @@ func enter(s: int) -> void:
 		BLIND: Sound.at("heron_hurt", head.global_position, 4, 1, 14)
 		DOWN: Sound.at("heron_down", body.global_position, 6, 1, 16); empty_creel()
 
+## It holds up what it took in the tip of its beak, shining, where you can see it and hear it rattle, until somebody sits it down.
+func steal(i: Item) -> void:
+	Main.it.rig.forget(i)
+	if i.hand: i.hand.item = null
+	i.hand = null; i.where = "creel"; i.freeze = true; i.visible = true; i.reparent(head); i.inside(0.0); i.glow(0.45); creel.append(i); prize.visible = true; Sound.at("whoosh", i.global_position, 0, 1, 10); rattle(4.0)
+	create_tween().tween_property(i, "transform", Transform3D(Basis.IDENTITY, Vector3(0, -0.34, -1.5 + 0.3 * creel.size())), 0.45)
+	await get_tree().create_timer(1.3).timeout; if creel: Sound.at("heron_idle", head.global_position, 2, 1.5, 12); rattle(0.0)
+func rattle(db: float) -> void: if creel: Sound.at("handbell" if creel[-1].part == "bell" else creel[-1].soft, head.global_position, db, 1, 10)
+
 func empty_creel() -> void:
-	for i in creel: i.where = ""; i.visible = true; i.reparent(get_parent()); i.global_position = body.global_position - global_basis.z * 0.5 + Vector3(randf_range(-.4, .4), 0.4, 0); i.freeze = false
-	creel.clear()
+	var from := body.global_position; var to := head.global_position - head.global_basis.z * 1.15; var room := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty(); rattle(6.0)
+	for i in creel: i.where = ""; i.visible = true; i.reparent(get_parent()); i.global_position = (to if room else from) + Vector3(randf_range(-.2, .2), 0.0, 0); i.freeze = false
+	creel.clear(); prize.visible = false
 	if knees >= 3: Main.it.drop_rounds(body.global_position + global_basis.x * 0.9)
 
 func shot(z: String, p: Vector3) -> void:
@@ -282,6 +294,8 @@ func stride(d: float) -> void:
 			l.turn = (l.was as Basis).slerp(global_basis.orthonormalized(), e)        # a foot turns in the air, never on the ground
 			if l.k >= 1.0:
 				var wet: bool = World.it.water > l.at.y - 0.05; Sound.at("clank", l.at, -7, 0.62, 7)
+				rattle(-6.0); var by: float = l.at.distance_to(Main.it.rig.global_position)
+				if by < 8.0: Sound.at("thud", l.at, lerpf(-3.0, -14.0, by / 8.0), 0.8, 6); for h in Main.it.rig.hands: h.buzz(0.35 * (1.0 - by / 8.0), 0.05)          # in the ground, and in you
 				if wet: Sound.at("splash", l.at + Vector3.UP * 0.2, -4, 0.8, 7); Fx.splash(Vector3(l.at.x, World.it.water, l.at.z), 1.6)
 				else: Fx.puff(l.at, Vector3.UP * 0.4)
 		y += (l.to.y if l.k < 1.0 else l.at.y) / 3.0

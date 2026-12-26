@@ -2,26 +2,36 @@ class_name Letters extends Node3D
 ## What people wrote, what they asked for, and which window is theirs.
 const ALL := [
 	{part = "tin", at = "bakery", home = 12, who = "Ines", mass = 0.5, soft = "tin", hold = [Vector3(-0.02, 0, -0.03), Vector3(0, PI / 2, 0)],
-		text = "To whoever has the boat now,\n\nMy mother's recipes are in a red tin on the bakery counter. The bakery is on the east side of the square, up the few steps.\n\nPeople keep asking me for the plum loaf and for six years I've said it's a secret. It isn't. I just don't have it.\n\nInes"},
+		text = "To whoever has the boat now,\n\nMy mother's recipes are in a red tin on the bakery counter. Look for the pretzel, on the side of the square where the last sun falls. Up the few steps.\n\nPeople keep asking me for the plum loaf and for six years I've said it's a secret. It isn't. I just don't have it.\n\nInes",
+		reply = "To whoever has the boat,\n\nI came over while you slept and copied out the plum loaf. The tin looks right where it is, so I left it.\n\nThe secret was lard. Six years of being asked, and it was lard.\n\nInes"},
 	{part = "bell", at = "school", home = 18, who = "Miss Adair", mass = 0.6, soft = "metal", hold = [Vector3(0.006, 0.0, 0.0), Vector3(0, 0, 0)],
-		text = "Dear ferry,\n\nThe school handbell, please. All the way up Long Hill, on my desk.\n\nI rang it for twenty-two years, so I can tell you it rings whether you want it to or not. Walk as if you were carrying soup.\n\nMiss Adair"},
+		text = "Dear ferry,\n\nThe school handbell, please. All the way up Long Hill, on my desk.\n\nI rang it for twenty-two years, so I can tell you it rings whether you want it to or not. Walk as if you were carrying soup.\n\nMiss Adair",
+		reply = "Dear ferry,\n\nThank you. Do keep it. I bought another the week we moved and never cared for the tone, but it will do to answer with.\n\nWhen I see your boat go out I shall ring. You needn't line up.\n\nMiss Adair"},
 	{part = "clock", at = "blue", home = 8, who = "Tomas", mass = 0.9, soft = "wood", hold = [Vector3(-0.10, 0.02, -0.02), Vector3(-0.25, 0.2, 0)],
-		text = "Hello,\n\nThe clock from the front room. Lower street, blue door.\n\nIt never told the right time. Dad set it by the noon bus and the bus was always late. I'd like to be late like that again.\n\nTomas"},
+		text = "Hello,\n\nThe clock from the front room. Lower street, blue door.\n\nIt never told the right time. Dad set it by the noon bus and the bus was always late. I'd like to be late like that again.\n\nTomas",
+		reply = "Hello,\n\nI came to fetch it, wound it, and sat down for a minute to listen. I missed my bus.\n\nSo it still works. I've left it going on your shelf. You'll want to be late for something one day.\n\nTomas"},
 	{part = "cornet", at = "belfry", home = 22, who = "Bruno", mass = 0.8, soft = "metal", hold = [Vector3(-0.012, 0.035, 0.0), Vector3(0, 0, 0)],
-		text = "I left my cornet at the top of the church tower. I was going to play everyone out on the last night, and then I couldn't.\n\nIt's ninety-six steps. If there's a note left in it, play it once up there. I'll be listening.\n\nBruno"},
+		text = "I left my cornet at the top of the church tower. I was going to play everyone out on the last night, and then I couldn't.\n\nIt's ninety-six steps. If there's a note left in it, play it once up there. I'll be listening.\n\nBruno",
+		reply = "You carried it down ninety-six steps, so it's yours. The fire brigade lent me theirs. It has a dent and so have I.\n\nI'll play a bit at dusk, for whoever's still down there. That's you.\n\nBruno"},
 	{part = "ironcat", at = "mill", home = 4, who = "Oskar", mass = 5.0, soft = "metal", hold = [Vector3(-0.07, 0.05, -0.02), Vector3(0, PI + 0.3, 0)],
-		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay, so it's the first to flood. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar"},
+		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay, so it's the first to flood. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar",
+		reply = "I rowed over to see him. He looked at me the way he always did.\n\nPut him by your door if you like. He'll be back on that shelf by morning. We never worked out how he did it either.\n\nOskar"},
 ]
 const HANDS := [["Ink Free", 1.0, "1d2433"], ["Segoe Print", 1.0, "4a2a22"], ["Segoe Script", 1.0, "1f2c5c"], ["Bradley Hand ITC", 1.0, "20242c"], ["Ink Free", 1.0, "2b2a33"], ["Segoe Print", 1.0, "2a1c10"]]      # every writer has a hand and an ink
 const PITCH := 0.0095; const FIRST := 0.0645          # from line to line, and the first line: ruled so in tools/things.py
-const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake.\n\nOne horn later on: start back. Two: run. Miss the boat and you'll wake up here with an empty bag.\n\nThe Herons only see what their lamp touches. They hear everything. They leave the boat alone, I never found out why.\n\nNothing rots down there, don't ask me how. I had an apple off the stall once. It was fine.\n\nBed's there when you're done.\n\nM."
+const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake.\n\nOne horn later on: start back. Two: run. Miss the boat and you'll wake up here with an empty bag. If you're early, haul on the rope and they'll hurry the water.\n\nThe Herons only see what their lamp touches. They hear everything. They leave the boat alone, I never found out why.\n\nBag's on your left hip, gun's on your right. Thumb the catch and it breaks open. Six from your belt, flick it shut.\n\nWhat you bring home goes on the long shelf. Bed's there when you're done, pull the quilt over.\n\nM."
+const AGAIN := "Still at it, then.\n\nWhat a Heron takes off you it holds on to. Sit it down, that's three knees, and it lets go. Leave it be and it puts the thing back where you found it. They're tidy like that.\n\nThere's a rope in the top of the church and it still rings. They all go and look. Be somewhere else.\n\nNothing rots down there, don't ask me how. I had an apple off the stall once. It was fine.\n\nM."          # once something has come home
 
 var back: Array[String] = []          # what has come home, in order
 var finds := {}                       # part -> Item
 var board: Array[Letter] = []
 var windows := {}
+var known: Array[String] = []         # whose answer has come
+var due: Array[String] = []           # whose window is about to be lit
+var hush := 0.0
 
 class Letter extends Item:
+	var text := ""
 	var slot := Transform3D.IDENTITY
 	func desk() -> Vector3: return Vector3(-0.20, 0.13, 0.13)
 	func can_bag() -> bool: return true
@@ -30,26 +40,27 @@ class Letter extends Item:
 class Find extends Item:
 	var ring := 0.0
 	var v0 := Vector3.ZERO
+	var note := 0                      # on the cornet; 0 when it isn't at your lips
+	func taken(h: Hand) -> void: super(h); glow(0.0)
 	func tick(h: Hand, d: float) -> void:
-		ring -= d; var jerk := (h.vel - v0).length() / maxf(d, 0.001); v0 = v0.lerp(h.vel, 1.0 - exp(-20.0 * d))
-		if part == "bell" and ring < 0.0 and jerk > 26.0 and h.vel.length() > 0.5:
-			ring = 0.28; Sound.at("handbell", global_position, clampf(-16.0 + h.vel.length() * 7.0, -16, 2), 1, 9); Main.it.noise(global_position, clampf(h.vel.length() * 9.0, 6, 28)); h.buzz(0.5, 0.04)
+		ring -= d; var v := h.vel - Main.it.rig.velocity - Main.it.rig.carried; var jerk := (v - v0).length() * 90.0; v0 = v0.lerp(v, 1.0 - exp(-20.0 * d))      # what your arm does, not your legs
+		if part == "bell" and ring < 0.0 and jerk > 26.0 and v.length() > 0.5:
+			ring = 0.28; Sound.at("handbell", global_position, clampf(-16.0 + v.length() * 7.0, -16, 2), 1, 9); Main.it.noise(global_position, clampf(v.length() * 9.0, 6, 28)); h.buzz(0.5, 0.04)
 		if part == "cornet":
-			var mouth := global_transform * Vector3(0, 0, 0.24); var face := Main.it.rig.head() - Vector3.UP * 0.07
-			var press := h.trigger > 0.6 or h.use_a
-			if press and ring < 0.0 and (mouth.distance_to(face) < 0.17 or not Main.it.rig.vr):
-				ring = 0.55; var up := -global_basis.z.y; var n := 1 + clampi(int((up + 0.5) * 4.0), 0, 3); Sound.at("cornet_%d" % n, global_position, 2, 1, 14); Main.it.noise(global_position, 70.0); h.buzz(0.6, 0.3)
+			var r := Main.it.rig; var far := (global_transform * Vector3(0, 0, 0.24)).distance_to(r.cam.global_transform * Vector3(0, -0.075, -0.03)) if r.vr else 0.0
+			var press := h.trigger > 0.6 or h.use_a; var n := 1 + clampi(int((0.5 - global_basis.z.y) * 4.0), 0, 3)       # lift the bell of it for a higher note
+			if ring < 0.0 and (press and far < 0.17 or r.vr and far < 0.12 and n != note):          # at your lips it sounds by itself
+				ring = 0.55; note = n; Sound.at("cornet_%d" % n, global_position, 2, 1, 14); Main.it.noise(global_position, 70.0); h.buzz(0.6, 0.3)
 				Main.it.played(global_position)
+			if far > 0.16: note = 0
 	func desk() -> Vector3: return Vector3(-0.2, 0.16, 0.05) if part == "cornet" else Vector3(-0.06, 0.03, -0.02)
 
 func _init() -> void: name = "Letters"
 
 func start(done: Array) -> void:
 	for k in done: back.append(k)
-	pin(NOTE, 0)
 	for i in ALL.size():
 		var a: Dictionary = ALL[i]; window(a)
-		if i < 3 + back.size(): pin(a.text, i + 1)
 		var f := Find.new(); f.build(a.part, a.mass); f.title = {tin = "recipe tin", bell = "school bell", clock = "clock", cornet = "cornet", ironcat = "iron cat"}[a.part]; f.soft = a.soft; f.heavy = a.part == "ironcat"; f.reach = 0.16
 		f.hold = Transform3D(Basis.from_euler(a.hold[1]), a.hold[0]); add_child(f); finds[a.part] = f; f.home = where_it_was(a, f)
 		if back.has(a.part): shelve(f)
@@ -63,8 +74,9 @@ func rest(f: Item, p: Vector3, yaw: float) -> Transform3D:
 	var y: float = h.position.y if h else p.y; return Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y - f.mesh.mesh.get_aabb().position.y + 0.002, p.z))
 
 func put_back(f: Item) -> void:                       # where they left it
+	if f is Letter: hang(f); return
 	if f.hand: f.hand.item = null
-	Main.it.rig.forget(f); f.dropped(); f.reparent(self); f.scale = Vector3.ONE; f.global_transform = f.home; f.freeze = true; f.visible = true
+	Main.it.rig.forget(f); f.dropped(); f.reparent(self); f.scale = Vector3.ONE; f.global_transform = f.home; f.freeze = true; f.visible = true; f.glow(0.0)
 
 func slot(i: int) -> Vector3: var s: Array = World.it.marks.shelf[i]; return Vector3(s[0], s[1], s[2])
 
@@ -72,20 +84,47 @@ func shelve(f: Item) -> void:
 	var i := 0
 	for k in ALL.size(): if ALL[k].part == f.part: i = k
 	if f.hand: f.hand.item = null
-	Main.it.rig.forget(f); f.hand = null; f.reparent(self); f.scale = Vector3.ONE; f.global_transform = rest(f, slot(i), 0.25 * (i - 2) * 0.4); f.freeze = true; f.where = "shelf"; f.visible = true; f.inside(0.4)
+	Main.it.rig.forget(f); f.hand = null; f.reparent(self); f.scale = Vector3.ONE; f.global_transform = rest(f, slot(i), 0.25 * (i - 2) * 0.4); f.freeze = true; f.where = "shelf"; f.visible = true; f.inside(0.4); f.glow(0.0)
 	if not back.has(f.part): back.append(f.part); lit(f.part)
-	else: windows[f.part].visible = true
+	elif not due.has(f.part): windows[f.part].visible = true
 
-func lit(part: String) -> void:
-	var n: Node3D = windows[part]; Sound.at("wood", finds[part].global_position, -6)
-	await get_tree().create_timer(1.2).timeout
-	n.visible = true; Sound.at("window_%d" % back.size(), n.global_position, 10, 1, 120)
-	for m in n.get_children(): m.scale = Vector3.ONE * 0.01; create_tween().tween_property(m, "scale", Vector3.ONE, 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if 3 + back.size() <= ALL.size() + 0 and 2 + back.size() < ALL.size(): pin(ALL[2 + back.size()].text, 3 + back.size()); Sound.at("paper", board[-1].global_position, -4)
+func lit(part: String) -> void: due.append(part); hush = 0.0; Sound.at("wood", finds[part].global_position, -6)
+
+## A window waits to be seen: it lights when you turn to the lake, or after ten seconds if you don't. Several share one tune.
+func _process(d: float) -> void:
+	if due.is_empty() or Main.it.rig.busy: return
+	hush += d; var cam := Main.it.rig.cam; var n: Node3D = windows[due[-1]]
+	if hush < 1.2 or hush < 10.0 and (n.global_position - cam.global_position).normalized().dot(-cam.global_basis.z) < 0.7: return
+	Sound.at("window_%d" % back.size(), n.global_position, 10, 1, 120)
+	for k in due.size():
+		n = windows[due[k]]; n.visible = true
+		for m in n.get_children(): m.scale = Vector3.ONE * 0.01; var t := create_tween(); t.tween_interval(k * 0.9 + 0.01); t.tween_property(m, "scale", Vector3.ONE, 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	due.clear()
 	if back.size() == ALL.size(): Main.it.ending()
 
+## What ought to be on the board this morning: M.'s note, the letters so far, and an answer from whoever has had theirs. The newest, if any has come.
+func post() -> Letter:
+	var new: Letter = null; var had := board.size(); known = back.duplicate()
+	for i in mini(4 + back.size(), ALL.size() + 1):
+		var text: String = (NOTE if back.is_empty() else AGAIN) if i == 0 else ALL[i - 1].reply if known.has(ALL[i - 1].part) else ALL[i - 1].text
+		if i < board.size():
+			hang(board[i]); if board[i].text == text: continue
+			board[i].queue_free()
+		pin(text, i); if had: new = board[i]
+	if known.has("clock") and not finds.clock.has_meta("goes"): finds.clock.set_meta("goes", true); Sound.loop("tick", finds.clock, -10.0, 1.0)
+	return new
+
+## The far shore, once it has its things back: a bell when it sees you go out, a tune when the light goes.
+func far() -> void:
+	var m := Main.it; var say := ""
+	if known.has("bell") and m.clock < 0.0 and m.boat.s > 0.25 and m.boat.aboard: say = "bell"
+	if known.has("cornet") and m.clock > 330.0 and m.clock < 720.0: say = "cornet"
+	if say == "" or m.blown.has("far_" + say): return
+	m.blown["far_" + say] = true; var p: Vector3 = windows[say].global_position
+	for k: String in (["handbell", "handbell", "handbell"] if say == "bell" else ["cornet_1", "cornet_2", "cornet_3", "cornet_2", "cornet_4"]): Sound.at(k, p, 8, 1, 120); await get_tree().create_timer(0.62).timeout
+
 func pin(text: String, i: int) -> void:
-	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.055, 0.105, -0.05)); add_child(l)
+	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.055, 0.105, -0.05)); add_child(l)
 	var t := Label3D.new(); var f := SystemFont.new(); f.font_names = PackedStringArray([HANDS[i][0], "Ink Free", "Segoe Print", "Bradley Hand", "Noteworthy", "Liberation Serif", "serif"]); t.font = f; t.font_size = 64
 	var left := -0.054 if i == 2 else -0.066; var right := 0.066; var room: int = [18, 17, 17, 16, 13, 16][i]       # Bruno needs the foot of the page for his tune
 	var parts := text.split("\n\n"); var line := ""
@@ -98,11 +137,13 @@ func pin(text: String, i: int) -> void:
 	t.text = line; t.pixel_size = px; t.width = (right - left) / px; t.line_spacing = PITCH / px - f.get_height(64); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.autowrap_trim_flags = 0; t.modulate = Color(HANDS[i][2]); t.outline_size = 0
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.vertical_alignment = VERTICAL_ALIGNMENT_TOP; t.position = Vector3(left, FIRST + f.get_ascent(64) * px, 0.0016); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
 	var m: Array = World.it.marks.rooms.letters; var b := Basis(Vector3.UP, deg_to_rad(m[3])); var row := i / 3; var col := i % 3
-	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.22 - row * 0.40, 0.012 + 0.002 * i)); board.append(l); hang(l)
+	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.22 - row * 0.40, 0.012 + 0.002 * i)); hang(l)
+	if i < board.size(): board[i] = l
+	else: board.append(l)
 
 func hang(l: Letter) -> void:
 	if l.hand: l.hand.item = null
-	l.hand = null; l.reparent(self) if l.get_parent() != self else null; l.global_transform = l.slot; l.freeze = true; l.where = ""; l.visible = true; l.inside(0.3)
+	Main.it.rig.forget(l); l.hand = null; l.reparent(self) if l.get_parent() != self else null; l.global_transform = l.slot; l.freeze = true; l.where = ""; l.visible = true; l.inside(0.3)
 
 ## Their window: a warm square on the far shore, its glow, and the lake's copy of it.
 func window(a: Dictionary) -> void:

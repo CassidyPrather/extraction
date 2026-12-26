@@ -3,7 +3,7 @@ class_name Item extends RigidBody3D
 var part := ""
 var title := ""
 var hand: Hand = null
-var where := ""                 # "", "hand", "bag", "holster", "shelf", "creel"
+var where := ""                 # "", "hand", "bag", "holster", "shelf", "creel", "belt"
 var hold := Transform3D.IDENTITY    # the item in the hand's holding frame
 var reach := 0.15               # how near a hand has to be
 var heavy := false              # won't go in the bag
@@ -37,4 +37,4 @@ func inside(k: float) -> void:
 func taken(h: Hand) -> void: hand = h; where = "hand"; freeze = true; inside(1.0)
 func dropped() -> void: hand = null; where = ""; freeze = false; inside(0.0)
 func tick(_h: Hand, _d: float) -> void: pass
-func can_bag() -> bool: return not heavy
+func can_bag() -> bool: return not heavy and part not in ["lantern", "cartridge_box"]

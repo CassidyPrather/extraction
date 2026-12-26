@@ -38,10 +38,15 @@ var aim_at := Vector3.INF               # bots: point the right hand here
 var lag := 0.0                         # how far your eyes still have to rise after a step up
 var lens := 0.0                        # how much of a Heron's light is on you
 var button_was := [false, false, false, false]
+var running := false                   # the stick was clicked, and hasn't been let go since
+var dark := 0.0                        # the fade; `dim` a head in a wall, `lids` sleep, or too long in the lake
+var dim := 0.0
+var lids := 0.0
+var blinker := 0.0
 
 func _init(use_vr := false) -> void: vr = use_vr; name = "Rig"
 func _ready() -> void:
-	collision_layer = 8; collision_mask = 1; floor_max_angle = deg_to_rad(52); floor_snap_length = 0.4; platform_floor_layers = 0; platform_wall_layers = 0; safe_margin = 0.01
+	collision_layer = 8; collision_mask = 1 | Boat.RAIL; floor_max_angle = deg_to_rad(52); floor_snap_length = 0.4; platform_floor_layers = 0; platform_wall_layers = 0; safe_margin = 0.01
 	var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.2; s.height = 1.5; c.shape = s; c.position.y = 0.77; add_child(c)
 	origin = XROrigin3D.new(); add_child(origin)
 	cam = XRCamera3D.new() if vr else Camera3D.new(); cam.near = 0.04; cam.far = 1500; cam.fov = 78; origin.add_child(cam); cam.make_current()
@@ -59,15 +64,29 @@ func _ready() -> void:
 	shade = MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = 0.3; q.height = 0.6; q.flip_faces = true; q.radial_segments = 24; q.rings = 16; shade.mesh = q
 	var mat := ShaderMaterial.new(); mat.shader = load("res://shaders/shade.gdshader"); mat.render_priority = 127; shade.material_override = mat; shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cam.add_child(shade)
 	if not vr: cam.position.y = eye_h
-	shade_to("dark", 0.0); shade_to("edge", 0.0); shade_to("lens", 0.0)
+	dark = 1.0 if vr else 0.0; shade_to("dark", dark); shade_to("edge", 0.0); shade_to("lens", 0.0)
 
 func shade_to(k: String, v: float) -> void:
 	(shade.material_override as ShaderMaterial).set_shader_parameter(k, v)
 	shade.visible = true
 
 func fade(to: float, sec: float) -> Tween:
-	var t := create_tween(); var from: float = (shade.material_override as ShaderMaterial).get_shader_parameter("dark")
-	t.tween_method(func(v: float) -> void: shade_to("dark", v), from, to, sec); return t
+	dark = maxf(dark, maxf(lids, dim)); lids = 0.0; var t := create_tween(); t.tween_property(self, "dark", to, sec); return t
+
+## Nobody has it on yet: stay dark until there is a head in it, upright, and never quite still. A button will do too.
+func donned(limit := 45.0) -> bool:
+	var was := cam.transform; var good := 0; var t := 0.0
+	while t < limit:
+		await get_tree().create_timer(0.25).timeout; t += 0.25
+		var o := cam.transform; var stirs := o.origin.distance_to(was.origin) > 0.0012 or o.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion()) > 0.004; was = o
+		good = good + 1 if stirs and o.basis.y.y > 0.75 and tracked() else maxi(good - 1, 0)
+		if good >= 5: return true
+		for c in ctrl: if c.is_button_pressed("ax_button") or c.is_button_pressed("by_button") or c.get_float("trigger") > 0.6: return true
+	return false
+func facing() -> float: var f := flat_dir(cam.global_basis); return atan2(-f.x, -f.z)
+func tracked() -> bool:
+	if not vr: return true
+	var x := XRServer.primary_interface as OpenXRInterface; var h := XRServer.get_tracker(&"head") as XRPositionalTracker; var p := h.get_pose(&"default") if h else null; return p != null and p.has_tracking_data and (not x or not x.is_user_presence_supported() or x.is_user_present())
 
 func other(h: Hand) -> Hand: return hands[1] if h == hands[0] else hands[0]
 func head() -> Vector3: return cam.global_position
@@ -80,21 +99,21 @@ func place(p: Vector3, yaw: float) -> void:
 	if vr:
 		var f := flat_dir(cam.global_basis); origin.rotate_y(wrapf(yaw - atan2(-f.x, -f.z), -PI, PI)); recentre()
 	belt_yaw = yaw
-	for h in hands: h.last = Transform3D.IDENTITY; h.hist.clear()
+	for h in hands: h.last = Transform3D.IDENTITY; h.hist.clear(); h.was_at = Vector3.INF
 
 func recentre() -> void:
 	var o := cam.global_position - global_position; origin.global_position -= Vector3(o.x, 0, o.z)
 
 func _physics_process(d: float) -> void:
 	if busy: return
-	if vr:                                                # the body goes where the head has gone, if it can
-		var o := cam.global_position - global_position; o.y = 0
-		var was := global_position; if o.length() > 0.002: move_and_collide(o)
-		var got := global_position - was; got.y = 0; origin.global_position -= got
-		if o.length() > 0.45: recentre()
+	if vr:
+		follow()
 	var mv := move_in; var run := run_in
 	if vr:
-		var l := ctrl[1].get_vector2("primary"); mv = l if l.length() > 0.15 else Vector2.ZERO; run = ctrl[1].is_button_pressed("primary_click") or l.length() > 0.97
+		var l := ctrl[1].get_vector2("primary"); mv = l if l.length() > 0.15 else Vector2.ZERO
+		if ctrl[1].is_button_pressed("primary_click"): running = true
+		elif l.length() < 0.3: running = false
+		run = running
 		var r := ctrl[0].get_vector2("primary").x
 		if absf(r) > 0.6 and not turned: turned = true; turn(-signf(r) * PI / 6)
 		elif absf(r) < 0.35: turned = false
@@ -114,6 +133,17 @@ func _physics_process(d: float) -> void:
 		if steps > (1.05 if run else 0.8): steps = 0.0; footstep(run)
 	if global_position.y < -45.0: place(World.it.ground(Vector3(2, -10, -4)), 0)
 
+## The body goes where the head has gone, if it can. Where it can't, the view never jumps: you may lean out over a rail
+## as far as you like, and a head in a wall sees less and less.
+func follow() -> void:
+	var o := cam.global_position - global_position; o.y = 0; var was := global_position
+	if o.length() > 0.002:
+		var hit := move_and_collide(o)
+		if hit: var on := hit.get_remainder().slide(hit.get_normal()); on.y = 0; move_and_collide(on)
+		if hit and o.length() > 0.15 and is_on_floor(): step_up(was, o, 1.0)
+	var got := global_position - was; got.y = 0; origin.global_position -= got; var out := (o - got).length()
+	dim = smoothstep(1.0, 1.5, out) if Main.it.boat.aboard else smoothstep(0.30, 0.65, out) * 0.95
+
 # A kerb, a sill, the side of the gangplank: anything up to a stair's height is stepped onto, not bumped into.
 func step_up(from: Vector3, go: Vector3, d: float) -> void:
 	var on := go.normalized(); if (global_position - from).dot(on) > go.length() * d * 0.4 or absf(global_position.y - from.y) > 0.02: return
@@ -125,14 +155,20 @@ func step_up(from: Vector3, go: Vector3, d: float) -> void:
 
 func turn(a: float) -> void:
 	var p := cam.global_position; origin.global_transform = Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * origin.global_transform
-	origin.global_position += Vector3(p.x - cam.global_position.x, 0, p.z - cam.global_position.z)
+	origin.global_position += Vector3(p.x - cam.global_position.x, 0, p.z - cam.global_position.z); belt_yaw = wrapf(belt_yaw + a, -PI, PI)
+	var r := Basis(Vector3.UP, a); var t := Transform3D(r, p - r * p)          # the hands were carried round, they didn't swing
+	for h in hands:
+		h.last = t * h.last if h.last != Transform3D.IDENTITY else h.last; h.was_at = t * h.was_at
+		for e in h.hist: e[0] = r * e[0]
 
 func footstep(run: bool) -> void:
 	var y := global_position.y; var k := "step_stone"
 	if depth > 0.04: k = "step_water"
 	elif Main.it.boat.aboard or (global_position.z < -64.0 and absf(global_position.x) < 4.5): k = "step_wood"
 	elif global_position.z < -64.0: k = "step_grass"
-	Sound.at(k, Vector3(global_position.x, y, global_position.z), -9.0 if run else -15.0)
+	Sound.at(k, Vector3(global_position.x, y, global_position.z), -3.0 if run else -15.0)
+	if run: for i in bag + hands.map(func(h: Hand) -> Item: return h.item): if i and i.part == "bell": Sound.at("handbell", i.global_position, -12, 1, 9); Main.it.noise(global_position, 22.0)      # like carrying soup
+	if Main.it.lantern: Main.it.lantern.nudge(1.0 if run else 0.45)
 	if depth > 0.04: Fx.splash(global_position + Vector3.UP * depth, 0.4)
 	Main.it.noise(global_position, 13.0 if run else 5.0)
 
@@ -141,31 +177,27 @@ func _process(d: float) -> void:
 	if vr:
 		for i in 2:
 			var g := grips[i].global_transform; var r := ctrl[i].global_basis.orthonormalized()
-			hands[i].global_transform = Transform3D(r, g.origin); hands[i].grip = maxf(ctrl[i].get_float("grip"), ctrl[i].get_float("grip_force")); hands[i].trigger = ctrl[i].get_float("trigger")
+			hands[i].global_transform = Transform3D(r, g.origin); hands[i].grip = ctrl[i].get_float("grip"); hands[i].force = ctrl[i].get_float("grip_force"); hands[i].trigger = ctrl[i].get_float("trigger")
 			a[i] = ctrl[i].is_button_pressed("ax_button"); b[i] = ctrl[i].is_button_pressed("by_button")
 	else: flat_hands(d)
 	for i in 2:
 		var h := hands[i]
 		if vr: h.use_a = a[i] and not button_was[i]; h.use_b = b[i] and not button_was[i + 2]; button_was[i] = a[i]; button_was[i + 2] = b[i]
-		var was := h.gripped; h.gripped = h.grip > (0.35 if was else 0.55)
-		if not busy:
-			reach(h)
-			if h.gripped and not was: grab(h)
-			elif was and not h.gripped: let_go(h)
-		h.tick(d); h.use_a = false; h.use_b = false
+		feel(h); h.tick(d); h.use_a = false; h.use_b = false
+		if vr: touch(h, d)
 	# the belt hangs under the head and only comes round when you have really turned
 	var y := head().y - global_position.y
 	var f := flat_dir(cam.global_basis); var yaw := atan2(-f.x, -f.z); var off := wrapf(yaw - belt_yaw, -PI, PI)
 	if absf(off) > 0.6: belt_yaw = wrapf(belt_yaw + (off - signf(off) * 0.6), -PI, PI)
 	if Vector2(velocity.x, velocity.z).length() > 0.5: belt_yaw = lerp_angle(belt_yaw, yaw, 1.0 - exp(-4.0 * d))
 	belt.global_transform = Transform3D(Basis(Vector3.UP, belt_yaw), Vector3(head().x, global_position.y + clampf(y * 0.56, 0.4, 1.1), head().z) + f * -0.02)
-	for h in hands:
-		var full := h.item != null
-		var hot := (h.global_position.distance_to(grip_of(holster)) < 0.22 and (holstered != null) != full)
-		holster.set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, 0.25 if hot or (hands[0].global_position.distance_to(grip_of(holster)) < 0.22) else 0.0))
+	blinker = move_toward(blinker, 0.4 * clampf(ctrl[1].get_vector2("primary").length(), 0, 1) if vr else 0.0, d * 1.6)       # a little less at the sides while the stick moves you
+	var hot := false; var filling := false
+	for h in hands: hot = hot or h.global_position.distance_to(grip_of(holster)) < 0.22; filling = filling or ammo > 0 and (near_pouch(h) if h.item == null else h.item is Revolver and (h.item as Revolver).opening and (h.item as Revolver).breech().distance_to(pouch.global_position) < 0.24)
 	var bagging := near_bag(hands[0]) or near_bag(hands[1])
-	satchel.set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, 0.18 if bagging else 0.0)); lay_out_bag(bagging, d)
-	tired = move_toward(tired, 0.0, d * 0.07); shade_to("edge", clampf(tired, 0, 1) * 0.9); shade_to("lens", lens)
+	for q in [[holster, 0.25 if hot else 0.0], [satchel, 0.18 if bagging else 0.0], [pouch, 0.22 if filling else 0.0]]: q[0].set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, q[1]))
+	lay_out_bag(bagging, d); shade_to("dark", maxf(dark, maxf(dim, lids)))
+	tired = move_toward(tired, 0.0, d * 0.07); shade_to("edge", maxf(clampf(tired, 0, 1) * 0.9, blinker)); shade_to("lens", lens)
 
 func grip_of(_n: Node3D) -> Vector3: return belt.global_transform * Vector3(0.215, 0.05, 0.05)
 func bag_mouth() -> Vector3: return belt.global_transform * Vector3(-0.24, 0.03, 0.04)
@@ -182,18 +214,23 @@ func lay_out_bag(show: bool, d: float) -> void:
 
 func reach(h: Hand) -> void:
 	h.near = null
-	if h.item or h.rope: return
+	if h.full(): h.felt = null; return
 	var p := h.holder.global_position; var best := 1e9
 	for i: Item in get_tree().get_nodes_in_group("items"):
-		if i.where in ["hand", "creel"] or not i.is_inside_tree() or not i.visible: continue
+		if i.where == "creel" or i.where == "hand" and (i.hand == null or i is Revolver) or not i.is_inside_tree() or not i.visible: continue
 		if i.where == "bag" and i.get_meta("out", 0.0) < 0.5: continue
 		var c := i.global_position; var r := i.reach
 		if i.mesh and i.where != "holster": var bx := i.mesh.mesh.get_aabb(); var l := i.global_transform.affine_inverse() * p; c = i.global_transform * l.clamp(bx.position, bx.end)
 		if i.where == "holster": c = grip_of(holster); r = 0.20
 		if i.where == "bag": r = 0.13
+		if i.where == "belt": c = i.global_position; r = 0.09          # by its bail, or it's in the way of everything else you carry
+		if i.where == "hand": r *= 0.7                                   # out of your other hand
+		if i == h.felt: r += 0.02
 		var q := p.distance_to(c)
 		if q < r and q < best: best = q; h.near = i
 	if h.near == null and not vr and h.side > 0: h.near = pointed()
+	if h.near and h.near != h.felt and h.near.where != "holster": h.buzz(0.15, 0.01)      # something is there
+	h.felt = h.near
 
 ## At a desk, what you look at within arm's length and a bit counts as in reach.
 func pointed() -> Item:
@@ -206,14 +243,47 @@ func pointed() -> Item:
 		if v.dot(-cam.global_basis.z) > 0 and off < score: score = off; best = i
 	return best
 
+## A hand takes hold as it closes, or, when its fingers are always round the controller, as they squeeze.
+## Things stay held until it opens. A rope that was taken by squeezing is let go by easing off, or hand over hand couldn't work.
+func feel(h: Hand) -> void:
+	if h.keep: h.keep = h.item != null and h.grip < 0.55 and h.force < 0.2; if h.keep: h.gripped = true; return          # back from the dashboard: held till you take hold again
+	var was := h.gripped; var hard := h.force > (0.1 if h.hard else 0.2); var squeeze := hard and not h.hard; h.hard = hard
+	h.gripped = hard or h.grip > (0.35 if was else 0.55)
+	if busy: return
+	reach(h)
+	if h.gripped and (squeeze or not was) and not h.full(): h.squeezed = was; grab(h)
+	elif was and not h.gripped or h.squeezed and not hard and h.item == null: h.squeezed = false; let_go(h)
+
+## Hands meet things: a tap off a wall, a finger in the lake.
+func touch(h: Hand, d: float) -> void:
+	var p := h.holder.global_position; var from := h.was_at + carried * d; var to := p - from; h.was_at = p; h.tapped -= d
+	if d <= 0.0 or not to.is_finite() or to.length() > 0.5 or busy: return
+	var tip := h.tip(1); var b := Main.it.boat; var q := b.global_transform.affine_inverse() * tip; var w := World.it.water
+	var under := tip.y < w and not (b.floats() and absf(q.x) < 1.05 and absf(q.z) < 2.75)
+	if under:
+		h.stir += to.length()
+		if not h.wet or h.stir > 0.14: Fx.ring(Vector3(tip.x, w, tip.z), 0.5); Sound.at("step_water" if h.wet else "splash", tip, -24.0 if h.wet else -17.0, 1.5, 3); h.buzz(0.15 if h.wet else 0.3, 0.02); h.stir = 0.0
+	h.wet = under
+	if h.rope or h.tug or h.tapped > 0.0 or to.length() / d < 0.5: return
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, p + to.normalized() * 0.05, 1))
+	if hit: h.tapped = 0.25; Sound.at(h.item.soft if h.item else stuff(hit.collider, hit.position), hit.position, clampf(-24.0 + to.length() / d * 5.0, -22, -8), 1.15, 3); h.buzz(0.4, 0.02)
+
+## What a wall sounds like, as far as anybody can tell from here.
+static func stuff(c: Node, p: Vector3) -> String:
+	if c.has_meta("bell"): return "churchbell"
+	if c is Boat or c.name.contains("boathouse") or c.name.contains("props"): return "hit_wood"
+	return "step_grass" if p.z < -64.0 else "hit_stone"
+
 func grab(h: Hand) -> void:
-	if h.item: return
+	if h.full(): return
 	if Main.it.boat.rope_near(h): h.rope = true; h.buzz(0.4, 0.05); return
-	if near_pouch(h) and ammo > 0 and (h.near == null or h.near.where == "holster"): var n := mini(6, ammo); ammo -= n; h.take(Rounds.create(n)); return
-	if h.near: h.take(h.near)
+	if near_pouch(h) and ammo > 0 and (h.near == null or h.near.where in ["holster", "belt"]): var n := mini(6, ammo); ammo -= n; h.take(Rounds.create(n)); return
+	if h.near: h.take(h.near); return
+	h.tug = Main.it.tug_at(h); h.pulled = h.global_position.y
+	if h.tug == "quilt": Sound.at("cloth", h.global_position, -6); h.buzz(0.2, 0.05)
 
 func let_go(h: Hand) -> void:
-	h.rope = false
+	h.rope = false; h.tug = ""
 	if h.item == null: return
 	var i := h.item
 	if i is Rounds: ammo += (i as Rounds).n; h.item = null; i.queue_free(); return      # never spill rounds: they go back
@@ -271,7 +341,7 @@ func desk_take() -> void:                              # E: pick up, or put away
 	reach(r); var i := pointed()
 	if i:
 		if r.item: stow(r)
-		if i.can_bag() and i.title != "" and bag.size() < BAG and i.where == "": r.take(i); put_in_bag(r)
+		if i is Letters.Find and i.can_bag() and bag.size() < BAG and i.where == "": r.take(i); put_in_bag(r)
 		else: r.take(i)
 		r.grip = 1.0; r.gripped = true
 	elif bag.size() > 0 and Main.it.at_shelf():
@@ -291,8 +361,8 @@ func desk_reload() -> void:
 	var g := hands[0].item as Revolver
 	if g == null or g.opening: return
 	g.toggle(); await get_tree().create_timer(0.45).timeout
-	while ammo > 0 and g.live() < 6: g.load_one(); ammo -= 1; await get_tree().create_timer(0.12).timeout
-	g.toggle()
+	while ammo > 0 and g.live() < 6 and g.hand and g.opening: g.load_one(); ammo -= 1; await get_tree().create_timer(0.12).timeout
+	if g.opening: g.toggle()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not vr: desk_event(e)

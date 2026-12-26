@@ -15,6 +15,7 @@ openxr/default_action_map="res://openxr_action_map.tres"
 openxr/reference_space=1
 openxr/foveation_level=0
 openxr/submit_depth_buffer=false
+openxr/extensions/user_presence=true
 shaders/enabled=true
 
 [audio]

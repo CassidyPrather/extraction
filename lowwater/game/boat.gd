@@ -5,6 +5,7 @@ const A := Vector3(0, 0, -62.75)
 const B := Vector3(2, 0, 1)
 const DRAFT := 0.22
 const RING := Vector3(0.98, 0.96, 0)
+const RAIL := 16                # a layer that stops you falling out, and nothing else
 
 var s := 0.0                    # 0 at the jetty, 1 over the square
 var speed := 0.0
@@ -14,6 +15,7 @@ var plank: Node3D
 var plank_a := 0.0              # 0 up, 1 down
 var plank_col: CollisionShape3D
 var visual := Node3D.new()
+var rail := AnimatableBody3D.new()
 var delta := Vector3.ZERO
 var length := A.distance_to(B)
 var by_hand := false             # tests
@@ -27,14 +29,16 @@ var lap: AudioStreamPlayer3D
 var hook := Vector3(-0.28, 1.96, 1.35)
 var drift := 0.0
 var creak := 3.0
+var left := false                # you have been ashore since it came down
+var felt := [0.0, 0.0]
 signal arrived
 signal grounded
 
 func _init() -> void: name = "Boat"
 func _ready() -> void:
-	sync_to_physics = false; collision_layer = 1; collision_mask = 0; add_child(visual); World.thing("boat", visual)
+	sync_to_physics = false; collision_layer = 1; collision_mask = 0; add_child(visual); World.thing("boat", visual); rail.sync_to_physics = false; rail.collision_layer = RAIL; rail.collision_mask = 0; add_child(rail)
 	rotation.y = PI
-	var wall := func(a: Vector2, b: Vector2) -> void: var m := (a + b) * 0.5; box(Vector3(0.12, 1.3, a.distance_to(b) + 0.1), Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.y - a.y)), Vector3(m.x, 0.85, m.y)))
+	var wall := func(a: Vector2, b: Vector2) -> void: var m := (a + b) * 0.5; for q: Array in [[0.6, 0.5, self], [0.7, 1.15, rail]]: box(Vector3(0.12, q[0], a.distance_to(b) + 0.1), Transform3D(Basis(Vector3.UP, atan2(b.x - a.x, b.y - a.y)), Vector3(m.x, q[1], m.y)), q[2])
 	box(Vector3(1.9, 0.2, 5.0), Transform3D(Basis.IDENTITY, Vector3(0, 0.16, 0)))
 	var pts := [Vector2(0.5, 2.75), Vector2(0.98, 1.6), Vector2(1.05, 0.0), Vector2(0.85, -1.6), Vector2(0.0, -2.75)]
 	for i in 4: wall.call(pts[i], pts[i + 1]); wall.call(Vector2(-pts[i].x, pts[i].y), Vector2(-pts[i + 1].x, pts[i + 1].y))
@@ -51,16 +55,17 @@ func _ready() -> void:
 static func flat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9; m.emission_enabled = true; m.emission = c * 0.25; return m
 
-func box(size: Vector3, t: Transform3D) -> void:
-	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; c.shape = b; c.transform = t; add_child(c)
+func box(size: Vector3, t: Transform3D, to: Node = self) -> void:
+	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; c.shape = b; c.transform = t; to.add_child(c)
 
 func floats() -> bool: return World.it.water > World.it.marks_y - 0.1
 func can_go() -> bool: return World.it.water > -0.25 and Main.it.may_sail()
-func line_at(z: float) -> Vector3:                     # the rope over the rail, in the world
-	return global_transform * Vector3(RING.x, RING.y, z)
+func can_haul() -> bool: return aground and aboard and left and Main.it.clock >= 0.0          # they hear the rope at the dam, and send the water sooner
+func line_at(z: float) -> Vector3:                     # the rope over the rail, in the world; past the rings it goes down to the lake
+	return visual.global_transform * Vector3(RING.x, RING.y - maxf(absf(z + 0.07) - 1.07, 0.0) * 0.3, z)
 
 func rope_near(h: Hand) -> bool:
-	if not aboard or not can_go(): return false
+	if not aboard or not (can_go() or can_haul()): return false
 	var p := global_transform.affine_inverse() * h.holder.global_position
 	return absf(p.x - RING.x) < 0.24 and absf(p.y - RING.y) < 0.26 and absf(p.z) < 1.7
 
@@ -71,28 +76,39 @@ func _physics_process(d: float) -> void:
 	aboard = absf(p.x) < 1.15 and absf(p.z) < 3.0 and p.y > -0.3 and p.y < 1.6
 	# hand over hand: the boat goes the other way to your hands
 	var want := 0.0; var held := false
+	for h in rig.hands: h.snap = Vector3.INF
 	for i in 2:                                            # measured in the boat, so its own speed never counts
 		var h: Hand = rig.hands[i]; var z := (global_transform.affine_inverse() * h.global_position).z
 		pull[i] = lerpf(pull[i], (z - at_z[i]) / d if h.rope and had[i] else 0.0, 1.0 - exp(-25.0 * d)); at_z[i] = z; had[i] = h.rope
 		if h.rope:
-			held = true
+			held = true; h.snap = line_at(z); felt[i] += absf(pull[i]) * d
+			if felt[i] > 0.07: felt[i] = 0.0; h.buzz(0.14, 0.01)          # its strands go through the hand
 			if (rig.vr or by_hand) and absf(pull[i]) * 1.9 > absf(want): want = pull[i] * 1.9
-	if pull_in != 0.0 and aboard and can_go(): held = true; want = pull_in * 2.2
+	var work := can_haul(); if pull_in != 0.0 and aboard and (can_go() or work): held = true; want = pull_in * 2.2
 	if held: speed = lerpf(speed, clampf(want, -3.2, 3.2), 1.0 - exp(-5.0 * d))
-	else: speed *= exp(-0.32 * d)
+	else:
+		speed *= exp(-0.32 * d); var to := 0.0 if Main.it.clock >= 0.0 or s < 0.5 else 1.0          # it drifts in by itself, over the last few metres
+		if can_go() and not aboard and s < 1.0 and Main.it.clock < 0.0: speed = move_toward(speed, -1.2, d * 0.6)          # nobody in it: it goes home
+		elif can_go() and absf(s - to) * length < 4.0 and (Main.it.clock >= 0.0 or to > 0.5 or speed < -0.05): speed = move_toward(speed, 0.6 if to > 0.5 else -0.6, d * 0.6)
+	var haste := minf(absf(want), 2.2) * 7.0 if held and work else 0.0
+	if haste > 3.0 and Main.it.haste < 0.1: Sound.at("groan", Vector3(293, 6, 58), 8, 0.5, 160)          # the gates answer
+	Main.it.haste = move_toward(Main.it.haste, haste, d * (12.0 if haste > Main.it.haste else 6.0))
 	if held and absf(want) > 0.6 and randf() < d * 1.6: Sound.at("rope", line_at(0), -12)
-	if not can_go(): speed = 0.0
+	if not can_go() or Main.it.wait >= 0.0: speed = 0.0          # and once it has come to the buoy it stays for the horn
 	var s0 := s; s = clampf(s + speed * d / length, 0.0, 1.0)
 	if s in [0.0, 1.0]:
-		if absf(speed) > 0.15: Sound.at("wood", global_position, -6)
+		if absf(speed) > 0.15 and s != s0: Sound.at("wood", global_position, -6)
 		speed = 0.0
-	place()
+	drift += d; place()
+	left = aground and (left or not aboard); if lap: lap.volume_db = move_toward(lap.volume_db, -14.0 if floats() else -80.0, d * 20.0)
 	delta = global_position - was; rig.carried = delta / d if aboard else Vector3.ZERO
 	if aboard and delta != Vector3.ZERO: rig.global_position += delta
 	for i: Item in get_tree().get_nodes_in_group("items"):       # loose things in the boat come along
-		if i.where == "" and not i.freeze:
+		if i.where == "" and i.get_parent() == get_parent():
 			var q := global_transform.affine_inverse() * i.global_position
-			if absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5: i.global_position += delta
+			if absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5:
+				i.global_position += delta
+				if i.get_contact_count() > 0 and absf(i.linear_velocity.y) < 0.5 and minf(i.linear_velocity.length(), (i.linear_velocity - delta / d).length()) < 1.5: i.freeze = true          # and once put down, it stays put: the moving boards would drag it
 	if s >= 1.0 and s0 < 1.0: arrived.emit()
 	var down := (s <= 0.0) or aground
 	if (plank_a > 0.5) != down and absf(plank_a - (0.0 if down else 1.0)) < 0.01: Sound.at("creak", global_position, -8)
@@ -123,7 +139,7 @@ func place() -> void:
 	if g and not aground and is_inside_tree() and Main.it and Main.it.started: grounded.emit(); Sound.at("thud", global_position, 2)
 	aground = g
 	global_position = Vector3(p.x, maxf(y, bed) if s > 0.9 else y, p.z)
-	drift += 0.011; RenderingServer.global_shader_parameter_set("g_boat", Vector4(p.x, global_position.y, p.z, 0))
+	RenderingServer.global_shader_parameter_set("g_boat", Vector4(p.x, global_position.y, p.z, 0))
 	var k := 0.0 if g else 1.0
 	visual.rotation = Vector3(sin(drift * 1.1) * 0.010, 0, sin(drift * 0.83) * 0.018) * k; visual.position.y = sin(drift * 1.4) * 0.015 * k
 	if buoy == null: return
@@ -141,7 +157,7 @@ func place() -> void:
 	if (d0 - B).dot(dir) > 2.0: d0 = front
 	var pts := [back, d1, r1, r0, d0, front]
 	for i in 5:                                            # its twist stays where it is in the world: you see, and feel, that you go along it
-		lines[i].visible = show; span(lines[i], pts[i], pts[i + 1]); lines[i].set_instance_shader_parameter("lay", Vector2((pts[i] - A).dot(dir) * 5.952, (pts[i + 1] - pts[i]).dot(dir)))
+		lines[i].visible = show or i == 2; span(lines[i], pts[i], pts[i + 1]); lines[i].set_instance_shader_parameter("lay", Vector2((pts[i] - A).dot(dir) * 5.952, (pts[i + 1] - pts[i]).dot(dir)))
 
 static func span(m: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	var v := b - a; var l := v.length(); m.visible = m.visible and l > 0.01
