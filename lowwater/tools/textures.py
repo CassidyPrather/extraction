@@ -24,6 +24,19 @@ gx, gy = np.gradient(h, axis=1) * 9, np.gradient(h, axis=0) * 9
 tone = r.random(len(pts))[o[..., 0]]; y, x = np.mgrid[0:N, 0:N] / N
 np.clip(gx, -.5, .5, gx); np.clip(gy, -.5, .5, gy)
 Image.fromarray((np.stack([.5 - gx, .5 - gy, np.clip(h * (.75 + .35 * tone), 0, 1), tone], -1) * 255).astype('uint8'), 'RGBA').save('build/cobble.png')
+# setts: courses of cut blocks 16 cm wide, their tops worn round, 2.56 m square
+q = np.random.default_rng(12); y, x = np.mgrid[0:M, 0:M] / M; warp = lambda s, c=9: (lambda a: a / a.std())(np.fft.ifft2(np.fft.fft2(np.random.default_rng(s).normal(size=(M, M))) * np.exp(-(np.hypot(*np.meshgrid(f2, f2)) / c) ** 2)).real)
+X, Y = (x + warp(41) * .0022) % 1, (y + warp(42) * .0022) % 1; h, tone = np.zeros((M, M)), np.zeros((M, M))
+for a in range(16):
+    k = q.integers(11, 14); xs = np.cumsum(np.r_[0, q.uniform(.70, 1.40, k)]); xs = xs / xs[-1]; off = q.random(); v = (Y * 16 - a) % 16; row = v < 1
+    for c, d in zip(xs, xs[1:]):
+        u = (X - c - off) % 1; m = row & (u < d - c); lean, W, r_ = q.normal(0, .16, 2), np.array([(d - c) * 1.28 - .006, .080 - .007]), q.uniform(.022, .045)
+        ax, ay = (u[m] * 2.56 - W[0] - .006), (v[m] * .16 - .080); qx, qy = np.abs(ax) - W[0] + r_, np.abs(ay) - W[1] + r_          # metres in from the edge of a block with rubbed corners
+        e = r_ - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0); crown = 1 - np.clip(1 - e / .034, 0, 1) ** 2.2
+        h[m] = np.where(e > 0, crown, 0) * q.uniform(.78, .95) * (1 + lean[0] * ax + lean[1] * ay / .5); tone[m] = q.random()
+h = np.fft.ifft2(np.fft.fft2(h + .035 * warp(43, 40)) * np.exp(-(np.hypot(*np.meshgrid(f2, f2)) / 170) ** 2)).real
+gx, gy = np.clip(np.gradient(h, axis=1) * 6, -.5, .5), np.clip(np.gradient(h, axis=0) * 6, -.5, .5)
+Image.fromarray((np.stack([.5 - gx, .5 - gy, np.clip(h, 0, 1), tone], -1) * 255).astype('uint8'), 'RGBA').save('build/sett.png'); y, x = np.mgrid[0:N, 0:N] / N
 # coursed stone: uneven rows of uneven blocks, one texture = 4 m square
 def course(seed, rows=9):
     q = np.random.default_rng(seed); ys = np.cumsum(np.r_[0, q.uniform(.7, 1.3, rows)]); ys /= ys[-1]

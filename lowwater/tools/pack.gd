@@ -10,7 +10,7 @@ func _init() -> void:
 	if only.size(): for f in only: pack(f)
 	if "town" in only: ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")
 	if only.size(): quit(); return
-	for n in ["noise", "cobble", "ashlar", "grit", "drift"]:
+	for n in ["noise", "cobble", "sett", "ashlar", "grit", "drift"]:
 		var img := Image.load_from_file("res://build/%s.png" % n)
 		img.generate_mipmaps()
 		ResourceSaver.save(ImageTexture.create_from_image(img), "res://build/%s.res" % n)

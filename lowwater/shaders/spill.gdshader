@@ -13,6 +13,6 @@ void fragment() {
 	float wide = 0.42 + 0.50 * q.y, body = 1.0 - smoothstep(wide * 0.15, wide, abs(q.x + bend.x * 0.9));
 	float top = open * (0.80 + 0.9 * bend.y);
 	float a = body * smoothstep(top, top * 0.1, q.y) * smoothstep(0.26, 0.56, n + 0.34 * (1.0 - q.y));
-	ALBEDO = 1.25 * (g_amb * 0.95 + g_bounce * (0.35 + 0.55 * n) + sky_base(vec3(1.0, 0.03, 0.0)) * 0.35) * g_eyes; ALPHA = clamp(a, 0.0, 1.0) * 0.92 * smoothstep(0.0, 0.2, open);
+	ALBEDO = 1.25 * (g_amb * 0.95 + g_bounce * (0.35 + 0.55 * n) + sky_base(vec3(1.0, 0.03, 0.0)) * 0.35) * g_out; ALPHA = clamp(a, 0.0, 1.0) * 0.92 * smoothstep(0.0, 0.2, open);
 	FOG = air(wp, (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz);
 }

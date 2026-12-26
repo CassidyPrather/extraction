@@ -143,13 +143,13 @@ func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 		var side := facing.cross(Vector3.UP).normalized(); var rise := side.cross(facing); var space := get_world_3d().direct_space_state; var out := 0.0; var glare := 0.0
 		for q: Vector2 in [Vector2.ZERO, Vector2(-0.30, 0.04), Vector2(0.30, 0.04), Vector2(-0.14, 0.18), Vector2(0.14, 0.18), Vector2(-0.14, -0.14), Vector2(0.14, -0.14)]:       # most of the view, not one pane of a window across the room
 			var to := (facing + side * q.x + rise * q.y).normalized(); var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + to * 14.0, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
-			if far > (11.0 if inside else 6.5):
+			if far > (11.0 if inside else 6.5) or far > 1.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(h.position + h.normal * 0.3, h.position + h.normal * 0.3 + Vector3.UP * 30.0, 1)).is_empty():
 				out += 1.0 / 7.0
 				for k: float in [0.35, 0.7, 1.0]: glare = maxf(glare, lit(at + to * far * k) * 0.62)
 		s = lerpf(s, maxf(s, glare), smoothstep(0.40, 0.75, out))
 	var want := lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
-	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); sun.light_energy = sun_power * eyes
-	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * eyes
+	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); var out := pow(eyes, 0.55); RenderingServer.global_shader_parameter_set("g_out", out); sun.light_energy = sun_power * out          # what's outside brightens less, or a window is a white hole
+	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * out
 	Main.it.lamp.light_energy = 1.6 * maxf(minf(eyes, 1.9), 1.0 + 1.2 * smoothstep(0.62, 0.95, evening))            # the lantern shouldn't dazzle eyes that are used to the dark
 
 func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:
@@ -166,6 +166,14 @@ func pool(m: Mesh, street: float) -> void:
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 30.0
 	add_child(r); r.set_instance_shader_parameter("level", street + 0.05); pooled.append([r, street])
 
+const STREETS := {-17.5: Vector2(-22.9, 16.6), -21.5: Vector2(16.6, 35.6), -25.0: Vector2(35.6, 51.0)}          # as in mirror.gdshader
+func lands(b: AABB, level: float, eye: Vector3) -> bool:          # does its reflection fall on the street at all? You see it part of the way towards it: less, the taller it stands
+	var he := eye.y - level; var a := he / (he + maxf(b.end.y - level, 0.0)); var c := he / (he + maxf(b.position.y - level, 0.0)); var lo := Vector2.INF; var hi := -Vector2.INF
+	for i in 8:
+		var q := b.get_endpoint(i); var s := Vector2(eye.x, eye.z).lerp(Vector2(q.x, q.z), a if i & 1 else c); lo = lo.min(s); hi = hi.max(s)
+		s = Vector2(eye.x, eye.z).lerp(Vector2(q.x, q.z), c if i & 1 else a); lo = lo.min(s); hi = hi.max(s)
+	return hi.x > -36.0 and lo.x < 47.0 and hi.y > STREETS[level].x and lo.y < STREETS[level].y
+
 func set_water(y: float) -> void:
 	water = y; wet = maxf(wet, y); lake.position.y = y
 	for q in mirrored:
@@ -176,7 +184,7 @@ func set_water(y: float) -> void:
 
 func drown(eye: Vector3) -> void:       # looking along the lake you see the sky in it, not the streets below: don't draw them
 	var up := maxf(eye.y - water, 0.0)
-	for p in pooled: p[0].visible = water < p[1] and eye.y > p[1]          # a pool overhead can't be seen, nor what it would mirror
+	for p in pooled: p[0].visible = water < p[1] and eye.y > p[1] and lands(p[0].mesh.get_aabb(), p[1], eye)          # a pool overhead can't be seen, nor what it would mirror
 	for m in town:
 		var b := m.get_aabb(); var p := Vector2(clampf(eye.x, b.position.x, b.end.x) - eye.x, clampf(eye.z, b.position.z, b.end.z) - eye.z)
 		m.visible = b.end.y > water - 0.05 or p.length() < 18.0 + up * 8.0
@@ -198,7 +206,7 @@ func set_evening(e: float) -> void:
 	var d := Vector3(h.x, sin(el), h.y)
 	RenderingServer.global_shader_parameter_set("g_sun", d); RenderingServer.global_shader_parameter_set("g_night", float(k.night))
 	RenderingServer.global_shader_parameter_set("g_mist", float(k.mist))
-	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun_power = k.power; sun.light_energy = sun_power * eyes; sun.visible = k.power > 0.02
+	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun_power = k.power; sun.light_energy = sun_power * pow(eyes, 0.55); sun.visible = k.power > 0.02
 
 func ground(p: Vector3) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 40, 1)      # the world only, not whoever is standing there
