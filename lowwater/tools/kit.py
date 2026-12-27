@@ -205,7 +205,7 @@ class Mesh:
         self.tris(P + np.asarray(pos, float), N, color, kind, 0, solid)
 
     def lathe(self, prof, color, kind=PLAIN, seg=12, cap=True, arc=360, solid=None, crease=40, flip=None):
-        """Turn a profile [(r, y), ...] about the y axis."""
+        """Turn a profile [(r, y), ...] about the y axis. The inside of a bowl needs flip=False, its profile drawn from the rim down."""
         prof = np.asarray(prof, float)
         if flip is None: flip = ((prof[1:, 0] + prof[:-1, 0]) * np.diff(prof[:, 1])).sum() < -1e-9     # faces out whichever way it was drawn
         if flip: prof = prof[::-1]

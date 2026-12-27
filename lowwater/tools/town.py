@@ -640,13 +640,17 @@ def tracks(m, rng):
             t = m.P[-1]; f_ = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 1] < 0
             if f_.mean() > .5:
                 for l in 'PNCSG': A = getattr(m, l)[-1]; setattr(m, l, getattr(m, l)[:-1] + [A[:, ::-1] if hasattr(A, 'ndim') and A.ndim > 1 else A])
+    trod = np.zeros((0, 2))
     for a, b in links:
         p, q = np.array(at[a]), np.array(at[b]); L = np.linalg.norm(q - p); d = (q - p) / L; side = np.array([-d[1], d[0]])
         for i in range(int(L / 1.55)):
             for k, (out, on) in enumerate(((-1.25, 1.10), (1.25, 1.10), (0, -1.75))):
                 o = p + d * ((i + k / 3) * 1.55 + on) + side * out + rng.normal(0, .07, 2); near = o + 1.0 * np.array([[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]); h = height(near[:, 0], near[:, 1])
                 if paved(o[0], o[1]) > .30 or np.ptp(h) > .10 or rng.random() < .45 or not (-45 < o[0] < 43 and -51 < o[1] < 49): continue
-                g = math.atan2(d[1], d[0]) + rng.normal(0, .12); n += 1; deep = rng.uniform(.35, 1.0)          # some fresh, some half filled
+                g = math.atan2(d[1], d[0]) + rng.normal(0, .12); deep = rng.uniform(.35, 1.0)          # some fresh, some half filled
+                own_ = np.concatenate([o + np.outer(np.linspace(0, 1.08, 9), (math.cos(g + j * 2.0944), math.sin(g + j * 2.0944))) for j in range(3)])
+                if len(trod) and np.linalg.norm(trod[:, None] - own_, axis=2).min() < .26: continue          # one trodden across another would only be a tangle
+                trod = np.concatenate([trod, own_]); n += 1
                 for j in (0, 1, 2): toe(o, g + j * 2.0944, rng.uniform(.9, 1.05), deep)
     print('prints', n)
 
@@ -1513,11 +1517,11 @@ def lite(built):
             ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
             no = getattr(src, 'shadeless', ())
             for j, (i, e) in enumerate(zip(ends, ends[1:])):
-                if j in no or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
+                if j in no and (K[i] != PLASTER or a[i:e].sum() < .5) or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
             back = np.array([.88, -.10, -.39]) * (.13 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own. Not a door or a chair, thinner than that: the sun would get in between them and their shadows
             k = np.concatenate(keep)
-            for l, x in (('P', P + back * np.isin(K, (PLASTER, STONE, ASHLAR, LAID))[:, None, None]), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
+            for l, x in (('P', P + back * (np.isin(K, (PLASTER, STONE, ASHLAR, LAID)) * (N.mean(1) @ (-.88, .10, .39) > 0) * np.where(np.isin(piece, list(no)), 2.2, 1))[:, None, None]), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
             c.K.append(K[k[::3] // 3])
             for _, q in src.proxy:
                 for l, x in zip('PNCKSG', q): getattr(m, l).append(x); getattr(c, l).append(x)

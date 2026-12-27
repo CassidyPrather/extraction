@@ -1714,7 +1714,7 @@ def shop_sign(m, what, color, rng):
                             for g in ((-1, 1) if i else (0,)): a_ = p_ + w_ * g * .004; b_ = a_ + t_ * .030 + w_ * g * .013 + (0, 0, .004); m.tube([a_, (a_ + b_) / 2 + (0, 0, .003), b_], [.002, .0072, .001], GILT, METAL, 7, solid=False)
                 else:
                     B = [(.052, -.150), (.075, -.150), (.078, -.136), (.040, -.112), (.036, -.092), (.066, -.070), (.098, -.020), (.112, .040), (.128, .046), (.128, .060), (.104, .062)]
-                    with m.at((0, -.03, z - .012), scale=(1, 1, .34)): m.lathe(B, GILT, METAL, 26, solid=False); m.lathe([(.104, .055), (0, .050)], '#7a561e', METAL, 26, solid=False)
+                    with m.at((0, -.03, z - .012), scale=(1, 1, .34)): m.lathe(B, GILT, METAL, 26, solid=False); m.lathe([(.104, .055), (0, .050)], '#7a561e', METAL, 26, solid=False, flip=False)
                     m.tube([(-.012, .02, z + .004), (.052, .118, z + .010), (.085, .168, z + .010)], [.012, .0095, .016], GILT, METAL, 10, solid=False); m.ball(.019, GILT, METAL, (.090, .176, z + .010), solid=False)
                     for d in (-1, 1):                         # a sprig either side
                         stem = np.asarray(curve([(d * .13, -.175, z), (d * .205, -.10, z + .002), (d * .235, .01, z + .002), (d * .215, .115, z)], 6)); m.tube(stem, .0036, GILT, METAL, 6, solid=False)
@@ -2055,20 +2055,29 @@ def wallmap(m, rng, w=1.3, h=.95):
     """A roller map: the valley, with the river as it was. Hangs on z = 0."""
     for y in (0, -h): m.tube([(-w / 2 - .05, y, .03), (w / 2 + .05, y, .03)], .016, WOODC, WOOD, 9, solid=False); [m.ball(.022, WOODC, WOOD, (s * (w / 2 + .06), y, .03), seg=9, rings=6, solid=False) for s in (-1, 1)]
     m.tube([(-w / 4, 0, .03), (0, .13, .01), (w / 4, 0, .03)], .003, ROPE, LAID, 4, solid=False); nail(m, (0, .13, .004))
-    nu, nv = 150, 108; bend = lambda i: .5 + .12 * np.sin(i * 7) + .035 * np.sin(i * 17 + 1); band = lambda x, e: np.clip(x / e + .5, 0, 1)[..., None]
-    def col(V):                                              # printed colours: valley floor, slopes and tops, brown contour lines, the river, roads, the town
-        i, j = np.meshgrid(np.arange(nu + 1) / nu, np.arange(nv + 1) / nv, indexing='ij'); q = np.stack([i * 5, j * 4, i * 0 + 2], -1); off = np.abs(j - bend(i)); hgt = fbm(q, 3) * .5 + off * 1.1
-        c = rgb('#9dac74') * np.ones((nu + 1, nv + 1, 1))
-        for k, (at, ink) in enumerate(((.36, '#b3b87c'), (.45, '#c8b87a'), (.54, '#c2a469'), (.64, '#b08a5a'), (.76, '#9c7450'))): g = band(hgt - at, .012); c = c * (1 - g) + rgb(ink) * g
-        d = np.abs((hgt / .045) % 1 - .5) * .045; c = c * (1 - .30 * np.clip(1.4 - np.abs(d - .0225) / .0045, 0, 1)[..., None] * band(hgt - .30, .02))
-        for at, bx, ink in ((.09, .0, '#8c3f34'), (.0, 1.0, '#8c3f34')):                          # one road along the river, one over the hill
-            r = np.abs(j - bend(i) - at - .02 * np.sin(i * 23)) if not bx else np.abs(i - .34 - .10 * np.sin(j * 6 + 1)); g = np.clip(1.5 - r * (h if not bx else w) / .0042, 0, 1)[..., None] * .8; c = c * (1 - g) + rgb(ink) * g
-        g = np.clip(1.6 - off * h / .0085, 0, 1)[..., None]; c = c * (1 - g) + rgb('#4f7f9c') * g
-        for a_, b_, n in ((.55, -.05, 9), (.16, .10, 4), (.83, .11, 5), (.36, -.27, 3)):          # houses, in red
-            for _ in range(n): x, y = a_ + rng.normal(0, .022), bend(a_) + b_ + rng.normal(0, .020); c = np.where(((np.abs(i - x) * w < .0085) & (np.abs(j - y) * h < .0085))[..., None], rgb('#7e2f28'), c)
-        e = np.minimum(np.minimum(i, 1 - i) * w, np.minimum(j, 1 - j) * h); c = np.where((e < .055)[..., None], rgb('#e6d9b6'), c); c = np.where((np.abs(e - .055) < .0045)[..., None], rgb('#4a4038'), c)
-        return c * (.95 + .08 * noise(q * 3)[..., None]) * (1 - .10 * np.exp(-((i[..., None] * w % .31 - .155) / .008) ** 2))
-    m.grid(lambda u, v: np.stack([(.5 - u) * w, -v * h, .032 + .010 * np.sin((1 - u) * 5 + v * 2)], -1), nu, nv, lambda V: col(V)[::-1], CLOTH, solid=False)
+    bend = lambda i: .5 + .12 * np.sin(i * 7) + .035 * np.sin(i * 17 + 1); town_ = [(x, bend(a_) + b_ + dy) for a_, b_, n in ((.55, -.05, 9), (.16, .10, 4), (.83, .11, 5), (.36, -.27, 3)) for _ in range(n) for x, dy in [(a_ + rng.normal(0, .022), rng.normal(0, .020))]]
+    lie = lambda x, y: .032 + .010 * np.sin((x / w + .5) * 5 - y / h * 2); I, J = (lambda P: P[..., 0] / w + .5), (lambda P: -P[..., 1] / h); off = lambda P: (J(P) - bend(I(P))) * h
+    hgt = lambda P: fbm(np.stack([I(P) * 5, J(P) * 4, I(P) * 0 + 2], -1), 3) * .5 + np.abs(J(P) - bend(I(P))) * 1.1; edge = lambda P: np.minimum(w / 2 - np.abs(P[..., 0]), h / 2 - np.abs(P[..., 1] + h / 2))
+    low = lambda P: (J(P) - bend(I(P)) - .09 - .02 * np.sin(I(P) * 23)) * h; over = lambda P: (I(P) - .34 - .10 * np.sin(J(P) * 6 + 1)) * w          # one road along the river, one over the hill
+    nu, nv = 48, 35; u, v = np.meshgrid(np.linspace(-w / 2, w / 2, nu + 1), np.linspace(0, -h, nv + 1), indexing='ij'); G_ = np.stack([u, v, u * 0], -1); T = np.concatenate([np.stack([G_[:-1, 1:], G_[1:, 1:], G_[1:, :-1]], 2).reshape(-1, 3, 3), np.stack([G_[:-1, 1:], G_[1:, :-1], G_[:-1, :-1]], 2).reshape(-1, 3, 3)])
+    # printed colours are cut out along their edges, so they stay sharp with your nose to them: a border, the river, the roads, five heights and their contours
+    for e in (.052, .0575): T = carve(carve(carve(carve(T, lambda P: w / 2 - e - P[..., 0]), lambda P: w / 2 - e + P[..., 0]), lambda P: -e - P[..., 1]), lambda P: h - e + P[..., 1])
+    k = edge(T.mean(1)) > .0575; rim, T = T[~k], T[k]; steps = (.36, .45, .54, .64, .76); lines = np.arange(.33, 1.0, .07)
+    for f, s in ((off, .0062), (low, .0026), (over, .0026)): T = carve(carve(T, lambda P: f(P) - s), lambda P: f(P) + s)
+    for q in steps: T = carve(T, lambda P: hgt(P) - q)
+    for q in lines: T = carve(carve(T, lambda P: hgt(P) - q + .0014), lambda P: hgt(P) - q - .0014)
+    c = T.mean(1); g = hgt(c); col = np.array([rgb(q) for q in ('#9dac74', '#b3b87c', '#c8b87a', '#c2a469', '#b08a5a', '#9c7450')])[np.searchsorted(steps, g)]; col[np.abs(g[:, None] - lines).min(1) < .0018] *= .72
+    for f, s, q in ((over, .0026, '#8c3f34'), (low, .0026, '#8c3f34'), (off, .0062, '#4f7f9c')): col[np.abs(f(c)) < s] = rgb(q)
+    e = edge(rim.mean(1)); T = np.concatenate([T, rim]); col = np.concatenate([col, np.where((e < .052)[:, None], rgb('#e6d9b6'), rgb('#4a4038'))])
+    age = lambda P: ((.95 + .08 * noise(np.stack([I(P) * 15, J(P) * 12, I(P) * 0 + 6], -1))) * (1 - .10 * np.exp(-((I(P) * w % .31 - .155) / .008) ** 2)))[..., None]; curl = lambda T: np.concatenate([T[..., :2], lie(T[..., 0], T[..., 1])[..., None] + T[..., 2:]], -1); m.tris(curl(T), np.tile((0., 0., 1.), (len(T), 3, 1)), col[:, None] * age(T), CLOTH, solid=False)
+    j = len(m.P); ink = '#3b332d'; inked = lambda V: rgb(ink) * np.ones((*V.shape[:-1], 1))
+    for x, y in town_: x, y = (x - .5) * w, -y * h; q = .0065; m.tris([[(x - q, y - q, .0005), (x + q, y - q, .0005), (x + q, y + q, .0005)], [(x - q, y - q, .0005), (x + q, y + q, .0005), (x - q, y + q, .0005)]], np.tile((0., 0., 1.), (2, 3, 1)), '#7e2f28', PLAIN, solid=False)
+    for word_, x, y, s in (('THE VALLEY', -.36, -.125, .034), ('LONG HILL', .10, -.80, .020), ('LANDING', .43, -.625, .015), ('CHURCH', .07, -.255, .015), ('MILL', -.47, -.62, .015)): lettered(m, word_, x, y, s, inked, .0006, .11, 1.0)
+    x, y = .40, -.845                                         # a scale of miles, and which way is north
+    for q in range(4): m.tris([[(x + q * .035, y, .0006), (x + q * .035 + .035, y, .0006), (x + q * .035 + .035, y + .006, .0006)], [(x + q * .035, y, .0006), (x + q * .035 + .035, y + .006, .0006), (x + q * .035, y + .006, .0006)]], np.tile((0., 0., 1.), (2, 3, 1)), ink if q % 2 == 0 else '#e6d9b6', PLAIN, solid=False)
+    x, y = .53, -.14; m.tris([[(x - .012, y - .035, .0006), (x, y - .024, .0006), (x, y + .035, .0006)], [(x, y - .024, .0006), (x + .012, y - .035, .0006), (x, y + .035, .0006)]], np.tile((0., 0., 1.), (2, 3, 1)), np.array([rgb(ink)] * 3 + [rgb('#8c3f34')] * 3).reshape(2, 3, 3), PLAIN, solid=False); lettered(m, 'N', x, y + .042, .016, inked, .0006, .12, 1.0)
+    M, t_ = m.stack[-1]; s = M[:, 0] @ M[:, 0]
+    for i in range(j, len(m.P)): q = local(m, i); q[..., 2] += lie(q[..., 0], q[..., 1]); m.P[i] = q * s @ M.T + t_          # printed on the sheet, however it hangs
     m.grid(lambda u, v: np.stack([(u - .5) * w, -v * h, .029 + .010 * np.sin(u * 5 + v * 2)], -1), 10, 6, '#cbbd98', CLOTH, solid=False)          # its back is plain linen
 
 def globe(m, rng, r=.13):
@@ -2405,7 +2414,7 @@ def font(m, rng):
                 m.grid((lambda a_, b_: body(a_, 1 - b_)) if g > 0 else body, 18, 5, c, STONE, solid=False)
                 for sg in (-1, 1): m.tris([[(g * -.066, .893, R - .006), (g * -.108, .893 + sg * .034, R - .012), (g * -.094, .893, R - .008)]], [[(0, 0, 1)] * 3], c, STONE, 0.0, False)
                 m.ball(.0055, c * .4, STONE, (g * .044, .902, R - .008), .8, 6, 4, solid=False); m.tube([(g * .026, .918, R - .008), (g * .020, .893, R - .003), (g * .026, .868, R - .008)], .003, c * .7, STONE, 5, solid=False)
-    m.lathe([(.385, 1.018), (.385, 1.022), (.31, 1.022), (.30, 1.010)], STN, STONE, 8, crease=25, solid=False); m.lathe([(.312, 1.024), (.300, 1.026), (.285, .96), (.20, .875), (0, .855)], '#6f7780', METAL, 28, solid=False); m.lathe([(.292, .972), (0, .972)], '#1d3a40', GLASS, 28, solid=False)
+    m.lathe([(.385, 1.018), (.385, 1.022), (.31, 1.022), (.30, 1.010)], STN, STONE, 8, crease=25, solid=False, flip=False); m.lathe([(.312, 1.024), (.300, 1.026), (.285, .96), (.20, .875), (0, .855)], '#6f7780', METAL, 28, solid=False, flip=False); m.lathe([(.292, .972), (0, .972)], '#1d3a40', GLASS, 28, solid=False)
 
 def millstones(m, rng):
     """A pair of burr stones in their tun: the bed stone boxed in staves, the runner pieced from blocks and hooped, and a spout for the meal."""
@@ -2522,7 +2531,7 @@ def desk(m, rng, ajar=None):
         m.box((1.15, .023, .078), tint(wood, r, .85, .95), WOOD, .005, pos=(0, .001, -.262), fine=True, **o); m.box((1.02, .0012, .011), '#4a2f1b', WOOD, 0, pos=(0, .0125, -.240), **o)          # the ridge, and a groove for pens
         for s in (-1, 1):
             with m.at((s * .30, .0128, -.274)):
-                m.lathe([(.0245, -.004), (.0245, .0014), (.0225, .0026), (.0165, .0026), (.0140, .0010), (.0130, -.010)], '#d9d3c2', PLAIN, 18, **o); m.lathe([(.0140, -.0045), (0, -.0045)], '#1f2233', PLAIN, 18, flip=False, **o); m.N[-1] = np.abs(m.N[-1])
+                m.lathe([(.0245, -.004), (.0245, .0014), (.0225, .0026), (.0165, .0026), (.0140, .0010), (.0130, -.010)], '#d9d3c2', PLAIN, 18, flip=False, **o); m.lathe([(.0140, -.0045), (0, -.0045)], '#1f2233', PLAIN, 18, flip=False, **o); m.N[-1] = np.abs(m.N[-1])
                 if s > 0: m.box((.050, .0022, .030), BRASS, METAL, .001, pos=(.026, .0040, .002), **o); m.ball(.0035, BRASS, METAL, (.046, .007, .002), seg=8, rings=5, solid=False)          # one still has its slide
         up = r.uniform(6.6, 8.6) if (wt and r.random() < .4 if ajar is None else ajar) else 0; love, sums, ink = r.random() < .45 or up, r.random(2) < .5, (r.uniform(-.10, .12), r.uniform(.06, .13)); side = r.choice([-1, 1]); names = list(r.permutation(['INES', 'OSKAR', 'LUCA', 'BRUNO', 'PIA', 'ELSA', 'NICO', 'GRETA']))
         for s in (-1, 1):

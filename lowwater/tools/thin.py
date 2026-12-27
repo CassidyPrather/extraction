@@ -73,6 +73,30 @@ def recorner(i, p, a, more):
     return T.reshape(-1)
 
 
+BARY = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)], float) / 6 * .88 + .04; FIT = np.linalg.pinv(BARY)
+
+
+def true_colours(lists, p, a, P0, T0, A0):
+    """A simplified triangle hangs on whatever corners were left, and one left in a dark joint would darken the whole stone.
+    So look at the real surface under each triangle, and give its corners the colour and light that fit it best. Only colour can call for it: light changes gently, and is right already.
+    lists: (triangles, how far off they may be). Returns them over p and a with the new corners added."""
+    s = EmbreeScene(); TriangleMesh(s, P0[T0].astype(np.float32)); f0 = np.cross(P0[T0[:, 2]] - P0[T0[:, 0]], P0[T0[:, 1]] - P0[T0[:, 0]]); f0 /= np.linalg.norm(f0, axis=1, keepdims=True) + 1e-12; k0 = np.floor(A0[T0[:, 0], 9] + .5); out, P_, A_, count = [], [p], [a], len(p)
+    for I, e in lists:
+        T = I.reshape(-1, 3).astype(np.int64).copy(); out.append(T); f = np.cross(p[T[:, 2]] - p[T[:, 0]], p[T[:, 1]] - p[T[:, 0]]); L = np.linalg.norm(f, axis=1); kind = np.floor(a[T[:, 0], 9] + .5); big = np.flatnonzero((L > 4e-4) & (kind != WEED) & (kind != TILE) & (kind != 1)); hung = []          # 1 is plaster: it has no joints, and paint would run
+        for w in np.array_split(big, len(big) // 40000 + 1):
+            if not len(w): continue
+            n = f[w] / L[w, None]; c = p[T[w]]; x = np.einsum('qk,tkj->tqj', BARY, c); have = a[T[w], 3:9]; now = np.einsum('qk,tkj->tqj', BARY, have); d = np.repeat(-n, len(BARY), 0); h = .0025 + e; o = x.reshape(-1, 3) - d * h
+            hit = s.run(o.astype(np.float32), d.astype(np.float32), output=1); j = hit['primID']; ok = (j >= 0) & (hit['tfar'] < 2 * h); j = np.where(ok, j, 0); ok &= ((f0[j] * -d).sum(1) > .8) & (k0[j] == np.repeat(kind[w], len(BARY)))
+            u, v = hit['u'][:, None], hit['v'][:, None]; real = A0[T0[j, 0], 3:9] * (1 - u - v) + A0[T0[j, 1], 3:9] * u + A0[T0[j, 2], 3:9] * v; ok = ok.reshape(len(w), -1); real = np.where(ok[..., None], real.reshape(now.shape), now)
+            fit = np.clip(np.einsum('kq,tqj->tkj', FIT, real), real.min(1)[:, None], real.max(1)[:, None]); off = (np.abs(fit - have)[..., :3].max(2) > .06) & (ok.sum(1) > len(BARY) * .6)[:, None]; i_, k_ = np.nonzero(off)
+            hung.append((w[i_], k_, fit[i_, k_]))
+        if not hung or not sum(len(q[0]) for q in hung): continue
+        i_, k_, c = (np.concatenate(q) for q in zip(*hung)); v = T[i_, k_]; g = c[:, :3].mean(1) + c[:, 4:].sum(1) * .5; low = np.full(len(p), 9.); np.minimum.at(low, v, g)          # corners at one point that agree share one, so a stone's face stays smooth
+        _, first, inv = np.unique(np.stack([v, np.floor((g - low[v]) / .14).astype(np.int64)], 1), axis=0, return_index=True, return_inverse=True); inv = inv.reshape(-1); m = np.bincount(inv)
+        new = a[v[first]].copy(); new[:, 3:9] = np.stack([np.bincount(inv, c[:, q]) / m for q in range(6)], 1); T[i_, k_] = count + inv; count += len(first); P_.append(p[v[first]]); A_.append(new.astype(np.float32))
+    return out, np.concatenate(P_), np.concatenate(A_)
+
+
 def tidy(I, count):
     out = np.zeros(len(I), np.uint32); mo.optimize_vertex_cache(out, I.astype(np.uint32), len(I), count); return out
 
@@ -105,7 +129,7 @@ def thin(job):
         lods, more = [], {}
         if len(i) > 900:
             last = len(i); kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; body = (kind != WEED) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
-            for e, part_ in list(zip(STEPS, LEAVES))[true_ > .001:3 if small else None]:
+            for e, part_ in list(zip(STEPS, LEAVES))[true_ > .001:3 if small else 4 if part.startswith('cast') else None]:          # what stops the sun may not be a hand out, or it comes in at the corners of rooms
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
                 if len(rods): j = np.r_[j, fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True, held=held)]          # a rope a pixel wide is still a rope: it stays three times as far
@@ -113,10 +137,11 @@ def thin(job):
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
                 if len(j) < last * .8 and len(j): lods.append((e * .96, j)); last = len(j)
-        keep, _ = np.unique(i, return_inverse=True); new = np.zeros(len(use), np.int32); new[keep] = np.arange(len(keep)); src = lie = use[keep]; at = src
-        if more: q_ = use[np.array(list(more))]; at, src, lie = np.r_[at, q_[:, 0]], np.r_[src, q_[:, 1]], np.r_[lie, q_[:, 2]]; new = np.r_[new, len(keep) + np.arange(len(q_), dtype=np.int32)]
-        d = dict(p=P[at], n=N[lie], c=C[src], uv=U[src], uv2=W[src], i=tidy(new[i], len(at)).astype('<i4'))
-        for n, (e, j) in enumerate(lods): d[f'l{n}'] = tidy(new[j], len(at)).astype('<i4')
+        q_ = np.array(list(more), int).reshape(-1, 3); pp, aa = p[np.r_[np.arange(len(p)), q_[:, 0]]], np.r_[a, np.c_[a[q_[:, 2], :3], a[q_[:, 1], 3:]].astype(np.float32)]; every = [i] + [j for _, j in lods]
+        if part not in ('ground', 'meadow') and not far and not part.startswith(('cast', 'lite')): every, pp, aa = true_colours([(j, e) for j, e in zip(every, [true_] + [e for e, _ in lods])], pp, aa, p, np.unique(I[own == q], return_inverse=True)[1].reshape(-1, 3), a)
+        keep, new = np.unique(np.concatenate([np.asarray(j).reshape(-1) for j in every]), return_inverse=True); every = np.split(new.reshape(-1).astype(np.uint32), np.cumsum([np.size(j) for j in every])[:-1]); pp, aa = pp[keep], aa[keep]
+        d = dict(p=pp, n=aa[:, :3], c=aa[:, 3:7] ** 2, uv=aa[:, 7:9] ** 2, uv2=aa[:, 9:11], i=tidy(every[0], len(pp)).astype('<i4'))
+        for n, j in enumerate(every[1:]): d[f'l{n}'] = tidy(j, len(pp)).astype('<i4')
         d['errs'] = [e for e, _ in lods]; out[f'{part}.{q}'] = d
     if 'col' in h: out[f'{part}.0']['col'] = g('col', '<f4')
     return part, len(I), out

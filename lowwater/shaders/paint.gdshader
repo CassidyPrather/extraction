@@ -26,6 +26,7 @@ void fragment() {
 	vec2 q = (wp.xz - g_boat.xz) / vec2(1.3, 3.2);              // the ferry keeps the sky off what it stands on
 	float under = smoothstep(1.4, 0.3, length(q)) * smoothstep(1.3, 0.0, abs(g_boat.y - wp.y)) * 0.85;
 	Paint p = paint(wp, n, eye, COLOR, UV * (1.0 - under), UV2, lake);
+	if (abs(UV2.x - 6.0) > 0.5) p.normal = normalize(p.normal + g_sun * min(max(dot(n, g_sun), 0.0) * 2.2 + 0.03 - dot(p.normal, g_sun), 0.0));          // a bump stands in the shade of its neighbours when the sun only grazes what it's on
 	ALBEDO = p.albedo; ROUGHNESS = settle(p.rough, p.normal); SPECULAR = wp.y < g_water ? 0.0 : mix(0.25, mix(0.19, 0.5, smoothstep(0.3, 0.8, abs(n.y))), p.wet);
 	if (abs(UV2.x - 6.0) < 0.5) SPECULAR *= 0.25;                        // leaves are dull
 	if (abs(UV2.x - 5.0) < 0.5) SPECULAR *= smoothstep(0.93, 0.985, n.y);               // a mud bank isn't a mirror, however low the sun
