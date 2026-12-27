@@ -28,9 +28,9 @@ simplify = simplifier.lib.meshopt_simplifyWithAttributes; simplify.restype = Z  
 simplify.argtypes = [V, V, Z, V, Z, Z, V, Z, V, Z, V, Z, ctypes.c_float, ctypes.c_uint, V]
 
 
-def fewer(I, P, A, W, err, prune=False, edges=False):
+def fewer(I, P, A, W, err, prune=False, edges=False, held=None):
     out, W = np.zeros(len(I), np.uint32), W.astype(np.float32)
-    n = simplify(out.ctypes.data, I.ctypes.data, len(I), P.ctypes.data, len(P), 12, A.ctypes.data, A.shape[1] * 4, W.ctypes.data, len(W), None, 0, err, OPT | (mo.SIMPLIFY_PRUNE if prune else 0) | (1 if edges else 0), None)
+    n = simplify(out.ctypes.data, I.ctypes.data, len(I), P.ctypes.data, len(P), 12, A.ctypes.data, A.shape[1] * 4, W.ctypes.data, len(W), None if held is None else held.ctypes.data, 0, err, OPT | (mo.SIMPLIFY_PRUNE if prune else 0) | (1 if edges else 0), None)
     return out[:n].copy()
 
 
@@ -87,24 +87,29 @@ def thin(job):
         I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; N, C, U, W = (np.broadcast_to(np.zeros(1, '<f4'), (len(P), q)).copy() for q in (3, 4, 2, 2)); N[:, 1] = 1
     small, far = '~' in part, part.startswith('shore')
     cell = 160. if far else 72. if part == 'ground' else 15. if not small else 20. if part.endswith('2') else 12.
-    t = np.floor(P[I[:, 0]][:, [0, 2]] / cell).astype(int); _, own = np.unique(t, axis=0, return_inverse=True); own = own.reshape(-1); out = {}
+    # what is all one thing and not too big stays in one block; where a wall or the ground must be cut, both sides hold on to the points of the cut, or light would show through
+    spot = np.unique(np.round(P * 1e4).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1); S = spot[I]; n = S.max() + 1
+    l = connected_components(coo_matrix((np.ones(len(S) * 2), (np.r_[S[:, 0], S[:, 1]], np.r_[S[:, 1], S[:, 2]])), (n, n)), directed=False)[1]; m = l.max() + 1; lo, hi = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo, l[spot], P); np.maximum.at(hi, l[spot], P); l = l[S[:, 0]]
+    whole = np.ptp(np.stack([lo, hi]), 0)[:, [0, 2]].max(1)[l] < 9.; mid = np.where(whole[:, None], ((lo + hi) / 2)[l], P[I[:, 0]])
+    t = np.floor(mid[:, [0, 2]] / cell).astype(int); _, own = np.unique(t, axis=0, return_inverse=True); own = own.reshape(-1); out = {}
+    a, b_ = np.full(n, 1 << 30), np.full(n, -1); np.minimum.at(a, S.reshape(-1), np.repeat(own, 3)); np.maximum.at(b_, S.reshape(-1), np.repeat(own, 3)); cut = ((a < b_)[spot]).astype(np.uint8)
     seen = np.concatenate([N, np.sqrt(np.clip(C, 0, 4)), np.sqrt(np.clip(U, 0, 4)), W], 1).astype(np.float32)         # as the eye takes it
     for q in range(own.max() + 1):
         use, i = np.unique(I[own == q], return_inverse=True); i = i.reshape(-1).astype(np.uint32)
-        p, a = np.ascontiguousarray(P[use]), np.ascontiguousarray(seen[use]); size = np.ptp(p, 0).max()
+        p, a = np.ascontiguousarray(P[use]), np.ascontiguousarray(seen[use]); size = np.ptp(p, 0).max(); held = np.ascontiguousarray(cut[use])
         # how much of each may change: a mistake of `err` metres is as bad as this much turn, tint, light
         w = lambda err, turn, tint: err / size * np.array([1 / turn] * 3 + [1 / tint] * 6 + [4.] * 2)
-        if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .03)
+        if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .03, held=held)
         elif part not in ('ground', 'meadow'):               # a hair off a wall is nothing, but it's more than the thickness of a label on a tin
-            fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e) for k, e in ((fine == 0, .0015), (fine == 1, .0004), (fine == 2, .00012)) if k.any()])
+            fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e, held=held) for k, e in ((fine == 0, .0015), (fine == 1, .0004), (fine == 2, .00012)) if k.any()])
         lods, more = [], {}
         if not small and len(i) > 900:
             last = len(i); kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; body = (kind != WEED) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
             for e, part_ in zip(STEPS, LEAVES):
-                j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1), e, part != 'ground', part == 'ground') if len(rest) else rest
+                j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
-                if len(rods): j = np.r_[j, fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True)]          # a rope a pixel wide is still a rope: it stays three times as far
-                if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02))]          # tiles get plainer but never go, or there'd be holes
+                if len(rods): j = np.r_[j, fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True, held=held)]          # a rope a pixel wide is still a rope: it stays three times as far
+                if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02), held=held)]          # tiles get plainer but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
                 if len(j) < last * .8 and len(j): lods.append((e * .96, j)); last = len(j)

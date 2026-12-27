@@ -3,6 +3,8 @@ shore, south (+z) runs down to the old river, the dam is east, the sun sets west
 import sys, math, json, os, copy, re
 from multiprocessing import Pool
 import numpy as np
+from embreex import rtcore_scene as rs
+from embreex.mesh_construction import TriangleMesh
 from kit import *
 import props as pr
 from boats import hull
@@ -343,7 +345,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         for i in range(int((w - 1) // .8)): m.box((.12, .20, idp + gz - .04), WOODD, WOOD, .012, pos=(-iw + .4 + i * .8, sh - .065, -(idp - gz) / 2 - .02), solid=False, fine=True)
         m.box((w - .7, .24, .10), WOODD, WOOD, .012, pos=(0, sh - .07, gz - .02), solid=False, fine=True)
         st, run = 13, .24; top, bot = gz, gz + .1 + st * run * .92; x0 = iw - 1.04
-        for i in range(st): pr.plank(m, (1.00, .040, run + .045), WOODL, (iw - .51, (i + 1) * sh / st, gz + .1 + (st - i - .5) * run * .92), rng, .007, .1, solid=False); m.box((1.00, sh / st - .008, .030), WOODC, WOOD, 0, pos=(iw - .51, (i + .5) * sh / st, gz + .1 + (st - i) * run * .92 - .03), solid=False)
+        for i in range(st): pr.plank(m, (1.065, .040, run + .045), WOODL, (iw - .4775, (i + 1) * sh / st, gz + .1 + (st - i - .5) * run * .92), rng, .007, .1, solid=False); m.box((1.065, sh / st - .008, .030), WOODC, WOOD, 0, pos=(iw - .4775, (i + .5) * sh / st, gz + .1 + (st - i) * run * .92 - .03), solid=False)
         for x, e in ((x0 + .02, .05), (iw + .02, .062)): pr.beam(m, (x, -.10, bot + .02), (x, sh - .06, top + .10), e, .30, WOODC, rng)          # strings carry the treads, one of them against the wall
         m.col.append(np.array([[m.point(q) for q in t] for t in (((iw - 1.02, sh + .08, top), (iw, sh + .08, top), (iw, 0, bot)), ((iw - 1.02, sh + .08, top), (iw, 0, bot), (iw - 1.02, 0, bot)))]))
         def newel(x, y, z, h=1.08):
@@ -353,10 +355,10 @@ def rooms(m, w, d, n, sh, kind, rng):
                 a, b = .115, h - .125; q = lambda f: a + (b - a) * f
                 for lo, hi in ((0, a), (b, h)): m.box((.030, hi - lo, .030), WOODC, WOOD, .003, pos=(0, (lo + hi) / 2, 0), solid=False, fine=True)
                 pr.turned(m, [(.0145, a), (.0105, q(.020)), (.0105, q(.035)), (.0155, q(.052)), (.0155, q(.066)), (.0100, q(.085)), (.0150, q(.13)), (.0190, q(.19)), (.0205, q(.24)), (.0190, q(.30)), (.0150, q(.40)), (.0118, q(.55)), (.0100, q(.74)), (.0095, q(.88)), (.0150, q(.915)), (.0150, q(.932)), (.0105, q(.95)), (.0105, q(.975)), (.0145, b)], WOODC, 10, solid=False, crease=40)
-        newel(x0 + .02, 0, bot + .03); newel(x0 + .02, sh + .08, top); newel(-iw + .05, sh + .08, top); pr.beam(m, (x0 + .02, .98, bot), (x0 + .02, sh + 1.02, top), .055, .055, WOODL, rng)
+        newel(x0 + .02, 0, bot + .03); newel(x0 + .02, sh + .048, top, 1.112); newel(-iw + .05, sh + .048, top, 1.112); pr.beam(m, (x0 + .02, .98, bot), (x0 + .02, sh + 1.02, top), .055, .055, WOODL, rng)
         for i in range(st - 1): baluster(x0 + .02, (i + 1) * sh / st - .05, gz + .1 + (st - i - .5) * run * .92, .93)          # they stand on the string
         k = int((x0 + iw) / .16)
-        for i in range(1, k): baluster(-iw + .05 + (x0 + iw - .05) * i / k, sh + .08, top, .92)
+        for i in range(1, k): baluster(-iw + .05 + (x0 + iw - .05) * i / k, sh + .048, top, .952)
         m.box((x0 + iw - .05, .055, .075), WOODL, WOOD, .012, pos=((x0 - iw + .05) / 2, sh + 1.02, top), fine=True); m.box((x0 + iw, .9, .05), WOODL, WOOD, pos=((x0 - iw) / 2, sh + .55, top)); pr.drop(m)
     wall = lambda x, y, yaw=0, z=None: m.at((x, y, z) if z is not None else (x, y, -idp - .048), yaw=yaw)            # on the back wall, its face .35 in from the outside
     beamy = sh - .17
@@ -601,7 +603,7 @@ def ground():
     rng = np.random.default_rng(3)
     # weed beds and stones on the silt
     p = np.stack([rng.uniform(-75, 75, 5200), np.zeros(5200), rng.uniform(-80, 82, 5200)], 1)
-    keep = (paved(p[:, 0], p[:, 2]) < .1) & (fbm(p * .11 + 4) > .5); p = p[keep]; p[:, 1] = height(p[:, 0], p[:, 2])
+    keep = (paved(p[:, 0], p[:, 2]) < .1) & (fbm(p * .11 + 4) > .5); p = p[keep]; p[:, 1] = height(p[:, 0], p[:, 2]); indoors = lambda q: np.any([(np.abs(q[:, 0] - x) < u + .2) & (np.abs(q[:, 2] - z) < v + .2) for x, z, u, v in HALLS], 0); p = p[~indoors(p)]
     weeds(m, p[p[:, 1] < -1], rng, 9000, (.3, 1.1), .035)
     # and where the current left it in the town: along walls, in corners, over the drifts
     q = []
@@ -609,7 +611,7 @@ def ground():
         n = 70; a = rng.uniform(-35, 43, n); q.append(np.stack([a, a * 0, zc + rng.normal(0, w * .5, n)], 1))
     for xc in (-45.4, -36.8): n = 60; a = rng.uniform(-48, 48, n); q.append(np.stack([xc + rng.normal(0, .4, n), a * 0, a], 1))
     a = rng.uniform((-36, 0, -22), (43, 0, 50), (900, 3)); q.append(a[(paved(a[:, 0], a[:, 2]) < .35)])
-    q = np.concatenate(q); q = q[(np.abs(q[:, 0] - 14.2) > 3)]; q = q[~np.any([(np.abs(q[:, 0] - x) < u) & (np.abs(q[:, 2] - z) < v) for x, z, u, v in HALLS], 0)]          # and none up through anybody's floor
+    q = np.concatenate(q); q = q[(np.abs(q[:, 0] - 14.2) > 3)]; q = q[~indoors(q)]          # and none up through anybody's floor
     q[:, 1] = height(q[:, 0], q[:, 2]) - .03
     weeds(m, q, rng, 9500, (.25, 1.0), .034)
     tracks(m, np.random.default_rng(12))
@@ -622,23 +624,38 @@ def ground():
 
 
 def tracks(m, rng):
-    """Where the Herons walk every day (the network in game/heron.gd), and the mud lay deep enough to take a print: three long toes, the mud squeezed up round them."""
+    """Where the Herons walk every day (the network in game/heron.gd), and the mud lay deep enough to take a print: three long toes. It lies flat on the street, and only the way it takes the light says how deep it is."""
     src = open('../game/heron.gd').read(); at = {k: tuple(map(float, v)) for k, *v in re.findall(r'(\w+) = \[(-?[\d.]+), (-?[\d.]+)\]', src)}; links = re.findall(r'"([A-Z]2?)([A-Z]2?)"', src[src.index('LINKS'):src.index('HIPS')]); n = 0
-    def toe(o, c, s, y, yaw, L):                                # one toe, from the ankle out: across it a low bank, the wall of the print, its floor
-        def f(u, v):
-            r = .02 + L * u; w = np.interp(u, [0, .12, .6, .93, 1], [.062, .075, .056, .046, .004]) * (1 + .10 * np.sin(u * 19 + yaw)); e = np.array([-.105, -.052, -.022, -.002, 0, 0, 0, .002, .022, .052, .105]); k = np.round(v * 10).astype(int)
-            q = np.array([-1, -1, -1, -.92, -.6, 0, .6, .92, 1, 1, 1])[k] * w + e[k] * np.interp(u, [0, .1, .95, 1], [.3, 1, 1, .5]); h = np.array([-.012, .010, .021, .004, .0015, .001, .0015, .004, .021, .010, -.012])[k] * np.interp(u, [0, .15, 1], [.6, 1, .9]) + .003
-            return np.stack([o[0] + c * r - s * q, y(o[0] + c * r - s * q, o[1] + s * r + c * q) + h, o[1] + s * r + c * q], -1)
-        for a, b, kind, col in ((0, .3, COBBLE, '#6b5a42'), (.7, 1, COBBLE, '#6b5a42'), (.3, .7, PLAIN, '#33281b')): m.grid(lambda u, v, a=a, b=b: f(1 - u, a + (b - a) * v), 9, round((b - a) * 10), col, kind, sway=lambda u, v: u * 0 + 1.0, solid=False)
+    net = Embree(m.P[0]); at_ = np.array([0, .60, .82, 1.0, 1.15, 1.5, 1.9]); deep_ = np.array([-.036, -.034, -.018, .003, .009, .003, 0.])          # across half a toe, in half-widths: floor, wall, a low lip, and out
+    across = np.concatenate([-at_[:0:-1], at_]); K = len(across) - 1
+    def toe(o, yaw, s, k_):
+        c, z_ = math.cos(yaw), math.sin(yaw); w0 = rng.uniform(0, 60)
+        def f(u, v, k=k_):
+            u = 1 - u; r = -.03 + 1.05 * u; a = across[np.round(v * K).astype(int)]; w = np.interp(u, [0, .06, .14, .24, .34, .44, .54, .64, .74, .84, .90, .95, 1], [.045, .080, .092, .078, .072, .082, .078, .064, .064, .070, .048, .022, .008]) * (1 + .16 * (noise(np.stack([u * 9 + w0, u * 0, a * .3], -1)) - .5)) * s
+            q = np.sign(a) * (np.minimum(abs(a), 1) * w + np.maximum(abs(a) - 1, 0) * .085); x, z = o[0] + c * r - z_ * q, o[1] + z_ * r + c * q
+            h = np.interp(abs(a), at_, deep_) * np.interp(u, [0, .05, .9, 1], [.0, .8, 1, .2]) * (.8 + .5 * noise(np.stack([x * 7, x * 0, z * 7], -1))); return np.stack([x, h * k, z], -1)
+        for a, b, kind, sw in ((0, 4, COBBLE, 1.0), (4, 8, PLAIN, 1.0), (8, K, COBBLE, 1.0)):
+            m.grid(lambda u, v: f(u, (a + (b - a) * v) / K), 16, b - a, '#5f5442' if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + sw, solid=False)
+            P, N = m.P[-1], m.N[-1]; N = N * np.sign(N[..., 1:2]); y = net(P[..., 0], P[..., 2]); m.P[-1] = np.stack([P[..., 0], y + .006, P[..., 2]], -1); m.N[-1] = N
+            t = m.P[-1]; f_ = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 1] < 0
+            if f_.mean() > .5:
+                for l in 'PNCSG': A = getattr(m, l)[-1]; setattr(m, l, getattr(m, l)[:-1] + [A[:, ::-1] if hasattr(A, 'ndim') and A.ndim > 1 else A])
     for a, b in links:
         p, q = np.array(at[a]), np.array(at[b]); L = np.linalg.norm(q - p); d = (q - p) / L; side = np.array([-d[1], d[0]])
         for i in range(int(L / 1.55)):
             for k, (out, on) in enumerate(((-1.25, 1.10), (1.25, 1.10), (0, -1.75))):
                 o = p + d * ((i + k / 3) * 1.55 + on) + side * out + rng.normal(0, .07, 2); near = o + 1.0 * np.array([[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]); h = height(near[:, 0], near[:, 1])
-                if paved(o[0], o[1]) > .30 or np.ptp(h) > .10 or rng.random() < .35 or not (-45 < o[0] < 43 and -51 < o[1] < 49): continue
-                g = math.atan2(d[1], d[0]) + rng.normal(0, .12); n += 1
-                for j in (0, 1, 2): w = g + j * 2.0944; toe(o, math.cos(w), math.sin(w), lies, w, 1.0)
+                if paved(o[0], o[1]) > .30 or np.ptp(h) > .10 or rng.random() < .45 or not (-45 < o[0] < 43 and -51 < o[1] < 49): continue
+                g = math.atan2(d[1], d[0]) + rng.normal(0, .12); n += 1; deep = rng.uniform(.35, 1.0)          # some fresh, some half filled
+                for j in (0, 1, 2): toe(o, g + j * 2.0944, rng.uniform(.9, 1.05), deep)
     print('prints', n)
+
+
+class Embree:
+    """How high the ground is as it's drawn: asked straight down."""
+    def __init__(s, P): s.s = rs.EmbreeScene(); TriangleMesh(s.s, P.astype('f4')); s.P = P
+    def __call__(s, x, z):
+        o = np.stack([x, x * 0 + 9., z], -1).reshape(-1, 3).astype('f4'); r = s.s.run(o, np.broadcast_to(np.array([0, -1, 0], 'f4'), o.shape).copy(), output=1); return (9. - r['tfar']).reshape(x.shape)
 
 
 def rock(m, x, y, z, s, seed, color='#93897a'):
@@ -710,6 +727,41 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
             if ledge: weeds(m, ledge, rng, int(L * 6), (.4, 1.6), .032, hang=True)          # weed hangs where water drips
 
 
+SPOUTS = lambda a, b: [x for x in np.arange(-33.5, 60, 4.6) if a + .6 < x < b - .6]          # the shader draws the lime under them, so it knows these places too
+
+
+def spout(m, x, y, z, rng):
+    """A weephole in a wall that faces +z, its spout, and the weed that drinks from it."""
+    with m.at((x, y, z), yaw=rng.normal(0, 2)):          # a gutter cut in one long stone, built into the wall
+        c = np.asarray(rgb(STN)) * rng.uniform(.8, .98); arc = np.linspace(0, math.pi, 9); wx, L_ = .115, float(rng.uniform(.26, .34)); trough = [(.066 * math.cos(a), .012 - .062 * math.sin(a)) for a in arc]; ring = [(wx, .012), *trough, (-wx, .012), (-wx + .02, -.115), (wx - .02, -.115)]
+        for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]): k = 0 if ya < -.1 and yb < -.1 else 1; n = norm(np.array([yb - ya, xa - xb, 0.])); m.quad((xa, ya, -.05), (xb, yb, -.05), (xb, yb + (0 if yb > -.05 else .03), L_), (xa, ya + (0 if ya > -.05 else .03), L_), c * (.55 if k and abs(xa) < .07 and abs(xb) < .07 else 1), STONE, tuple(n), solid=False)
+        low = lambda a: (wx * math.cos(a), max(-.085, -.02 - .10 * math.sin(a))); m.tris(*(lambda q: (q, [[(0, 0, 1)] * 3] * len(q)))([[(xa, ya, L_), (xb, yb, L_), (ub, vb, L_)] for (xa, ya), (xb, yb), (ub, vb) in [((.115, .012), (.066, .012), (.095, -.085)), ((-.066, .012), (-.115, .012), (-.095, -.085)), ((.066, .012), (0, -.050), (.095, -.085)), ((0, -.050), (-.066, .012), (-.095, -.085)), ((.095, -.085), (0, -.050), (-.095, -.085))]]), c, STONE, solid=False)
+        m.quad((-.066, .012, .003), (.066, .012, .003), (.066, .10, .003), (-.066, .10, .003), '#171a18', PLAIN, (0, 0, 1), solid=False); m.box((.40, .13, .10), STN2, STONE, .02, pos=(0, .165, -.012), solid=False)
+    weeds(m, [(x + rng.normal(0, .035), y - .095, z + rng.uniform(.03, L_ - .02)) for _ in range(12)], rng, 26, (.22, .62), .026, hang=True)
+
+
+def fittings(m, x0, x1, z, lo, hi, rng, gaps=()):
+    """What two hundred years of keeping a wall up leaves on it: spouts, and the plates on the ends of the ties."""
+    free = lambda x, r: all(x < a - r or x > b + r for a, b in gaps)
+    for x in SPOUTS(x0, x1):
+        if free(x, .8): spout(m, x, lo + .92, z, rng)
+    for x in np.arange(x0 + 4.4, x1 - 1, 9.2):
+        if not free(x, 1.2): continue
+        with m.at((x, hi - 1.25, z + .012), roll=rng.normal(0, 5)):          # an S of wrought iron, a square washer and the nut
+            a = np.linspace(-.5, 1.0, 12) * math.pi; top = np.column_stack([.135 * np.cos(a), .15 + .135 * np.sin(a)])[::-1]; s = np.vstack([top, -top[::-1]]); s = np.column_stack([s, np.full(len(s), .020)])
+            m.tube([tuple(q) for q in s], [.020] + [.030] * (len(s) - 2) + [.020], '#4a3a30', METAL, 7, solid=False)
+            m.box((.13, .13, .030), '#43352c', METAL, .006, pos=(0, 0, .045), solid=False, fine=True); m.box((.066, .066, .044), '#51402f', METAL, .010, pos=(0, 0, .078), solid=False, fine=True)
+
+
+def high_water(m, x, y, z):
+    """The stone on the quay where they cut how high the river came, back when a flood was the worst it could do."""
+    with m.at((x, y, z)):
+        m.box((.74, 1.72, .16), CHALK, STONE, .03, pos=(0, .86, 0), solid=False); f = .0815; ink = lambda V: np.ones(V.shape) * rgb('#4a4238')
+        pr.lettered(m, 'HIGH WATER', 0, 1.50, .072, ink, f, .15)
+        for h, year in ((.21, '1874'), (.52, '1902'), (.74, '1888'), (1.16, '1911')): pr.stroke(m, [(-.31, h), (.02, h)], .012, f, '#4a4238'); pr.lettered(m, year, .17, h - .034, .080, ink, f, .15)
+        pr.lettered(m, 'NOW', -.17, 1.335, .055, ink, f, .15); pr.stroke(m, [(-.02, 1.30), (-.02, 1.44)], .011, f, '#4a4238'); pr.stroke(m, [(-.065, 1.39), (-.02, 1.445), (.025, 1.39)], .011, f, '#4a4238')          # somebody added this later, by hand
+
+
 def back_wall(m, rng):
     """Behind the upper row, where the hill was cut away for the houses: buttressed, drained, capped level with the slope above."""
     x0, x1, z, H = -36.1, 60.0, -58.9, BACK - UPPER
@@ -722,14 +774,7 @@ def back_wall(m, rng):
         for y0, y1, d in ((-.4, 1.25, .92), (1.25, 2.35, .62), (2.35, 2.95, .34)):
             m.box((.86, y1 - y0, d + .3), STN2, ASHLAR, .025, pos=(x, UPPER + (y0 + y1) / 2, z + d / 2 - .15))
             with m.at((x, UPPER + y1 + .055, z + d / 2 - .02), pitch=9): m.box((.98, .13, d + .16), np.asarray(rgb(STN)) * rng.uniform(.88, 1.05), STONE, .03, solid=False)
-    for x in np.arange(x0 + 2.6, x1 - 8, 4.6):               # weepholes, each with its spout and the streak below it
-        y = UPPER + rng.uniform(.80, 1.05)
-        with m.at((x, y, z), yaw=rng.normal(0, 2)):          # a gutter cut in one long stone, built into the wall
-            c = np.asarray(rgb(STN)) * rng.uniform(.8, .98); arc = np.linspace(0, math.pi, 9); wx, L_ = .115, float(rng.uniform(.26, .34)); trough = [(.066 * math.cos(a), .012 - .062 * math.sin(a)) for a in arc]; ring = [(wx, .012), *trough, (-wx, .012), (-wx + .02, -.115), (wx - .02, -.115)]
-            for (xa, ya), (xb, yb) in zip(ring, ring[1:] + ring[:1]): k = 0 if ya < -.1 and yb < -.1 else 1; n = norm(np.array([yb - ya, xa - xb, 0.])); m.quad((xa, ya, -.05), (xb, yb, -.05), (xb, yb + (0 if yb > -.05 else .03), L_), (xa, ya + (0 if ya > -.05 else .03), L_), c * (.55 if k and abs(xa) < .07 and abs(xb) < .07 else 1), STONE, tuple(n), solid=False)
-            low = lambda a: (wx * math.cos(a), max(-.085, -.02 - .10 * math.sin(a))); m.tris(*(lambda q: (q, [[(0, 0, 1)] * 3] * len(q)))([[(xa, ya, L_), (xb, yb, L_), (ub, vb, L_)] for (xa, ya), (xb, yb), (ub, vb) in [((.115, .012), (.066, .012), (.095, -.085)), ((-.066, .012), (-.115, .012), (-.095, -.085)), ((.066, .012), (0, -.050), (.095, -.085)), ((0, -.050), (-.066, .012), (-.095, -.085)), ((.095, -.085), (0, -.050), (-.095, -.085))]]), c, STONE, solid=False)
-            m.quad((-.066, .012, .003), (.066, .012, .003), (.066, .10, .003), (-.066, .10, .003), '#171a18', PLAIN, (0, 0, 1), solid=False); m.box((.40, .13, .10), STN2, STONE, .02, pos=(0, .165, -.012), solid=False)
-        weeds(m, [(x + rng.normal(0, .035), y - .095, z + rng.uniform(.03, L_ - .02)) for _ in range(12)], rng, 26, (.22, .62), .026, hang=True)
+    for x in SPOUTS(x0, x1 - 8): spout(m, x, UPPER + .92, z, rng)
     pts = [(q, UPPER + .02, z + .10 + .10 * rng.random()) for q in np.arange(x0 + .6, x1 - 9, .22)]; weeds(m, pts, rng, 620, (.18, .75), .03)
 
 
@@ -942,9 +987,7 @@ def nave(m, x, z, rng):
         stand(m, 'font', L / 2 - 2.6, .04, -2.9, 0, rng)
         for x_ in (-L / 4, L / 4):                           # from the tie beams
             with m.at((x_, H - .032, 0)), m.tag('chandelier'): pr.chandelier(m, rng)
-        with m.at((-L / 2 + 2.6, .04, 2.6), yaw=62):               # the lectern
-            m.lathe([(.24, 0), (.24, .05), (.06, .10), (.045, .18), (.045, 1.05), (.07, 1.118)], WOODC, WOOD, 12, solid=False)
-            with m.at((0, 1.12, 0), pitch=24): m.box((.56, .03, .42), WOODL, WOOD, .008, solid=False, fine=True); m.box((.56, .05, .03), WOODC, WOOD, .006, pos=(0, .03, .20), solid=False, fine=True); [m.grid(lambda u, v, s=s: np.stack([s * u * .20, .020 + .030 * np.sin(np.clip(u, 0, 1) * 2.6) ** .7, (v - .5) * .28], -1), 8, 1, '#e6dcc0', PLAIN, True, solid=False) for s in (-1, 1)]
+        stand(m, 'lectern', -L / 2 + 2.35, .2, 1.95, -68, rng)          # on the step, turned to the pews: read from the altar side
         with m.at((-L / 2, 0, 0), yaw=-90), m.at((-D / 2, 0, 0)): m.wall(D, H, [], .4, CREAM, CHALK, inset=.4); m.tris([[(0, H, 0), (D, H, 0), (D / 2, H + D / 2 * math.tan(math.radians(34)), 0)]], [[(0, 0, 1)] * 3], CREAM, PLASTER); m.tris([[(D, H, -.4), (0, H, -.4), (D / 2, H + D / 2 * math.tan(math.radians(34)), -.4)]], [[(0, 0, -1)] * 3], CHALK, PLASTER)
         mark(m, 'finds', 'church', (-L / 2 + 1.4, 1.312, .4)); mark(m, 'rooms', 'church', (0, 0, 0))
 
@@ -967,6 +1010,7 @@ def walls():
             for a, b in ([(a, b)] if j == 0 else [(a, min(b, 12.0)), (max(a, 16.4), b)] if a < 16.4 and b > 12.0 else [(a, b)]):
                 if b - a > .05: m.box((b - a, .16, (15.94 if j == 0 and a < 16.4 and b > 12.0 else z1) - z0), c, STONE, .02, pos=((a + b) / 2, y, (z0 + (15.94 if j == 0 and a < 16.4 and b > 12.0 else z1)) / 2))
     retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)])
+    fittings(m, -36, 45, 36.17, QUAY, LOWER, np.random.default_rng(61), [(12.2, 16.2)]); fittings(m, -36, 45, -22.83, SQUARE, UPPER, np.random.default_rng(62), [(12.0, 16.4)]); high_water(m, 11.35, QUAY + .02, 36.14)
     # side walls of the Long Hill, wherever it stands off the terrace beside it
     back_wall(m, np.random.default_rng(77))
     zs = np.arange(-59, 50, 2.0)

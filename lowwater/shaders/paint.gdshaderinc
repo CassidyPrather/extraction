@@ -199,6 +199,10 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		o.normal = normalize(n + (abs(n.y) > 0.7 ? vec3(t.x, 0.0, t.y) : vec3(side ? 0.0 : t.x, -t.y, side ? t.x : 0.0)));
 		tint = (0.36 + 0.78 * smoothstep(0.1, 0.85, st.b)) * (0.72 + 0.36 * st.a + 0.22 * broad.r); c *= mix(vec3(0.93, 0.97, 1.05), vec3(1.10, 1.0, 0.86), fract(st.a * 5.3));
 		if (kind.y > 0.5) { float lump = texture(g_noise, wp.xz * 0.43 + wp.y * 0.6).g * 0.6 + broad.g * 0.4; c *= mix(vec3(0.42, 0.47, 0.53), vec3(1.02, 0.99, 0.92), smoothstep(0.34, 0.66, lump)); }          // greyer than a house, and still patchy from across the valley
+		if (kind.y < 0.5 && n.z > 0.8 && min(min(abs(wp.z - 36.1), abs(wp.z + 22.9)), abs(wp.z + 58.9)) < 0.16) {          // below every spout, what has seeped round it: lime down the middle, black damp either side
+			float foot = wp.z > 0.0 ? -25.0 : wp.z > -40.0 ? -17.5 : -10.5, v = foot + 0.86 - wp.y, u = abs(fract((wp.x + 33.5) / 4.6 + 0.5) - 0.5) * 4.6 + (texture(g_noise, vec2(wp.x * 1.7, wp.y * 0.35)).r - 0.5) * 0.16, w = 0.07 + 0.13 * v;
+			float on_ = smoothstep(-0.02, 0.06, v); c = mix(c, c * vec3(0.36, 0.40, 0.33), on_ * smoothstep(w * 2.6, w * 1.1, u) * 0.75); c = mix(c, vec3(0.60, 0.57, 0.47) * (0.8 + 0.4 * fine.r), on_ * smoothstep(w, w * 0.35, u + (fine.g - 0.5) * 0.10) * smoothstep(1.0, 0.25, v) * 0.75);
+		}
 	} else if (k == 7) { o.rough = lake ? 0.45 : 0.30 + 0.34 * fine.r; tint = lake ? 0.85 + 0.3 * fine.r : 0.80 + 0.20 * fine.g + 0.22 * broad.r; }
 	else if (k == 6) tint = 0.9 + 0.2 * fine.r;
 	else if (k == 0 && kind.y > 0.5) { vec4 g = texture(g_grit, op.xz * 1.6); tint = (0.72 + 0.34 * g.a + 0.22 * fine.r) * (0.80 + 0.24 * g.b); o.normal = normalize(n + vec3(g.r - 0.5, 0.0, g.g - 0.5) * 0.7); }          // a drift of silt on a sill or a floor

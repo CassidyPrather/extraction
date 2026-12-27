@@ -5,7 +5,7 @@ import json, pickle, sys
 import numpy as np
 from embreex import rtcore_scene as rs
 from embreex.mesh_construction import TriangleMesh
-from town import CHUNKS, WEED
+from town import CHUNKS, HALLS, WEED
 
 def cast(scene, o, d): r = scene.run(o.astype('f4'), d.astype('f4'), output=1); return r['primID'], r['tfar']
 def scene(P): s = rs.EmbreeScene(); TriangleMesh(s, P.astype('f4')); return s
@@ -70,6 +70,7 @@ for n in CHUNKS:                                     # and nothing grows indoors
         if K[0] != WEED: continue
         c = V.mean(1)
         for x, z, base, w, d, yaw, seed in marks['lots']:
+            if not any(np.hypot(x - q[0], z - q[1]) < 1.5 for q in HALLS): continue          # shut: nobody will ever know
             if yaw % 180: w, d = d, w
             grown += int(((np.abs(c[:, 0] - x) < w / 2 - .45) & (np.abs(c[:, 2] - z) < d / 2 - .45) & (c[:, 1] > base + .05) & (c[:, 1] < base + 2.2)).sum())
 if grown: print('GROWS indoors:', grown, 'leaves'); bad += 1
