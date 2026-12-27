@@ -197,7 +197,7 @@ static func on_boards(p: Vector3) -> bool:                    # the boat and its
 	var q := Main.it.boat.global_transform.affine_inverse() * p
 	if Main.it.boat.aboard or absf(q.x) < 0.6 and absf(q.y) < 1.6 and q.z > 2.8 and q.z < 5.6: return true
 	if p.y > 0.0 and absf(p.x + 9.6) < 2.2 and absf(p.z + 17.2) < 2.2: return true
-	for i in range(1, World.it.indoors.size()): if World.it.indoors[i].grow(0.05).has_point(p + Vector3.UP * 0.3): return true
+	for i in range(1, World.it.indoors.size()): if World.it.indoors[i].grow(0.05).has_point(p + Vector3.UP * 0.3): return not (p.y < World.it.indoors[i].position.y + 1.0 and (Vector2(p.x - 36.5, p.z + 3.6).length() < 7.0 or Vector2(p.x - 2.4, p.z - 31.2).length() < 7.0))          # the bakery is tiled, and the apothecary, up to the stair
 	return false
 
 const POOLS := [Vector3(1.0, -7.5, 5.0), Vector3(8.5, 6.0, 3.6), Vector3(-13.0, -3.0, 3.4), Vector3(-14.0, 22.5, 3.2), Vector3(4.0, 23.5, 3.6), Vector3(-12.0, 41.5, 4.5), Vector3(-41.0, -40.0, 2.6)]          # as in basin() in paint.gdshaderinc
@@ -370,6 +370,9 @@ func forget(i: Item) -> void:
 
 ## ---- at a desk ----
 func flat_hands(d: float) -> void:
+	for h: Hand in hands:                                      # whatever left a hand, however it went, the hand is open now
+		if h.had and h.item == null: h.grip = 0.0; h.gripped = false
+		h.had = h.item != null
 	var turned := Vector2(angle_difference(cam.rotation.y, flat_yaw), flat_pitch - cam.rotation.x) / maxf(d, 0.001); flat_drag = flat_drag.lerp((turned * 0.012).limit_length(0.05), 1.0 - exp(-14.0 * d))      # they trail a turn a little, never enough to show where a sleeve ends
 	cam.rotation = Vector3(flat_pitch, flat_yaw, 0); cam.position.y = eye_h
 	if flat_near or cam.fov < 77.9 and not cam.top_level: cam.fov = lerpf(cam.fov, 36.0 if flat_near else 78.0, 1.0 - exp(-9.0 * d))

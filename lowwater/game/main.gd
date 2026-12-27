@@ -90,6 +90,7 @@ func warm() -> void:
 ## ---- the day ----
 func morning() -> void:
 	clock = -1.0; wait = -1.0; health = 3; swim = 0.0; blown.clear(); life.alarm = false; for b in life.boats: b[0].queue_free()
+	for f in life.fish: f.n.visible = false
 	life.boats.clear(); life.falling = false; life.rising = false; sleepy = 0.0; haste = 0.0; rig.lids = 0.0
 	for h in herons: for i in h.creel: letters.put_back(i)
 	for h in herons: h.queue_free()

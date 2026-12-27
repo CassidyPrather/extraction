@@ -19,7 +19,7 @@ var item: Item = null
 var rope := false                    # pulling the ferry rope
 var grip := 0.0
 var trigger := 0.0
-var gripped := false
+var gripped := false; var had := false
 var near: Item = null
 var hist: Array = []
 var raw := [Vector3.ZERO, Vector3.ZERO]          # how fast it went in the last frame, and turned

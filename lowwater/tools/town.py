@@ -10,6 +10,7 @@ import places
 import props as pr
 from boats import hull
 import church, dam, fields
+import rooms as dressing
 from props import lamp_post, plank_door
 from trees import leaf_tree
 
@@ -257,7 +258,10 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             if not inside and f in range(1, n): continue
             u, v = w / 2 - .12, d / 2 - .12; q = ((-u, f * sh + .03, v), (u, f * sh + .03, v), (u, f * sh + .03, -v), (-u, f * sh + .03, -v))          # let into the walls, but not through them where they bow in
             m.quad(*q, WOODC if inside else DARK, WOOD, (0, 1, 0))
-            if inside: pr.drop(m); boards(m, *q, int(d / .21), rng, WOODL)
+            if inside:
+                pr.drop(m)
+                if inside in ('bakery', 'apothecary'): boards(Mesh(), *q, int(d / .21), rng, WOODL); m.quad(*(np.array(q) - (0, .008, 0)), '#5d4c36', STONE, (0, 1, 0), solid=False); tiled(m, inside, 2 * u, 2 * v, f * sh + .03)          # an oven stands on no boards, and a chemist wants a floor to be washed
+                else: boards(m, *q, int(d / .21), rng, WOODL)
         if inside and roof:                              # a plate on the wall head, up to the tiles, so no daylight comes in under the eaves
             for s in (-1, 1): m.box(((w - .1, .17, .21) if ridge == 'x' else (.21, .17, d - .1)), WOODD, WOOD, .015, pos=((0, H + .035, s * (d / 2 - .305)) if ridge == 'x' else (s * (w / 2 - .305), H + .035, 0)), solid=False)          # no taller, or it comes out through the tiles
             with m.at((0, H, 0), yaw=0 if ridge == 'x' else 90):        # and a timber up each rake
@@ -266,7 +270,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     for sz in (-1, 1): pr.beam(m, (sx * (l_ / 2 - T - .08), -.06, sz * (d_ / 2 - .05)), (sx * (l_ / 2 - T - .08), r_ - .06, 0), .16, .30, WOODD, rng, .012, .1)
                 for t in (-1, 1):                         # and two ties from wall to wall, or the roof would push them apart
                     m.box((.15, .20, d_ - .5), WOODD, WOOD, .015, pos=(t * l_ / 6, .03, 0), solid=False, fine=True)
-        if inside: rooms(m, w, d, n, sh, inside, rng)
+        if inside: rooms(m, w, d, n, sh, inside, rng); dressing.dress(m, inside, w, d, n, sh)
         rng2 = np.random.default_rng(int(w * 100 + d * 10) + n)
         # roof
         over, pitch = .5, math.radians(31)
@@ -1106,7 +1110,7 @@ def houses(which):
     a = dict(
         upper=[
             dict(x=-30, z=-51, base=U, w=8, d=7, n=2, yaw=0, wall=OCHRE, shut=GREEN, seed=1, door=.3),
-            dict(x=-20.6, z=-52, base=U, w=9, d=8, n=2, yaw=0, wall=CHALK, shut=BLUE, seed=2, door=.75, inside='school', roof=TERRA2, holes=[(.7, .55, .13, 1)]),
+            dict(x=-20.6, z=-52, base=U, w=9, d=8, n=2, yaw=0, wall=CHALK, shut=BLUE, seed=2, door=.75, inside='school', door_color='#a4412f', roof=TERRA2, holes=[(.7, .55, .13, 1)]),
             dict(x=-11, z=-51, base=U, w=7.4, d=7, n=2, yaw=0, wall=ROSE, shut=SAGE, seed=3, door=.3, balcony=True, ridge='z'),
             dict(x=-1.5, z=-52, base=U, w=9.4, d=8, n=2, yaw=0, wall=SAGE, shut=PLUM, seed=4, door=.5),
             dict(x=8.6, z=-51, base=U, w=8, d=7, n=2, yaw=0, wall=CREAM, shut=GREEN, seed=5, door=.7, roof=TERRA2),
@@ -1165,7 +1169,7 @@ def town_walls_foot(m):
     with m.at((21.7, SQUARE + .012, -22.34)), m.tag('trough'): places.trough(m, r)
     with m.at((21.05, SQUARE + .012, -21.72), yaw=25): pr.bucket(m, r)
     with m.at((18.05, UPPER + .01, -35.15), yaw=-90), m.tag('busstop'): places.busstop(m, r)
-    with m.at((18.79, UPPER + 1.55, -34.5), yaw=-90): places.timetable(m, r)
+    with m.at((18.79, UPPER + 1.55, -34.10), yaw=-90): places.timetable(m, r)
     with m.at((18.42, UPPER + .012, -31.55), yaw=-84): furniture(m, 'crate', r, lid=True, s=.50)
     # the hill
     for i, z in enumerate((-31, -17, -2, 12)): lamp(m, -36.75, float(lies(-36.75, z)), z, i + 21)
@@ -1473,6 +1477,31 @@ def boards(m, a, b, c, d, n, rng, color=WOODC, back=.010):
     for i in range(n):
         g = .010 / np.linalg.norm(d - a); u, v = i / n + g / 2, (i + 1) / n - g / 2; L = lambda t: (a + (d - a) * t, b + (c - b) * t); p, q = L(u), L(v)
         m.quad(p[0], p[1], q[1], q[0], pr.tint(color, rng, .8, 1.15), WOOD, N, solid=False)
+
+
+def tiled(m, kind, W, D, y):
+    """A floor of fired tiles on a bed of lime. The bakery's are square, red, and worn pale where the baker stood; the apothecary's are eight-sided, with a small dark one at each corner and a border. A few are cracked, a few have come up."""
+    g = np.random.default_rng(len(kind)); s = .200 if kind == 'bakery' else .235; b = 0 if kind == 'bakery' else .53; w, d = W - 2 * b, D - 2 * b; nx, nz = round(w / s), round(d / s); X, Z = np.meshgrid((np.arange(nx) + .5) / nx * w - w / 2, (np.arange(nz) + .5) / nz * d - d / 2, indexing='ij'); hx, hz, up = w / nx / 2, d / nz / 2, np.array((0, 1., 0))
+    n = X.size; C = np.stack([X.ravel(), y + g.uniform(-.0022, .0012, n), Z.ravel()], 1); lost = fbm(C * 1.7 + 11) + g.random(n) * .12; lost = lost > np.quantile(lost, .982)
+    trod = np.clip(1 - np.hypot(C[:, 0] / (w * .36), C[:, 2] / (d * .36)), 0, 1)
+    base = np.array([rgb(q) for q in (('#9c644c', '#8d5640', '#a6715a', '#845243') if kind == 'bakery' else ('#d9cfb4', '#e2d9c0', '#cec3a6'))])
+    col = base[g.integers(len(base), size=n)] * g.uniform(.84, 1.10, n)[:, None] * (1 + .16 * trod[:, None])
+    def lay(at, ring, c, crack=None):                        # flat tiles, all the one shape: a fan from the first corner
+        q = at[:, None] + ring[None]; k = len(ring); P = np.concatenate([q[:, (0, i, i + 1)] for i in range(1, k - 1)]); m.tris(P, np.broadcast_to(up, P.shape), np.repeat(np.tile(c, (k - 2, 1))[:, None], 3, 1), STONE, solid=False)
+    j = .0035
+    if kind == 'bakery':
+        ring = np.array([(-hx + j, 0, hz - j), (hx - j, 0, hz - j), (hx - j, 0, -hz + j), (-hx + j, 0, -hz + j)]); broke = ~lost & (g.random(n) < .035); lay(C[~lost & ~broke], ring, col[~lost & ~broke])
+        for c, k in zip(C[broke], col[broke]):               # in two, along a line of its own
+            a, e = g.uniform(-.6, .6, 2) * hx; lay(c[None], np.array([(-hx + j, 0, hz - j), (a - .002, 0, hz - j), (e - .002, 0, -hz + j), (-hx + j, 0, -hz + j)]), k[None]); lay(c[None] - (0, .0016, 0), np.array([(a + .002, 0, hz - j), (hx - j, 0, hz - j), (hx - j, 0, -hz + j), (e + .002, 0, -hz + j)]), k[None] * .94)
+        return
+    e = .075; ring = np.array([(-hx + e, 0, hz - j), (hx - e, 0, hz - j), (hx - j, 0, hz - e), (hx - j, 0, -hz + e), (hx - e, 0, -hz + j), (-hx + e, 0, -hz + j), (-hx + j, 0, -hz + e), (-hx + j, 0, hz - e)]); lay(C[~lost], ring, col[~lost])
+    q = np.stack(np.meshgrid(np.arange(1, nx) / nx * w - w / 2, np.arange(1, nz) / nz * d - d / 2, indexing='ij'), -1).reshape(-1, 2); q = q[g.random(len(q)) > .02]; r_ = e - .007; lay(np.stack([q[:, 0], y + g.uniform(-.002, .001, len(q)), q[:, 1]], 1), np.array([(-r_, 0, 0), (0, 0, r_), (r_, 0, 0), (0, 0, -r_)]), rgb('#2f4a40') * g.uniform(.75, 1.2, len(q))[:, None])
+    for L, yw, o in ((W, 0, D / 2), (D, 90, W / 2), (W, 180, D / 2), (D, -90, W / 2)):          # round the edge: a dark line, and long tiles between that and the wall, mitred
+        with m.at((0, 0, 0), yaw=yw):
+            k = round((L - 2 * b) / .47); x = np.linspace(-L / 2 + b, L / 2 - b, k + 1)
+            for i in range(k): lay(np.array([((x[i] + x[i + 1]) / 2, y - .0005, 0)]), np.array([(-(x[1] - x[0]) / 2 + j, 0, o - .06), ((x[1] - x[0]) / 2 - j, 0, o - .06), ((x[1] - x[0]) / 2 - j, 0, o - b + .062), (-(x[1] - x[0]) / 2 + j, 0, o - b + .062)]), (rgb('#b9ab8a') * g.uniform(.86, 1.08))[None])
+            for a0, a1, c in ((b - .056, b - .004, '#2f4a40'),): m.quad((-L / 2 + a1, y - .001, o - a1), (-L / 2 + a0, y - .001, o - a0), (L / 2 - a0, y - .001, o - a0), (L / 2 - a1, y - .001, o - a1), c, STONE, (0, 1, 0), solid=False)
+            m.quad((-L / 2 + .06, y - .0005, o - .06), (-L / 2 + b - .062, y - .0005, o - .06), (-L / 2 + b - .062, y - .0005, o - b + .062), (-L / 2 + .06, y - .0005, o - b + .062), '#7c3f30', STONE, (0, 1, 0), solid=False)
 
 
 def boathouse():

@@ -112,7 +112,7 @@ func _ready() -> void:
 				m.visible = false
 				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)
 				var plain := reflect(r); plain.lod_bias = 0.3; plain.name = "lite_%d" % mirrored.size()
-			if (r.get_aabb().end.y > 0.1 or part == "ground") and part in ["shore", "civic", "boathouse", "ground"]: var far_: bool = r.get_aabb().get_center().z > 0.0; var seen := reflect(coarse(r, {shore = 0.21 if far_ else 0.1, civic = 0.021, boathouse = 0.011, ground = 0.21 if r.get_aabb().end.y > 0.1 else 0.5}[part])); seen.set_instance_shader_parameter("front", 1.004)          # where the plain town stands in the same place, this is the one you see
+			if (r.get_aabb().end.y > 0.1 or part == "ground") and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(coarse(r, {shore = 0.22, civic = 0.021, boathouse = 0.011, ground = 0.21 if r.get_aabb().end.y > 0.1 else 0.5}[part])); seen.set_instance_shader_parameter("front", 1.004)          # where the plain town stands in the same place, this is the one you see
 	for q: Array in [[93.5, 0.0, 1.0, 230.0], [-93.5, 0.0, 1.0, 230.0], [0.0, 88.5, 190.0, 1.0], [0.0, -123.5, 190.0, 1.0]]:          # past here the hills are only to look at. Nothing but you is stopped
 		var b := StaticBody3D.new(); b.collision_layer = Boat.RAIL; b.collision_mask = 0; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(q[2], 90.0, q[3]); c.shape = x; b.add_child(c); b.position = Vector3(q[0], 0, q[1]); add_child(b)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)

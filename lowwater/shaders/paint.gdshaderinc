@@ -141,6 +141,39 @@ float settle(float rough, vec3 n) {
 	return sqrt(sqrt(clamp(r2 * r2 + min(0.5 * (dot(a, a) + dot(b, b)), 0.25), 0.0, 1.0)));
 }
 
+// The rooms that were under the lake: middle and half size, how high the floor is, and what colour the walls were before they were last whitened.
+const vec4 HALL[7] = vec4[](vec4(36.5, -3.6, 4.0, 4.5), vec4(-20.6, -52.0, 4.5, 4.0), vec4(-18.8, 31.2, 4.5, 3.5), vec4(2.4, 31.2, 4.8, 3.5), vec4(31.0, 43.4, 4.0, 4.5), vec4(1.2, -17.6, 8.6, 5.4), vec4(-9.6, -17.2, 3.4, 3.4));
+const vec4 WAS[7] = vec4[](vec4(0.52, 0.30, 0.15, -17.5), vec4(0.30, 0.40, 0.31, -10.5), vec4(0.55, 0.36, 0.27, -21.5), vec4(0.50, 0.42, 0.20, -21.5), vec4(0.42, 0.33, 0.20, -25.0), vec4(0.33, 0.40, 0.46, -17.5), vec4(0.45, 0.36, 0.24, -17.5));
+int hall(vec3 wp, vec3 n) {
+	for (int i = 0; i < 7; i++) { vec2 at = abs(wp.xz - HALL[i].xy), to = abs(wp.xz + n.xz * 0.5 - HALL[i].xy); if (max(to.x - HALL[i].z, to.y - HALL[i].w) < 0.0 && max(at.x - HALL[i].z, at.y - HALL[i].w) < -0.12) return i; }
+	return -1;
+}
+float gone(vec2 q, float h) { return texture(g_noise, q * 0.062).r * 0.62 + texture(g_noise, q * 0.21 + 0.3).g * 0.20 + texture(g_noise, q * 0.9).r * 0.055 + texture(g_noise, q * 3.1).g * 0.022 + 0.085 * exp(-max(h, 0.0) * 0.8) - 0.012 * max(h - 2.6, 0.0); }          // a few big places, low down for the most part
+vec3 drowned(vec3 c, vec3 wp, vec3 n, int i, vec4 fine, inout vec3 nn) {
+	bool side = abs(n.x) > abs(n.z); vec2 q = vec2((side ? wp.z : wp.x) + float(i) * 7.3 + (side ? 3.1 : 0.0) + sign(n.x + n.z) * 2.7, wp.y); vec3 along = side ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+	float h = wp.y - WAS[i].w, px = max(fwidth(q.x), fwidth(q.y)), dry = smoothstep(5.8, 2.2, h);
+	// each evening the lake went down past here, and left a line. They are as level as it was
+	float w = (fine.g - 0.5) * 0.020, e = px + 0.004; vec3 stain = vec3(1.0);
+	const float mark[5] = float[](1.42, 1.93, 2.31, 3.05, 4.10);
+	for (int j = 0; j < 5; j++) { float d = h - mark[j] + w, there = smoothstep(0.32, 0.50, texture(g_noise, vec2(q.x * 0.21, float(j) * 0.37)).g); stain *= mix(vec3(1.0), vec3(0.962, 0.958, 0.925), smoothstep(e, -e, d)); stain *= 1.0 - 0.17 * there * smoothstep(0.011 + e, 0.004, abs(d)); }
+	// and what ran down afterwards, from the beams and the sills
+	float run = texture(g_noise, vec2(q.x * 0.85, q.y * 0.045)).g * 0.62 + texture(g_noise, vec2(q.x * 3.1, q.y * 0.10)).r * 0.38; stain *= mix(vec3(1.0), vec3(0.72, 0.70, 0.56), smoothstep(0.58, 0.74, run) * 0.75);
+	// where the wet got behind it, the plaster fell off the bricks: first the smooth coat, then the rough one
+	float g = gone(q, h), ge = 0.0012 + min(px * 0.3, 0.02); vec2 up = vec2(gone(q + vec2(0.03, 0.0), h) - g, gone(q + vec2(0.0, 0.03), h) - g) / 0.03; up /= max(length(up), 0.02);
+	// round about there the last whitening has come off in scales, and the colour before it shows
+	float sc = 0.40 + (g - 0.50) * 1.25 + (texture(g_noise, q * 0.047 + 0.6).b - 0.5) * 0.55 + (texture(g_noise, q * 0.17 + 0.1).g - 0.5) * 0.30 + (texture(g_noise, q * 0.9).r - 0.5) * 0.10 + (texture(g_noise, q * 4.3).g - 0.5) * 0.05, se = 0.004 + min(px * 0.6, 0.04), old = smoothstep(0.645 - se, 0.645 + se, sc);
+	c = mix(c, WAS[i].rgb * (0.90 + 0.25 * fine.r), old * 0.62); c *= 1.0 - 0.16 * smoothstep(0.014 + se, 0.0, abs(sc - 0.650));
+	float rough = smoothstep(0.635 - ge, 0.635 + ge, g), bare = smoothstep(0.652 - ge, 0.652 + ge, g);
+	vec2 b = q / vec2(0.238, 0.079); b.x += 0.5 * mod(floor(b.y), 2.0) + (fine.r - 0.5) * 0.05; vec2 id = floor(b), f = fract(b); float edge = min(min(f.x, 1.0 - f.x) * 0.238, min(f.y, 1.0 - f.y) * 0.079), joint = mix(smoothstep(0.0085 + px, 0.0055, edge), 0.24, smoothstep(0.012, 0.035, px)); vec4 one = texture(g_noise, id * vec2(0.1371, 0.2173), 0.0);
+	vec3 brick = mix(vec3(0.270, 0.095, 0.055), vec3(0.440, 0.205, 0.115), one.r) * (0.75 + 0.5 * fine.g); brick = mix(brick, vec3(0.150, 0.075, 0.060), step(0.86, one.b)); brick = mix(brick, vec3(0.36, 0.32, 0.25) * (0.75 + 0.4 * fine.b), joint);
+	c = mix(c, vec3(0.375, 0.315, 0.235) * (0.72 + 0.55 * fine.b), rough); c = mix(c, brick, bare);
+	float lip = smoothstep(0.006, 0.0, abs(g - 0.635)) * 0.8 + smoothstep(0.006, 0.0, abs(g - 0.652)), over = smoothstep(0.018, 0.0, g - 0.652) * bare * smoothstep(-0.2, 0.9, -up.y);          // a step at each edge: it catches the light below, and shades the bricks from above
+	nn = normalize(nn + (along * up.x + vec3(0.0, up.y, 0.0)) * lip * 0.75 * smoothstep(0.03, 0.004, px) + vec3(0.0, (f.y - 0.5) * -0.30, 0.0) * smoothstep(0.02, 0.006, edge) * bare * smoothstep(0.012, 0.003, px)); c *= 1.0 - 0.45 * over;
+	// and the rest is cracked
+	vec4 md = texture(g_mud, (q + (fine.rb - 0.5) * 0.10) / vec2(4.6, 3.1)); float crack = (1.0 - md.b) * smoothstep(0.60, 0.70, texture(g_noise, q * 0.075 + 0.5).a) * (1.0 - bare) * smoothstep(0.030, 0.006, px); c *= 1.0 - 0.34 * crack;
+	return c * stain;
+}
+
 struct Paint { vec3 albedo; vec3 normal; float rough; vec3 emit; float wet; };
 
 // op, on: where the pattern is read. Things that move carry theirs with them, and finer.
@@ -153,6 +186,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 	float up = smoothstep(0.55, 0.9, n.y);
 	if (k == 1) {                                   // plaster: clouded, streaked by rain
 		tint = 0.93 + 0.10 * (broad.r - 0.5) + 0.035 * smoothstep(0.52, 0.55, broad.b * 0.75 + fine.g * 0.25) - 0.05 * smoothstep(0.60, 0.63, broad.a * 0.7 + fine.r * 0.3);
+		int in_ = lake && abs(n.y) < 0.5 ? hall(wp, n) : -1; if (in_ >= 0) c = drowned(c, wp, n, in_, fine, o.normal);
 	} else if (k == 2) tint = 0.74 + 0.30 * broad.g + 0.36 * (fine.r - 0.5) + 0.12;
 	else if (k == 3 || k == 13) {
 		vec2 q = cut_end(vec2(kind.y, (kind.x - float(k)) * 10.0)); vec3 g = grain(q, max(fwidth(q.x), fwidth(q.y)));
