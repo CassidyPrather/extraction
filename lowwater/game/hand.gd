@@ -28,6 +28,18 @@ var spin := Vector3.ZERO
 var buzz_until := 0.0
 var use_a := false                   # the lower button, this frame
 var use_b := false
+var force := 0.0                     # how hard it squeezes, for controllers that can tell
+var hard := false
+var squeezed := false                # took hold by squeezing, not by closing
+var tug := ""                        # what else it has hold of: "quilt", "bell"
+var pulled := 0.0                    # how high it was when it took hold
+var snap := Vector3.INF              # a rope it is drawn round, whatever the last few centimetres say
+var felt: Item = null
+var was_at := Vector3.INF
+var tapped := 0.0
+var keep := false
+var wet := false
+var stir := 0.0
 
 func _init(s := 1.0) -> void:
 	side = s; name = "Right" if s > 0 else "Left"
@@ -48,6 +60,8 @@ func _init(s := 1.0) -> void:
 	var g := World.thing("glove", skel); g.skin = skin; g.skeleton = NodePath(".."); g.custom_aabb = AABB(Vector3(-0.13, -0.12, -0.16), Vector3(0.24, 0.26, 0.40))
 	add_child(holder); holder.position = Vector3(HOLD.x * s, HOLD.y, HOLD.z)
 	for m in find_children("*", "MeshInstance3D", true, false): m.set_instance_shader_parameter("inside", 1.0); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func full() -> bool: return item != null or rope or tug != ""
 
 func pose(f: int, c: float) -> void:
 	var a: Array = joints[f]
@@ -99,13 +113,13 @@ func take(i: Item) -> void:
 	else: holder.add_child(i)
 	var h := i.hold; if side < 0: h = Transform3D(Basis.FLIP_X, Vector3.ZERO) * h * Transform3D(Basis.FLIP_X, Vector3.ZERO)
 	i.transform = h; i.force_update_transform(); dip = 0.52 if i is Revolver else 0.0; fit(i)
-	Sound.at("catch" if i.mass < 1.0 else "metal", global_position, -12); buzz(0.35, 0.04)
+	Sound.at("paper" if i.soft == "paper" else "catch" if i.mass < 1.0 else "metal", global_position, -6 if i.soft == "paper" else -12); buzz(0.35, 0.04)
 
 func drop(throw := true) -> Item:
 	var i := item; item = null; dip = 0.0
 	if i == null: return null
 	i.reparent(rig.get_parent(), true); i.dropped()
-	if throw: i.linear_velocity = vel + rig.carried; i.angular_velocity = spin * 0.6
+	if throw: i.linear_velocity = vel - rig.carried; i.angular_velocity = spin * 0.6
 	return i
 
 func buzz(amp: float, sec: float) -> void:
@@ -115,13 +129,15 @@ func tick(d: float) -> void:
 	var g := global_transform
 	if d > 0.0 and last != Transform3D.IDENTITY:
 		hist.append([(g.origin - last.origin) / d, (g.basis * last.basis.inverse()).orthonormalized().get_euler() / d])
-		if hist.size() > 6: hist.pop_front()
+		while hist.size() > maxi(2, roundi(0.067 / d)): hist.pop_front()
 		vel = Vector3.ZERO; spin = Vector3.ZERO
 		for h in hist: vel += h[0] / hist.size(); spin += h[1] / hist.size()
 	last = g
+	var off := (global_transform.affine_inverse() * snap - holder.position).limit_length(0.4) if snap.is_finite() else Vector3.ZERO; vis.position = vis.position.lerp(off, 1.0 - exp(-30.0 * d))
 	var closing := gripped or item != null or rope
 	for f in 5:
 		var w := (stops[f] if item else (0.86 if rope else 1.0)) if closing else 0.10 + 0.04 * f
+		if rig and rig.vr and not full(): w = lerpf(0.10 + 0.04 * f, 1.0, maxf(grip, force))      # as far as your own are
 		if f == 0 and not item: w = maxf(w * (1.0 if closing else 1.0), trigger) if not (closing and trigger < 0.1 and rig.vr and not rope) else 0.12
 		if f == 0 and item is Revolver: w = lerpf(0.26, 0.42, trigger)
 		if not closing and near: w = lerpf(w, 0.38, 0.6)

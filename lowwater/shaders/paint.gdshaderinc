@@ -4,6 +4,7 @@
 global uniform vec3 g_amb; global uniform vec3 g_bounce; global uniform vec3 g_deep;
 global uniform float g_lamp; global uniform float g_water; global uniform float g_wet; global uniform float g_mist;
 global uniform sampler2D g_cobble : repeat_enable, filter_linear_mipmap_anisotropic;
+global uniform sampler2D g_sett : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_grit : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_drift : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_ashlar : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -22,7 +23,7 @@ vec3 fields(vec3 c, vec2 p, float soft) {
 	vec2 q = vec2(p.x * 0.93 + p.y * 0.37, p.y * 0.93 - p.x * 0.37) / vec2(44.0, 30.0); q.y -= 6.0;
 	float row = floor(q.y); q.x += fract(row * 0.618); vec2 f = fract(q); float id = fract(floor(q.x) * 0.381 + row * 0.729);
 	vec3 t = id < 0.3 ? vec3(0.80, 0.95, 0.62) : id < 0.55 ? vec3(1.32, 1.08, 0.66) : id < 0.75 ? vec3(1.05, 1.08, 0.82) : id < 0.9 ? vec3(0.72, 0.80, 0.60) : vec3(1.18, 0.86, 0.62);
-	if (p.y < 0.0) t = mix(t, vec3(0.60, 0.80, 0.58), 0.80);                    // nobody ploughs our side
+	if (p.y < 0.0) t = mix(t, vec3(0.86, 0.84, 0.66), 0.80);                    // nobody ploughs our side
 	float furrow = p.y > 0.0 && id > 0.3 && id < 0.9 ? sin(f.y * 190.0) * 0.07 * (1.0 - soft) : 0.0;
 	float e = min(min(f.x, 1.0 - f.x) * 44.0, min(f.y, 1.0 - f.y) * 30.0);
 	return c * mix(vec3(0.62, 0.66, 0.5), t * (1.0 + furrow), smoothstep(0.6, 2.6, e));
@@ -31,6 +32,34 @@ vec3 fields(vec3 c, vec2 p, float soft) {
 vec4 tri(sampler2D t, vec3 p, vec3 n) {
 	vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
 	return texture(t, p.zy) * w.x + texture(t, p.xz) * w.y + texture(t, p.xy) * w.z;
+}
+
+// One long stone of a row, laid end to end: slope along and across, height, tone.
+vec4 flag(vec2 q, vec2 size, vec2 fw) {
+	float row = floor(q.y / size.y), wide = size.x * (0.86 + 0.28 * fract(row * 0.618 + 0.2)); q.x += fract(row * 0.37) * wide; vec2 c = vec2(floor(q.x / wide), row);
+	vec2 h = fract(sin(vec2(dot(c, vec2(12.99, 78.23)), dot(c, vec2(39.35, 11.14)))) * 43758.5), a = fract(q / vec2(wide, size.y)) * vec2(wide, size.y), b = vec2(wide, size.y) - a;
+	vec2 e = min(a, b) - 0.007, r = max(0.030 - e, 0.0) / 0.030; float k = clamp(1.0 - 0.030 / max(max(fw.x, fw.y), 1e-5) * 0.0 - length(r), 0.0, 1.0);
+	return vec4(sign(a - b) * r * 0.42 * step(length(r), 1.2) * smoothstep(0.05, 0.01, max(fw.x, fw.y)) + (h - 0.5) * 0.05, 0.86 * smoothstep(0.0, 0.55 + 30.0 * max(fw.x, fw.y), k + 15.0 * max(fw.x, fw.y)), h.x);
+}
+
+// How the town is paved: the square cobbled by hand, the streets in courses of setts, a gutter down the middle of each and a row of worn flags
+// for either wheel. Slope along x and z, height (0 in a joint), tone. `run`: 1 on the flags, -1 in the gutter.
+vec4 paving(vec2 p, out float run) {
+	bool lane = p.x < -36.0, square = !lane && p.y > -36.6 && p.y < 16.2; vec2 dx = dFdx(p), dy = dFdy(p), fw = abs(dx) + abs(dy);
+	vec2 q = lane ? vec2(p.y, p.x + 41.0) : vec2(p.x, p.y - (p.y < -36.6 ? -41.5 : square ? 12.2 : p.y < 32.0 ? 21.4 : 43.0)); float a = abs(q.y); run = 0.0;
+	vec4 round_ = texture(g_cobble, p * 0.275, 0.95), sett = lane ? textureGrad(g_sett, p / 2.56, dx * 0.7, dy * 0.7) : textureGrad(g_sett, p.yx / 2.56, dx.yx * 0.7, dy.yx * 0.7);
+	round_.rg -= 0.5; sett.rg = lane ? sett.rg - 0.5 : sett.gr - 0.5;
+	vec4 o = square ? round_ : sett; if (p.y < -23.0 && square && !lane) o = sett;
+	if (square && p.y < 10.6) {                      // eight rows of flags run out from the round where the ferry comes down
+		vec2 r = p - vec2(2.0, 1.0); float l = length(r), an = floor(atan(r.y, r.x) / 0.785398 + 0.5) * 0.785398; vec2 u = vec2(cos(an), sin(an)), w = vec2(dot(r, u), dot(r, vec2(-u.y, u.x)));
+		if (l < 9.7 || abs(w.y) > 0.30 || p.y < -22.0) return o;
+		vec4 s = flag(w + vec2(0.0, 0.30), vec2(0.95, 0.60), fw); run = 1.0; s.xy = u * s.x + vec2(-u.y, u.x) * s.y; return s;
+	}
+	float g = 0.19; vec4 s = a < g ? flag(q + vec2(0.0, g), vec2(0.42, g), lane ? fw.yx : fw) : flag(vec2(q.x + 0.3, abs(q.y) - 0.80 + (q.y > 0.0 ? 9.6 : 4.8)), vec2(1.15, 0.48), lane ? fw.yx : fw);
+	if (lane) s.xy = s.yx; else if (a >= g && q.y < 0.0) s.y = -s.y;
+	if (a < g) { run = -1.0; s.z *= 0.72; return s; }
+	if (a > 0.80 && a < 1.28) { run = 1.0; return s; }
+	return o;
 }
 
 // Below zero where a pool stands. Some are placed, the rest lie where the noise is low,
@@ -42,7 +71,7 @@ float basin(vec2 p, float y) {
 	float low = texture(g_noise, p * 0.021 + 0.31).r * 0.74 + texture(g_noise, p * 0.13).g * 0.18 + texture(g_noise, p * 0.7).g * 0.03;
 	const vec3 at[7] = vec3[](vec3(1.0, -7.5, 5.0), vec3(8.5, 6.0, 3.6), vec3(-13.0, -3.0, 3.4), vec3(-14.0, 22.5, 3.2), vec3(4.0, 23.5, 3.6), vec3(-12.0, 41.5, 4.5), vec3(-41.0, -40.0, 2.6));
 	for (int i = 0; i < 7; i++) { vec2 d = (p - at[i].xy) / at[i].z; low -= 0.24 * exp(-dot(d, d)); }
-	low += (texture(g_cobble, p * 0.275).b - 0.5) * 0.026;             // water finds the joints first
+	float run; low += (paving(p, run).z - 0.62) * 0.060 - 0.045 * step(run, -0.5);             // water finds the joints first, and the gutter
 	return low - mix(0.33, 0.25, smoothstep(0.0, 9.0, y - g_wet));
 }
 
@@ -51,12 +80,23 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 	vec2 p = n.y > 0.72 ? wp.xz : abs(n.x) > abs(n.z) ? wp.zy : wp.xy;          // a steep bank is painted from the side, or it would run in streaks
 	vec4 a = texture(g_noise, p * 2.1 + broad.rg * 0.4), b = texture(g_noise, p * vec2(6.3, 7.7)), pb = texture(g_cobble, p * 1.15 + 0.37);
 	float rip = texture(g_noise, vec2(p.x * 0.35 + p.y * 0.12, p.y * 1.5 - p.x * 0.5)).g;
-	float peb = smoothstep(0.62, 0.85, n.y) * step(0.80, pb.a) * smoothstep(0.35, 0.6, pb.b) * smoothstep(0.42, 0.62, broad.g * 0.6 + fine.b * 0.4);
+	float peb = smoothstep(0.62, 0.85, n.y) * step(0.90, pb.a) * smoothstep(0.35, 0.6, pb.b) * smoothstep(0.42, 0.62, broad.g * 0.6 + fine.b * 0.4);
 	float lawn = smoothstep(0.5, 1.6, wp.y + broad.g); peb *= 1.0 - lawn;                   // above the lake: turf
 	vec4 t1 = texture(g_noise, p * vec2(9.0, 2.6) + a.rg * 0.5), t2 = texture(g_noise, vec2(p.x + p.y, p.y - p.x) * vec2(2.2, 7.6) + a.gb * 0.5);
 	nn = normalize(n + vec3(a.r - 0.5 + (b.r - 0.5) * 0.7, 0.0, a.g - 0.5 + (rip - 0.5) * 0.9) * 0.55 + vec3(pb.r - 0.5, 0.0, pb.g - 0.5) * peb);
-	c *= 0.62 + 0.50 * broad.r + 0.30 * (fine.b - 0.5) + 0.40 * (a.b - 0.5) + 0.35 * (b.g - 0.5) + 0.25 * (rip - 0.5);
-	c = mix(c, c * (0.62 + 1.5 * (max(t1.b, t2.b) - 0.35)) * mix(vec3(0.86, 1.05, 0.8), vec3(1.18, 1.05, 0.78), a.g), lawn * 0.8); nn = normalize(nn + vec3(t1.r - 0.5, 0.0, t2.r - 0.5) * 0.5 * lawn);
+	// under the lake: mud in two tones and beds of weed, each with an edge, as in the streets. Above it: turf, bracken, bleached grass
+	vec4 far = texture(g_noise, p * 0.041 + 0.3), mid = texture(g_noise, p * 0.17 + 0.2); float px = fwidth(p.x) + fwidth(p.y), e = 0.012 + min(px * 0.04, 0.10);
+	vec3 bed = mix(vec3(0.300, 0.250, 0.175), vec3(0.385, 0.325, 0.230), smoothstep(0.49 - e, 0.49 + e, far.g * 0.70 + mid.r * 0.24 + fine.b * 0.06)) * (0.94 + 0.22 * (rip - 0.5) + 0.16 * (a.b - 0.5));
+	float grown = smoothstep(0.560 - e, 0.560 + e, far.a * 0.52 + far.r * 0.26 + mid.r * 0.17 + a.g * 0.05 + (0.9 - n.y) * 0.4); vec3 green = mix(vec3(0.150, 0.165, 0.075), vec3(0.215, 0.220, 0.100), smoothstep(0.50 - e, 0.50 + e, mid.r)) * (0.90 + 0.30 * (b.g - 0.5));
+	if (wp.x > 43.0 && wp.x < 210.0 && n.y > 0.72) {          // two streets of the town went on as cart tracks: ruts, and what grew between them
+		float wind = (sin(wp.x * 0.061) * 5.0 + sin(wp.x * 0.027 + 1.0) * 9.0) * smoothstep(44.0, 120.0, wp.x), off = min(abs(wp.z - 22.5 - wind), abs(wp.z + 41.0 + wind * 0.7)) + (fine.g - 0.5) * 0.5, there = smoothstep(210.0, 120.0, wp.x) * smoothstep(0.25, 0.45, mid.r);
+		grown *= 1.0 - there * smoothstep(2.1, 1.7, off); grown = max(grown, there * smoothstep(0.42 + e * 8.0, 0.42 - e * 8.0, off)); bed = mix(bed, vec3(0.47, 0.41, 0.31), there * smoothstep(0.42 + e * 9.0, 0.42 - e * 9.0, abs(off - 0.95)) * 0.8);
+	}
+	bed = mix(bed, green, grown); nn = normalize(nn + vec3(a.b - 0.5, 0.0, b.b - 0.5) * 0.5 * grown);
+	float t0 = smoothstep(0.53 - e, 0.53 + e, far.g * 0.6 + mid.b * 0.28 + a.r * 0.12), t2_ = smoothstep(0.62 - e, 0.62 + e, far.r * 0.64 + mid.g * 0.24 + a.g * 0.12);
+	vec3 turf = c * mix(mix(vec3(0.96, 0.94, 0.80), vec3(0.72, 0.77, 0.66), t0), vec3(1.18, 0.86, 0.56), t2_) * (0.86 + 0.28 * broad.r);
+	turf *= (0.70 + 1.1 * (max(t1.b, t2.b) - 0.35)); nn = normalize(nn + vec3(t1.r - 0.5, 0.0, t2.r - 0.5) * 0.5 * lawn);
+	float beach = exp(-(wp.y - 0.1) * (wp.y - 0.1) * 1.6); c = mix(mix(bed, c * (0.80 + 0.40 * fine.b), 0.75 * beach), turf, lawn);
 	return mix(c, mix(vec3(0.30, 0.27, 0.23), vec3(0.62, 0.56, 0.46), fract(pb.a * 13.0)), peb * 0.75);
 }
 
@@ -92,8 +132,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 	float tint = 1.0; o.rough = 0.9; o.normal = n;
 	float up = smoothstep(0.55, 0.9, n.y);
 	if (k == 1) {                                   // plaster: clouded, streaked by rain
-		float streak = texture(g_noise, vec2((wp.x + wp.z) * 0.55, wp.y * 0.045)).b;
-		tint = 0.80 + 0.34 * broad.r + 0.10 * (fine.g - 0.5) - 0.20 * smoothstep(0.52, 0.8, streak) * smoothstep(0.75, 0.35, abs(n.y));          // rain doesn't run along the underside of an arch
+		tint = 0.93 + 0.10 * (broad.r - 0.5) + 0.035 * smoothstep(0.52, 0.55, broad.b * 0.75 + fine.g * 0.25) - 0.05 * smoothstep(0.60, 0.63, broad.a * 0.7 + fine.r * 0.3);
 	} else if (k == 2) tint = 0.74 + 0.30 * broad.g + 0.36 * (fine.r - 0.5) + 0.12;
 	else if (k == 3 || k == 13) {
 		vec2 q = vec2(kind.y, (kind.x - float(k)) * 10.0); vec3 g = grain(q, max(fwidth(q.x), fwidth(q.y)));
@@ -133,11 +172,18 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		c = mix(c, fields(c, wp.xz, smoothstep(60.0, 220.0, distance(wp, eye))), smoothstep(1.2, 2.6, wp.y + broad.g) * smoothstep(110.0, 130.0, abs(wp.z - 55.0)));
 	} else if (k == 10) {
 		// read a little soft: joints a pixel wide crawl when you turn your head
-		vec4 cb = texture(g_cobble, wp.xz * 0.275, 0.95); vec3 sn;
-		vec3 mud = silt(c, wp, broad, fine, n, sn);
-		c = vec3(0.41, 0.335, 0.245) * (0.40 + 0.72 * cb.b) * (0.70 + 0.6 * broad.r) * (0.80 + 0.36 * cb.a) * mix(vec3(0.88, 0.96, 1.12), vec3(1.14, 1.0, 0.84), fract(cb.a * 7.3));
-		float fill = smoothstep(-0.16, 0.16, kind.y * 1.55 - 0.16 + (fine.r - 0.5) * 0.6 + (broad.b - 0.5) * 0.5 - cb.b);      // silt settles in the joints, then over the stones
-		c = mix(c, mud, fill); o.normal = normalize(mix(n + vec3(cb.r - 0.5, 0.0, cb.g - 0.5) * 1.1, sn, fill));
+		float run; vec4 cb = paving(wp.xz, run); float seed = fract(cb.a * 7.3), far = smoothstep(0.004, 0.05, fwidth(wp.x) + fwidth(wp.z));
+		c = seed < 0.42 ? vec3(0.44, 0.355, 0.255) : seed < 0.74 ? vec3(0.36, 0.335, 0.300) : seed < 0.93 ? vec3(0.300, 0.300, 0.300) : vec3(0.47, 0.30, 0.215);
+		c = mix(c, vec3(0.40, 0.335, 0.265), 0.15 + 0.5 * far); if (run > 0.5) c = vec3(0.52, 0.455, 0.355); if (run < -0.5) c *= 0.72;
+		c *= (0.24 + 0.84 * smoothstep(0.05, 0.85, cb.b)) * (0.84 + 0.30 * cb.a) * (0.84 + 0.32 * broad.r); o.normal = normalize(n + vec3(cb.r, 0.0, cb.g) * 1.15);
+		// moss in the damp of the walls and in the joints, then silt: each lies as high as it has settled, and the taller stones stand out of it
+		float deep = kind.y * 1.75 - 0.42 + (broad.b - 0.5) * 0.85 + (fine.r - 0.5) * 0.20, crisp = 0.05 + 0.25 * far, damp = 1.0 - baked.x;
+		float moss = smoothstep(-crisp, crisp, 0.30 * smoothstep(0.42, 0.62, broad.a * 0.5 + broad.g * 0.5) + 0.75 * smoothstep(0.25, 0.75, damp) + (fine.g - 0.5) * 0.5 - cb.b), mud = smoothstep(-crisp, crisp, deep - cb.b);
+		vec4 soft_ = texture(g_noise, wp.xz * 0.16 + 0.2, 1.0); float patch_ = soft_.g; vec3 green = mix(vec3(0.135, 0.165, 0.060), vec3(0.205, 0.225, 0.080), smoothstep(0.44, 0.50, patch_)); green = mix(green, vec3(0.285, 0.275, 0.115), smoothstep(0.62, 0.67, patch_));
+		vec3 bed = vec3(0.330, 0.270, 0.185) * mix(0.86, 1.12, smoothstep(0.46, 0.52, soft_.r)); bed *= 1.0 - 0.30 * smoothstep(0.16, 0.0, deep - cb.b);           // a darker rim, where it's thin and wet
+		vec3 swell = vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.45; float grown = smoothstep(0.56, 0.60, texture(g_noise, wp.xz * 0.075 + 0.6, 1.0).r * 0.62 + soft_.b * 0.20 + fine.r * 0.10 + damp * 0.22) * smoothstep(0.08, 0.4, deep - cb.b);
+		c = mix(c, green, moss * 0.88); c = mix(c, mix(bed, green, grown), mud);
+		o.normal = normalize(mix(mix(o.normal, normalize(n + swell), moss * 0.6), normalize(n + swell * (0.6 + 1.2 * grown)), mud));
 	} else if (k == 12) {
 		bool side = abs(n.x) > abs(n.z); vec2 q = abs(n.y) > 0.7 ? wp.xz : vec2(side ? wp.z : wp.x, -wp.y);
 		if (kind.y > 0.5) q = q * vec2(2.3, 2.7) + (fine.rg - 0.5) * 0.10;                    // a field wall: whatever stones there were
@@ -164,17 +210,25 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		float bleach = below * smoothstep(-2.4, -0.4, edge);               // the pale ring round every lake that is drawn down
 		if (k != 6 && k != 9 && k != 8) {
 			c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.25, 1.2, 1.08) + 0.05, bleach * 0.5);
+			if (k == 1 || k == 13 || k == 3 || k == 2 || k == 12) {            // mud stood this high in every street, dead level, and dried down in steps
+				float foot = wp.x < -35.9 ? -99.0 : wp.z > 35.6 ? -25.0 : wp.z > 16.4 ? -21.5 : wp.z > -23.5 ? -17.5 : -10.5, h = wp.y - foot - 1.06 + (fine.g - 0.5) * 0.014 + (broad.g - 0.5) * 0.012, fw = fwidth(h) + 0.003, w = (1.0 - up) * below * (k == 1 ? 1.0 : 0.6);
+				float under = smoothstep(fw, -fw, h), ring = smoothstep(0.012 + fw, 0.012, abs(h - 0.035)) * 0.55 + smoothstep(0.007 + fw, 0.007, abs(h - 0.105)) * 0.35 + smoothstep(0.010 + fw, 0.010, abs(h + 0.17)) * 0.45;
+				vec3 mud = mix(vec3(0.66, 0.63, 0.50), vec3(0.47, 0.49, 0.36), smoothstep(-0.55, -0.60, h + (broad.r - 0.5) * 0.09));
+				c *= mix(vec3(1.0), mud, under * w); c *= 1.0 - 0.20 * ring * w * smoothstep(0.30, 0.55, broad.b + fine.r * 0.3);
+			}
 			float moss = below * smoothstep(-1.6, -3.4, edge) * (1.0 - smoothstep(-13.0, -18.0, wp.y) * 0.5);
 			float grow = smoothstep(0.42, 0.92, broad.r * 0.55 + broad.b * 0.25 + fine.g * 0.20 + 0.12 * n.y + 0.22 * (1.0 - baked.x));
-			c = mix(c, vec3(0.085, 0.120, 0.052) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.58 : k == 10 || k == 5 ? 0.30 : 0.72));
+			float damp = smoothstep(0.70, 0.25, baked.x) * smoothstep(0.03, 0.14, baked.x);                       // corners out of doors; a dark room isn't one
+			if (k == 1 || k == 2 || k == 3 || k == 13) grow = smoothstep(0.66, 0.70, broad.r * 0.66 + fine.g * 0.16 + 0.30 * damp - (k == 1 ? 0.10 : 0.0)) * 0.8;                // on plaster it keeps to the damp, and has an edge
+			c = mix(c, vec3(0.085, 0.120, 0.052) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.58 : k == 10 ? 0.0 : k == 5 ? 0.30 : 0.72));
 			c = mix(c, c * vec3(0.62, 0.90, 0.92), smoothstep(-5.0, -26.0, wp.y) * 0.62);   // colour tells you depth
-			if (k != 10 && k != 5) c = mix(c, vec3(0.33, 0.27, 0.17) * (0.7 + 0.5 * fine.b), up * below * smoothstep(0.38, 0.72, broad.r * 0.62 + fine.b * 0.38) * 0.62);
+			if (k != 10 && k != 5 && k != 0) c = mix(c, vec3(0.33, 0.27, 0.17) * (0.7 + 0.5 * fine.b), up * below * (k == 3 || k == 13 || k == 2 ? smoothstep(0.58, 0.61, broad.r * 0.70 + fine.b * 0.17 + 0.14 * damp) * 0.72 : smoothstep(0.38, 0.72, broad.r * 0.62 + fine.b * 0.38) * 0.62));
 		}
-		o.wet = smoothstep(0.9, -0.9, wp.y - g_wet + (broad.r - 0.5) * 3.0);
+		o.wet = smoothstep(0.35, -0.35, wp.y - g_wet + (broad.r - 0.5) * 1.4);
 		if (k == 5 || k == 10) {                         // pools lie where the ground is low, and shrink for a while after the lake goes
 			float low = basin(wp.xz, wp.y);
-			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.012 + fw, -0.008 - fw, low) * below * smoothstep(k == 5 ? 0.985 : 0.93, k == 5 ? 0.997 : 0.97, n.y);
-			o.wet = max(o.wet * 0.85, max(pool, below * smoothstep(0.11, 0.0, low) * 0.8));
+			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.004 + fw, -0.004 - fw, low) * below * smoothstep(k == 5 ? 0.985 : 0.93, k == 5 ? 0.997 : 0.97, n.y);
+			o.wet = max(o.wet * 0.85, max(pool, below * max(smoothstep(0.034, 0.022, low) * 0.95, smoothstep(0.11, 0.0, low) * 0.5)));
 		}
 	}
 	c *= mix(1.0, k == 6 ? 0.8 : 0.60, o.wet);
@@ -197,7 +251,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
 	float gleam = k == 7 ? smoothstep(2.0, 3.2, c.g / max(c.b, 0.004)) * smoothstep(2.6, 2.1, c.r / max(c.g, 0.004)) : 0.0;                  // brass and gilt: bare, not enamelled
 	shine = mix(shine, (0.62 + 0.45 * fr) * (1.0 - 0.80 * down), gleam); e *= 1.0 - 0.35 * gleam;
-	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * smoothstep(0.05, 0.55, sk);
+	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * (1.0 - 0.30 * puddle) * smoothstep(0.05, 0.55, sk);
 	if (k == 7 && !lake) {                              // bare metal in the hand shows you the sky more than itself
 		vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.02);
 		e = e * 0.50 + sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * hue * (0.05 + 0.80 * max(c.r, max(c.g, c.b))) * (0.42 + 0.55 * fr) * smoothstep(0.03, 0.5, sk) * (0.65 + 0.5 * fine.b);
@@ -224,11 +278,11 @@ vec4 air(vec3 wp, vec3 eye) {
 	else if (wp.y < g_water && eye.y > g_water) { w = 1.0 - exp(-L * (g_water - wp.y) / max(eye.y - wp.y, 0.01) * 0.105); }
 	else if (eye.y <= g_water) w = 1.0 - exp(-L * 0.12);
 	float low = exp(-max(min(wp.y, eye.y) + 25.5, 0.0) * 0.10);
-	if (eye.y <= g_water) return vec4(wc * g_eyes, w);
+	if (eye.y <= g_water) return vec4(wc * g_out, w);
 	float La = wp.y < g_water && eye.y > g_water && !in_boat(wp) ? L * (eye.y - g_water) / max(eye.y - wp.y, 0.01) : L;       // there's no mist under water
 	float f = 1.0 - exp(-max(La - 6.0, 0.0) * (0.0006 + 0.0042 * g_mist * low));
 	vec3 fc = sky_base(normalize(vec3(d.x, 0.03, d.z)));
 	fc = mix(fc, g_amb, 0.25);
 	float t = 1.0 - (1.0 - w) * (1.0 - f);
-	return vec4((wc * w * (1.0 - f) + fc * f) / max(t, 1e-4) * g_eyes, t);
+	return vec4((wc * w * (1.0 - f) + fc * f) / max(t, 1e-4) * g_out, t);
 }

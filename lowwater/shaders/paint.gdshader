@@ -28,10 +28,17 @@ void fragment() {
 	Paint p = paint(wp, n, eye, COLOR, UV * (1.0 - under), UV2, lake);
 	ALBEDO = p.albedo; ROUGHNESS = settle(p.rough, p.normal); SPECULAR = wp.y < g_water ? 0.0 : mix(0.25, mix(0.19, 0.5, smoothstep(0.3, 0.8, abs(n.y))), p.wet);
 	if (abs(UV2.x - 6.0) < 0.5) SPECULAR *= 0.25;                        // leaves are dull
+	if (abs(UV2.x - 5.0) < 0.5) SPECULAR *= smoothstep(0.93, 0.985, n.y);               // a mud bank isn't a mirror, however low the sun
+	if (abs(UV2.x - 7.0) > 0.5 && abs(UV2.x - 9.0) > 0.5) SPECULAR *= mix(smoothstep(0.04, 0.45, abs(dot(n, normalize(eye - wp)))), 1.0, smoothstep(0.85, 0.97, abs(n.y)));          // seen edge-on into the sun, a damp wall would flare white
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
 	EMISSION = p.emit + glow_add.rgb * glow_add.a;
 	if (wp.y < g_water) EMISSION += p.albedo * g_bounce * caustic(wp) * 0.7 * exp((wp.y - g_water) * 0.12) * smoothstep(0.1, 0.6, n.y + 0.3) * UV.x;
 	float flat_ = smoothstep(0.1, 0.8, abs(n.y)), d = wp.y - g_water;          // where the lake laps
+	if (d > -0.05 && d < 0.8 && flat_ < 0.9 && UV2.x < 14.6 && abs(UV2.x - 6.0) > 0.5 && !in_boat(wp)) {            // whatever stands in the lake wears its mark: slime to where the ripples reach, and a pale line above that
+		vec2 q = vec2(wp.x + wp.z, wp.y); float rag = (texture(g_noise, q * vec2(0.9, 0.22)).g - 0.5) * 0.22 + (texture(g_noise, q * vec2(3.1, 0.7)).r - 0.5) * 0.07, px = fwidth(d) + 0.004, w = 1.0 - flat_;
+		float slime = smoothstep(0.30 + px, 0.30 - px, d + rag) * w, salt = smoothstep(0.018 + px, 0.018 - px, abs(d - 0.44 + rag * 0.25)) * w * smoothstep(0.35, 0.55, texture(g_noise, q * 0.31).b);
+		vec3 m = mix(vec3(1.0), vec3(0.40, 0.47, 0.36), slime) * (1.0 + 0.35 * salt); ALBEDO *= m; EMISSION *= m; ROUGHNESS = mix(ROUGHNESS, 0.35, slime);
+	}
 	if (abs(d) < 0.13) {
 		float ends = texture(g_noise, wp.xz * 0.21 + 0.3).r, edge = 0.10, e = abs(d - edge * 0.25);
 		float lace = abs(texture(g_noise, wp.xz * 0.55 + TIME * 0.011).g - texture(g_noise, wp.zx * 0.83 - TIME * 0.013).g) * 5.0;
@@ -40,7 +47,7 @@ void fragment() {
 		float rock = (textureLod(g_noise, wp.xz * 0.045 + TIME * 0.009, 2.0).g + textureLod(g_noise, wp.zx * 0.08 - TIME * 0.012, 2.0).r - 1.0) * 0.022 + 0.004, px = max(fwidth(d), 0.0005);
 		float line = smoothstep(0.004 + px, 0.0, abs(d - rock)) * min(0.008 / px, 1.0) * smoothstep(0.30, 0.65, ends) * 0.30;
 		ALBEDO *= 1.0 - 0.42 * smoothstep(0.012, -0.004, d - rock - 0.018) * (1.0 - flat_);
-		EMISSION += (g_amb * 0.9 + g_bounce * 0.25) * UV.x * mix(line, shore, flat_);          // no brighter than the evening it's in
+		EMISSION += (g_amb * 0.9 + g_bounce * 0.25) * UV.x * mix(line, shore * 0.55 * smoothstep(130.0, 25.0, distance(wp, eye)), flat_);          // no brighter than the evening it's in
 	}
-	EMISSION *= g_eyes; FOG = air(wp, eye);
+	EMISSION *= mix(g_eyes, g_out, smoothstep(0.10, 0.42, UV.x)); FOG = air(wp, eye);
 }

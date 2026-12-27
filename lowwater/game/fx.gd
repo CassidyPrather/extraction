@@ -4,6 +4,8 @@ static var it: Fx
 var bits := []           # [node, velocity, gravity, age, life, grow, fade]
 var soft: StandardMaterial3D
 var quad := QuadMesh.new()
+var flat := PlaneMesh.new()
+var hoop: StandardMaterial3D
 
 func _init() -> void: it = self; name = "Fx"
 func _ready() -> void:
@@ -29,8 +31,19 @@ static func puff(p: Vector3, n: Vector3, c := Color(0.75, 0.68, 0.56, 0.6)) -> v
 	if it == null: return
 	for i in 7: mote(p + n * 0.05, n * randf_range(0.4, 2.4) + Vector3(randf_range(-.8, .8), randf_range(0.0, 1.0), randf_range(-.8, .8)), randf_range(0.05, 0.14), c * it.light_here(), randf_range(0.4, 0.9), 2.4, 3.0)
 
+## A ring that opens on the water.
+static func ring(p: Vector3, size := 1.0) -> void:
+	if it == null or it.bits.size() > 160: return
+	if it.hoop == null:
+		var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+		for y in 64: for x in 64: var r := Vector2(x - 31.5, y - 31.5).length() / 31.5; img.set_pixel(x, y, Color(1, 1, 1, exp(-pow((r - 0.86) / 0.06, 2.0)) + 0.5 * exp(-pow((r - 0.62) / 0.05, 2.0))))
+		img.generate_mipmaps(); it.hoop = StandardMaterial3D.new(); it.hoop.albedo_texture = ImageTexture.create_from_image(img); it.hoop.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; it.hoop.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; it.hoop.render_priority = 3; it.flat.size = Vector2.ONE
+	var m := MeshInstance3D.new(); m.mesh = it.flat; var mat: StandardMaterial3D = it.hoop.duplicate(); mat.albedo_color = it.light_here() * Color(1, 1, 1, 0.35); m.material_override = mat; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	it.add_child(m); m.global_position = p + Vector3.UP * 0.012; m.scale = Vector3.ONE * 0.08 * size; it.bits.append([m, Vector3.ZERO, 0.0, 0.0, 1.1, 4.5 * size, 0.35])
+
 static func splash(p: Vector3, size := 1.0) -> void:
 	if it == null: return
+	ring(Vector3(p.x, World.it.water, p.z), size)
 	for i in 9: mote(p, Vector3(randf_range(-1, 1), randf_range(1.5, 3.4), randf_range(-1, 1)) * sqrt(size), randf_range(0.05, 0.13) * size, it.light_here() * Color(1, 1, 1, 0.55), randf_range(0.4, 0.8), 9.0, 2.0)
 
 static func spark(p: Vector3, n: Vector3) -> void:

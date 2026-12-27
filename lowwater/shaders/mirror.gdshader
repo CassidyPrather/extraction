@@ -30,7 +30,7 @@ void fragment() {
 	if (pools) {
 		vec2 street = level > -20.0 ? vec2(-22.9, 16.6) : level > -24.0 ? vec2(16.6, 35.6) : vec2(35.6, 51.0);          // a street's water stops where the street does, or it would hang in the air over the one below
 		if (s.x < -36.0 || s.x > 47.0 || s.z < street.x || s.z > street.y) discard;
-		float low = basin(s.xz, level), fw = min(fwidth(low), 0.05); hold = smoothstep(0.012 + fw, -0.008 - fw, low);
+		float low = basin(s.xz, level), fw = min(fwidth(low), 0.05); hold = smoothstep(0.004 + fw, -0.004 - fw, low);
 		if (hold < 0.02 || g_water > level) discard;
 	}
 	if (depth_only) { ALBEDO = vec3(0.0); ALPHA = 0.0; FOG = vec4(0.0); } else {
@@ -43,7 +43,7 @@ void fragment() {
 	vec4 fg = air(wp, eye);
 	float f = 0.03 + 0.97 * pow(1.0 - clamp(v.y, 0.0, 1.0), 4.2);
 	float shim = texture(g_noise, s.xz * vec2(0.5) + TIME * 0.03).r;
-	ALBEDO = mix(c * g_eyes, fg.rgb, fg.a); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0) * smoothstep(0.2, 0.42, shim + 0.12);
+	ALBEDO = mix(c * g_out, fg.rgb, fg.a) * (pools ? 0.80 : 1.0); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0) * smoothstep(0.2, 0.42, shim + 0.12);
 	FOG = vec4(0.0);
 	}
 }
