@@ -42,11 +42,11 @@ def leaves(i, p):
 
 
 def delicate(i, p, kind):
-    """Which triangles belong to something small, or finely made (1), and which to a detail on it (2)?"""
+    """Which triangles belong to something small, or finely made (1), and which to a detail on it (2)? Or is it a picture, large, flat and finely drawn (3)?"""
     T = i.reshape(-1, 3).astype(np.int64); q = np.unique(np.round(p * 1e4), axis=0, return_inverse=True)[1].reshape(-1)[T]; n = q.max() + 1
     _, l = connected_components(coo_matrix((np.ones(len(q) * 2), (np.r_[q[:, 0], q[:, 1]], np.r_[q[:, 1], q[:, 2]])), (n, n)), directed=False); l = l[q[:, 0]]; c = p[T]; m = l.max() + 1
     lo, hi = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo, l, c.min(1)); np.maximum.at(hi, l, c.max(1)); edge = np.bincount(l, np.linalg.norm(c - np.roll(c, 1, 1), axis=2).mean(1), m) / np.maximum(np.bincount(l, minlength=m), 1)
-    k = np.floor(kind[T[:, 0]] + .5); far = np.linalg.norm(hi - lo, axis=1); return (((far < .5) | (edge < .035)).astype(int) + ((far < .2) & (edge < .02)))[l] * ~np.isin(k, (WEED, TILE))
+    k = np.floor(kind[T[:, 0]] + .5); far = np.linalg.norm(hi - lo, axis=1); f = (((far < .5) | (edge < .035)).astype(int) + ((far < .2) & (edge < .02)))[l] * ~np.isin(k, (WEED, TILE)); f[(k == 0) & ((far > .5) & (edge < .035) & (np.sort(hi - lo, 1)[:, 0] < .25))[l]] = 3; return f
 
 
 def slender(i, p):
@@ -130,23 +130,26 @@ def thin(job):
     seen = np.concatenate([N, np.sqrt(np.clip(C, 0, 4)), np.sqrt(np.clip(U, 0, 4)), W], 1).astype(np.float32)         # as the eye takes it
     for q in range(own.max() + 1):
         use, i = np.unique(I[own == q], return_inverse=True); i = i.reshape(-1).astype(np.uint32)
-        p, a = np.ascontiguousarray(P[use]), np.ascontiguousarray(seen[use]); size = np.ptp(p, 0).max(); held = np.ascontiguousarray(cut[use])
+        p, a = np.ascontiguousarray(P[use]), np.ascontiguousarray(seen[use]); size = np.ptp(p, 0).max(); held = np.ascontiguousarray(cut[use]); drawn = np.zeros(0, np.uint32)
         # how much of each may change: a mistake of `err` metres is as bad as this much turn, tint, light
         w = lambda err, turn, tint: err / size * np.array([1 / turn] * 3 + [1 / tint] * 6 + [4.] * 2)
         if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .03, held=held)
         elif part not in ('ground', 'meadow'):               # a hair off a wall is nothing, but it's more than the thickness of a label on a tin
             fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e, held=held) for k, e in ((fine == 0, true_), (fine == 1, min(true_, .0004)), (fine == 2, .00012)) if k.any()])
-        lods, more = [], {}
+            if (fine == 3).any(): drawn = fewer(T[fine == 3].reshape(-1).copy(), p, a, w(.0004, .05, .0003), .0004, held=held)
+        lods, more = [], {}; ink = drawn; i = np.r_[i, drawn]
         if len(i) > 900:
-            last = len(i); kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; body = (kind != WEED) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
+            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; body = (kind != WEED) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
             for e, part_ in list(zip(STEPS, LEAVES))[true_ > .001:3 if small else 4 if part.startswith('cast') else None]:          # what stops the sun may not be a hand out, or it comes in at the corners of rooms
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
+                if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=held); j = np.r_[j, ink]
                 if len(rods): j = np.r_[j, fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True, held=held)]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02), held=held)]          # tiles get plainer but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
                 if len(j) < last * .8 and len(j): lods.append((e * .96, j)); last = len(j)
+            i = i_
         q_ = np.array(list(more), int).reshape(-1, 3); pp, aa = p[np.r_[np.arange(len(p)), q_[:, 0]]], np.r_[a, np.c_[a[q_[:, 2], :3], a[q_[:, 1], 3:]].astype(np.float32)]; every = [i] + [j for _, j in lods]
         if part not in ('ground', 'meadow') and not far and not part.startswith(('cast', 'lite')): every, pp, aa = true_colours([(j, e) for j, e in zip(every, [true_] + [e for e, _ in lods])], pp, aa, p, np.unique(I[own == q], return_inverse=True)[1].reshape(-1, 3), a)
         keep, new = np.unique(np.concatenate([np.asarray(j).reshape(-1) for j in every]), return_inverse=True); every = np.split(new.reshape(-1).astype(np.uint32), np.cumsum([np.size(j) for j in every])[:-1]); pp, aa = pp[keep], aa[keep]
