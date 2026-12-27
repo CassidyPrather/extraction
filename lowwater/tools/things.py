@@ -42,12 +42,13 @@ def boat(m):
     for z in (-1.0, .0, 1.0): m.box((1.35, .05, .07), WOODD, WOOD, .008, pos=(0, .20, z), solid=False)
     for x, z in ((.98, 1.0), (.98, -1.15)):                       # the two iron fairleads the rope runs through
         m.box((.10, .035, .30), IRON, METAL, .008, pos=(x, .80, z), fine=True, solid=False)
+        if z > 0: m.box((.125, .040, .36), WOODD, WOOD, .008, pos=(x, .765, z), fine=True, solid=False)          # a pad, where the gunwale has begun to fall away
         with m.at((x, .96, z), pitch=90): m.lathe([(.070, -.028), (.085, -.034), (.104, -.020), (.104, .020), (.085, .034), (.070, .028), (.066, 0), (.070, -.028)], IRON, METAL, 26)
         sweep(m, [(x - .055, .815, z), (x - .045, .845, z), (x - .035, .868, z)], .020, IRON, seg=8); sweep(m, [(x + .055, .815, z), (x + .045, .845, z), (x + .035, .868, z)], .020, IRON, seg=8)
         for q in (-.11, .11): pr.nail(m, (x, .818, z + q), 1, 1, .011)
     with m.at((-.6, .24, 1.35)):                                  # the lantern post
         pr.turned(m, [(.052, 0), (.052, .10), (.044, .14), (.040, 1.62), (.050, 1.66), (.050, 1.72), (.036, 1.76), (.030, 1.80), (0, 1.82)], WOODC, 14); m.lathe([(.046, .52), (.052, .52), (.052, .57), (.046, .57)], IRON, METAL, 14, solid=False)
-    sweep(m, [(-.6, 1.95, 1.35), (-.57, 2.05, 1.35), (-.46, 2.095, 1.35), (-.34, 2.06, 1.35), (-.285, 1.99, 1.35), (-.30, 1.955, 1.35)], [.017, .016, .015, .013, .011, .008], IRON, seg=9); sweep(m, [(-.565, 1.80, 1.35), (-.50, 1.90, 1.35), (-.44, 2.085, 1.35)], .009, IRON, seg=7)
+    sweep(m, [(-.6, 1.95, 1.35), (-.57, 2.05, 1.35), (-.46, 2.095, 1.35), (-.34, 2.06, 1.35), (-.250, 1.99, 1.35), (-.255, 1.955, 1.35), (-.28, 1.940, 1.35), (-.305, 1.955, 1.35), (-.312, 1.980, 1.35)], [.017, .016, .015, .013, .011, .0085, .0080, .0075, .0065], IRON, seg=9); sweep(m, [(-.565, 1.80, 1.35), (-.50, 1.90, 1.35), (-.44, 2.085, 1.35)], .009, IRON, seg=7)
     with m.at((-.32, .256, -1.2)):                                # a locker, lid on iron hinges
         for y in range(2):
             for s in (-1, 1): pr.plank(m, (.56, .142, .022), WOODC, (0, .075 + y * .147, s * .189), rng, .005, .08, solid=False); pr.plank(m, (.022, .142, .356), WOODC, (s * .269, .075 + y * .147, 0), rng, .005, .08, solid=False)
@@ -178,30 +179,31 @@ def gun_frame(m):
     g = np.array([(0, .0262, -.0100), (0, .0120, -.0098), (0, .0010, -.0135), (0, -.0060, -.0220), (0, -.0090, -.0340), (0, -.0070, -.0470), (0, .0000, -.0570), (0, .0110, -.0625), (0, .0268, -.0680)]); g = np.stack([CubicSpline(np.arange(9), g[:, k])(np.linspace(0, 8, 45)) for k in range(3)], 1); ribbon(m, g, np.interp(np.linspace(0, 1, 45), [0, .5, 1], [.0060, .0092, .0070]), .0028, BRASS)
 @part
 def gun_barrel(m):             # turns about the hinge: origin at the hinge pin
-    o = Y - .034; ZR = .0375                                  # bore height; the breech end
-    a = np.radians(np.arange(8) * 45 + 22.5); F = lambda r, z: np.stack([r / math.cos(R8) * np.cos(a), o + r / math.cos(R8) * np.sin(a), np.full(8, z)], 1); R8 = math.radians(22.5); T_, N_ = [], []
+    o = Y - .034; b = o + .0155; ZR = .0375                   # the cylinder's axle, the bore that its top chamber comes round to, and the breech end
+    a = np.radians(np.arange(8) * 45 + 22.5); F = lambda r, z: np.stack([r / math.cos(R8) * np.cos(a), b + r / math.cos(R8) * np.sin(a), np.full(8, z)], 1); R8 = math.radians(22.5); T_, N_ = [], []
     rings_ = [(.0122, -.1160), (.0127, -.1152), (.0127, -.1090), (.0118, -.1080), (.0135, .0060), (.0135, .0062)]
     for (r0, z0), (r1, z1) in zip(rings_, rings_[1:]):
         A, B = F(r0, z0), F(r1, z1)
         for k in range(8):
             j = (k + 1) % 8; n_ = np.array([math.cos(math.radians(k * 45 + 45)), math.sin(math.radians(k * 45 + 45)), 0]); n_ = n_ + np.array([0, 0, -(r1 - r0) / max(z1 - z0, 1e-4)]) if z1 - z0 < .002 else n_; n_ = n_ / np.linalg.norm(n_); T_ += [[A[k], A[j], B[j]], [A[k], B[j], B[k]]]; N_ += [[n_] * 3] * 2
     m.tris(T_, N_, STEELB, METAL, solid=False)
-    with m.at((0, o, 0), pitch=-90):
+    with m.at((0, o, .0100), pitch=90): m.lathe([(.0070, 0), (.0070, .0265), (.0058, .0290), (0, .0290)], STEELB, METAL, 24, solid=False)          # what the cylinder turns on
+    with m.at((0, b, 0), pitch=-90):
         m.lathe([(.0060, .070), (.0060, .1155), (.0066, .1166), (.0090, .1172), (.0121, .1163), (.0124, .1150)], STEELW, METAL, 32, solid=False); m.lathe([(0, .080), (.0061, .080)], '#050607', PLAIN, 24, solid=False)      # crown and bore
         m.lathe([(.0146, .001), (.0158, -.001), (.0158, -.004), (.0148, -.006), (.0148, -.0300), (.0130, -.0330), (.0105, -.0335), (.0105, -.0368), (.0065, -ZR), (0, -ZR)], STEELB, METAL, 40, solid=False)
         for q in (.0095, .0125): m.lathe([(.0135, q - .0006), (.0148, q - .0004), (.0148, q + .0004), (.0135, q + .0006)], BRASS, METAL, 8, solid=False) if False else None
     for z in (-.0050, -.0085, -.1050): P = F(.0131 if z > -.05 else .0121, z); m.tube(np.concatenate([P, P[:1]]), .00045, BRASS, METAL, 5, solid=False)           # brass let into the flats
     # rib, strap over the cylinder, latch
-    cut(m, rounded([(-.1150, o + .0105, 1), (-.1150, o + .0160), (-.1100, o + .0178), (-.0400, o + .0186), (.0100, o + .0196), (.0220, o + .0270), (.0330, o + .0332), (.0600, o + .0345), (.0920, o + .0338), (.1045, o + .0310), (.1062, o + .0240), (.1010, o + .0225, 1), (.0990, o + .0282, 1), (.0370, o + .0278, 1), (.0300, o + .0150, 1), (.0100, o + .0100, 1)], 6), .0090, .0014, STEELB)
+    cut(m, rounded([(-.1150, b + .0105, 1), (-.1150, b + .0152), (-.1100, b + .0166), (-.0400, b + .0174), (.0100, b + .0180), (.0220, o + .0338), (.0330, o + .0342), (.0600, o + .0345), (.0920, o + .0338), (.1045, o + .0310), (.1062, o + .0240), (.1010, o + .0225, 1), (.0990, o + .0282, 1), (.0370, o + .0278, 1), (.0300, o + .0215, 1), (.0100, b + .0080, 1)], 6), .0090, .0014, STEELB)
     for i in range(16): m.box((.0066, .0006, .0012), '#20272c', METAL, 0, pos=(0, o + .0345 + .0001 * 0, .040 + i * .0030), solid=False)        # cut across to stop it shining in your eye
-    cut(m, rounded([(-.1100, o + .0165, 1), (-.1075, o + .0240), (-.1015, o + .0272), (-.0960, o + .0250), (-.0900, o + .0172, 1)], 6), .0026, .0005, STEELB); m.ball(.0021, '#f0c75a', METAL, (0, o + .0262, -.1008), seg=12, rings=8, solid=False)
+    cut(m, rounded([(-.1110, b + .0155, 1), (-.1080, o + .0362), (-.1015, o + .0388), (-.0960, o + .0368), (-.0890, b + .0160, 1)], 6), .0026, .0005, STEELB); m.ball(.0021, '#f0c75a', METAL, (0, o + .0385, -.1008), seg=12, rings=8, solid=False)
     for s in (-1, 1): cut(m, rounded([(.0880, o + .0325, 1), (.0890, o + .0392), (.0920, o + .0402), (.0960, o + .0392), (.0985, o + .0318, 1)], 4), .0028, .0005, STEELB, x=s * .0030); m.lathe([(0, 0)], IRON) if False else None
     with m.at((0, o + .0285, .1030), roll=90): m.lathe([(0, -.0085), (.0036, -.0085), (.0044, -.0075), (.0044, -.0055), (.0030, -.0050), (.0030, .0050), (.0044, .0055), (.0044, .0075), (.0036, .0085), (0, .0085)], BRASS, METAL, 20, solid=False)
     # the lump that ties barrel to hinge, and the ejector's housing under the barrel
-    cut(m, rounded([(.0086, -.0005), (.0050, .0072), (.0100, .0110, 1), (.0290, .0180, 1), (.0290, o - .0100, 1), (-.0150, o - .0080, 1), (-.0240, o - .0110), (-.0210, o - .0230), (-.0120, .0060), (-.0070, -.0055), (.0020, -.0088)], 6), .0150, .0022, STEELB)
-    with m.at((0, o - .0188, 0), pitch=-90): m.lathe([(.0052, .010), (.0056, .012), (.0056, .080), (.0062, .082), (.0062, .086), (.0045, .0885), (0, .0890)], STEELB, METAL, 24, solid=False); m.lathe([(.0028, .088), (.0028, .094), (.0044, .095), (.0044, .099), (0, .1005)], BRASS, METAL, 18, solid=False)
-    cut(m, rounded([(-.0960, o - .0100, 1), (-.0920, o - .0160), (-.0840, o - .0205, 1), (-.0150, o - .0205, 1), (-.0150, o - .0100, 1)], 5), .0048, .0008, STEELB)
-    for s in (-1, 1): screw(m, (s * .0074, .0130, -.0060), s, .0026, 15); scroll(m, [(.0077, o - .0140 - .0010 * i, -.0170 + .0040 * i) for i in range(6)], s)
+    cut(m, rounded([(.0086, -.0005), (.0050, .0072), (.0100, .0110, 1), (.0290, .0180, 1), (.0290, b - .0095, 1), (-.0200, b - .0080, 1), (-.0290, b - .0110), (-.0235, b - .0230), (-.0125, .0100), (-.0070, -.0055), (.0020, -.0088)], 6), .0150, .0022, STEELB)
+    with m.at((0, b - .0188, 0), pitch=-90): m.lathe([(.0052, .010), (.0056, .012), (.0056, .080), (.0062, .082), (.0062, .086), (.0045, .0885), (0, .0890)], STEELB, METAL, 24, solid=False); m.lathe([(.0028, .088), (.0028, .094), (.0044, .095), (.0044, .099), (0, .1005)], BRASS, METAL, 18, solid=False)
+    cut(m, rounded([(-.0960, b - .0100, 1), (-.0920, b - .0160), (-.0840, b - .0205, 1), (-.0150, b - .0205, 1), (-.0150, b - .0100, 1)], 5), .0048, .0008, STEELB)
+    for s in (-1, 1): screw(m, (s * .0074, .0130, -.0060), s, .0026, 15); scroll(m, [(.0077, b - .0140 - .0010 * i, -.0170 + .0040 * i) for i in range(6)], s)
 @part
 def gun_cylinder(m):           # axis along z, origin at its middle
     L, R0 = .0260, .0257
@@ -242,15 +244,18 @@ def cartridge_box(m):          # a leather pouch on the belt, or the same thing 
             with m.at((-.046 + i * .023, .0505, -.025 + j * .025)): m.lathe([(.0058, 0), (.0058, .0052), (.0064, .0058), (.0072, .0064), (.0072, .0080), (.0066, .0084), (.0027, .0084), (.0024, .0080), (0, .0080)], BRASS, METAL, 18)
     for x in (-.036, .036): ribbon(m, [(x, y, -.0480 - .0012 * math.sin((y - .004) * 90)) for y in np.linspace(.002, .042, 8)], .015, .0028, '#5c351d', CLOTH); m.ball(.0034, BRASS, METAL, (x, .012, -.0505), .6, 12, 7)
 @part
-def holster(m):                # worn on the right hip; origin at the mouth, gun muzzle down
+def holster(m):                # worn on the right hip; origin at the mouth, gun muzzle down, cut away behind so the trigger guard stands clear
+    top = lambda z: .008 + .25 * np.clip(-z, 0, .04) - .080 * (lambda k: k * k * (3 - 2 * k))(np.clip((z - .010) / .030, 0, 1))
     def f(p):
-        t = np.clip((p[:, 1] + .20) / .21, 0, 1); q = p * (1, 1, 1); rx, rz = .0155 + .0115 * t, .0235 + .0255 * t ** .8; d = (np.sqrt((q[:, 0] / rx) ** 2 + ((q[:, 2] + .004 * t) / rz) ** 2) - 1) * rx * .85; d = smax(d, np.maximum(p[:, 1] - .008 - .25 * np.clip(-p[:, 2], 0, .04), -.196 - p[:, 1]), .008)
+        t = np.clip((p[:, 1] + .20) / .21, 0, 1); q = p * (1, 1, 1); rx, rz = .0155 + .0145 * t, .0315 + .0255 * t ** .35; d = (np.sqrt((q[:, 0] / rx) ** 2 + ((q[:, 2] + .004 * t) / rz) ** 2) - 1) * rx * .85; d = smax(d, np.maximum((p[:, 1] - top(p[:, 2])) * .5, -.196 - p[:, 1]), .006)
         return np.maximum(d, -np.maximum((np.sqrt((q[:, 0] / (rx - .0058)) ** 2 + ((q[:, 2] + .004 * t) / (rz - .0062)) ** 2) - 1) * rx * .85, -.186 - p[:, 1])) + (fbm(p * 34, 2) - .5) * .0022
     sculpt(m, f, (-.05, -.21, -.07), (.05, .035, .07), .0027, lambda p, n: rgb('#7a4526') * (.72 + .5 * fbm(p * (60, 45, 60), 2) + .16 * np.clip((p[:, 1] + .02) * 14, 0, 1))[:, None], CLOTH)
     N = lambda q: (lambda g: g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6))(slope(f, q))
-    for s in (-1, 1): P = np.stack([np.full(40, s * .035), np.linspace(-.182, -.004, 40), np.linspace(.0145, .0325, 40)], 1); P = np.stack([onto(f, p_[None], 14)[0] for p_ in P]); stitches(m, P, every=.0052, r=.0007, lift=N)
-    a = np.linspace(0, 6.28318, 49); rim = np.stack([np.cos(a) * .0235, .0075 + .25 * np.clip(-np.sin(a) * .045, 0, .04), np.sin(a) * .0452 - .004], 1); m.tube(rim, .0036, '#54301a', CLOTH, 8)
-    y = np.linspace(-.17, -.01, 30); m.tube(onto(f, np.stack([y * 0, y, np.interp(y, [-.17, -.01], [.030, .054])], 1), 12), .0024, '#54301a', CLOTH, 8)               # the welt down the back
+    for s in (-1, 1): P = np.stack([np.full(28, s * .035), np.linspace(-.182, -.066, 28), np.linspace(.0145, .0262, 28)], 1); P = np.stack([onto(f, p_[None], 14)[0] for p_ in P]); stitches(m, P, every=.0052, r=.0007, lift=N)
+    a = np.linspace(0, 6.28318, 97); ta = lambda y: np.clip((y + .20) / .21, 0, 1); bz = lambda y: np.sin(a) * (.0315 + .0255 * ta(y) ** .35 - .0031) - .004 * ta(y); lo_, hi_ = a * 0 - .10, a * 0 + .03
+    for _ in range(24): y = (lo_ + hi_) / 2; up = y > top(bz(y)); lo_, hi_ = np.where(up, lo_, y), np.where(up, y, hi_)
+    rim = np.stack([np.cos(a) * (.0155 + .0145 * ta(y) - .0029), y - .0010, bz(y)], 1); m.tube(rim, .0036, '#54301a', CLOTH, 8)
+    y = np.linspace(-.17, -.074, 20); m.tube(onto(f, np.stack([y * 0, y, np.interp(y, [-.17, -.01], [.034, .058])], 1), 12), .0024, '#54301a', CLOTH, 8)               # the welt down the back
     a = np.linspace(0, 6.28318, 41); band = onto(f, np.stack([.04 * np.cos(a), a * 0 - .082, .055 * np.sin(a)], 1), 14); ribbon(m, band + N(band) * .0012, .0150, .0026, '#5c351d', CLOTH, (0, 1, 0)); q = band[20]; m.box((.0035, .020, .017), BRASS, METAL, .0012, pos=tuple(band[0] + [.0022, 0, 0])); m.box((.0042, .012, .009), '#5c351d', CLOTH, .001, pos=tuple(band[0] + [.0024, 0, 0]))
     ribbon(m, [(-.0285, .072, 0), (-.0335, .060, 0), (-.0345, .030, 0), (-.0320, .000, 0), (-.0290, -.030, 0), (-.0265, -.050, 0)], .062, .0042, '#69391f', CLOTH, (0, 0, 1)); [m.ball(.0040, BRASS, METAL, (-.0318 + .001 * i, .010 - .045 * i, z), .7, 12, 7) for i in (0, 1) for z in (-.020, .020)]
 
@@ -273,6 +278,9 @@ def belt(m):                   # hangs round where your hips would be
         ribbon(m, [tuple(c + n * (.0088 * math.sin(k) - .001) - t * .0088 * math.cos(k)) for k in e], .0165, .0017, '#4f2c17', CLOTH, (0, 1, 0))
         if i in (2, 5): continue
         with m.at(tuple(c + n * .0042)): m.lathe([(0, .0215), (.0066, .0215), (.0072, .0210), (.0072, .0196), (.0058, .0186), (.0058, -.0060), (.0054, -.0130), (.0032, -.0190), (0, -.0205)][::-1], BRASS, METAL, 16)
+    # a brass hook to hang the lantern by, riveted through
+    q = math.acos(-.090 / .185); c = np.array([-.090, 0, -.135 * math.sin(q)]); ribbon(m, [tuple(c + [0, y_, -.0026]) for y_ in (.020, .008, -.004, -.016)], .013, .0018, BRASS, METAL, (1, 0, 0)); [m.ball(.0024, BRASS, METAL, tuple(c + [0, y_, -.0040]), .6, 10, 6) for y_ in (.015, .007)]
+    sweep(m, [tuple(c + [0, y_, z_]) for y_, z_ in ((-.010, -.0030), (-.0150, -.0060), (-.0165, -.0140), (-.0135, -.0230), (-.0040, -.0275), (.0040, -.0285))], [.0030, .0030, .0030, .0028, .0025, .0022], BRASS, seg=9)
     # the buckle, in front
     q = math.radians(-90); z = -.1395
     P = np.array(rounded([(-.030, -.029), (.030, -.029), (.034, -.022), (.034, .022), (.030, .029), (-.030, .029), (-.034, .022), (-.034, -.022)], 4)); P = np.concatenate([P, P[:1]]); m.tube(np.stack([P[:, 0], P[:, 1], np.full(len(P), z - .0030)], 1), .0034, BRASS, METAL, 10)
@@ -373,7 +381,7 @@ def clock(m):                  # mantel clock
                 for c, w in zip(n, wd):
                     for x0, x1 in {'I': ((.5, .5),), 'V': ((.08, .5), (.5, .92)), 'X': ((.08, .92), (.92, .08))}[c]: q0, q1 = (-.0055, .0055); m.tube([(x + x0 * w, 0, q0), (x + x1 * w, 0, q1 if c != 'V' or x0 < .5 else q1)] if not (c == 'V' and x0 >= .5) else [(x + .5 * w, 0, q1), (x + .92 * w, 0, q0)], .00055 if x0 <= x1 else .0009, INK, PLAIN, 4)
                     x += w
-        for an, l, w in ((-50, .0270, .0034), (62, .0480, .0026)):          # spade hands, in blued steel
+        for an, l, w in ((-55, .0270, .0034), (62, .0480, .0026)):          # spade hands, in blued steel
             with m.at((0, .0042 + (l > .03) * .0012, 0), yaw=-an): m.tube([(0, 0, .010), (0, 0, -l * .62)], [.0007, .0006], '#1d2a4a', METAL, 6); m.tube([(0, 0, -l * .60), (0, 0, -l * .70), (0, 0, -l * .80), (0, 0, -l)], [.0006, w, w * .55, .0002], '#1d2a4a', METAL, 8, flat=.25)
         m.lathe([(0, .0075), (.0026, .0070), (.0034, .0050), (.0034, .0030)], BRASS, METAL, 18); [m.lathe([(0, 0)], BRASS) for _ in ()]
         for x in (-.0140, .0140): m_ = m.at((x, .0028, .0165)); m_.__enter__(); m.lathe([(.0036, 0), (.0030, .0010), (.0018, .0010), (.0016, .0002), (0, .0002)], '#2b2014', METAL, 16); m_.__exit__()
@@ -400,7 +408,7 @@ def cornet(m):                 # held at the valves; mouthpiece towards the play
             d = (.0, .0, .0)[i]; m.lathe([(.0032, .0500), (.0032, .0630 - d), (.0085, .0640 - d), (.0096, .0650 - d), (.0096, .0672 - d), (.0084, .0680 - d)], SIL, METAL, 26); m.lathe([(.0086, .0678 - d), (.0080, .0686 - d), (0, .0689 - d)], '#efe9dc', GLASS if False else PLAIN, 26)
         if i < 2: [m.tube([(0, y, z + .010), (0, y, z + .019)], .0056, LAQ, METAL, 14) for y in (-.018, -.060)]
     for z, L, y0, y1, s in ((-.0290, .040, -.020, -.042, -1), (.0290, .062, -.022, -.046, 1)):
-        c = (y0 + y1) / 2; R = (y0 - y1) / 2; P = [(.0080 * s, y0, z), (.0100 * s, y0, z + .012)] + [(.0100 * s, y0, z + L)] + [(.0100 * s, c + R * math.sin(q), z + L + R * math.cos(q)) for q in np.linspace(1.57, -1.57, 13)][1:] + [(.0100 * s, y1, z + .012), (.0080 * s, y1, z)]; T_(P, .0050); [fer((.0100 * s, y, z + L * .72), (.0100 * s, y, z + L * .96), .0050) for y in (y0, y1)]
+        c = (y0 + y1) / 2; R = (y0 - y1) / 2; P = [(.0080 * s, y0, z), (.0100 * s, y0, z + .012 * s)] + [(.0100 * s, y0, z + L * s)] + [(.0100 * s, c + R * math.sin(q), z + (L + R * math.cos(q)) * s) for q in np.linspace(1.57, -1.57, 13)][1:] + [(.0100 * s, y1, z + .012 * s), (.0080 * s, y1, z)]; T_(P, .0050); [fer((.0100 * s, y, z + L * .72 * s), (.0100 * s, y, z + L * .96 * s), .0050) for y in (y0, y1)]          # the front one runs forward, the back one back: there's no room between
     m.tube(ring(.0115, 25, 'yz', (.0100, -.0100 + .0035, .0900)), .0017, LAQ, METAL, 8); P = [(.012, -.045, .0), (.024, -.045, .0), (.030, -.045, -.004)]; T_(P, .0050); T_([(.030, -.045, -.004), (.034, -.050, -.004), (.030, -.055, -.004), (.012, -.055, 0)], .0050)
     for z in (.036, -.040): m.tube([(xb, 0, z), (xl, 0, z)], .0022, LAQ, METAL, 9); [m.lathe([(0, 0)], LAQ) for _ in ()]
     sweep(m, [(xl, .006, .0500), (xl, .016, .0510), (xl, .020, .0580), (xl, .014, .0660), (xl, .009, .0640)], .0017, LAQ, seg=8)          # hook for the little finger
@@ -631,7 +639,7 @@ def h_toe(m):                  # one of three on a foot, along -z, origin at its
             with m.at((p + q) / 2, roll=math.degrees(math.atan2(d[1], d[0]))): m.box((L - .01, h, w), IRON2 if i % 2 else IRON, METAL, .010, solid=False, fine=True); m.box((L * .7, .012, w * .55), ENAM if i == 0 else BRASS if i == 1 else IRON2, METAL, .003, pos=(0, h / 2 + .003, 0), solid=False)
             with m.at(q, pitch=90): m.lathe([(0, -w * .72), (h * .62, -w * .72), (h * .62, w * .72), (0, w * .72)], BRASS, METAL, 12, solid=False)
         m.tube([(.59, -.140, 0), (.66, -.142, 0), (.735, -.172, 0)], [.026, .021, .003], '#c9c2b0', METAL, 8, solid=False)          # a worn claw
-        m.box((.11, .022, .078), '#2a2f33', CLOTH, .008, pos=(.455, -.163, 0), solid=False); bar(m, (.07, .02, 0), (.40, -.055, 0), .009, '#aab4b8', 6)
+        m.box((.11, .050, .078), '#2a2f33', CLOTH, .008, pos=(.455, -.149, 0), solid=False); bar(m, (.07, .02, 0), (.40, -.055, 0), .009, '#aab4b8', 6)
     m.warp(lambda p: p * (1.38, 1, 1.38))
 
 
@@ -725,7 +733,7 @@ def paperboat(m):              # a floating lantern, for the last night
 def one(n):
     m = Mesh()
     if n in FINE: turn = m.lathe; m.lathe = lambda prof, color, kind=PLAIN, seg=12, **q: turn(prof, color, kind, max(seg, 26), **q)
-    PARTS[n](m); P, N, C, K, S, G = m.soup(); sc = Scene(P, C); sc.off = .0012 if n in FINE else .012; d = finish(m, sc, 9.0, 64, 2e-5)
+    PARTS[n](m); P, N, C, K, S, G = m.soup(); sc = Scene(P, C); sc.off = .0012 if n in FINE else .012; d = finish(m, sc, .02 if n in FINE and n not in ('glove', 'flame') else 9.0, 64, 2e-5, step=.004 if n in FINE else .03)          # light is kept at the corners, so nothing you hold may have long faces
     d['bounce'] = np.full(len(d['bounce']), .10); d['col'] = np.concatenate(m.col).reshape(-1, 3) if n == 'boat' and m.col else np.zeros((0, 3))
     if n != 'boat': del d['col']
     if n == 'glove': d['bones'] = sculpted.weights(d['p'])

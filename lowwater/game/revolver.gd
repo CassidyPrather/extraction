@@ -1,6 +1,7 @@
 class_name Revolver extends Item
 ## Break it open, drop the rounds in, flick it shut.
 const HINGE := Vector3(0, 0.034, -0.108)
+const BORE := 0.0935             # its height over the palm
 var barrel := Node3D.new()
 var cyl := Node3D.new()
 var hammer: MeshInstance3D
@@ -28,14 +29,14 @@ func setup() -> void:
 	for i in 6:
 		var n := Node3D.new(); cyl.add_child(n); var a := deg_to_rad(i * 60.0 + 30.0); n.position = Vector3(cos(a) * 0.0155, sin(a) * 0.0155, 0.0105)
 		World.thing("cartridge", n); World.thing("casing", n); rounds.append(n)
-	flash = OmniLight3D.new(); flash.omni_range = 9.0; flash.light_color = Color(1.0, 0.72, 0.4); flash.light_energy = 0.0; flash.position = Vector3(0, 0.078, -0.26); add_child(flash); Lantern.shade(flash); flash.visible = false
+	flash = OmniLight3D.new(); flash.omni_range = 9.0; flash.light_color = Color(1.0, 0.72, 0.4); flash.light_energy = 0.0; flash.position = Vector3(0, BORE, -0.26); add_child(flash); Lantern.shade(flash); flash.visible = false
 	show_rounds()
 
 func show_rounds() -> void:
 	for i in 6: rounds[i].get_child(0).visible = chamber[i] == 1; rounds[i].get_child(1).visible = chamber[i] == 2
 
 func live() -> int: return chamber.count(1)
-func muzzle() -> Transform3D: return barrel.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.044, -0.12))
+func muzzle() -> Transform3D: return barrel.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, BORE - HINGE.y, -0.12))
 func breech() -> Vector3: return cyl.global_position
 
 func toggle() -> void:
@@ -68,9 +69,9 @@ func _process(d: float) -> void:
 	open = move_toward(open, 1.0 if opening else 0.0, d * (6.5 if opening else 9.0))
 	var e := open * open * (3.0 - 2.0 * open)
 	barrel.rotation.x = -e * 0.95
-	turn = move_toward(turn, 0.0, d * 12.0); cyl.rotation.z = -(at - turn) * TAU / 6.0
+	turn = move_toward(turn, 0.0, d * 12.0); cyl.rotation.z = -(at - turn - 1.0) * TAU / 6.0          # the round that's next stands at the top, behind the bore
 	kick = move_toward(kick, 0.0, d * 6.0); blaze = move_toward(blaze, 0.0, d * 90.0); flash.light_energy = blaze * World.it.eyes; flash.visible = blaze > 0.0
-	hammer.rotation.x = 0.75 * (hand.trigger if hand and not opening and not pulled else 0.0) ; trig.rotation.x = -0.35 * (hand.trigger if hand else 0.0)
+	hammer.rotation.x = -0.26 + 1.0 * (hand.trigger if hand and not opening and not pulled else 0.0) ; trig.rotation.x = -0.35 * (hand.trigger if hand else 0.0)
 	if open > 0.75 and chamber.has(2):
 		for i in 6: if chamber[i] == 2: chamber[i] = 0; Fx.casing(rounds[i].global_transform, global_basis * Vector3(randf_range(-0.4, 0.4), 1.5, 0.9))
 		show_rounds()

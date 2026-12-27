@@ -353,7 +353,7 @@ class Mesh:
         nu, nv = max(1, round(L / pitch)), max(1, round(H / row))
         base = rgb(color) if isinstance(color, str) else color
         q = np.sin(np.linspace(-1, 1, 6) * 1.42) / math.sin(1.42)
-        P, N, C, M = [], [], [], []
+        P, N, C, M = [], [], [], []; hh = min(1, pitch / .30)          # smaller tiles stand lower
         for j in range(nv):
             for i in range(nu):
                 u, v = (i + .5) / nu, (j + .5) / nv
@@ -363,10 +363,10 @@ class Mesh:
                 w = pitch * 0.56
                 slip = rng.normal(0, 0.012); tilt = rng.normal(0, 0.02)
                 p0 = e0 + (e1 - e0) * (j / nv) - up * (0.05 + slip); p1 = e0 + (e1 - e0) * ((j + 1) / nv) - up * slip
-                lift0, lift1 = 0.055 + abs(slip), 0.012
+                lift0, lift1 = 0.055 * hh + abs(slip), 0.012
                 tint = base * (1 + rng.normal(0, var)) * (1 + np.array([0.05, 0, -0.05]) * rng.normal())
-                r0 = [p0 + side * (w * x + tilt * 0) + n * (lift0 + 0.075 * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
-                r1 = [p1 + side * (w * 0.86 * x + tilt) + n * (lift1 + 0.06 * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
+                r0 = [p0 + side * (w * x + tilt * 0) + n * (lift0 + 0.075 * hh * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
+                r1 = [p1 + side * (w * 0.86 * x + tilt) + n * (lift1 + 0.06 * hh * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
                 nn = [norm(n * math.sqrt(max(0.05, 1 - x * x)) + side * x * 0.9) for x in q]
                 if j == 0 and H > .5:                   # the mouths along the eave are stopped with mortar, or you see sky through them
                     top = [x + up * .006 - n * .002 for x in r0]; foot = [x - n * ((x - e0) @ n + .03) for x in top]
@@ -541,7 +541,7 @@ class Scene:
         return (sky, bounce, lamp, land, alb) if cells else (sky, bounce, lamp)
 
 
-def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None):
+def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.03):
     P, N, C, K, S, G = mesh.soup()
     A = np.concatenate([N, C, (K[:, None] + G)[..., None], S[..., None]], 2)
     lim = limit if callable(limit) else (lambda m: np.full(m.shape[:2], limit))
@@ -561,7 +561,7 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None):
     mid = np.stack([np.bincount(inv, cen[:, i]) / cnt for i in range(3)], 1)
     n = norm(v[:, 3:6])
     off = mid - v[:, :3]; off -= n * (off * n).sum(1, keepdims=True)
-    p = v[:, :3] + off * np.minimum(1, 0.03 / np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-4))   # just inside the face, not on the seam
+    p = v[:, :3] + off * np.minimum(1, step / np.maximum(np.linalg.norm(off, axis=1, keepdims=True), 1e-4))   # just inside the face, not on the seam
     sky, bounce, lamp = scene.bake(p, n, rays); bad = scene.bad
     dim = np.flatnonzero((sky + bounce < .34) & ~bad) if soft else []         # where little light gets in, look harder for it: a few rays make blotches
     if len(dim): more = scene.bake(p[dim], n[dim], 160); sky[dim], bounce[dim] = more[:2]; scene.bad = bad

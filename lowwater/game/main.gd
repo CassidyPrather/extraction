@@ -2,6 +2,7 @@ class_name Main extends Node3D
 ## One evening: out on the rope, down with the lake, back before it is.
 const HORNS := {0.0: 1, 400.0: 1, 540.0: 2}
 const TIDE := [[0, 0.0], [75, -17.5], [120, -21.5], [170, -25.0], [200, -27.4], [420, -27.4], [450, -25.0], [540, -21.5], [640, -17.5], [720, 0.0]]
+const WET := [[0, 0.0], [75, -6.0], [110, -15.5], [213, -18.5], [338, -22.5]]          # the town dries behind the water, from the roofs down
 const LATE := [[0, 0.05], [75, 0.20], [420, 0.75], [720, 1.0]]
 # Where the Herons go, a set for each day in turn, and by which road each comes in. Never past the boat as you land.
 const BEATS := [[["L", "M", "O", "P", "K"], ["B", "D", "F", "H"], ["J2", "R", "J", "E"]], [["S", "T", "R", "J2"], ["M", "N", "G", "K"], ["A", "C", "I", "F"]], [["E", "F", "C", "A"], ["O", "M", "Y", "Q"], ["T", "V", "S", "R"]]]
@@ -179,8 +180,8 @@ func shelve(h: Hand, i: Item) -> bool:
 	return false
 func hook_lantern() -> void:
 	rig.forget(lantern); if lantern.hand: lantern.hand.item = null
-	lantern.taken(null); lantern.where = ""; lantern.visible = true; lantern.reparent(boat.visual, false); lantern.transform = Transform3D(Basis.IDENTITY, boat.hook)
-func belt_lantern() -> void: lantern.taken(null); lantern.where = "belt"; lantern.reparent(rig.belt, false); lantern.transform = Transform3D(Basis.IDENTITY, Vector3(-0.17, 0.02, -0.16)); Sound.at("lantern", lantern.global_position, -8)
+	lantern.taken(null); lantern.where = ""; lantern.visible = true; lantern.reparent(boat.visual, false); lantern.transform = Transform3D(Basis(Vector3.UP, PI / 2), boat.hook)
+func belt_lantern() -> void: lantern.taken(null); lantern.where = "belt"; lantern.reparent(rig.belt, false); lantern.transform = Transform3D(Basis.IDENTITY, Vector3(-0.09, 0.0, -0.135)); Sound.at("lantern", lantern.global_position, -8)
 func lantern_to_hand() -> void:
 	var h := rig.hands[1]
 	if h.item == lantern: shelve(h, lantern)
@@ -203,9 +204,11 @@ func _physics_process(d: float) -> void:
 	if clock >= 0.0:
 		var was := clock; clock += d * (pace + haste); if was < 0.001: was = -1.0
 		for t in HORNS: if was < t and clock >= t: horn(HORNS[t])
-		var y0 := world.water; var y := along(TIDE, clock); world.set_water(y); world.set_evening(along(LATE, clock)); life.falling = y < y0 - 1e-5; life.rising = y > y0 + 1e-5; life.surfaced(y0, y); life.alarm = clock < 200.0 or clock > 400.0 and clock < 722.0
-		if y0 >= -0.6 and y < -0.6 or y0 < -0.6 and y >= -0.6: life.toll()
-		if y0 >= -3.2 and y < -3.2: life.toll(0.8)               # the last of it runs out of the belfry
+		var y0 := world.water; var y := along(TIDE, clock); world.set_water(y); world.set_evening(along(LATE, clock))
+		if clock < 420.0: world.set_wet(maxf(y, along(WET, clock)))
+		life.falling = y < y0 - 1e-5; life.rising = y > y0 + 1e-5; life.surfaced(y0, y); life.alarm = clock < 200.0 or clock > 400.0 and clock < 722.0
+		if y0 >= -0.6 and y < -0.6 or y0 < -0.6 and y >= -0.6: life.toll()          # its rope hangs down the tower into the lake: when that moves, it pulls
+		if y0 >= -3.2 and y < -3.2: life.toll(0.8)
 		var set_ := (day - 1) % BEATS.size()
 		for i in mini(3, 1 + day): if was < 88.0 + i * 22.0 and clock >= 88.0 + i * 22.0: var h := Heron.new(BEATS[set_][i]); add_child(h); h.start(DOORS[set_][i]); herons.append(h)
 		if was < 560.0 and clock >= 560.0: for h in herons: if h.state != Heron.DOWN: h.path = Heron.route(Heron.nearest(h.global_position), "Z"); h.enter(Heron.LEAVE)

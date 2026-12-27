@@ -32,7 +32,7 @@ static func at(k: String, pos: Vector3, db := 0.0, pitch := 1.0, reach := 6.0) -
 	if t.size() > 1 and it.last.get(k, -1) == i: i = (i + 1) % t.size()
 	it.last[k] = i
 	best.fresh(k); best.stream = t[i]; best.global_position = pos; best.volume_db = db; best.max_db = db; best.pitch_scale = pitch * (1.0 if k.get_slice("_", 0) in TUNED else randf_range(0.96, 1.04)); best.unit_size = reach; best.max_distance = reach * 40.0; best.play()
-	if k == "shot": after(0.35, "far_shot", pos + (Vector3(293, 6, 58) - pos).limit_length(30.0), db - 12.0, 1.0, 30.0)          # the dam answers
+	if k == "shot": after(pos.distance_to(Vector3(268, 6, 58)) * 2.0 / 343.0, "far_shot", pos + (Vector3(268, 6, 58) - pos).limit_length(30.0), db - 12.0, 1.0, 30.0)          # the dam answers
 
 ## The same, in a moment.
 static func after(s: float, k: String, pos: Vector3, db := 0.0, pitch := 1.0, reach := 6.0) -> void:

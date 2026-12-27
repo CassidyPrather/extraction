@@ -3,6 +3,7 @@ class_name Boat extends AnimatableBody3D
 ## pull it along hand over hand. When the lake goes, it goes down with it.
 const A := Vector3(0, 0, -62.75)
 const B := Vector3(2, 0, 1)
+const POST := Vector3(-1.25, 1.33, -67.2)          # on the jetty, where its rope is made fast
 const DRAFT := 0.22
 const RING := Vector3(0.98, 0.96, 0)
 const RAIL := 16                # a layer that stops you falling out, and nothing else
@@ -92,7 +93,7 @@ func _physics_process(d: float) -> void:
 		if can_go() and not aboard and s < 1.0 and Main.it.clock < 0.0: speed = move_toward(speed, -1.2, d * 0.6)          # nobody in it: it goes home
 		elif can_go() and absf(s - to) * length < 4.0 and (Main.it.clock >= 0.0 or to > 0.5 or speed < -0.05): speed = move_toward(speed, 0.6 if to > 0.5 else -0.6, d * 0.6)
 	var haste := minf(minf(absf(want), 2.2) * 7.0, maxf(640.0 - Main.it.clock, 0.0) * 0.35) if held and work else 0.0          # less as it nears the keel: it lifts you, it doesn't throw you
-	if haste > 3.0 and Main.it.haste < 0.1: Sound.at("groan", Vector3(293, 6, 58), 0, 0.5, 160)          # the gates answer
+	if haste > 3.0 and Main.it.haste < 0.1: Sound.at("groan", Vector3(268, 6, 58), 0, 0.5, 160)          # the gates answer
 	Main.it.haste = move_toward(Main.it.haste, haste, d * (12.0 if haste > Main.it.haste else 6.0))
 	tug -= d; if held and absf(want) > 0.6 and tug < 0.0:          # each new hold sounds in rig.gd; at a desk there are none
 		tug = randf_range(0.8, 1.05); if pull_in != 0.0: Sound.at("rope", line_at(0), -14)
@@ -159,7 +160,7 @@ func place() -> void:
 		q.y += sin(drift * 1.7 + i * 1.9) * 0.012; var lie := Basis.looking_at(dir + Vector3.UP * 0.10 * sin(drift * 1.7 + i * 1.9 + 1.2)) * Basis(Vector3.BACK, i * 2.4)
 		corks.multimesh.set_instance_transform(i, Transform3D(lie if absf(off) > 5.4 else Basis.from_scale(Vector3.ONE * 0.001), q))
 	var r1 := visual.global_transform * Vector3(RING.x, RING.y, 1.0); var r0 := visual.global_transform * Vector3(RING.x, RING.y, -1.15)
-	var back := A + Vector3(-RING.x, 0, -4.2); back.y = wy + 0.7; var front := buoy.position + Vector3(0, 0.5, 0)
+	var back := POST; var front := buoy.position + Vector3(0, 0.97, 0)
 	var d1 := r1 - dir * 4.4; d1.y = wy; var d0 := r0 + dir * 4.4; d0.y = wy
 	if (d1 - A).dot(dir) < -2.0: d1 = back
 	if (d0 - B).dot(dir) > 2.0: d0 = front

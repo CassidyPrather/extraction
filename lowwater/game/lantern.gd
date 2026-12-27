@@ -6,6 +6,7 @@ var rate := Vector3.ZERO
 var v0 := Vector3.ZERO
 var hush := 0.0
 var step := 1.0
+var out := false                 # under water
 
 static func create() -> Lantern:
 	var l := Lantern.new(); l.build("lantern", 0.7); l.title = "lantern"; l.soft = "lantern"; l.reach = 0.2; World.thing("flame", l); World.thing("lantern_glass", l); l.hold = Transform3D(Basis.IDENTITY, Vector3(-0.005, 0.0, -0.02))
@@ -14,6 +15,12 @@ static func create() -> Lantern:
 
 ## What stands in its light throws a shadow.
 static func shade(o: OmniLight3D) -> void: o.shadow_enabled = true; o.shadow_caster_mask = 0xFFFFF & ~(World.PLAIN | World.LANTERN); o.shadow_bias = 0.04; o.shadow_normal_bias = 1.0; o.shadow_blur = 1.0
+
+func _process(_d: float) -> void:
+	var under := global_position.y - 0.30 < World.it.water and visible
+	if under == out: return
+	out = under; lamp.visible = not out; for q in get_children(): if q.name == "flame": q.visible = not out
+	Sound.at("dip" if out else "lantern", global_position, -4)
 
 func nudge(k: float) -> void:
 	if where == "hand": step = -step; rate += Main.it.rig.velocity.cross(Vector3.UP).normalized() * step * k          # a footstep; on the belt it hangs against you

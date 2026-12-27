@@ -51,6 +51,7 @@ vec3 sky_color(vec3 d, float detail) {
 	for (int i = 0; i < 3; i++) {
 		float fi = float(i);
 		float top = (0.155 - fi * 0.043) * (0.35 + 1.15 * ridge(az, 0.17 + fi * 0.29, 1.0 + fi)) - 0.012;
+		top *= mix(1.0, 0.12, smoothstep(0.90, 0.995, a));          // the lake runs out between them where the sun goes down
 		float el = d.y / length(d.xz);
 		float edge = 0.0016 + 0.022 * detail, m = smoothstep(top + edge, top - edge, el);          // ripples blur an outline
 		vec3 hc = mix(g_cloud * vec3(0.62, 0.72, 0.95), sky_base(vec3(d.x, 0.02, d.z)), 0.62 - fi * 0.2);

@@ -300,6 +300,16 @@ func t_dock() -> void:                                 # the boat comes in by it
 		b.s = 0.9; b.speed = -v[0]; b.place(); r.place(b.global_transform * Vector3(0, 0.45, 0.3), PI); await settle(0.1); r.hands[0].take(cat); r.hands[0].drop(); cat.linear_velocity = Vector3.ZERO; cat.global_position = b.global_transform * Vector3(0, 1.2, v[1]); await settle(2.0 + 0.04 * v[0])
 		var q := b.global_transform.affine_inverse() * cat.global_position; ok(q.y > 0.2 and q.y < 0.7 and absf(q.x) < 1.0, "let go of at %.1f m/s, he lands on the boards: %s, %s" % [v[0], q.snappedf(0.01), "at rest" if cat.freeze else "loose"])
 
+func t_real() -> void:                                 # things that have to be as they are in the world
+	var r := m.rig; var g := m.gun; var w := m.world
+	for i in 7:                                        # a round comes round to the barrel, not to the space between two
+		g.turn = 0.0; await get_tree().process_frame; var best := 1.0; var line := g.barrel.to_local(g.muzzle().origin)
+		for n in g.rounds: var q := g.barrel.to_local(n.global_position); best = minf(best, Vector2(q.x - line.x, q.y - line.y).length())
+		ok(best < 0.0005, "a chamber stands behind the bore: %.1f mm off" % (best * 1000.0)); g.at = (g.at + 1) % 6
+	ok(r.on_boards(Vector3(-18.8, -21.4, 31.2)) and r.on_boards(Vector3(-9.6, 0.2, -17.2)) and not r.on_boards(Vector3(6, -17.5, 6)) and not r.on_boards(Vector3(1.2, -17.5, -17.6)), "boards in a house and the belfry, stone in the square and the church")
+	m.world.set_water(World.LOW); m.clock = 230.0; m.started = true; await settle(0.2); ok(w.wet < -18.0 and w.wet > -23.0, "the square has dried by the time you're well in: %.1f" % w.wet); m.clock = 700.0; await settle(0.1); ok(w.wet >= w.water, "and is wet again when the lake is back over it")
+	m.clock = -1.0; r.place(Vector3(20, -17.4, 10), 0.0); m.belt_lantern(); await settle(0.1); w.set_water(-17.4); await settle(0.1); ok(m.lantern.lamp.visible, "the lantern burns with your feet wet"); w.set_water(-16.2); await settle(0.1); ok(not m.lantern.lamp.visible, "and not under the lake"); w.set_water(World.LOW); await settle(0.1); ok(m.lantern.lamp.visible, "but it catches again")
+
 func t_days() -> void:                                 # what is left where, what comes back, and what a bad save can do
 	var r := m.rig; var L := m.letters; var h := r.hands[0]; var f := L.finds; var free := func(i: Item, p: Vector3) -> void: h.take(i); h.drop(); i.global_position = p
 	h.take(L.board[1]); r.put_in_bag(h); h.take(f.cornet); r.put_in_bag(h); m.swept(); await m.woke; ok(L.board[1].global_position.distance_to(L.board[1].slot.origin) < 0.01 and r.bag.is_empty(), "a letter in a lost bag is back on the board"); ok(f.cornet.global_position.distance_to(f.cornet.home.origin) < 0.01, "and the cornet up its tower")

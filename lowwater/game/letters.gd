@@ -2,7 +2,7 @@ class_name Letters extends Node3D
 ## What people wrote, what they asked for, and which window is theirs.
 const ALL := [
 	{part = "tin", at = "bakery", home = 12, who = "Ines", mass = 0.5, soft = "tin", hold = [Vector3(-0.02, 0, -0.03), Vector3(0, PI / 2, 0)],
-		text = "To whoever has the boat now,\n\nMy mother's recipes are in a red tin on the bakery counter. Look for the pretzel, on the side of the square where the last sun falls. Up the few steps.\n\nPeople keep asking me for the plum loaf and for six years I've said it's a secret. It isn't. I just don't have it.\n\nInes",
+		text = "To whoever has the boat now,\n\nMy mother's recipes are in a red tin on the bakery counter. Look for the pretzel, on the side of the square where the last sun falls.\n\nPeople keep asking me for the plum loaf and for six years I've said it's a secret. It isn't. I just don't have it.\n\nInes",
 		reply = "To whoever has the boat,\n\nI came over while you slept and copied out the plum loaf. The tin looks right where it is, so I left it.\n\nThe secret was lard. Six years of being asked, and it was lard.\n\nInes"},
 	{part = "bell", at = "school", home = 18, who = "Miss Adair", mass = 0.6, soft = "metal", hold = [Vector3(0.006, 0.0, 0.0), Vector3(0, 0, 0)],
 		text = "Dear ferry,\n\nThe school handbell, please. All the way up Long Hill, on my desk.\n\nI rang it for twenty-two years, so I can tell you it rings whether you want it to or not. Walk as if you were carrying soup.\n\nMiss Adair",

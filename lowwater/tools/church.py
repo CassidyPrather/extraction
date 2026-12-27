@@ -238,6 +238,26 @@ def step_stone(m, n, rng):
         with m.at(((i - .5) * .125, 0, 0)): numeral(m, ch, .150, .0345, '#3b352b')
 
 
+def clock_works(m, y):
+    """The movement they drive, in an iron frame on the belfry floor at y: two barrels, their wheels, and the pinions between."""
+    I = pr.IRONB
+    for z in (-.33, .25): m.box((1.34, .09, .11), WOODD, WOOD, .012, pos=(.07, y + .045, z), solid=False, fine=True)
+    for x in (-.52, .66):
+        for z in (-.33, .25): m.box((.045, .62, .045), I, METAL, .006, pos=(x, y + .40, z), solid=False, fine=True)
+        for h in (.13, .69): m.box((.045, .045, .62), I, METAL, .006, pos=(x, y + h, -.04), solid=False, fine=True)
+    for z in (-.33, .25):
+        for h in (.13, .42, .69): m.box((1.20, .045, .035), I, METAL, .006, pos=(.07, y + h, z), solid=False, fine=True)
+    def axle(x, h, parts):
+        with m.at((x, y + h, 0), pitch=90):
+            m.lathe([(0, -.37), (.014, -.37), (.014, .29), (0, .29)], pr.IRONL, METAL, 10, solid=False)
+            for r, w, k, at in parts:
+                if k: pr.gear(m, r, w, k, (0, at, 0))
+                else: m.lathe([(0, at - w / 2), (r + .012, at - w / 2), (r + .012, at - w / 2 + .012), (r, at - w / 2 + .014), (r, at + w / 2 - .014), (r + .012, at + w / 2 - .012), (r + .012, at + w / 2), (0, at + w / 2)], '#6f4b2c', WOOD, 22, solid=False)
+    axle(-.24, .42, ((.085, .30, 0, -.06), (.20, .022, 44, .15))); axle(.45, .42, ((.085, .30, 0, -.10), (.17, .022, 38, .15)))
+    axle(.02, .42, ((.055, .030, 12, .15), (.13, .018, 30, -.22))); axle(.20, .56, ((.045, .022, 10, -.22), (.11, .016, 28, .19)))
+    m.box((1.30, .74, .66), I, METAL, pos=(.07, y + .37, -.04)); pr.drop(m)
+
+
 def clock_weights(m, y, rng):
     """What drove the clock: two iron weights on lines from pulleys under the belfry floor at y. One had run nearly down."""
     for x, z, low, h, r in ((-.42, .10, 2.35, .92, .135), (.36, -.22, 10.4, .66, .115)):
@@ -314,7 +334,7 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
             for j, ch in enumerate(t):
                 with m.at(((j - (len(t) - 1) / 2) * .118 + rng.normal(0, .0015), .26 - k * .27, .023), roll=rng.normal(0, 1.1)): m.box((.106, .172, .004), tint('#e6dcc0', rng, .84, 1.05), PLAIN, .001, solid=False, fine=True); numeral(m, ch, .118, .0028)
             for y, d in ((-.094, .020), (.092, .014)): m.box((.44, d, .016), WOODC, WOOD, .003, pos=(0, .26 - k * .27 + y, .026), solid=False, fine=True)          # the cards stand in a rail
-    for k, (x, c, e) in enumerate(((-2.7 + L / 2 - 2.0, '#3f6f8f', 0), )):                                # the guild's banner
+    for k, (x, c, e) in enumerate(((-3.2 + L / 2 - 2.0, '#3f6f8f', 0), )):                                # the guild's banner
         with m.at((x - L / 2 + 2.0, 3.75, D / 2 - .56), yaw=180):
             m.tube([(-.55, .02, .06), (.55, .02, .06)], .018, WOODC, WOOD, 7, solid=False); [m.tube([(q * .40, .06, -.07), (q * .40, .05, .02), (q * .40, -.004, .06), (q * .40, .015, .088)], .009, IRONB, METAL, 6, solid=False) for q in (-1, 1)]; [m.ball(.032, GOLD, METAL, pos=(q * .56, .02, .06), seg=8, rings=5, solid=False) for q in (-1, 1)]
             banner(m, c)

@@ -165,10 +165,17 @@ func turn(a: float) -> void:
 		h.last = t * h.last if h.last != Transform3D.IDENTITY else h.last; h.was_at = t * h.was_at
 		for e in h.hist: e[0] = r * e[0]
 
+static func on_boards(p: Vector3) -> bool:                    # the boat and its plank, the jetty and home, the belfry, and any house but the church
+	var q := Main.it.boat.global_transform.affine_inverse() * p
+	if Main.it.boat.aboard or p.z < -64.0 and absf(p.x) < 4.5 or absf(q.x) < 0.6 and absf(q.y) < 1.6 and q.z > 2.8 and q.z < 5.6: return true
+	if p.y > 0.0 and absf(p.x + 9.6) < 2.2 and absf(p.z + 17.2) < 2.2: return true
+	for i in range(1, World.it.indoors.size()): if World.it.indoors[i].grow(0.05).has_point(p + Vector3.UP * 0.3): return true
+	return false
+
 func footstep(run: bool) -> void:
 	var y := global_position.y; var k := "step_stone"
 	if depth > 0.04: k = "step_water"
-	elif Main.it.boat.aboard or (global_position.z < -64.0 and absf(global_position.x) < 4.5): k = "step_wood"
+	elif on_boards(global_position): k = "step_wood"
 	elif global_position.z < -64.0: k = "step_grass"
 	Sound.at(k, Vector3(global_position.x, y, global_position.z), {step_stone = -1.0, step_wood = -8.0, step_grass = -8.0, step_water = -7.0}[k] + (6.0 if run else 0.0))          # recorded at different levels; heard at the same
 	if run: for i in bag + hands.map(func(h: Hand) -> Item: return h.item): if i and i.part == "bell": Sound.at("handbell", i.global_position, -16, 1, 9); Main.it.noise(global_position, 22.0)      # like carrying soup
@@ -282,6 +289,9 @@ func touch(h: Hand, d: float) -> void:
 ## What a wall sounds like, as far as anybody can tell from here.
 static func stuff(c: Node, p: Vector3) -> String:
 	if c.has_meta("bell"): return "churchbell"
+	if c.name.contains("props"):
+		if p.z > 49.8 or p.y < -20.4 and Vector2(p.x - 23.1, p.z - 23.0).length() < 1.3: return "hit_stone"          # the quay's edge; the well
+		for a: Array in World.it.marks.get("iron", []): if Vector2(p.x - a[0], p.z - a[2]).length() < 0.4 and p.y > a[1] - 0.2 and p.y < a[1] + 4.2: return "hit_metal"
 	if c is Boat or c.name.contains("boathouse") or c.name.contains("props"): return "hit_wood"
 	return "step_grass" if p.z < -64.0 else "hit_stone"
 
@@ -309,7 +319,7 @@ func stow(h: Hand) -> void:
 	var i := h.item; h.item = null; holster_it(i); h.buzz(0.4, 0.05)
 func holster_it(i: Item) -> void:
 	if i.hand: i.hand.item = null
-	i.taken(null); i.where = "holster"; holstered = i; i.reparent(belt, false); i.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2 + 0.12), Vector3(0.215, 0.05, 0.105)); Sound.at("cloth", global_position + Vector3.UP, -10)
+	i.taken(null); i.where = "holster"; holstered = i; i.reparent(belt, false); i.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2 - 0.04), Vector3(0.215, 0.05, 0.0975)); Sound.at("cloth", global_position + Vector3.UP, -10)
 	if i is Revolver and (i as Revolver).opening: (i as Revolver).toggle()
 func put_in_bag(h: Hand) -> void:
 	var i := h.item; h.item = null; bag.append(i); i.hand = null; i.where = "bag"; i.reparent(belt, false); Sound.at("cloth", bag_mouth(), -8); h.buzz(0.4, 0.05)
@@ -327,8 +337,8 @@ func flat_hands(d: float) -> void:
 		if h.item is Revolver and (h.item as Revolver).opening: at = Vector3(0.10 * s, -0.17, -0.36); b = Basis(Vector3.FORWARD, 0.3 * s) * Basis(Vector3.RIGHT, 0.5)
 		if h.item and h.item.has_method("desk"): at += h.item.desk()
 		var t := cam.global_transform * Transform3D(b, at)
-		if i == 0 and aim_at != Vector3.INF: t.basis = Basis.looking_at(aim_at - (t.origin + Vector3.UP * 0.078), Vector3.UP)
-		elif h.item is Revolver and not (h.item as Revolver).opening: t.basis = Basis.looking_at(cam.global_position - cam.global_basis.z * 30.0 - (t.origin + cam.global_basis.y * 0.078), Vector3.UP)
+		if i == 0 and aim_at != Vector3.INF: t.basis = Basis.looking_at(aim_at - (t.origin + Vector3.UP * Revolver.BORE), Vector3.UP)
+		elif h.item is Revolver and not (h.item as Revolver).opening: t.basis = Basis.looking_at(cam.global_position - cam.global_basis.z * 30.0 - (t.origin + cam.global_basis.y * Revolver.BORE), Vector3.UP)
 		var l := cam.global_transform.affine_inverse() * t; flat_at[i] = flat_at[i].interpolate_with(l, 1.0 - exp(-22.0 * d)) if h.last != Transform3D.IDENTITY else l
 		h.global_transform = cam.global_transform * Transform3D(Basis.from_euler(Vector3(-flat_drag.y, -flat_drag.x, 0)), Vector3.ZERO) * flat_at[i]
 
