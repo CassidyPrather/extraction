@@ -16,7 +16,7 @@ func ok(c: bool, what: String) -> void:
 	if not c and strict: print("stopped"); get_tree().quit(1); await get_tree().create_timer(9).timeout
 
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); Engine.max_physics_steps_per_frame = 16
+	var a := OS.get_cmdline_user_args(); Engine.max_physics_steps_per_frame = 16; Engine.physics_ticks_per_second = int(OS.get_environment("HZ")) if OS.get_environment("HZ") else 90
 	m = Main.new(); m.saving = false; add_child(m); await m.woke; await settle(0.5)
 	for t in a: if has_method("t_" + t): print("== ", t); await call("t_" + t)
 	print("failed: ", fails); get_tree().quit(1 if fails else 0)
@@ -74,7 +74,7 @@ func walk(b: Vector3, near := 0.9, run := true, limit := 150.0) -> bool:
 		var v := p[i] - m.rig.global_position; v.y = 0; if v.length() < 0.22: i += 1; continue
 		if m.rig.global_position.distance_to(b) < near: break
 		m.rig.flat_yaw = atan2(-v.x, -v.z); m.rig.move_in = Vector2(0, 1); m.rig.run_in = run
-		await get_tree().physics_frame; t += 1.0 / 90.0; stuck += 1.0 / 90.0
+		await get_tree().physics_frame; t += get_physics_process_delta_time(); stuck += get_physics_process_delta_time()
 		if stuck > 2.5:
 			if was.distance_to(m.rig.global_position) < 0.3:
 				if strict and t > 20.0: ok(false, "stuck"); return false
@@ -96,11 +96,11 @@ func until(f: Callable, limit: float) -> bool:
 	var t := 0.0
 	while t < limit: 
 		if f.call(): return true
-		await get_tree().physics_frame; t += 1.0 / 90.0
+		await get_tree().physics_frame; t += get_physics_process_delta_time()
 	return false
 func ride() -> void:
 	m.boat.pull_in = 1.0; var c := [0.0]
-	ok(await until(func() -> bool: c[0] += 1.0 / 90; return m.boat.s >= 1.0, 60), "pulled across in %.0f s" % c[0]); m.boat.pull_in = 0.0
+	ok(await until(func() -> bool: c[0] += get_physics_process_delta_time(); return m.boat.s >= 1.0, 60), "pulled across in %.0f s" % c[0]); m.boat.pull_in = 0.0
 	ok(await until(func() -> bool: return m.clock >= 0.0, 6), "horn"); await until(func() -> bool: return m.boat.aground, 90); await settle(1.5)
 	ok(m.boat.aground and m.boat.aboard, "aground at %.0f s, boat at %s, me at %s" % [m.clock, m.boat.global_position.snappedf(0.01), m.rig.global_position.snappedf(0.01)])
 func ashore() -> void:
@@ -118,8 +118,9 @@ func look(p: Vector3) -> void: var v := p - m.rig.head(); m.rig.flat_yaw = atan2
 func t_home() -> void:                                # the whole evening, done right
 	strict = true; var b0: Vector3 = (m.letters.board[0].global_position - m.rig.head()).normalized(); ok(b0.dot(-m.rig.cam.global_basis.z) > 0.9, "woke facing the letters")
 	await bake(); await aboard(); await ride(); ok(not m.boat.can_haul(), "the rope won't hurry an evening nobody has been out in"); await ashore(); await fetch("tin"); await fetch("bell"); await board_again()
-	var c := [m.clock, 0.0]; m.boat.pull_in = -1.0; ok(await until(func() -> bool: c[1] += 1.0 / 90; return m.boat.floats(), 200), "hauled on the rope from %.0f s, afloat after %.0f s of it" % c); ok(c[1] < 70.0, "which beats waiting"); m.boat.pull_in = 0.0
-	await until(func() -> bool: return m.haste < 0.1, 5); m.pace = 6.0; ok(await until(func() -> bool: return m.clock > 721.0, 200), "waited for the lake"); m.pace = 1.0
+	var c := [m.clock, 0.0]; m.boat.pull_in = -1.0; ok(await until(func() -> bool: c[1] += get_physics_process_delta_time(); return m.boat.floats(), 200), "hauled on the rope from %.0f s, afloat after %.0f s of it" % c); ok(c[1] < 70.0, "which beats waiting"); m.boat.pull_in = 0.0
+	var up := 0.0; var y := m.rig.head().y; while m.clock < 650.0: await get_tree().physics_frame; up = maxf(up, (m.rig.head().y - y) / get_physics_process_delta_time()); y = m.rig.head().y
+	ok(up > 0.05 and up < 0.7, "and it lifts you gently, %.2f m/s" % up); await until(func() -> bool: return m.haste < 0.1, 5); m.pace = 6.0; ok(await until(func() -> bool: return m.clock > 721.0, 200), "waited for the lake"); m.pace = 1.0
 	ok(m.boat.aboard and absf(m.boat.global_position.y + 0.22) < 0.1, "afloat again with me in it, at %s" % m.rig.global_position.snappedf(0.01))
 	m.boat.pull_in = -1.0; ok(await until(func() -> bool: return m.boat.s <= 0.0, 60), "pulled home"); m.boat.pull_in = 0.0; await settle(1.0)
 	m.rig.flat_yaw = 0.0; m.rig.move_in = Vector2(0, 1); await until(func() -> bool: return m.rig.global_position.z < -66.5, 8); m.rig.move_in = Vector2.ZERO
@@ -153,6 +154,7 @@ func t_bag() -> void:                                 # what goes in comes out, 
 	for v in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
 		h.global_transform = Transform3D(Basis.IDENTITY, c + v * 0.12 - h.holder.position); r.reach(h); r.grab(h); if h.item == m.gun: hits += 1; h.global_position = c + v * 0.12; r.let_go(h)
 		if r.holstered != m.gun: r.holster_it(m.gun)
+	h.tick(0.01); ok(h.dip == 0.0, "no trigger finger without a trigger")
 	ok(hits == 6, "holster: %d of 6 sides at 12 cm" % hits)
 	# loading: twelve rounds fired and replaced by hand
 	h.take(m.gun); m.gun.chamber = PackedInt32Array([2, 2, 2, 2, 2, 2]); m.gun.toggle(); for k in 30: m.gun._process(0.02)
@@ -165,12 +167,13 @@ func t_bag() -> void:                                 # what goes in comes out, 
 func t_heron() -> void:                               # it sees you in its lamp, comes, strikes; shoot the lamp and it can't
 	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 210.0; m.rig.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.5)
 	var h := Heron.new(["L", "M", "P"]); m.add_child(h); h.start("P"); m.herons.append(h); h.rotation.y = PI; await settle(0.5); h.path = Heron.route("P", "M"); h.enter(Heron.WALK); var c := [0.0]       # its round brings it past me
-	var hunt := await until(func() -> bool: c[0] += 1.0 / 90; return h.state in [Heron.HUNT, Heron.STRIKE], 60); ok(hunt, "saw me after %.1f s from %.0f m" % [c[0], h.global_position.distance_to(m.rig.global_position)])
+	var hunt := await until(func() -> bool: c[0] += get_physics_process_delta_time(); return h.state in [Heron.HUNT, Heron.STRIKE], 60); ok(hunt, "saw me after %.1f s from %.0f m" % [c[0], h.global_position.distance_to(m.rig.global_position)])
 	ok(await until(func() -> bool: return m.stats.hurt > 0, 40), "standing still in the open gets you hit"); var lowest := 9.0
 	for l in h.legs: lowest = minf(lowest, absf(l.at.y - h.ground_y))
 	ok(lowest < 0.5, "its feet are on the ground"); h.shot("eye", h.head.global_position); ok(h.blind and not h.lamp.visible or h.blind, "lamp out"); await settle(4.0); var before: int = m.stats.hurt
 	m.rig.place(m.world.ground(Vector3(-18, -14, 12)), 0.0); await settle(12.0); ok(m.stats.hurt == before, "blind, it can't find someone standing quietly")
-	for k in 3: h.shot("knee%d" % k, h.global_position); await settle(0.5)
+	for k in 2: h.shot("knee%d" % k, h.global_position); await settle(0.5)
+	var tin: Item = m.letters.finds.tin; m.rig.hands[0].take(tin); m.hurt(h); await settle(0.1); h.shot("knee2", h.global_position); await settle(0.6); ok(tin.where == "" and tin.global_position.distance_to(h.global_position) < 6.0, "what it had only just taken falls beside it")
 	ok(h.state == Heron.DOWN, "down on three knees"); await settle(3.0); ok(m.loose.size() == 2, "it dropped rounds")
 
 func t_open() -> void:                                # stand upright 5 m off the end of its beat, just out of reach: it has to leave the path to get you
@@ -193,14 +196,14 @@ func t_tower() -> void:                               # ninety-six steps, on foo
 		var t := 0.0
 		while t < 6.0:
 			var v := c + p - m.rig.global_position; v.y = 0.0; if v.length() < 0.2: break
-			m.rig.flat_yaw = atan2(-v.x, -v.z); m.rig.move_in = Vector2(0, 1); await get_tree().physics_frame; t += 1.0 / 90
+			m.rig.flat_yaw = atan2(-v.x, -v.z); m.rig.move_in = Vector2(0, 1); await get_tree().physics_frame; t += get_physics_process_delta_time()
 			if t > 5.8: print((m.rig.global_position - c).snappedf(0.001), m.rig.velocity.snappedf(0.01), m.rig.is_on_floor(), m.rig.is_on_ceiling(), m.rig.is_on_wall())
 		if t >= 6.0:
 			for i in m.rig.get_slide_collision_count(): var q := m.rig.get_slide_collision(i); print("  against ", (q.get_collider() as Node).name, " at ", (q.get_position() - c).snappedf(0.01), " normal ", q.get_normal().snappedf(0.01))
 			ok(false, "stuck at %s going to %s" % [(m.rig.global_position - c).snappedf(0.01), p]); return
 	m.rig.move_in = Vector2.ZERO; ok(m.rig.global_position.y > 0.0, "at the top, %.2f" % m.rig.global_position.y); var f: Item = m.letters.finds.cornet; await settle(0.2); look(f.global_position); await settle(0.4); m.rig.desk_take(); await settle(0.2); ok(f.where == "bag", "the cornet is in the bag")
 	var from := m.rig.head(); var q := PhysicsRayQueryParameters3D.create(from, from + (m.life.bell.global_position + Vector3.DOWN * 0.7 - from) * 1.2, 1); q.exclude = [m.rig.get_rid()]; var hit := m.get_world_3d().direct_space_state.intersect_ray(q)
-	ok(hit and hit.collider.has_meta("bell"), "the bell is there to be shot at"); m.life.toll(); await settle(0.7); ok(absf(m.life.bell.rotation.x) > 0.1, "and it swings, %.2f" % m.life.bell.rotation.x)
+	ok(hit and hit.collider.has_meta("bell"), "the bell is there to be shot at"); m.played(Vector3(2, 1.6, 1)); await settle(1.8); ok(m.life.swing == 0.0, "a cornet in the boat doesn't ring it"); m.played(m.rig.head()); await settle(1.8); ok(m.life.swing > 0.0, "one up here does"); m.life.toll(); await settle(0.7); ok(absf(m.life.bell.rotation.x) > 0.1, "and it swings, %.2f" % m.life.bell.rotation.x)
 
 func t_rope() -> void:                                # out to the buoy hand over hand, as with real arms
 	await bake(); await aboard(); var r := m.rig; var b := m.boat; b.by_hand = true; r.set_process(false); r.move_in = Vector2.ZERO; await settle(0.3); var t := 0.0; var grabs := 0; var misses := 0; var top := 0.0
@@ -214,10 +217,12 @@ func t_rope() -> void:                                # out to the buoy hand ove
 				r.grab(h); grabs += 1
 				if not h.rope: misses += 1
 			elif was and not pulling: r.let_go(h)
-			h.tick(1.0 / 90.0)
-		top = maxf(top, b.speed); await get_tree().physics_frame; t += 1.0 / 90.0
+			h.tick(get_physics_process_delta_time())
+		top = maxf(top, b.speed); await get_tree().physics_frame; t += get_physics_process_delta_time()
 	ok(b.s >= 1.0, "across in %.0f s, %d pulls, %d missed, fastest %.1f m/s, still aboard %s" % [t, grabs, misses, top, b.aboard]); ok(misses == 0, "every reach found the rope")
 	for h in r.hands: r.let_go(h)
+	b.s = 0.0; b.place(); m.clock = -1.0; m.wait = -1.0; r.place(b.global_transform * Vector3(0.45, 0.4, 0.0), PI); await settle(0.2); var h := r.hands[0]; h.global_transform = Transform3D(b.global_basis, b.line_at(0.0) - b.global_basis * h.holder.position); h.gripped = true; r.grab(h); var had := h.rope
+	r.place(Vector3(0, 1.3, -88), PI); await settle(0.1); ok(had and not h.rope, "walk off with the rope in your hand, and it stays with the boat"); r.let_go(h)
 	r.set_process(true)
 
 ## ---- a pretend headset: the camera and two controllers, moved by hand ----
@@ -243,8 +248,11 @@ func t_vr() -> void:                                   # fingers that never leav
 	clock_.global_position = at; hold(0, at); await settle(0.3); ok(h.item == null and h.gripped, "a relaxed hand rests on the controller, and takes nothing")
 	squeeze(0, 1.0, 0.4); await settle(0.1); ok(h.item == clock_, "a squeeze takes hold"); squeeze(0, 0.8, 0.0); await settle(0.3); ok(h.item == clock_, "easing off doesn't drop it"); squeeze(0, 1.0, 0.5); await settle(0.1); ok(h.item == clock_, "nor does squeezing again")
 	m.away(true); squeeze(0, 0.0, 0.0); ok(get_tree().paused, "the dashboard stops the evening"); m.away(false); await settle(0.3); ok(h.item == clock_, "and nothing is dropped over it"); squeeze(0, 1.0, 0.0); await settle(0.1)
-	hold(1, at); squeeze(1, 0.0, 0.0); await settle(0.1); squeeze(1, 1.0, 0.0); await settle(0.1); ok(r.hands[1].item == clock_ and h.item == null, "from one hand to the other"); squeeze(1, 0.0, 0.0); squeeze(0, 0.0, 0.0); await settle(0.1); ok(clock_.where == "", "an open hand lets go")
-	h.take(L.finds.bell); squeeze(0, 1.0, 0.0); await settle(0.5); (L.finds.bell as Letters.Find).ring = 0.0; r.turn(PI / 6); await settle(0.1); ok(L.finds.bell.ring <= 0.0, "turning on the spot doesn't ring the bell"); squeeze(0, 0.0, 0.0); await settle(0.1)
+	hold(1, at); squeeze(1, 0.0, 0.0); await settle(0.1); squeeze(1, 1.0, 0.0); await settle(0.1); ok(r.hands[1].item == clock_ and h.item == null, "from one hand to the other"); squeeze(1, 0.0, 0.0); squeeze(0, 0.0, 0.0); await settle(0.1); ok(clock_.where == "", "an open hand lets go"); L.put_back(clock_)
+	r.ammo = 20; h.take(Rounds.create(6)); squeeze(0, 1.0, 0.0); await settle(0.1); squeeze(0, 0.0, 0.0); squeeze(1, 1.0, 0.0); await settle(0.1); var other := r.hands[1]; ok(typeof(other.item) == TYPE_NIL or is_instance_valid(other.item), "rounds let go of as the other hand closes leave no ghost"); squeeze(1, 0.0, 0.0); await settle(0.1)
+	h.take(L.finds.bell); squeeze(0, 1.0, 0.0); await settle(0.5); (L.finds.bell as Letters.Find).ring = 0.0; r.turn(PI / 6); await settle(0.1); ok(L.finds.bell.ring <= 0.0, "turning on the spot doesn't ring the bell")
+	m.away(true); hold(0, r.head() + Vector3(0.5, -0.9, 0.1)); await get_tree().process_frame; m.away(false); var rung := false; for i in 20: await get_tree().process_frame; rung = rung or L.finds.bell.ring > 0.0
+	ok(not rung, "nor does putting the headset down and picking it up"); squeeze(0, 0.0, 0.0); await settle(0.1)
 	# the quilt
 	var bed := Vector3(-3.2, 1.7, -91.4); r.place(Vector3(-2.3, 1.3, -91.4), PI / 2); await settle(0.3); var day := m.day
 	var quilt := func(sec: float) -> bool: hold(0, bed); squeeze(0, 0.0, 0.0); await settle(0.2); squeeze(0, 1.0, 0.3); await settle(sec); return r.busy or m.day > day
@@ -253,6 +261,7 @@ func t_vr() -> void:                                   # fingers that never leav
 	ok(await quilt.call(2.6), "holding on is"); await m.woke; squeeze(0, 0.0, 0.0); await settle(0.3)
 	# the head goes where it likes
 	m.boat.s = 0.5; m.boat.place(); r.place(m.boat.global_transform * Vector3(0.4, 0.45, 0.3), 0.0); await settle(0.5); ok(await lean(m.boat.global_basis.x, 0.9) < 0.02 and r.dim < 0.1, "leaning out over the rail, nothing jumps")
+	r.place(m.boat.global_transform * Vector3(0, 0.45, 0.3), 0.0); m.away(true); r.cam.position += Vector3(2.6, 0, 0.3); await get_tree().process_frame; m.away(false); await settle(0.3); ok(r.dim < 0.1 and m.boat.aboard, "the headset put on again across the room, you are still in the boat and can see")
 	m.boat.s = 0.0; m.boat.place(); m.world.set_water(World.LOW); m.rig.place(m.world.ground(Vector3(28.0, -16.5, 7.4)), 0.0); await settle(0.4)
 	var hit := m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(r.head(), r.head() + Vector3.RIGHT * 12.0, 1)); r.place(Vector3(hit.position.x - 0.4, r.global_position.y + 0.05, hit.position.z), 0.0); await settle(0.4)
 	ok(await lean(Vector3.RIGHT, 0.9) < 0.02 and r.dim > 0.8, "a head in a wall goes dark (%.2f), it isn't thrown out" % r.dim); ok(await lean(Vector3.LEFT, 0.8) < 0.02 and r.dim < 0.1, "and comes out again")
@@ -260,11 +269,11 @@ func t_vr() -> void:                                   # fingers that never leav
 	# the bell, by its rope
 	m.world.set_water(World.LOW); m.clock = 210.0; var b := m.life.bell.position; r.place(Vector3(b.x + 1.0, 0.2, b.z + 1.2), 0.0); await settle(0.4); var rope := Vector3(b.x + 0.72, 1.5, b.z + 0.60); hold(0, rope); squeeze(0, 0.0, 0.0); await settle(0.2); squeeze(0, 1.0, 0.0); await settle(0.2); m.life.swing = 0.0
 	ok(h.tug == "bell", "the bell rope is there to be pulled"); for k in 20: hold(0, rope + Vector3.DOWN * 0.02 * k); await settle(0.02)
-	ok(m.life.swing > 0.2, "and it tolls"); squeeze(0, 0.0, 0.0); await settle(0.1)
+	ok(m.life.swing > 0.2, "and it tolls"); r.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.1); ok(h.tug == "", "but not from the square"); squeeze(0, 0.0, 0.0); await settle(0.1)
 	# nobody is wearing it
 	r.set_process(false); r.set_physics_process(false); r.vr = false; var on := [0]; var wait := func() -> void: on[0] = 1 if await r.donned(20.0) else 2
 	r.cam.transform = Transform3D(Basis(Vector3.RIGHT, -1.4), Vector3(0, 0.7, 0)); wait.call(); await settle(3.0); ok(on[0] == 0, "lying on the desk, it stays dark"); r.cam.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.6, 0)); await settle(3.0); ok(on[0] == 0, "standing on a stand, too")
-	var t := 0.0; while t < 4.0 and on[0] == 0: t += 1.0 / 90; r.cam.position.x = 0.03 * sin(t * 2.0); await get_tree().physics_frame
+	var t := 0.0; while t < 4.0 and on[0] == 0: t += get_physics_process_delta_time(); r.cam.position.x = 0.03 * sin(t * 2.0); await get_tree().physics_frame
 	ok(on[0] == 1, "on a head, it opens after %.1f s" % t); for q in tr: XRServer.remove_tracker(q)
 
 func t_dock() -> void:                                 # the boat comes in by itself, stays for the horn, and never leaves you out there
@@ -273,6 +282,11 @@ func t_dock() -> void:                                 # the boat comes in by it
 	m.morning(); await settle(0.3); b.s = 0.99; b.place(); r.place(b.global_transform * Vector3(0, 0.45, 0.3), PI); await settle(0.2); b.pull_in = 1.0; await until(func() -> bool: return m.wait >= 0.0, 5); b.pull_in = -1.0; await until(func() -> bool: return m.clock >= 0.0, 5); b.pull_in = 0.0; ok(b.s == 1.0, "at the buoy it stays for the horn")
 	m.morning(); await settle(0.3); b.s = 0.5; b.place(); r.place(b.global_transform * Vector3(9.0, -1.5, 0), PI); ok(await until(func() -> bool: return r.global_position.z < -80.0 and r.global_position.y > 1.0, 14), "out of the boat half way, washed up at %s" % r.global_position.snappedf(0.1)); await settle(1.0); ok(b.s == 0.0 and r.is_on_floor(), "on the boards, and the boat is back")
 	b.s = 0.3; b.place(); ok(await until(func() -> bool: return b.s == 0.0, 40), "an empty boat goes home")
+	m.clock = -1.0; b.s = 1.0; b.speed = 0.0; b.place(); r.place(Vector3(9, -1.2, -8), PI); await settle(0.1); m.wait = 3.0; await settle(4.0); ok(m.clock < 0.0, "the horn waits until there is somebody in the boat"); m.wait = -1.0
+	# overboard on the way home, at night
+	var out := func(s: float, p: Vector3) -> void: m.clock = 735.0; b.s = s; b.speed = 0.0; b.place(); b.aboard = true; r.place(b.global_transform * Vector3(0, 0.45, 0.3), PI); await settle(0.3); r.place(b.global_transform * p, PI); await settle(0.1)
+	var day := m.day; await out.call(0.6, Vector3(0, 0.9, 3.3)); await settle(0.5); ok(not r.busy and m.day == day, "out on the plank isn't asleep"); await out.call(0.6, Vector3(3.5, -1.3, 0)); await settle(1.5); ok(b.aboard and not r.busy, "nor is climbing back in")
+	var cat_: Item = m.letters.finds.ironcat; r.hands[0].take(cat_); r.hands[0].drop(false); cat_.global_position = b.global_transform * Vector3(0, 0.7, 0.3); await settle(1.0); await out.call(0.6, Vector3(9.0, -1.5, 0)); await until(func() -> bool: return r.global_position.z < -80.0, 14); await settle(0.3); ok(m.brought(cat_.global_position) and b.s == 0.0, "washed up, and what was in the boat came home in it"); m.letters.put_back(cat_); m.clock = -1.0
 	var over := b.global_transform * Vector3(0.3, 1.2, 0.4); ok(m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(over, b.global_transform * Vector3(4.0, 1.1, 0.4), 1)).is_empty(), "you can shoot over the rail")
 	# what is put down in it stays put, at any speed
 	r.place(b.global_transform * Vector3(0.5, 0.45, 0.3), PI); await settle(0.3); m.clock = 725.0; b.s = 1.0; b.place(); r.place(b.global_transform * Vector3(0.5, 0.45, 0.3), PI); var cat: Item = m.letters.finds.ironcat; r.hands[0].take(cat); await settle(0.3); b.pull_in = -1.0; await settle(1.0); r.hands[0].drop()
@@ -292,6 +306,7 @@ func t_days() -> void:                                 # what is left where, wha
 	m.drop_rounds(r.head()); r.bag.append(m.loose[0]); m.loose[0].where = "bag"; h.take(m.lantern); ok(not m.lantern.can_bag(), "the lantern won't go in the bag"); m.sleep(); await m.woke; await settle(0.5)
 	ok(f.tin.where == "shelf" and f.ironcat.where == "shelf" and f.cornet.where == "shelf", "what was left in the house, the boat or the bag is on the shelf"); ok(f.bell.where == "" and f.bell.global_position.distance_to(f.bell.home.origin) < 0.01, "what was left in the town is not"); ok(r.bag.is_empty() and m.lantern.is_visible_in_tree(), "and nothing haunts the bag")
 	ok(L.board.size() == 6 and L.board[5].text == Letters.ALL[4].reply and L.board[0].text == Letters.AGAIN, "answers on the board"); r.flat_yaw = 0.0; await settle(8.0); ok(not L.windows.tin.visible, "the windows wait"); await settle(3.0); ok(L.windows.tin.visible and L.windows.ironcat.visible, "but not for ever")
+	L.back.erase("ironcat"); L.put_back(f.ironcat); m.boat.s = 1.0; m.boat.place(); r.place(Vector3(-8.4, 0.3, -16.0), 0.0); await settle(0.3); h.take(f.ironcat); m.clock = 730.0; await m.woke; await settle(0.3); ok(f.ironcat.where == "shelf", "asleep on the tower with something in your hand, you wake with it")
 	# the lantern never comes between a hand and the rounds
 	m.belt_lantern(); await settle(0.2); r.set_process(false); r.belt.force_update_transform(); var got := 0; var l := r.hands[1]
 	for k in 200: l.global_transform = Transform3D(r.belt.global_basis, Vector3.ZERO); l.global_position = r.pouch.global_position + Vector3(randfn(0, 1), randfn(0, 1), randfn(0, 1)).normalized() * 0.11 - l.holder.global_position + l.global_position; l.force_update_transform(); r.reach(l); got += int(l.near == null or l.near.where in ["holster", "belt"])

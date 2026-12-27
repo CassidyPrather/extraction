@@ -105,7 +105,8 @@ func recall() -> Dictionary:
 
 func sleep(lost := false) -> void:
 	if rig.busy: return
-	rig.busy = true; for h in rig.hands: rig.let_go(h)
+	rig.busy = true
+	for h in rig.hands: var i := h.item; rig.let_go(h); if not lost and i is Letters.Find and i.where == "": i.where = "bag"          # you still have it when you wake
 	Sound.hush("descent", 1.5)
 	await rig.fade(1.0, 1.6).finished
 	if lost: for i in rig.bag.duplicate(): letters.put_back(i)
@@ -127,7 +128,10 @@ func hurt(by: Heron) -> void:
 
 ## The dashboard is up, or the headset is off: the evening waits, and nobody drops anything because their hands went away.
 func away(gone: bool) -> void:
-	if gone: for h in rig.hands: h.keep = h.item != null
+	for h in rig.hands:
+		if gone: h.keep = h.item != null
+		else: h.last = Transform3D.IDENTITY; h.hist.clear(); h.was_at = Vector3.INF          # it was put down and picked up, it didn't swing
+	if not gone and started and Vector2(rig.head().x - rig.global_position.x, rig.head().z - rig.global_position.z).length() > 0.6: rig.recentre()          # put on again somewhere else in the room
 	get_tree().paused = gone and started
 
 func ending() -> void:
@@ -135,7 +139,7 @@ func ending() -> void:
 	for i in 5: Sound.at("window_%d" % (i + 1), Vector3(-20 + i * 12, 4, 60), -2, 1, 80); await get_tree().create_timer(0.92).timeout          # two beats apart, so they make a round
 
 func played(p: Vector3) -> void:                          # the cornet, at the top of the tower
-	if p.y > -2.0 and p.z > -30.0 and not blown.has("bruno"): blown.bruno = true; await get_tree().create_timer(1.6).timeout; life.toll()
+	if p.y > -2.0 and Vector2(p.x - life.bell.position.x, p.z - life.bell.position.z).length() < 4.0 and not blown.has("bruno"): blown.bruno = true; await get_tree().create_timer(1.6).timeout; life.toll()
 
 ## ---- what the rest asks for ----
 func may_sail() -> bool: return clock < 0.0 or clock >= 720.0
@@ -183,7 +187,7 @@ func horn(n: int) -> void:
 
 func _physics_process(d: float) -> void:
 	if not started: return
-	if wait >= 0.0: wait -= d; if wait < 0.0: clock = 0.0
+	if wait >= 0.0 and boat.aboard: wait -= d; if wait < 0.0: clock = 0.0
 	if clock >= 0.0:
 		var was := clock; clock += d * (pace + haste); if was < 0.001: was = -1.0
 		for t in HORNS: if was < t and clock >= t: horn(HORNS[t])
@@ -219,9 +223,9 @@ func lake(d: float) -> void:
 	swim = swim + d if deep > 1.05 else maxf(swim - d, 0.0)
 	if swim > 0.3 and rig.global_position.distance_to(boat.global_position) < 4.6 and boat.floats(): haul()
 	elif swim > 9.0:
-		if clock < 0.0 or clock > 730: swim = 0.0; boat.s = 0.0; boat.speed = 0.0; rig.place(Vector3(0, 1.3, -86), PI); rig.dark = 1.0; rig.fade(0.0, 1.5)      # washed up at home, and the boat with you
+		if clock < 0.0 or clock > 730: swim = 0.0; wait = -1.0; boat.go_home(); rig.place(Vector3(0, 1.3, -86), PI); rig.dark = 1.0; rig.fade(0.0, 1.5)      # washed up at home, and the boat with you
 		else: swept()
-	if clock >= 722.0 and not boat.aboard and rig.global_position.z > -50.0 and swim <= 0.0:       # dry, on top of the tower
+	if clock >= 722.0 and not boat.aboard and rig.global_position.z > -50.0 and swim <= 0.0 and rig.is_on_floor() and rig.global_position.distance_to(boat.global_position) > 7.0:       # dry, on top of the tower: not on the plank, or just out of the lake
 		sleep()
 func haul() -> void: stats.hauled += 1; swim = 0.0; Sound.at("splash", rig.global_position, -2); rig.place(boat.global_transform * Vector3(0, 0.45, 0.3), rig.facing()); rig.dark = 1.0; rig.fade(0.0, 0.8)
 
