@@ -75,6 +75,7 @@ func _process(d: float) -> void:
 		for i in 6: if chamber[i] == 2: chamber[i] = 0; Fx.casing(rounds[i].global_transform, global_basis * Vector3(randf_range(-0.4, 0.4), 1.5, 0.9))
 		show_rounds()
 
+func taken(h: Hand) -> void: super(h); pulled = true          # drawn with the whole fist: it fires at the next pull, not at this one
 func tick(h: Hand, d: float) -> void:
 	transform = hold if h.side > 0 else Transform3D(Basis.FLIP_X, Vector3.ZERO) * hold * Transform3D(Basis.FLIP_X, Vector3.ZERO)
 	var k := kick * kick; transform = Transform3D(Basis(Vector3.RIGHT, k * 0.36), Vector3(0, k * 0.012, k * 0.05)) * transform

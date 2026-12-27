@@ -162,7 +162,7 @@ func t_bag() -> void:                                 # what goes in comes out, 
 	l.global_position = m.gun.breech() + Vector3(0.07, 0.05, 0.05); var t := 0.0; while m.gun.live() < 6 and t < 3.0: m.gun.tick(h, 0.02); t += 0.02
 	ok(m.gun.live() == 6, "six in the cylinder after %.1f s" % t); m.gun.toggle(); for k in 30: m.gun._process(0.02)
 	var n := m.gun.shots; for k in 6: h.trigger = 1.0; m.gun.tick(h, 0.02); h.trigger = 0.0; m.gun.tick(h, 0.02); m.gun._process(0.2)
-	ok(m.gun.shots == n + 6, "six shots"); h.drop(); await settle(0.1); r.holster_it(m.gun); r.set_process(true); r.set_physics_process(true)
+	ok(m.gun.shots == n + 6, "six shots"); m.gun.chamber = PackedInt32Array([1, 1, 1, 1, 1, 1]); h.drop(); h.trigger = 1.0; h.take(m.gun); m.gun.tick(h, 0.02); ok(m.gun.shots == n + 6, "taken with the whole fist, it doesn't go off"); h.trigger = 0.0; m.gun.tick(h, 0.02); h.trigger = 1.0; m.gun.tick(h, 0.02); ok(m.gun.shots == n + 7, "and then it does"); h.trigger = 0.0; h.drop(); await settle(0.1); r.holster_it(m.gun); r.set_process(true); r.set_physics_process(true)
 
 func t_heron() -> void:                               # it sees you in its lamp, comes, strikes; shoot the lamp and it can't
 	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 210.0; m.rig.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.5)
@@ -172,7 +172,8 @@ func t_heron() -> void:                               # it sees you in its lamp,
 	for l in h.legs: lowest = minf(lowest, absf(l.at.y - h.ground_y))
 	ok(lowest < 0.5, "its feet are on the ground"); h.shot("eye", h.head.global_position); ok(h.blind and not h.lamp.visible or h.blind, "lamp out"); await settle(4.0); var before: int = m.stats.hurt
 	m.rig.place(m.world.ground(Vector3(-18, -14, 12)), 0.0); await settle(12.0); ok(m.stats.hurt == before, "blind, it can't find someone standing quietly")
-	for k in 2: h.shot("knee%d" % k, h.global_position); await settle(0.5)
+	for k in 3: h.shot("knee0", h.global_position)
+	ok(h.knees == 1, "the same knee three times is one knee"); h.shot("knee1", h.global_position); await settle(0.5)
 	var tin: Item = m.letters.finds.tin; m.rig.hands[0].take(tin); m.hurt(h); await settle(0.1); h.shot("knee2", h.global_position); await settle(0.6); ok(tin.where == "" and tin.global_position.distance_to(h.global_position) < 6.0, "what it had only just taken falls beside it")
 	ok(h.state == Heron.DOWN, "down on three knees"); await settle(3.0); ok(m.loose.size() == 2, "it dropped rounds")
 
@@ -248,6 +249,8 @@ func t_vr() -> void:                                   # fingers that never leav
 	clock_.global_position = at; hold(0, at); await settle(0.3); ok(h.item == null and h.gripped, "a relaxed hand rests on the controller, and takes nothing")
 	squeeze(0, 1.0, 0.4); await settle(0.1); ok(h.item == clock_, "a squeeze takes hold"); squeeze(0, 0.8, 0.0); await settle(0.3); ok(h.item == clock_, "easing off doesn't drop it"); squeeze(0, 1.0, 0.5); await settle(0.1); ok(h.item == clock_, "nor does squeezing again")
 	m.away(true); squeeze(0, 0.0, 0.0); ok(get_tree().paused, "the dashboard stops the evening"); m.away(false); await settle(0.3); ok(h.item == clock_, "and nothing is dropped over it"); squeeze(0, 1.0, 0.0); await settle(0.1)
+	hold(0, at + Vector3.RIGHT * 0.3); var fast := 0.0; for i in 8: await get_tree().process_frame; fast = maxf(fast, h.vel.length())
+	ok(fast < 0.3, "lost sight of and found again, a hand has not been swung: %.2f m/s" % fast); hold(0, at); await settle(0.2)
 	hold(1, at); squeeze(1, 0.0, 0.0); await settle(0.1); squeeze(1, 1.0, 0.0); await settle(0.1); ok(r.hands[1].item == clock_ and h.item == null, "from one hand to the other"); squeeze(1, 0.0, 0.0); squeeze(0, 0.0, 0.0); await settle(0.1); ok(clock_.where == "", "an open hand lets go"); L.put_back(clock_)
 	r.ammo = 20; h.take(Rounds.create(6)); squeeze(0, 1.0, 0.0); await settle(0.1); squeeze(0, 0.0, 0.0); squeeze(1, 1.0, 0.0); await settle(0.1); var other := r.hands[1]; ok(typeof(other.item) == TYPE_NIL or is_instance_valid(other.item), "rounds let go of as the other hand closes leave no ghost"); squeeze(1, 0.0, 0.0); await settle(0.1)
 	h.take(L.finds.bell); squeeze(0, 1.0, 0.0); await settle(0.5); (L.finds.bell as Letters.Find).ring = 0.0; r.turn(PI / 6); await settle(0.1); ok(L.finds.bell.ring <= 0.0, "turning on the spot doesn't ring the bell")
@@ -269,7 +272,8 @@ func t_vr() -> void:                                   # fingers that never leav
 	# the bell, by its rope
 	m.world.set_water(World.LOW); m.clock = 210.0; var b := m.life.bell.position; r.place(Vector3(b.x + 1.0, 0.2, b.z + 1.2), 0.0); await settle(0.4); var rope := Vector3(b.x + 0.72, 1.5, b.z + 0.60); hold(0, rope); squeeze(0, 0.0, 0.0); await settle(0.2); squeeze(0, 1.0, 0.0); await settle(0.2); m.life.swing = 0.0
 	ok(h.tug == "bell", "the bell rope is there to be pulled"); for k in 20: hold(0, rope + Vector3.DOWN * 0.02 * k); await settle(0.02)
-	ok(m.life.swing > 0.2, "and it tolls"); r.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.1); ok(h.tug == "", "but not from the square"); squeeze(0, 0.0, 0.0); await settle(0.1)
+	ok(m.life.swing > 0.2, "and it tolls"); m.life.swing = 0.0; for k in 18: hold(0, rope + Vector3.DOWN * (0.38 + 0.02 * k)); await settle(0.02)
+	ok(h.tug == "bell" and m.life.swing == 0.0, "once, however long the pull"); r.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.1); ok(h.tug == "", "but not from the square"); squeeze(0, 0.0, 0.0); await settle(0.1)
 	# nobody is wearing it
 	r.set_process(false); r.set_physics_process(false); r.vr = false; var on := [0]; var wait := func() -> void: on[0] = 1 if await r.donned(20.0) else 2
 	r.cam.transform = Transform3D(Basis(Vector3.RIGHT, -1.4), Vector3(0, 0.7, 0)); wait.call(); await settle(3.0); ok(on[0] == 0, "lying on the desk, it stays dark"); r.cam.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.6, 0)); await settle(3.0); ok(on[0] == 0, "standing on a stand, too")
@@ -326,4 +330,5 @@ func t_days() -> void:                                 # what is left where, wha
 	if not m.letters.due.has(m.letters.back[0]): m.letters.due.append(m.letters.back[0])
 	m.save(); ok(m.recall().due == Array(m.letters.due), "windows you left before seeing are still to come: %d" % m.letters.due.size()); m.letters.due.clear()
 	for bad: String in ['{"back":null}', '{"day":"x","back":["tin",3,"tin","cow"],"ammo":[]}', '[1', '', '7']:
-		var w := FileAccess.open(Main.SAVE, FileAccess.WRITE); w.store_string(bad); w.close(); var s := m.recall(); ok(s.day >= 1 and s.ammo >= 0 and s.back.size() == (1 if "tin" in bad else 0) and FileAccess.file_exists(Main.SAVE + ".bad"), "a save of %s is survived, and kept" % bad)
+		var w := FileAccess.open(Main.SAVE, FileAccess.WRITE); w.store_string(bad); w.close(); var s := m.recall(); ok(s.day >= 1 and s.ammo >= 0 and s.back.size() == (1 if "tin" in bad else 0 if "back" in bad else 3) and FileAccess.file_exists(Main.SAVE + ".bad"), "a save of %s is survived, and kept" % bad)
+	DirAccess.remove_absolute(Main.SAVE); ok(m.recall().back.size() == 3, "stopped halfway through a save, it finds the one before")

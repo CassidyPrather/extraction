@@ -111,6 +111,7 @@ func _physics_process(d: float) -> void:
 		i.still = i.still + d if not i.freeze and absf(i.linear_velocity.y) < 0.05 and self in i.get_colliding_bodies() and minf(i.linear_velocity.length(), (i.linear_velocity - delta / d).length()) < 1.5 else 0.0
 		if i.still > 0.15: i.still = 0.0; i.freeze = true          # and once put down, it stays put: the moving boards would drag it
 	if s >= 1.0 and s0 < 1.0: arrived.emit()
+	if s <= 0.0 and s0 > 0.0 and Main.it.clock >= 720.0: Main.it.save()
 	var down := (s <= 0.0) or aground
 	if (plank_a > 0.5) != down and absf(plank_a - (0.0 if down else 1.0)) < 0.01: Sound.at("creak", global_position, -8)
 	var a0 := plank_a; plank_a = move_toward(plank_a, 1.0 if down else 0.0, d * 1.1)

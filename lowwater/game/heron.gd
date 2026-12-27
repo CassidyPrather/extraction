@@ -196,7 +196,7 @@ func shot(z: String, p: Vector3) -> void:
 		blind = true; lens.visible = false; dead_lens.visible = true; Sound.at("glass", p, 2, 0.8, 12); enter(BLIND); rock(p, 1.2); hold_v += (p - Main.it.rig.head()).normalized() * 6.0 + Vector3.UP * 3.0
 	elif z.begins_with("knee"):
 		var l: Dictionary = legs[int(z.right(1))]
-		Sound.at("hit_metal", p, 3, 0.8, 10); rock(p, 0.6); knees += 1; l.hurt = true; l.buck = 1.0
+		Sound.at("hit_metal", p, 3, 0.8, 10); rock(p, 0.6); knees += int(not l.hurt); l.hurt = true; l.buck = 1.0
 		if knees >= 3: enter(DOWN)
 		else: Sound.at("heron_hurt", head.global_position, -11, 1.1, 12); last_seen = Main.it.rig.global_position; if state != BLIND: enter(SEARCH if blind else HUNT)
 	else:
@@ -210,7 +210,7 @@ func hear(p: Vector3, r: float) -> void:
 	heard = p
 	if state == HUNT: return
 	last_seen = p
-	if blind and d < 9.0: strike(p)
+	if blind and d < 9.0 and open_air(p + Vector3.UP * 0.4): strike(p)          # not through a roof
 	elif state != SEARCH or t > 1.5: enter(SEARCH); if r > 30: Sound.after(randf_range(0.0, 0.9), "heron_idle", head.global_position, -12, 1.2, 10)          # one after another
 
 func strike(p: Vector3) -> void: strike_at = p; enter(STRIKE); rush = Vector2(p.x - global_position.x, p.z - global_position.z).length() > 4.8 and clear_to(p)
@@ -305,8 +305,8 @@ func curious() -> float:
 	if l > 30.0 or Main.it.boat.aboard: return 0.0
 	return clampf(wrapf(atan2(-v.x, -v.z) - rotation.y, -PI, PI), -1.3, 1.3) * 0.55 * smoothstep(30.0, 12.0, l)
 
-func open_air() -> bool:
-	var p := Main.it.rig.head(); return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.UP * 9.0, 1)).is_empty()
+func open_air(p := Main.it.rig.head()) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.UP * 9.0, 1)).is_empty()
 
 func face(p: Vector3, d: float, rate: float) -> void:
 	var v := p - global_position; if Vector2(v.x, v.z).length() < 0.2: return

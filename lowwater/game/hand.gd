@@ -22,6 +22,7 @@ var trigger := 0.0
 var gripped := false
 var near: Item = null
 var hist: Array = []
+var raw := [Vector3.ZERO, Vector3.ZERO]          # how fast it went in the last frame, and turned
 var last := Transform3D.IDENTITY
 var vel := Vector3.ZERO
 var spin := Vector3.ZERO
@@ -33,6 +34,7 @@ var hard := false
 var squeezed := false                # took hold by squeezing, not by closing
 var tug := ""                        # what else it has hold of: "quilt", "bell"
 var pulled := 0.0                    # how high it was when it took hold
+var rung := false                    # and has tolled the bell since it last went up
 var snap := Vector3.INF              # a rope it is drawn round, whatever the last few centimetres say
 var felt: Item = null
 var was_at := Vector3.INF
@@ -128,7 +130,10 @@ func buzz(amp: float, sec: float) -> void:
 func tick(d: float) -> void:
 	var g := global_transform
 	if d > 0.0 and last != Transform3D.IDENTITY:
-		hist.append([(g.origin - last.origin) / d, (g.basis * last.basis.inverse()).orthonormalized().get_euler() / d])
+		var v := (g.origin - last.origin) / d; var w := (g.basis * last.basis.inverse()).orthonormalized().get_euler() / d
+		if rig and rig.vr and (v.distance_to(raw[0]) > 300.0 * maxf(d, 0.006) or w.distance_to(raw[1]) > 30.0): hist.clear()          # no arm does that: it was lost sight of, and found again
+		else: hist.append([v, w])
+		raw = [v, w]
 		while hist.size() > maxi(2, roundi(0.067 / d)): hist.pop_front()
 		vel = Vector3.ZERO; spin = Vector3.ZERO
 		for h in hist: vel += h[0] / hist.size(); spin += h[1] / hist.size()

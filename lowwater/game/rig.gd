@@ -73,13 +73,14 @@ func shade_to(k: String, v: float) -> void:
 func fade(to: float, sec: float) -> Tween:
 	dark = maxf(dark, maxf(lids, dim)); lids = 0.0; var t := create_tween(); t.tween_property(self, "dark", to, sec); return t
 
+var drops := 0                       # how often the gun has been dropped
 ## Nobody has it on yet: stay dark until there is a head in it, upright, and never quite still. A button will do too.
-func donned(limit := 45.0) -> bool:
+func donned(limit := INF) -> bool:
 	var was := cam.transform; var good := 0; var t := 0.0
 	while t < limit:
 		var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.25).timeout; t += maxf(0.25, (Time.get_ticks_msec() - t0) * 0.001)
 		var o := cam.transform; var stirs := o.origin.distance_to(was.origin) > 0.0012 or o.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion()) > 0.004; was = o
-		good = good + 1 if stirs and o.basis.y.y > 0.75 and tracked() else maxi(good - 1, 0)
+		good = good + 1 if stirs and o.basis.y.y > 0.75 and (tracked() or t > 45.0) else maxi(good - 1, 0)
 		if good >= 5: return true
 		for c in ctrl: if c.is_button_pressed("ax_button") or c.is_button_pressed("by_button") or c.get_float("trigger") > 0.6: return true
 	return false
@@ -259,8 +260,10 @@ func feel(h: Hand) -> void:
 	if h.tug == "bell":                                    # a good pull down tolls it; then up again for the next
 		var y := h.global_position.y; var b := Main.it.life.bell.position; var off := h.holder.global_position - b - Vector3(0.70, 0, 0.62)
 		if Vector2(off.x, off.z).length() > 0.7 or off.y < -4.4: h.tug = ""; return          # walked away from
-		h.pulled = maxf(h.pulled, y); h.snap = Vector3(b.x + 0.70, y, b.z + 0.62)
-		if y < h.pulled - 0.22: h.pulled = y; Main.it.life.toll(0.7); Main.it.noise(b, 70.0); h.buzz(0.6, 0.12)
+		if h.rung: h.pulled = minf(h.pulled, y); h.rung = y < h.pulled + 0.10
+		else: h.pulled = maxf(h.pulled, y)
+		h.snap = Vector3(b.x + 0.70, y, b.z + 0.62)
+		if not h.rung and y < h.pulled - 0.22: h.pulled = y; h.rung = true; Main.it.life.toll(0.7); Main.it.noise(b, 70.0); h.buzz(0.6, 0.12)
 
 ## Hands meet things: a tap off a wall, a finger in the lake.
 func touch(h: Hand, d: float) -> void:
@@ -287,7 +290,7 @@ func grab(h: Hand) -> void:
 	if Main.it.boat.rope_near(h): h.rope = true; Sound.at("rope", h.global_position, -14); h.buzz(0.4, 0.05); return
 	if near_pouch(h) and ammo > 0 and (h.near == null or h.near.where in ["holster", "belt"]): var n := mini(6, ammo); ammo -= n; h.take(Rounds.create(n)); return
 	if h.near: h.take(h.near); return
-	h.tug = Main.it.tug_at(h); h.pulled = h.global_position.y
+	h.tug = Main.it.tug_at(h); h.pulled = h.global_position.y; h.rung = false
 	if h.tug == "bell": Sound.at("rope", h.global_position, -12)
 	if h.tug == "quilt": Sound.at("cloth", h.global_position, -8); h.buzz(0.2, 0.05)
 
@@ -300,7 +303,7 @@ func let_go(h: Hand) -> void:
 	if near_bag(h) and i.can_bag() and bag.size() < BAG and not i is Revolver: put_in_bag(h); return
 	if Main.it.shelve(h, i): return
 	h.drop()
-	if i is Revolver and holstered == null: holstered = null; get_tree().create_timer(6.0).timeout.connect(func() -> void: if is_instance_valid(i) and i.where == "" and not busy: holster_it(i))   # a lost gun finds its way back
+	if i is Revolver and holstered == null: holstered = null; drops += 1; var n := drops; get_tree().create_timer(6.0).timeout.connect(func() -> void: if n == drops and is_instance_valid(i) and i.where == "" and not busy: holster_it(i))   # a lost gun finds its way back
 
 func stow(h: Hand) -> void:
 	var i := h.item; h.item = null; holster_it(i); h.buzz(0.4, 0.05)

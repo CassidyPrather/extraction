@@ -38,6 +38,10 @@ var saving := true
 var stats := {hurt = 0, swept = 0, hauled = 0}
 var sleepy := 0.0
 var pulse := 0.0
+var veiled := false                    # the dashboard is up
+var off := false                       # the headset has been taken off
+var unseen := false                    # you were put to bed, or woke, with nobody in the headset
+var best := 0.0                        # the highest rate the headset has run at
 signal woke
 
 var eye_was := Vector3.INF
@@ -47,7 +51,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args(); var xr := XRServer.find_interface("OpenXR")
 	vr = xr != null and xr.is_initialized() and not "--desk" in args
 	add_child(Sound.new()); world = World.new(); add_child(world); add_child(Fx.new())
-	if vr: xr.connect("session_visible", away.bind(true)); xr.connect("session_focussed", away.bind(false))
+	if vr: xr.connect("session_visible", func() -> void: veiled = true; away(true)); xr.connect("session_focussed", func() -> void: veiled = false; away(off)); xr.connect("user_presence_changed", worn)
 	if vr: get_viewport().use_xr = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.physics_ticks_per_second = 90
 	rig = Rig.new(vr); add_child(rig); boat = Boat.new(); add_child(boat); life = Life.new(); add_child(life); add_child(letters)
 	rig.busy = true
@@ -77,7 +81,7 @@ func morning() -> void:
 	world.set_evening(0.05); world.set_wet(-60.0); world.set_water(World.FULL); boat.s = 0.0; boat.speed = 0.0; boat.aground = false; boat.place(); hook_lantern()
 	if gun.where != "holster": rig.holster_it(gun)
 	rig.ammo = maxi(rig.ammo, 12)
-	var to := letters.board[0].global_position - BED; rig.place(BED, atan2(-to.x, -to.z)); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
+	var to := letters.board[0].global_position - BED; rig.place(BED, atan2(-to.x, -to.z)); unseen = get_tree().paused or not rig.tracked(); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
 	await get_tree().create_timer(1.7).timeout                 # the board is what you wake to; it stirs, the more so with something new on it
 	for i in (3 if news else 1): Sound.at("paper", (news if news else letters.board[0]).slot.origin, 0 if news else -6, 1, 4); await get_tree().create_timer(0.45).timeout
 
@@ -87,13 +91,18 @@ func brought(p: Vector3) -> bool: var q := boat.global_transform.affine_inverse(
 func save() -> void:
 	if not saving: return
 	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE); if f == null: push_warning("can't write to " + OS.get_user_data_dir()); return
-	f.store_string(JSON.stringify({day = day, back = letters.back, due = letters.due, ammo = rig.ammo + gun.live()})); var ok := f.get_error() == OK; f.close()
-	if ok: DirAccess.rename_absolute(SAVE + ".new", SAVE)          # all of it or none of it
+	var with := letters.finds.values().filter(func(i: Item) -> bool: return clock >= 720.0 and boat.s <= 0.0 and i.where != "creel" and not letters.back.has(i.part) and (i.where == "bag" or brought(i.global_position))).map(func(i: Item) -> String: return i.part)          # home again with it: it's yours, even if you stop here
+	var text := JSON.stringify({day = day, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live()}); f.store_string(text); f.close()
+	if FileAccess.get_file_as_string(SAVE + ".new") != text: push_warning("the save was not written"); return
+	DirAccess.rename_absolute(SAVE, SAVE + ".old"); DirAccess.rename_absolute(SAVE + ".new", SAVE)          # all of it or none of it, and the one before it is still there
 
 ## What was saved, as far as it makes sense. One that doesn't is kept to one side, and never stops the game.
 func recall() -> Dictionary:
-	var s := {day = 1.0, back = [], due = [], ammo = 24.0}; if not saving or not FileAccess.file_exists(SAVE): return s
-	var j := JSON.new(); var r: Dictionary = j.data if j.parse(FileAccess.get_file_as_string(SAVE)) == OK and j.data is Dictionary else {}; var bad := false
+	var s := {day = 1.0, back = [], due = [], ammo = 24.0}; var r := {}; var bad := false; if not saving: return s
+	for p: String in [SAVE, SAVE + ".new", SAVE + ".old"]:          # the machine may have stopped halfway through writing one
+		var j := JSON.new(); if FileAccess.file_exists(p) and j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary: r = j.data; break
+		bad = bad or p == SAVE and FileAccess.file_exists(p)
+	if r.is_empty() and not FileAccess.file_exists(SAVE): return s
 	for k in s:
 		if typeof(r.get(k)) == typeof(s[k]): s[k] = r[k]
 		elif k != "due" or r.has(k): bad = true                    # saves from before Christmas don't have it
@@ -127,11 +136,14 @@ func hurt(by: Heron) -> void:
 	if health <= 0: sleep(true)
 
 ## The dashboard is up, or the headset is off: the evening waits, and nobody drops anything because their hands went away.
+func worn(on: bool) -> void:
+	if on or rig.was_on: rig.was_on = true; off = not on; away(off or veiled)
 func away(gone: bool) -> void:
 	for h in rig.hands:
 		if gone: h.keep = h.item != null
 		else: h.last = Transform3D.IDENTITY; h.hist.clear(); h.was_at = Vector3.INF          # it was put down and picked up, it didn't swing
-	if not gone and started and Vector2(rig.head().x - rig.global_position.x, rig.head().z - rig.global_position.z).length() > 0.6: rig.recentre()          # put on again somewhere else in the room
+	if not gone and unseen and clock < 0.0 and rig.global_position.distance_to(BED) < 0.5: unseen = false; rig.place(BED, atan2(BED.x - letters.board[0].global_position.x, BED.z - letters.board[0].global_position.z))          # so you do wake facing the board
+	elif not gone and started and Vector2(rig.head().x - rig.global_position.x, rig.head().z - rig.global_position.z).length() > 0.6: rig.recentre()          # put on again somewhere else in the room
 	get_tree().paused = gone and started
 
 func ending() -> void:
@@ -183,7 +195,7 @@ static func along(t: Array, x: float) -> float:
 	return t[-1][1]
 
 func horn(n: int) -> void:
-	for i in n: Sound.at("horn", Vector3(240, 6, 58), 0, 1, 160); if n > 1: await get_tree().create_timer(6.0).timeout
+	for i in n: Sound.at("horn", Vector3(240, 6, 58), 0, 1, 160); if n > 1: await get_tree().create_timer(6.0).timeout; if clock < 0.0: return          # and by then it may be another day
 
 func _physics_process(d: float) -> void:
 	if not started: return
@@ -252,8 +264,8 @@ func _process(d: float) -> void:
 		if hz <= 40.0 and fps > 66.0: for r: float in [72.0, 75.0, 80.0, 90.0, 120.0, 144.0]: if absf(r - fps) < 2.0: hz = r          # it won't say: go by what we see
 		# walking judders if the world steps at another rate than the headset
 		if hz > 40.0 and Engine.physics_ticks_per_second != roundi(hz): Engine.physics_ticks_per_second = roundi(hz)
-		slow = lerpf(slow, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.02)
-		if Engine.get_process_frames() % 180 == 179: quality(level + 1 if slow > 870.0 / Engine.physics_ticks_per_second else level - 1 if slow < 480.0 / Engine.physics_ticks_per_second else level)
+		best = maxf(best, maxf(hz, 72.0)); slow = lerpf(slow, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.02)
+		if Engine.get_process_frames() % 180 == 179: quality(level + 1 if slow > 870.0 / best else level - 1 if slow < 480.0 / best else level)
 
 func quality(l: int) -> void:
 	l = clampi(l, 0, 4); if l == level: return

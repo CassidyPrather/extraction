@@ -15,7 +15,8 @@ static func create() -> Lantern:
 ## What stands in its light throws a shadow.
 static func shade(o: OmniLight3D) -> void: o.shadow_enabled = true; o.shadow_caster_mask = 0xFFFFF & ~(World.PLAIN | World.LANTERN); o.shadow_bias = 0.04; o.shadow_normal_bias = 1.0; o.shadow_blur = 1.0
 
-func nudge(k: float) -> void: step = -step; rate += Main.it.rig.velocity.cross(Vector3.UP).normalized() * step * k      # a footstep
+func nudge(k: float) -> void:
+	if where == "hand": step = -step; rate += Main.it.rig.velocity.cross(Vector3.UP).normalized() * step * k          # a footstep; on the belt it hangs against you
 
 func tick(h: Hand, d: float) -> void:
 	d = minf(d, 0.03); if d <= 0.0: return
