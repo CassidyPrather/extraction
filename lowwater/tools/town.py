@@ -1359,14 +1359,14 @@ def boathouse():
         with m.at((-W / 2 + .5, 0, 2.6)): furniture(m, 'barrel', rng)
         with m.at((-.92, 1.62, -D / 2 + .06)):            # letter board, first thing you see
             m.box((1.5, 1.0, .05), '#b48c5e', CLOTH, .01)
-            k = 1300; c = np.column_stack([rng.uniform(-.735, .735, k), rng.uniform(-.485, .485, k), .0256 + np.arange(k) * 4e-7]); a = rng.uniform(0, 2 * math.pi, k)          # cork
-            q = [c + np.column_stack([np.cos(a + b), np.sin(a + b), a * 0]) * rng.uniform(.0035, .0105, (k, 1)) for b in (0, 1.7, 3.0, 4.6)]
-            m.tris(np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[0], q[2], q[3]], 1)]), np.tile((0., 0., 1.), (2 * k, 3, 1)), np.tile((rgb('#b48c5e') * rng.choice([.42, .62, .78, 1.22, 1.4], (k, 1), p=[.12, .25, .28, .2, .15]))[:, None], (2, 3, 1)), CLOTH, solid=False)
+            k = 5200; c = np.column_stack([rng.uniform(-.735, .735, k), rng.uniform(-.485, .485, k), .0256 + np.arange(k) * 1e-7]); a = rng.uniform(0, 2 * math.pi, k)          # cork
+            q = [c + np.column_stack([np.cos(a + b), np.sin(a + b), a * 0]) * rng.uniform(.0014, .0046, (k, 1)) for b in (0, 1.7, 3.0, 4.6)]
+            m.tris(np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[0], q[2], q[3]], 1)]), np.tile((0., 0., 1.), (2 * k, 3, 1)), np.tile((rgb('#b48c5e') * rng.choice([.55, .74, .86, 1.10, 1.22], (k, 1), p=[.08, .24, .30, .23, .15]))[:, None], (2, 3, 1)), CLOTH, solid=False)
             with m.at((0, 0, -.005)): pr.frame(m, 1.5, 1.0, WOODC, .06, .055)
             mark(m, 'rooms', 'letters', (0, 0, .04))
             for i in range(6):                                # a pin for each letter; it stays when the letter goes
-                x, y = (i % 3 - 1) * .40, .22 - i // 3 * .40 + .080; m.tube([(x, y, .02), (x, y, .062 + .002 * i)], .0016, pr.IRONL, METAL, 5, solid=False); 
-                with m.at((x, y, .056 + .002 * i), pitch=90): m.lathe([(0, 0), (.006, .001), (.0085, .005), (.006, .009), (0, .011)], [MUST, '#a8433a', '#3f6f86'][i % 3], METAL, 22, solid=False)
+                x, y = (i % 3 - 1) * .40, .22 - i // 3 * .40 + .080; zp = (.0385, .0395, .0350, .0308, .0380, .0400)[i]; m.tube([(x, y, .02), (x, y, zp + .006)], .0011, pr.IRONL, METAL, 5, solid=False)
+                with m.at((x, y, zp), pitch=90): m.lathe([(0, 0), (.006, .001), (.0085, .005), (.006, .009), (0, .011)], [MUST, '#a8433a', '#3f6f86'][i % 3], METAL, 22, solid=False)
         # somebody lives here
         with m.at((.35, .001, -.7)): pr.rug(m, rng)
         with m.at((2.75, 0, -.1), yaw=78): furniture(m, 'chair', rng)
