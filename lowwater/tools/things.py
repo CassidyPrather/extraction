@@ -560,7 +560,7 @@ def h_body(m):                 # origin at the hips' centre
     # a wicker creel on its back, for what it has picked up
     with m.at((0, .34, .34)):
         for i in range(18): a = i * 6.28318 / 18; m.tube([(.25 * math.cos(a), 0, .25 * math.sin(a)), (.355 * math.cos(a), .50, .355 * math.sin(a))], .011, '#8a6a3c', CLOTH, 4, solid=False)
-        m.lathe([(0, .02), (.245, .02), (.345, .49)], '#6b5230', CLOTH, 18, solid=False); m.lathe([(.335, .49), (.235, .05), (0, .05)], '#5a4528', CLOTH, 18, solid=False)
+        m.lathe([(0, .02), (.245, .02), (.345, .49)], '#6b5230', CLOTH, 18, solid=False); m.lathe([(.335, .49), (.235, .05), (0, .05)], '#5a4528', CLOTH, 18, solid=False, flip=False)
         for k in range(9): y = .03 + k * .055; R = .25 + .21 * y; a = np.linspace(0, 6.28318, 37); m.tube(np.stack([(R + .012 * np.cos(a * 9 + k * math.pi)) * np.cos(a), a * 0 + y, (R + .012 * np.cos(a * 9 + k * math.pi)) * np.sin(a)], 1), .023, rgb('#a5814d') * rng.uniform(.85, 1.1), CLOTH, 5, solid=False)
         sweep(m, ring(.362, 25, 'xz', (0, .515, 0)), .026, '#b58f58', CLOTH, 7)
         for s in (-1, 1): sweep(m, [(s * .30, .30, -.12), (s * .44, .10, -.10), (s * .52, -.16, -.06)], .015, WOODD, CLOTH, 5)

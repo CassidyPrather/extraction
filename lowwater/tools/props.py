@@ -2118,7 +2118,7 @@ def blackboard(m, rng, w=2.8, h=1.2):
         a = np.zeros(V.shape[:-1])
         for p in paths: d = np.sqrt(((V[..., None, :2] - p) ** 2).sum(-1)).min(-1); a = np.maximum(a, np.clip((half * 1.02 - d) / (half * .22), 0, 1))
         return a[..., None]
-    m.box((w, h, .008), '#6b5139', WOOD, 0, pos=(0, 0, .004), solid=False); m.grid(lambda u, v: np.stack([(u - .5) * w, (v - .5) * h, u * 0 + .0255], -1), 40, 18, base, PLAIN, solid=False); [m.box((.0018, h, .0004), '#1f3029', PLAIN, 0, pos=(x, 0, .0256), solid=False) for x in (-w / 6, w / 6)]
+    m.box((w, h, .008), '#6b5139', WOOD, 0, pos=(0, 0, .004), solid=False); [m.box((.0018, h, .0004), '#1f3029', PLAIN, 0, pos=(x, 0, .0256), solid=False) for x in (-w / 6, w / 6)]
     gs = [np.r_[0, r.uniform(.06, .30, 11), 0] for _ in paths]
     def dust(V):                                              # the smear itself, in streaks: how much chalk is where
         a = np.zeros(V.shape[:-1])
@@ -2126,8 +2126,7 @@ def blackboard(m, rng, w=2.8, h=1.2):
             D = V[..., None, :2] - p; e = np.sqrt((D ** 2).sum(-1)); i = e.argmin(-1); d = norm(np.gradient(p, axis=0))[i]; q = np.take_along_axis(D, i[..., None, None], -2)[..., 0, :]; lat = q[..., 1] * d[..., 0] - q[..., 0] * d[..., 1]; along = q[..., 0] * d[..., 0] + q[..., 1] * d[..., 1]; t = i / (len(p) - 1)
             a = np.maximum(a, np.interp(lat / half, np.linspace(-1, 1, 13), g) * np.interp(t + .10 * (noise(V * (0, 24, 0) + 3) - .5), [0, .14, .55, .98], [0, 1, .75, 0]) * (np.abs(along) < .03))
         return a[..., None]
-    A, B = np.concatenate(paths).min(0) - half, np.minimum(np.concatenate(paths).max(0) + half, (w / 2 - .002, h / 2 - .002)); A = np.maximum(A, (-w / 2, -h / 2 + .002)); nx, ny = (int(q / .015) for q in B - A)          # one patch for all of it: swipes laid over each other would cut each other up
-    m.grid(lambda u, v: np.stack([A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * v, u * 0 + .0258], -1), nx, ny, lambda V: mix(base(V), rgb('#c9cdc2'), dust(V)), PLAIN, solid=False)
+    m.grid(lambda u, v: np.stack([(u - .5) * w, (v - .5) * h, u * 0 + .0255], -1), int(w / .015), int(h / .015), lambda V: mix(base(V), rgb('#c9cdc2'), dust(V)), PLAIN, solid=False)          # on the board itself: a sheet of its own would come and go through it
     def chalk(c, by=.86): return lambda V: (lambda a, k: k * (1 - a) + (base(V) * .55 + k * .45 * .75) * a)(wiped(V) * by, rgb(c) * (.78 + .30 * noise(V * 90))[..., None])
     W, B, Y = chalk('#e4e2d6'), chalk('#8fb4c4'), chalk('#dcb765'); X, L = -1.30, .0068
     written(m, 'Monday', X + .02, .40, .056, L, z, W); stroke(m, [(X + .02, .345), (X + .30, .35), (X + .56, .338)], L, z, W)

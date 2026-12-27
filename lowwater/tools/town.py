@@ -317,7 +317,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
         q += w1 * np.clip(hh / 1.5, 0, 1)[:, None]
         q[:, 0] += lean[0] * hh; q[:, 2] += lean[1] * hh
         return q
-    m.refine(start, lambda k: {PLASTER: 1. if inside else 1.3, STONE: 1.4, WOOD: 2. if inside else None}.get(int(k)), DARK); m.warp(bend, start)
+    m.refine(start, lambda k: {PLASTER: .6 if inside else 1.3, STONE: 1.4, WOOD: 2. if inside else None, PLAIN: 1. if inside else None}.get(int(k)), DARK); m.warp(bend, start)
     for k in old:
         for n, v in MARKS[k].items():
             if old[k].get(n) != v: v[:3] = map(float, bend(np.array([v[:3]]))[0])
