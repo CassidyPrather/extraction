@@ -15,6 +15,7 @@ var belt := Node3D.new()
 var holster: MeshInstance3D
 var satchel: MeshInstance3D
 var pouch: MeshInstance3D
+var rounds: MultiMesh               # what shows of them in it
 var holstered: Item = null
 var bag: Array[Item] = []
 var ammo := 18
@@ -58,7 +59,7 @@ func _ready() -> void:
 				var x := XRController3D.new(); x.tracker = "right_hand" if s2 > 0 else "left_hand"; x.pose = pose; origin.add_child(x)
 				(ctrl if pose == "aim" else grips).append(x)
 	add_child(belt); var strap := World.thing("belt", belt); strap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; strap.set_instance_shader_parameter("inside", 0.8); holster = World.thing("holster", belt, Vector3(0.215, 0.0, 0.03)); satchel = World.thing("satchel", belt, Vector3(-0.24, -0.03, 0.04)); pouch = World.thing("cartridge_box", belt, Vector3(0.075, -0.05, -0.155))
-	pouch.rotation.x = 0.0
+	pouch.rotation.x = 0.0; rounds = World.block(pouch)
 	for m in [holster, satchel, pouch]: m.set_instance_shader_parameter("inside", 0.8); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# a shell round the eyes: fades, the dark after a blow, the red of a lamp on you
 	shade = MeshInstance3D.new(); var q := SphereMesh.new(); q.radius = 0.3; q.height = 0.6; q.flip_faces = true; q.radial_segments = 24; q.rings = 16; shade.mesh = q
@@ -78,7 +79,7 @@ var drops := 0                       # how often the gun has been dropped
 func donned(limit := INF) -> bool:
 	var was := cam.transform; var good := 0; var t := 0.0
 	while t < limit:
-		var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.25).timeout; t += maxf(0.25, (Time.get_ticks_msec() - t0) * 0.001)
+		var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.25, false).timeout; t += maxf(0.25, (Time.get_ticks_msec() - t0) * 0.001)
 		var o := cam.transform; var stirs := o.origin.distance_to(was.origin) > 0.0012 or o.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion()) > 0.004; was = o
 		good = good + 1 if stirs and o.basis.y.y > 0.75 and (tracked() or t > 45.0) else maxi(good - 1, 0)
 		if good >= 5: return true
@@ -132,9 +133,9 @@ func _physics_process(d: float) -> void:
 	var went := Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	if is_on_floor() and went > 0.002:
 		steps += went
-		if steps > (1.05 if run else 0.8): steps = 0.0; footstep(run)
+		if steps > (1.40 if run else 1.0): steps = 0.0; footstep(run)
 	elif depth > 1.0 and not Main.it.boat.aboard:              # a stroke, each metre or so
-		steps += went; if steps > 1.2: steps = 0.0; Sound.at("swim", head() + f * 0.5 - Vector3.UP * 0.2, -4)          # the water in your ears takes 7 off
+		steps += went; if steps > 1.2: steps = 0.0; Sound.at("swim", head() + f * 0.5 - Vector3.UP * 0.2, -11)
 	if global_position.y < -45.0: place(World.it.ground(Vector3(2, -10, -4)), 0)
 
 ## The body goes where the head has gone, if it can. Where it can't, the view never jumps: you may lean out over a rail
@@ -167,18 +168,29 @@ func turn(a: float) -> void:
 
 static func on_boards(p: Vector3) -> bool:                    # the boat and its plank, the jetty and home, the belfry, and any house but the church
 	var q := Main.it.boat.global_transform.affine_inverse() * p
-	if Main.it.boat.aboard or p.z < -64.0 and absf(p.x) < 4.5 or absf(q.x) < 0.6 and absf(q.y) < 1.6 and q.z > 2.8 and q.z < 5.6: return true
+	if Main.it.boat.aboard or absf(q.x) < 0.6 and absf(q.y) < 1.6 and q.z > 2.8 and q.z < 5.6: return true
 	if p.y > 0.0 and absf(p.x + 9.6) < 2.2 and absf(p.z + 17.2) < 2.2: return true
 	for i in range(1, World.it.indoors.size()): if World.it.indoors[i].grow(0.05).has_point(p + Vector3.UP * 0.3): return true
 	return false
 
+const POOLS := [Vector3(1.0, -7.5, 5.0), Vector3(8.5, 6.0, 3.6), Vector3(-13.0, -3.0, 3.4), Vector3(-14.0, 22.5, 3.2), Vector3(4.0, 23.5, 3.6), Vector3(-12.0, 41.5, 4.5), Vector3(-41.0, -40.0, 2.6)]          # as in basin() in paint.gdshaderinc
+
+## What is it that you stand on? The ground is paving, or what the lake left on it, or turf above where the lake came to.
+static func underfoot(p: Vector3) -> String:
+	if on_boards(p): return "step_wood"
+	var h := Main.it.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.3, p + Vector3.DOWN * 0.5, 1))
+	return on(h.collider, p) if h else "step_stone"
+static func on(c: Node, p: Vector3) -> String:
+	if c.name.contains("boathouse"): return "step_wood"
+	if not c.name.contains("ground"): return "step_stone"
+	if p.z < -62.0 or absf(p.x) > 60.0 or p.z > 62.0: return "step_grass" if p.y > 0.6 else "step_mud"
+	for q: Vector3 in POOLS: if Vector2(p.x - q.x, p.z - q.y).length() < q.z * 0.5: return "step_water"
+	return "step_mud" if World.it.marks.mud[clampi(roundi(p.z) + 62, 0, 124)][clampi(roundi(p.x) + 60, 0, 120)] == "1" else "step_stone"
+
 func footstep(run: bool) -> void:
-	var y := global_position.y; var k := "step_stone"
-	if depth > 0.04: k = "step_water"
-	elif on_boards(global_position): k = "step_wood"
-	elif global_position.z < -64.0: k = "step_grass"
-	Sound.at(k, Vector3(global_position.x, y, global_position.z), {step_stone = -1.0, step_wood = -8.0, step_grass = -8.0, step_water = -7.0}[k] + (6.0 if run else 0.0))          # recorded at different levels; heard at the same
-	if run: for i in bag + hands.map(func(h: Hand) -> Item: return h.item): if i and i.part == "bell": Sound.at("handbell", i.global_position, -16, 1, 9); Main.it.noise(global_position, 22.0)      # like carrying soup
+	var y := global_position.y; var k := "step_water" if depth > 0.04 else underfoot(global_position)
+	Sound.at(k, Vector3(global_position.x, y, global_position.z), {step_stone = -1.0, step_wood = -8.0, step_grass = -9.0, step_mud = -8.0, step_water = -7.0}[k] + (6.0 if run else 0.0))          # recorded at different levels; heard at the same
+	if run: for i in bag + hands.map(func(h: Hand) -> Item: return h.item): if i and i.part == "bell": Main.it.noise(global_position, 22.0); if randf() < 0.6: Sound.at("handbell", i.global_position, randf_range(-23, -15), 1, 9, i)      # like carrying soup
 	if Main.it.lantern: Main.it.lantern.nudge(1.0 if run else 0.45)
 	if depth > 0.04: Fx.splash(global_position + Vector3.UP * depth, 0.4)
 	Main.it.noise(global_position, 13.0 if run else 5.0)
@@ -206,6 +218,7 @@ func _process(d: float) -> void:
 	var hot := false; var filling := false
 	for h in hands: hot = hot or h.global_position.distance_to(grip_of(holster)) < 0.22; filling = filling or ammo > 0 and (near_pouch(h) if h.item == null else h.item is Revolver and (h.item as Revolver).opening and (h.item as Revolver).breech().distance_to(pouch.global_position) < 0.24)
 	var bagging := near_bag(hands[0]) or near_bag(hands[1])
+	rounds.visible_instance_count = mini(ammo, 15)
 	for q in [[holster, 0.25 if hot else 0.0], [satchel, 0.18 if bagging else 0.0], [pouch, 0.22 if filling else 0.0]]: q[0].set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, q[1]))
 	lay_out_bag(bagging, d); shade_to("dark", maxf(dark, maxf(dim, lids)))
 	tired = move_toward(tired, 0.0, d * 0.07); shade_to("edge", maxf(clampf(tired, 0, 1) * 0.9, blinker)); shade_to("lens", lens)
@@ -293,7 +306,7 @@ static func stuff(c: Node, p: Vector3) -> String:
 		if p.z > 49.8 or p.y < -20.4 and Vector2(p.x - 23.1, p.z - 23.0).length() < 1.3: return "hit_stone"          # the quay's edge; the well
 		for a: Array in World.it.marks.get("iron", []): if Vector2(p.x - a[0], p.z - a[2]).length() < 0.4 and p.y > a[1] - 0.2 and p.y < a[1] + 4.2: return "hit_metal"
 	if c is Boat or c.name.contains("boathouse") or c.name.contains("props"): return "hit_wood"
-	return "step_grass" if p.z < -64.0 else "hit_stone"
+	var k := on(c, p); return "hit_stone" if k == "step_stone" else k
 
 func grab(h: Hand) -> void:
 	if h.full(): return
@@ -382,8 +395,8 @@ func desk_draw() -> void:
 func desk_reload() -> void:
 	var g := hands[0].item as Revolver
 	if g == null or g.opening: return
-	g.toggle(); await get_tree().create_timer(0.45).timeout
-	while ammo > 0 and g.live() < 6 and g.hand and g.opening: g.load_one(); ammo -= 1; await get_tree().create_timer(0.12).timeout
+	g.toggle(); await get_tree().create_timer(0.45, false).timeout
+	while ammo > 0 and g.live() < 6 and g.hand and g.opening: g.load_one(); ammo -= 1; await get_tree().create_timer(0.12, false).timeout
 	if g.opening: g.toggle()
 
 func _unhandled_input(e: InputEvent) -> void:

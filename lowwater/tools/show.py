@@ -1,7 +1,7 @@
 """One of each prop on a clean floor in the sky, to look at closely.
 cd tools && python3 show.py [name ...]; then tools/show.sh OUT_DIR [name ...]"""
 import sys, json
-import town
+import town, church
 from town import *
 Y = 40.0
 def fur(k): return lambda m, r: furniture(m, k, r)
@@ -62,6 +62,7 @@ SHOW.update(coats2=(lambda m, r: [m.at((i * .6 - .3, 1.05, 0)).__enter__() and (
 def walled(f): return lambda m, r: (m.quad((-1, 0, -.001), (1, 0, -.001), (1, 1.6, -.001), (-1, 1.6, -.001), '#cfdde0', town.PLASTER, solid=False), f(m, r))
 SHOW.update({f'nook_{k}': (walled(wetly(lambda m, r, k=k: p.nook(m, r, k))), 1.7) for k in ('blue', 'apothecary', 'school', 'bakery')})
 SHOW.update(boots=(lambda m, r: [m.at(((i - 1.5) * .15, 0, 0)).__enter__() and (p.boot(m, c, s_, t), m.stack.pop()) for i, (c, s_, t) in enumerate((('#33453d', 1, 0), ('#8f3f38', .84, 0), ('#c79a3a', .62, 0), ('#c79a3a', .62, -78)))], .9), loafy=(p.loaf, .45), counter2=(wetly(lambda m, r: m.at(yaw=180).__enter__() and (p.counter(m, r, '#4f7488'), m.stack.pop())), 2.6))
+SHOW.update(oillamp=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.hanging_lamp(m, .75), m.stack.pop()), 1.0), sinker=(p.sinker, 2.0), works=(lambda m, r: m.at((0, 1.2, 0)).__enter__() and (church.clock_works(m, 0), m.stack.pop()), 2.6), stalks=(wetly(lambda m, r: [m.at((i * .3 - .3, .5, 0)).__enter__() and (p.herbs(m, r), m.stack.pop()) for i in range(3)]), 1.2), stones=(wetly(lambda m, r: town.rooms(m, 9, 8, 2, 2.9, 'mill', r)), 7.0))
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):

@@ -53,7 +53,7 @@ class Find extends Item:
 	func tick(h: Hand, d: float) -> void:
 		ring -= d; var v := h.vel - Main.it.rig.velocity - Main.it.rig.carried; var jerk := (v - v0).length() * 90.0; v0 = v0.lerp(v, 1.0 - exp(-20.0 * d))      # what your arm does, not your legs
 		if part == "bell" and ring < 0.0 and jerk > 26.0 and v.length() > 0.5:
-			ring = 0.28; Sound.at("handbell", global_position, clampf(-22.0 + v.length() * 7.0, -20, -4), 1, 9); Main.it.noise(global_position, clampf(v.length() * 9.0, 6, 28)); h.buzz(0.5, 0.04)
+			ring = 0.28; Sound.at("handbell", global_position, clampf(-22.0 + v.length() * 7.0, -20, -4), 1, 9, self); Main.it.noise(global_position, clampf(v.length() * 9.0, 6, 28)); h.buzz(0.5, 0.04)
 		if part == "cornet":
 			var r := Main.it.rig; var far := (global_transform * Vector3(0, 0, 0.24)).distance_to(r.cam.global_transform * Vector3(0, -0.075, -0.03)) if r.vr else 0.0
 			var press := h.trigger > 0.6 or h.use_a; var n := 1 + clampi(int((0.5 - global_basis.z.y) * 4.0), 0, 3)       # lift the bell of it for a higher note
@@ -63,6 +63,7 @@ class Find extends Item:
 			if far > 0.16: note = 0
 	func desk() -> Vector3: return Vector3(-0.2, 0.16, 0.05) if part == "cornet" else Vector3(-0.06, 0.03, -0.02)
 
+var hands: Array[MeshInstance3D] = []          # the mantel clock's
 func _init() -> void: name = "Letters"
 
 func start(done: Array, unseen := []) -> void:
@@ -72,6 +73,7 @@ func start(done: Array, unseen := []) -> void:
 		var a: Dictionary = ALL[i]; window(a)
 		var f := Find.new(); f.build(a.part, a.mass); f.title = {tin = "recipe tin", bell = "school bell", clock = "clock", cornet = "cornet", ironcat = "iron cat"}[a.part]; f.soft = a.soft; f.heavy = a.part == "ironcat"; f.reach = 0.16
 		f.hold = Transform3D(Basis.from_euler(a.hold[1]), a.hold[0]); add_child(f); finds[a.part] = f; f.home = where_it_was(a, f)
+		if a.part == "clock": for k in 2: hands.append(World.thing(["clock_hour", "clock_minute"][k], f.mesh, Vector3(0, 0.0230, 0.0504 + 0.0012 * k)))
 		if back.has(a.part): shelve(f)
 		else: put_back(f)
 
@@ -101,6 +103,8 @@ func lit(part: String) -> void: due.append(part); hush = 0.0; Sound.at("wood", f
 
 ## A window waits to be seen: it lights when you turn to the lake, or after ten seconds if you don't. Several share one tune.
 func _process(d: float) -> void:
+	var hour := 17.8 + maxf(Main.it.clock, 0.0) / 3600.0 if hands and finds.clock.has_meta("goes") else 10.17          # stopped at ten past ten till it's home and wound; then it keeps time
+	for k in hands.size(): hands[k].rotation.z = -hour * TAU / [12.0, 1.0][k]
 	if due.is_empty() or Main.it.rig.busy: return
 	hush += d; var cam := Main.it.rig.cam; var n: Node3D = windows[due[-1]]
 	if hush < 1.2 or hush < 10.0 and (n.global_position - cam.global_position).normalized().dot(-cam.global_basis.z) < 0.7: return
@@ -132,7 +136,7 @@ func far() -> void:
 	if known.has("cornet") and m.clock > 330.0 and m.clock < 720.0: say = "cornet"
 	if say == "" or m.blown.has("far_" + say): return
 	m.blown["far_" + say] = true; var p: Vector3 = windows[say].global_position
-	for k: String in (["handbell", "handbell", "handbell"] if say == "bell" else ["cornet_1", "cornet_2", "cornet_3", "cornet_2", "cornet_4"]): Sound.at(k, p, -5 if say == "bell" else -10, 1, 120); await get_tree().create_timer(0.62).timeout
+	for k: String in (["handbell", "handbell", "handbell"] if say == "bell" else ["cornet_1", "cornet_2", "cornet_3", "cornet_2", "cornet_4"]): Sound.at(k, p, -5 if say == "bell" else -10, 1, 120); await get_tree().create_timer(0.62, false).timeout
 
 func pin(text: String, i: int) -> void:
 	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.050, 0.122, -0.018)); add_child(l)

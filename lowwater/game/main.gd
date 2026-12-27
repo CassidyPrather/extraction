@@ -29,7 +29,7 @@ var day := 1
 var started := false
 var health := 3
 var heal := 0.0
-var swim := 0.0
+var swim := 0.0; var ears := 0.0          # how long you have been out of your depth; whether your ears are under
 var blown := {}
 var vr := false
 var hint: Label
@@ -85,8 +85,8 @@ func morning() -> void:
 	if gun.where != "holster": rig.holster_it(gun)
 	rig.ammo = maxi(rig.ammo, 12)
 	var to := letters.board[0].global_position - BED; rig.place(BED, atan2(-to.x, -to.z)); unseen = get_tree().paused or not rig.tracked(); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
-	await get_tree().create_timer(1.7).timeout                 # the board is what you wake to; it stirs, the more so with something new on it
-	for i in (3 if news else 1): Sound.at("paper", (news if news else letters.board[0]).slot.origin, 0 if news else -6, 1, 4); await get_tree().create_timer(0.45).timeout
+	await get_tree().create_timer(1.7, false).timeout                 # the board is what you wake to; it stirs, the more so with something new on it
+	for i in (3 if news else 1): Sound.at("paper", (news if news else letters.board[0]).slot.origin, 0 if news else -6, 1, 4); await get_tree().create_timer(0.45, false).timeout
 
 ## Is it home, or in the boat? Then it stays.
 func brought(p: Vector3) -> bool: var q := boat.global_transform.affine_inverse() * p; return p.z < -62.0 and p.y > -0.5 or absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > -0.1 and q.y < 1.5
@@ -122,7 +122,7 @@ func sleep(lost := false) -> void:
 	Sound.hush("descent", 1.5)
 	await rig.fade(1.0, 1.6).finished
 	if lost: for i in rig.bag.duplicate(): letters.put_back(i)
-	day += 1; await get_tree().create_timer(0.8).timeout; morning()
+	day += 1; await get_tree().create_timer(0.8, false).timeout; morning()
 
 func swept() -> void:
 	if rig.busy: return
@@ -150,7 +150,7 @@ func away(gone: bool) -> void:
 	get_tree().paused = gone and started
 
 func ending() -> void:
-	await get_tree().create_timer(3.0, false).timeout; life.boats_out()
+	await get_tree().create_timer(2.76, false).timeout; life.boats_out()          # on the beat
 	for i in 5: Sound.at("window_%d" % (i + 1), Vector3(-20 + i * 12, 4, 60), -2, 1, 80); await get_tree().create_timer(0.92, false).timeout          # two beats apart, so they make a round
 
 func played(p: Vector3) -> void:                          # the cornet, at the top of the tower
@@ -190,7 +190,7 @@ func lantern_to_hand() -> void:
 	elif h.item == null and (lantern.where == "belt" or lantern.global_position.distance_to(rig.head()) < 2.6): h.take(lantern); h.grip = 1.0; h.gripped = true
 func drop_rounds(p: Vector3) -> void:
 	for k in 2:
-		var b := Item.make("cartridge_box", 0.3); b.title = "rounds"; b.soft = "tin"; add_child(b); b.global_position = p + Vector3(0.25 * k, 0.3, 0); loose.append(b)
+		var b := Item.make("cartridge_box", 0.3); b.title = "rounds"; b.soft = "tin"; World.block(b.mesh).visible_instance_count = 6; add_child(b); b.global_position = p + Vector3(0.25 * k, 0.3, 0); loose.append(b)
 
 ## ---- time ----
 static func along(t: Array, x: float) -> float:
@@ -227,7 +227,7 @@ func _physics_process(d: float) -> void:
 	var bed := false; for h in rig.hands: bed = bed or h.tug == "quilt" and tug_at(h) == "quilt"
 	if rig.busy: return
 	sleepy = sleepy + d if bed and late() else maxf(sleepy - d * 3.0, 0.0)
-	rig.lids = maxf(smoothstep(0.0, 2.2, sleepy) * 0.9, smoothstep(2.0, 9.0, swim) * 0.85); Sound.muffle(smoothstep(0.0, 2.0, swim))
+	rig.lids = maxf(smoothstep(0.0, 2.2, sleepy) * 0.9, smoothstep(2.0, 9.0, swim) * 0.85); ears = smoothstep(-0.02, 0.08, world.water - rig.head().y); Sound.muffle(ears)
 	if sleepy > 2.2: sleepy = 0.0; sleep()
 	letters.far()
 	for i: Item in loose.duplicate(): if is_instance_valid(i) and i.where == "hand": rig.ammo += 6; i.hand.item = null; loose.erase(i); i.queue_free(); Sound.at("round", rig.head(), -6)

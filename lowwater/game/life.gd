@@ -54,7 +54,7 @@ func _ready() -> void:
 
 ## Roofs come up out of the lake, and complain.
 func surfaced(y0: float, y: float) -> void:
-	for a: Array in World.it.marks.perches: if y0 >= a[1] and y < a[1] and t - groaned > 2.0: groaned = t; var p := Vector3(a[0], a[1], a[2]); Sound.at("groan", p, -4, randf_range(0.6, 0.85), 20); Fx.splash(p, 3.0)
+	for a: Array in World.it.marks.perches: if y0 >= a[1] and y < a[1] and t - groaned > 2.0: groaned = t; var p := Vector3(a[0], a[1], a[2]); Sound.at("groan", p, -4, randf_range(0.6, 0.85), 20); Sound.at("splash", p, -4, 0.7, 20); Fx.splash(p, 3.0)
 
 ## Where does the water begin? One look a frame, round about and further out each time.
 func lap_edge(d: float) -> void:
@@ -99,7 +99,7 @@ class Gull:
 		perch = goal; goal = -1; p = spot(perch); v = Vector3.ZERO; until = randf_range(20, 90); yaw = n.rotation.y; look = yaw; body.visible = false; l.visible = false; r.visible = false; sits.visible = true; n.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3.ONE * SIZE), p)
 	func up_from(q: Vector3) -> void:
 		var out := p - q; out.y = 0; out = out.normalized() if out.length() > 0.1 else Vector3.FORWARD; perch = -1; goal = -1; until = randf_range(25, 80); v = out * 2.6 + Vector3.UP * 3.2; work = 1.0; beat = 0.0; bank = 0.0; nose = 0.5
-		body.visible = true; l.visible = true; r.visible = true; sits.visible = false; Sound.at("wings", p, 0, 0.8, 10); if life.t - life.mewed > 5.0: life.mewed = life.t; Sound.at("gull", p, -12.0, randf_range(0.95, 1.12), 10)          # one speaks for them all
+		body.visible = true; l.visible = true; r.visible = true; sits.visible = false; Sound.at("wings", p, 0, 0.8, 10); if life.t - life.mewed > 5.0: life.mewed = life.t; Sound.at("gull", p, -12.0, randf_range(0.95, 1.12), 10, n)          # one speaks for them all
 
 	func fly(d: float, t: float, e: float) -> void:
 		if d <= 0.0: return
@@ -131,6 +131,7 @@ class Gull:
 		r.rotation = Vector3(-cos(beat) * -0.16 * work, 0, arm); l.rotation = Vector3(-cos(beat) * -0.16 * work, 0, -arm); var b := Vector2(hand, 0.16 + 0.34 * rise * work); r.set_instance_shader_parameter("bend", b); l.set_instance_shader_parameter("bend", b)
 		n.transform = Transform3D(Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.RIGHT, nose) * Basis(Vector3.BACK, -bank) * Basis.from_scale(Vector3.ONE * SIZE), p - Vector3.UP * s * 0.035 * work)
 
+const SILLS := [-15.2, -28.2, -16.9]
 func strand() -> void:                                # the lake has just left: some of it forgot to go
 	for f in fish:
 		for tries in 8:
@@ -139,7 +140,7 @@ func strand() -> void:                                # the lake has just left: 
 
 func boats_out() -> void:
 	for i in 70:
-		var b := Node3D.new(); add_child(b); World.thing("paperboat", b); b.scale = Vector3.ONE * 1.8; b.add_child(halo(Color(1.0, 0.6, 0.25), 1.6, 0.5)); boats.append([b, Vector3(randf_range(-60, 60), 0, 60 + randf_range(0, 170)), randf() * TAU])
+		var b := Node3D.new(); add_child(b); World.thing("paperboat", b); b.scale = Vector3.ONE * 1.8; b.add_child(halo(Color(1.0, 0.6, 0.25), 1.6, 0.5)); boats.append([b, Vector3(randf_range(-60, 60), 0, 60 + randf_range(0, 145)), randf() * TAU])
 
 func _process(d: float) -> void:
 	if swing > 0.0:
@@ -159,16 +160,19 @@ func _process(d: float) -> void:
 			if p.y < w.water + 0.3: k = 0.0
 			flies.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, p)); flies.multimesh.set_instance_color(i, Color(k, k, k, 1))
 	for b in boats:
-		b[1] += Vector3(sin(b[2]) * 0.1, 0, -0.55) * d; b[2] += d * 0.2; b[0].position = Vector3(b[1].x, w.water + 0.02 + sin(t + b[2] * 3.0) * 0.02, maxf(b[1].z, -54.0 + 12.0 * sin(b[2] * 7.0))); b[0].rotation.y = b[2]
+		b[1] += Vector3(sin(b[2]) * 0.1, 0, -0.55) * d; b[2] += d * 0.2; if absf(b[1].x + 9.6) < 3.6 and b[1].z > -21.0 and b[1].z < 6.0: b[1].x = move_toward(b[1].x, -9.6 + 3.7 * signf(b[1].x + 9.6 + 0.001), d * 0.5)          # round the tower
+		b[0].position = Vector3(b[1].x, w.water + 0.02 + sin(t + b[2] * 3.0) * 0.02, maxf(b[1].z, -54.0 + 12.0 * sin(b[2] * 7.0))); b[0].rotation.y = b[2]
 	alarms.visible = alarm
 	if alarm: for i in alarms.get_child_count(): (alarms.get_child(i) as MeshInstance3D).scale = Vector3.ONE * (0.4 + 0.7 * pow(maxf(sin(t * 2.6 + i * 0.7), 0.0), 2.0))
 	open = move_toward(open, 1.0 if falling else 0.0, d * 0.25)
-	for s in spills: s.visible = open > 0.0; (s.material_override as ShaderMaterial).set_shader_parameter("open", open)
+	for i in spills.size(): var o := open * smoothstep(SILLS[i], SILLS[i] + 2.0, w.water); spills[i].visible = o > 0.0; (spills[i].material_override as ShaderMaterial).set_shader_parameter("open", o)          # a gate the lake has sunk below runs dry
 	# what the air sounds like
 	var lake := w.water > -2.0; var set_db := func(k: String, db: float) -> void: if loops[k]: loops[k].volume_db = move_toward(loops[k].volume_db, db, d * 14.0)
-	set_db.call("wind", -21.0 if w.water < -10 else -26.0); set_db.call("day", lerpf(-24.0, -70.0, night)); set_db.call("night", lerpf(-70.0, -20.0, smoothstep(0.45, 0.9, e))); set_db.call("roar", -20.0 if falling else -70.0); set_db.call("lap", -19.0 if lake else -70.0)
-	if loops.under and Main.it: loops.under.volume_db = linear_to_db(0.0003 + 0.25 * smoothstep(0.0, 1.5, Main.it.swim))
+	var shut := 0.0          # walls keep the weather out, but the church has holes in its roof
+	if Main.it: for i in w.indoors.size(): if w.indoors[i].has_point(Main.it.rig.head()): shut = 6.0 if i == 0 else 12.0
+	set_db.call("wind", (-21.0 if w.water < -10 else -26.0) - shut); set_db.call("day", lerpf(-24.0, -70.0, night) - shut); set_db.call("night", lerpf(-70.0, -20.0, smoothstep(0.45, 0.9, e)) - shut); set_db.call("roar", (-20.0 if falling else -70.0) - shut); set_db.call("lap", -19.0 if lake else -70.0)
+	if loops.under and Main.it: loops.under.volume_db = linear_to_db(0.0003 + 0.25 * Main.it.ears)
 	if edge and dam and Main.it and Main.it.started: lap_edge(d)
 	cry -= d
 	if cry < 0 and e < 0.7:
-		cry = randf_range(5, 16); var g: Gull = gulls.pick_random(); if g.n.visible: Sound.at("gull", g.p, -10.0, randf_range(0.92, 1.08), 14)
+		cry = randf_range(5, 16); var g: Gull = gulls.pick_random(); if g.n.visible: Sound.at("gull", g.p, -10.0, randf_range(0.92, 1.08), 14, g.n)

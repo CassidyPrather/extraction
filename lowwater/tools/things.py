@@ -24,7 +24,7 @@ def sweep(m, pts, r, c, k=METAL, seg=10, **q):
             for t in np.arange(5) / 5: out.append(.5 * (2 * b + (c_ - a) * t + (2 * a - 5 * b + 4 * c_ - d) * t * t + (3 * b - a - 3 * c_ + d) * t ** 3))
         X = np.vstack(out + [X[-2]]); pts, r = X[:, :3], np.maximum(X[:, 3], 1e-4)
     m.tube(pts, r, c, k, max(seg, 14) if len(pts) > 2 else seg, **q)
-FINE = {'gun_frame', 'gun_barrel', 'glove', 'satchel', 'tin', 'clock', 'belt', 'cartridge_box', 'casing', 'gun_cylinder', 'gun_hammer', 'gun_trigger', 'cornet', 'bell', 'cartridge', 'lantern', 'flame', 'holster', 'ironcat', *(f'letter{i}' for i in range(6))}      # seen from 30 cm
+FINE = {'gun_frame', 'gun_barrel', 'glove', 'satchel', 'tin', 'clock', 'clock_hour', 'clock_minute', 'belt', 'cartridge_box', 'cartridge_head', 'casing', 'gun_cylinder', 'gun_hammer', 'gun_trigger', 'cornet', 'bell', 'cartridge', 'lantern', 'flame', 'holster', 'ironcat', *(f'letter{i}' for i in range(6))}      # seen from 30 cm
 def ring(r, n=25, plane='xz', c=(0, 0, 0), a0=0, a1=360):
     a = np.radians(np.linspace(a0, a1, n)); z = a * 0
     P = dict(xz=(r * np.cos(a), z, r * np.sin(a)), xy=(r * np.cos(a), r * np.sin(a), z), yz=(z, r * np.cos(a), r * np.sin(a)))[plane]
@@ -240,9 +240,10 @@ def cartridge_box(m):          # a leather pouch on the belt, or the same thing 
     for y, c in ((.0400, '#5c351d'),): P = np.array(rounded([(-.0655, -.0455, 1), (-.0580, -.0480), (.0580, -.0480), (.0670, -.0400), (.0670, .0400), (.0580, .0480), (-.0580, .0480), (-.0670, .0400), (-.0670, -.0400)], 4)); P = np.stack([P[:, 0], P[:, 0] * 0 + y, P[:, 1]], 1); m.tube(P[2:], .0022, c, CLOTH, 7); stitches(m, P[2:] * (1.0, 1, 1.0) - [0, .0050, 0], every=.0052, r=.0006)
     for i in range(5):
         for j in range(3):
-            if (i, j) in ((3, 0), (4, 0), (4, 1)): m_ = m.at((-.046 + i * .023, .0507, -.025 + j * .025)); m_.__enter__(); m.lathe([(.0070, 0), (0, .0002)], '#1d140c', PLAIN, 14); m_.__exit__(); continue
-            with m.at((-.046 + i * .023, .0505, -.025 + j * .025)): m.lathe([(.0058, 0), (.0058, .0052), (.0064, .0058), (.0072, .0064), (.0072, .0080), (.0066, .0084), (.0027, .0084), (.0024, .0080), (0, .0080)], BRASS, METAL, 18)
+            with m.at((-.046 + i * .023, .0507, -.025 + j * .025)): m.lathe([(.0070, 0), (0, .0002)], '#1d140c', PLAIN, 14)          # fifteen holes; the game stands a round in as many as you have
     for x in (-.036, .036): ribbon(m, [(x, y, -.0480 - .0012 * math.sin((y - .004) * 90)) for y in np.linspace(.002, .042, 8)], .015, .0028, '#5c351d', CLOTH); m.ball(.0034, BRASS, METAL, (x, .012, -.0505), .6, 12, 7)
+@part
+def cartridge_head(m): m.lathe([(.0058, 0), (.0058, .0052), (.0064, .0058), (.0072, .0064), (.0072, .0080), (.0066, .0084), (.0027, .0084), (.0024, .0080), (0, .0080)], BRASS, METAL, 18)
 @part
 def holster(m):                # worn on the right hip; origin at the mouth, gun muzzle down, cut away behind so the trigger guard stands clear
     top = lambda z: .008 + .25 * np.clip(-z, 0, .04) - .080 * (lambda k: k * k * (3 - 2 * k))(np.clip((z - .010) / .030, 0, 1))
@@ -365,7 +366,7 @@ def clock(m):                  # mantel clock
     base(.262, .016, .122, -.1270, W2); base(.246, .014, .110, -.1120, W1); base(.232, .010, .100, -.1000, W2)
     with m.at(yaw=-90): cut(m, arch(.1010, -.0960, .0350, .0790), .0860, .0030, W1, WOOD); cut(m, arch(.1080, .0300, .0340, .0830)[2:], .0920, .0030, W2, WOOD)
     for s in (-1, 1):                                         # pillars, feet, handles
-        with m.at((s * .0920, -.0950, .0440)): pr.turned(m, [(.0100, 0), (.0100, .004), (.0078, .008), (.0062, .012), (.0072, .050), (.0062, .100), (.0080, .106), (.0100, .110), (.0100, .118), (0, .118)], W2, 20); m.lathe([(.0080, .012), (.0090, .013), (.0090, .016), (.0078, .017)], BRASS, METAL, 20); m.lathe([(.0072, .098), (.0088, .099), (.0088, .102), (.0074, .103)], BRASS, METAL, 20)
+        with m.at((s * .0920, -.0950, .0440)): m.box((.0250, .0125, .0220), W2, WOOD, .0016, pos=(0, .1238, 0), fine=True); pr.turned(m, [(.0100, 0), (.0100, .004), (.0078, .008), (.0062, .012), (.0072, .050), (.0062, .100), (.0080, .106), (.0100, .110), (.0100, .118), (0, .118)], W2, 20); m.lathe([(.0080, .012), (.0090, .013), (.0090, .016), (.0078, .017)], BRASS, METAL, 20); m.lathe([(.0072, .098), (.0088, .099), (.0088, .102), (.0074, .103)], BRASS, METAL, 20)
         for z in (-.045, .045):
             with m.at((s * .112, -.1350, z)): m.lathe([(0, -.0130), (.0060, -.0125), (.0105, -.0080), (.0115, -.0020), (.0090, .0020), (.0110, .0040), (.0110, .0060), (0, .0060)], BRASS, METAL, 22)
         with m.at((s * .1010, .0050, 0), roll=-90 * s): m.lathe([(.0130, 0), (.0110, .0030), (.0050, .0050), (0, .0060)], BRASS, METAL, 20)
@@ -381,12 +382,16 @@ def clock(m):                  # mantel clock
                 for c, w in zip(n, wd):
                     for x0, x1 in {'I': ((.5, .5),), 'V': ((.08, .5), (.5, .92)), 'X': ((.08, .92), (.92, .08))}[c]: q0, q1 = (-.0055, .0055); m.tube([(x + x0 * w, 0, q0), (x + x1 * w, 0, q1 if c != 'V' or x0 < .5 else q1)] if not (c == 'V' and x0 >= .5) else [(x + .5 * w, 0, q1), (x + .92 * w, 0, q0)], .00055 if x0 <= x1 else .0009, INK, PLAIN, 4)
                     x += w
-        for an, l, w in ((-55, .0270, .0034), (62, .0480, .0026)):          # spade hands, in blued steel
-            with m.at((0, .0042 + (l > .03) * .0012, 0), yaw=-an): m.tube([(0, 0, .010), (0, 0, -l * .62)], [.0007, .0006], '#1d2a4a', METAL, 6); m.tube([(0, 0, -l * .60), (0, 0, -l * .70), (0, 0, -l * .80), (0, 0, -l)], [.0006, w, w * .55, .0002], '#1d2a4a', METAL, 8, flat=.25)
         m.lathe([(0, .0075), (.0026, .0070), (.0034, .0050), (.0034, .0030)], BRASS, METAL, 18); [m.lathe([(0, 0)], BRASS) for _ in ()]
         for x in (-.0140, .0140): m_ = m.at((x, .0028, .0165)); m_.__enter__(); m.lathe([(.0036, 0), (.0030, .0010), (.0018, .0010), (.0016, .0002), (0, .0002)], '#2b2014', METAL, 16); m_.__exit__()
     sweep(m, [(-.048, -.076, .0436), (-.030, -.083, .0436), (-.012, -.074, .0436), (0, -.080, .0436), (.012, -.074, .0436), (.030, -.083, .0436), (.048, -.076, .0436)], .0012, BRASS, seg=7)          # inlay under the dial
     with m.at((0, .010, -.0462), pitch=-90): m.lathe([(0, .0030), (.0480, .0030), (.0520, .0010), (.0520, -.001)], '#8a6a34', METAL, 40)
+def spade(m, l, w):           # a clock's hand in blued steel, pointing at twelve and turning about its own middle
+    with m.at(pitch=90): m.tube([(0, 0, .010), (0, 0, -l * .62)], [.0007, .0006], '#1d2a4a', METAL, 6); m.tube([(0, 0, -l * .60), (0, 0, -l * .70), (0, 0, -l * .80), (0, 0, -l)], [.0006, w, w * .55, .0002], '#1d2a4a', METAL, 8, flat=.25)
+@part
+def clock_hour(m): spade(m, .0270, .0034)
+@part
+def clock_minute(m): spade(m, .0480, .0026)
 @part
 def cornet(m):                 # held at the valves; mouthpiece towards the player (+z)
     SIL, LAQ = '#c9c8c0', '#c39238'; r_ = .0058; xb, xl = -.0205, .0205; lo = -.066
@@ -668,7 +673,7 @@ def gull(m):
     f = lambda p: smin(smin(egg(p, (0, 0, .02), np.array([.068, .064, .170])), egg(p, (0, .030, -.165), np.array([.040, .040, .050])), .060), cone(p, (0, .012, .14), (0, .012, .25), .030, .012), .05)
     sculpt(m, f, (-.10, -.09, -.24), (.10, .09, .29), .011, lambda p, n: np.where((n[:, 1:2] > .35) & (p[:, 2:3] > -.10), rgb('#aeb8bd'), rgb('#f6f3ea')), CLOTH)
     m.tube([(0, .028, -.200), (0, .026, -.232), (0, .020, -.262), (0, .008, -.272)], [.0135, .0110, .0080, .0025], '#e5a634', PLAIN, 8); m.ball(.0035, '#c33a24', PLAIN, (0, .012, -.254), 1, 7, 5)
-    for s in (-1, 1): m.ball(.0068, '#1c1a18', PLAIN, (s * .033, .042, -.182), 1, 9, 6); sweep(m, [(s * .022, -.050, .06), (s * .022, -.058, .14), (s * .022, -.045, .20)], [.006, .005, .004], '#d9983a', seg=6)
+    for s in (-1, 1): m.ball(.0068, '#e8c858', PLAIN, (s * .033, .042, -.182), 1, 9, 6); m.ball(.0044, '#1c1a18', PLAIN, (s * .0372, .043, -.1835), 1, 8, 5); sweep(m, [(s * .022, -.050, .06), (s * .022, -.058, .14), (s * .022, -.045, .20)], [.006, .005, .004], '#dba08a', seg=6)
     for i in range(7): a = (i - 3) * .17; m.grid(lambda u, v, a=a, i=i: np.stack([np.sin(a) * (.02 + .17 * v) + (u - .5) * .042 * (1 - .3 * v), .012 - .0015 * abs(i - 3) + v * 0, .20 + np.cos(a) * .17 * v], -1), 2, 3, lambda V: np.where(V[..., 2:3] > .335, rgb('#d9dcda'), rgb('#f6f3ea')), CLOTH, True)
 @part
 def gull_wing(m):              # hinged at the origin, reaching +x

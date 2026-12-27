@@ -31,7 +31,7 @@ common/physics_ticks_per_second=90
 
 [rendering]
 
-mesh_lod/lod_change/threshold_pixels=2.0
+mesh_lod/lod_change/threshold_pixels=2.3
 rendering_device/driver.windows="vulkan"
 renderer/rendering_method="mobile"
 anti_aliasing/quality/msaa_3d=2

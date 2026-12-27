@@ -49,14 +49,16 @@ def house(m, L, tall, rng, dial, marks, up):
     m.box((12.9, .8, 5.0), TRIM, STONE, .12, pos=(0, 5.5, 1.2), **o); m.box((13.5, .8, 6.0), TRIM, STONE, .14, pos=(0, 6.3, 1.3), **o)
     # two gates in stone frames at the foot, their lifting rods in brackets all the way up
     tilt = -math.degrees(math.atan(LEAN))
+    ajar = 0 if up else 2.6                                 # the pair the river goes out by stands open
     for x in (-3.0, 3.0):
         with m.at((x, TOP, 3.0), pitch=tilt):
+            if ajar: m.box((3.2, 3.2, .20), '#0b0a09', PLAIN, 0, pos=(0, -33.9, .06), **o)
             m.box((.30, 40 - up, .30), '#5a4034', METAL, 0, pos=(0, -20.5 + up / 2, .55), **o)
             for sx in (-1, 1): m.box((.34, 46, .36), PIER, STONE, .05, pos=(sx * 1.75, -23, .10), **o)
             for k in range(11):
                 if k * 3.4 < 26 - up: m.box((1.3, .34, .62), '#4b4f52', METAL, .04, pos=(0, -2.4 - k * 3.4, .34), **o)
-            m.box((3.2, 6.4, .5), '#6b4a38', METAL, .05, pos=(0, -32 + up, .32), **o)
-            for k in range(5): m.box((3.4, .32, .3), '#4b3a30', METAL, .03, pos=(0, -34.6 + up + k * 1.3, .66), **o)
+            m.box((3.2, 6.4, .5), '#6b4a38', METAL, .05, pos=(0, -32 + up + ajar, .32), **o)
+            for k in range(5): m.box((3.4, .32, .3), '#4b3a30', METAL, .03, pos=(0, -34.6 + up + ajar + k * 1.3, .66), **o)
             m.box((4.6, 1.0, 1.0), TRIM, STONE, .1, pos=(0, -28.2 + up, .3), **o)
     with m.at((0, y, 1.2 - D / 2 + 2.4)):
         for yw, w, off, n in ((0, W, D / 2, 3), (90, D, W / 2, 2), (-90, D, W / 2, 2), (180, W, D / 2, 0)):

@@ -58,7 +58,7 @@ static func tracer(a: Vector3, b: Vector3) -> void:
 
 static func casing(g: Transform3D, v: Vector3) -> void:
 	if it == null: return
-	var m := World.thing("casing", it); m.global_transform = g; it.bits.append([m, v, 9.8, 0.0, 1.4, 0.0, -1.0]); Sound.after(randf_range(0.55, 0.8), "casing", g.origin - Vector3.UP, -6)          # when it lands
+	var m := World.thing("casing", it); m.global_transform = g; it.bits.append([m, v, 9.8, 0.0, 1.4, 0.0, -1.0]); var wet := World.it.water > World.it.ground(g.origin).y + 0.02 and not Main.it.boat.aboard; Sound.after(randf_range(0.55, 0.8), "dip" if wet else "casing", g.origin - Vector3.UP, -14 if wet else -6, 1.8 if wet else 1.0)          # when it lands
 
 func _process(d: float) -> void:
 	for i in range(bits.size() - 1, -1, -1):

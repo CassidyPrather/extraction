@@ -30,7 +30,7 @@ for s in (1, -1):                                             # whichever side o
     else: q_ = np.r_[q_[a_], q[ok]]; n_ = np.r_[n_[a_], -N[ok]]
 name_ground = np.array([n[0] == 'ground' for n in name]); print(len(q_), 'places indoors')
 for ev in (0, .3) if level else (0, .1, .2, .3, .4, .5):
-    el = np.radians(np.interp(ev, when, E)); h = np.array([-.88, .39]) / np.hypot(.88, .39) * np.cos(el); S = np.array([h[0], np.sin(el), h[1]]); face = n_ @ S > .06; o, n = q_[face], n_[face]; D = np.broadcast_to(S, o.shape).astype('f4')
+    el = np.radians(np.interp(ev, when, E)); th = np.arctan2(.39, .88) + max(el, 0); h = np.array([-np.cos(th), np.sin(th)]) * np.cos(el); S = np.array([h[0], np.sin(el), h[1]]); face = n_ @ S > .06; o, n = q_[face], n_[face]; D = np.broadcast_to(S, o.shape).astype('f4')
     lit = np.asarray(sc.run(o, D.copy(), query='OCCLUDED')) < 0; o, n, D = o[lit], n[lit], D[lit]; side = np.cross(n, S); side /= np.linalg.norm(side, axis=1)[:, None]; other = np.cross(n, side); bad = np.ones(len(o), bool)
     for a in range(9):
         w = o + (side * np.cos(a * np.pi / 4) + other * np.sin(a * np.pi / 4)) * (.14 if a else 0); bad &= np.asarray(sr.run(w.astype('f4'), D.copy(), query='OCCLUDED')) >= 0

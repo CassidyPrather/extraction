@@ -6,6 +6,7 @@ const B := Vector3(2, 0, 1)
 const POST := Vector3(-1.25, 1.33, -67.2)          # on the jetty, where its rope is made fast
 const DRAFT := 0.22
 const RING := Vector3(0.98, 0.96, 0)
+const EAVES := [Vector3(0.0, -2.11, -30.7), Vector3(0.44, -7.70, -17.5)]          # what it lies on, when it lies on the roofs
 const RAIL := 16                # a layer that stops you falling out, and nothing else
 
 var s := 0.0                    # 0 at the jetty, 1 over the square
@@ -50,7 +51,7 @@ func _ready() -> void:
 	buoy = World.thing("buoy", get_parent()); World.it.reflect(buoy.mesh, buoy)
 	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; corks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; get_parent().add_child(corks)
-	for i in 7: var to := lines if i < 5 else stays; to.append(World.thing("line", get_parent()))
+	for i in 9: var to := lines if i < 7 else stays; to.append(World.thing("line", get_parent()))
 	World.it.reflect(load("res://build/things.boat.0.res"), visual); pools = World.it.dip([visual.get_child(0)])
 	lap = Sound.loop("hull", self, -14.0, 3.0); place()
 
@@ -94,7 +95,7 @@ func _physics_process(d: float) -> void:
 		if can_go() and not aboard and s < 1.0 and Main.it.clock < 0.0: speed = move_toward(speed, -1.2, d * 0.6)          # nobody in it: it goes home
 		elif can_go() and absf(s - to) * length < 4.0 and (Main.it.clock >= 0.0 or to > 0.5 or speed < -0.05): speed = move_toward(speed, 0.6 if to > 0.5 else -0.6, d * 0.6)
 	var haste := minf(minf(absf(want), 2.2) * 7.0, maxf(640.0 - Main.it.clock, 0.0) * 0.35) if held and work else 0.0          # less as it nears the keel: it lifts you, it doesn't throw you
-	if haste > 3.0 and Main.it.haste < 0.1: Sound.at("groan", Vector3(268, 6, 58), 0, 0.5, 160)          # the gates answer
+	if haste > 3.0 and Main.it.haste == 0.0: Sound.at("groan", Vector3(268, 6, 58), 0, 0.5, 160)          # the gates answer
 	Main.it.haste = move_toward(Main.it.haste, haste, d * (12.0 if haste > Main.it.haste else 6.0))
 	tug -= d; if held and absf(want) > 0.6 and tug < 0.0:          # each new hold sounds in rig.gd; at a desk there are none
 		tug = randf_range(0.8, 1.05); if pull_in != 0.0: Sound.at("rope", line_at(0), -14)
@@ -115,7 +116,7 @@ func _physics_process(d: float) -> void:
 	if s >= 1.0 and s0 < 1.0: arrived.emit()
 	if s <= 0.0 and s0 > 0.0 and Main.it.clock >= 720.0: Main.it.save()
 	var down := (s <= 0.0) or aground
-	if (plank_a > 0.5) != down and absf(plank_a - (0.0 if down else 1.0)) < 0.01: Sound.at("creak", global_position, -8)
+	if plank_a == (0.0 if down else 1.0): Sound.at("creak", global_position, -8)
 	var a0 := plank_a; plank_a = move_toward(plank_a, 1.0 if down else 0.0, d * 1.1)
 	if a0 < 1.0 and plank_a >= 1.0: Sound.at("thud", plank.global_position, -4)
 	swing()
@@ -154,21 +155,28 @@ func place() -> void:
 	var k := 0.0 if g else 1.0
 	visual.rotation = Vector3(sin(drift * 1.1) * 0.010, 0, sin(drift * 0.83) * 0.018) * k; visual.position.y = sin(drift * 1.4) * 0.015 * k
 	if buoy == null: return
-	buoy.position = Vector3(B.x - 0.6, maxf(w.water, w.marks_y + 0.35), B.z + 4.2); buoy.rotation = Vector3(0.05 * sin(drift), 0, 0.05 * cos(drift * 0.8)) if w.water > w.marks_y + 0.4 else Vector3(1.2, 0.4, 0)
-	var show := w.water > -3.0; var dir := (B - A).normalized(); var wy := w.water + 0.02
-	corks.visible = show
-	for i in 30:
-		var q := A.lerp(B, i / 29.0) + Vector3(-RING.x, 0, 0); q.y = wy; var off := (q - global_position).dot(dir)
-		q.y += sin(drift * 1.7 + i * 1.9) * 0.012; var lie := Basis.looking_at(dir + Vector3.UP * 0.10 * sin(drift * 1.7 + i * 1.9 + 1.2)) * Basis(Vector3.BACK, i * 2.4)
-		corks.multimesh.set_instance_transform(i, Transform3D(lie if absf(off) > 5.4 else Basis.from_scale(Vector3.ONE * 0.001), q))
+	var tip := smoothstep(0.0, 0.4, w.marks_y + 0.47 - w.water)          # aground it goes over on its side, its eye towards the boat
+	buoy.position = Vector3(B.x - 0.6, maxf(w.water, w.marks_y + 0.47), B.z + 4.2 + 0.7 * tip); buoy.rotation = Vector3(0.05 * sin(drift), 0, 0.05 * cos(drift * 0.8)).lerp(Vector3(-1.2, -0.3, 0), tip)
+	var float_ := w.water > -1.0; var dir := (B - A).normalized(); var wy := w.water + 0.02
 	var r1 := visual.global_transform * Vector3(RING.x, RING.y, 1.0); var r0 := visual.global_transform * Vector3(RING.x, RING.y, -1.15)
-	var back := POST; var front := buoy.position + Vector3(0, 0.97, 0)
+	var back := POST; var front := buoy.transform * Vector3(0, 0.97, 0)
 	var d1 := r1 - dir * 4.4; d1.y = wy; var d0 := r0 + dir * 4.4; d0.y = wy
 	if (d1 - A).dot(dir) < -2.0: d1 = back
 	if (d0 - B).dot(dir) > 2.0: d0 = front
-	var pts := [back, d1, r1, r0, d0, front]
-	for i in 5:                                            # its twist stays where it is in the world: you see, and feel, that you go along it
-		lines[i].visible = show or i == 2; span(lines[i], pts[i], pts[i + 1]); lines[i].set_instance_shader_parameter("lay", Vector2((pts[i] - A).dot(dir) * 5.952, (pts[i + 1] - pts[i]).dot(dir)))
+	var pts := [back, d1, d1, r1, r0, d0, d0, front]
+	if not float_:                                         # the lake has gone from under it: it hangs over the roofs, from the jetty to the boat, or from the boat to the buoy
+		var e0 := EAVES[0] as Vector3; var e1 := EAVES[1] as Vector3; var home := r1.z < e0.z; var b := front if home else r1
+		if r1.z < e1.z and not home or e0.lerp(b, (e1.z - e0.z) / (b.z - e0.z)).y > e1.y: e1 = e0
+		pts = [back, back, back, r1, r0, e0, e1, front] if home else [back, e0, e1, r1, r0, front, front, front]
+	for i in 30:
+		var q := A.lerp(B, i / 29.0) + Vector3(-RING.x, 0, 0); q.y = wy; var s_ := (q - A).dot(dir); var off := (q - global_position).dot(dir)
+		if not float_:
+			for j in 7: var a: float = (pts[j] - A).dot(dir); var b: float = (pts[j + 1] - A).dot(dir); if s_ >= a and s_ < b: q = (pts[j] as Vector3).lerp(pts[j + 1], (s_ - a) / maxf(b - a, 0.01))
+		else: q.y += sin(drift * 1.7 + i * 1.9) * 0.012
+		var lie := Basis.looking_at(dir + Vector3.UP * 0.10 * sin(drift * 1.7 + i * 1.9 + 1.2)) * Basis(Vector3.BACK, i * 2.4)
+		corks.multimesh.set_instance_transform(i, Transform3D(lie if absf(off) > 5.4 else Basis.from_scale(Vector3.ONE * 0.001), q))
+	for i in 7:                                            # its twist stays where it is in the world: you see, and feel, that you go along it
+		lines[i].visible = true; span(lines[i], pts[i], pts[i + 1]); lines[i].set_instance_shader_parameter("lay", Vector2((pts[i] - A).dot(dir) * 5.952, (pts[i + 1] - pts[i]).dot(dir)))
 
 static func span(m: MeshInstance3D, a: Vector3, b: Vector3) -> void:
 	var v := b - a; var l := v.length(); m.visible = m.visible and l > 0.01

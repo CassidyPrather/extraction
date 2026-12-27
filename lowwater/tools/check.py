@@ -16,6 +16,7 @@ for n in CHUNKS:
     if n in ('shore', 'meadow'): continue
     m = pickle.load(open(f'../build/cache/{n}.mesh', 'rb'))[1]; owner = np.full(len(m.P), -1)
     for t, a, b in m.tags:
+        if t == 'shades': continue
         if t.startswith('house') and any(x >= a and y <= b and x != a for _, x, y in m.tags): pass
         things.append([t, n]); owner[a:b] = np.where(owner[a:b] < 0, len(things) - 1, owner[a:b])       # inner tags were added first
     for i, P in enumerate(m.P):

@@ -22,7 +22,7 @@ void vertex() {
 	POSITION = eye.y < g + 0.05 ? vec4(2.0, 2.0, 2.0, 1.0) : d + e * ((he + cut) / he * 1.003 + room);      // nothing to see from below
 }
 void fragment() {
-	if (cut < 0.03) discard;
+	if (cut < (pools ? 0.002 : 0.03)) discard;          // in a pool a wall meets itself, or a line of sky shows at its foot
 	float hold = 1.0;
 	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;
 	float g = pools ? level : g_water, he = max(eye.y - g, 0.01);

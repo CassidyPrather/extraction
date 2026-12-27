@@ -25,8 +25,8 @@ vec3 sky_with(vec3 d, float detail, float with_sun) {
 	if (d.y > 0.0) {
 		// long brushed clouds, lit from below on the sun's side
 		vec2 q = d.xz / (d.y + 0.16);
-		vec2 w = vec2(dot(q, vec2(0.86, 0.5)), dot(q, vec2(-0.5, 0.86)));
-		float n1 = textureLod(g_noise, w * vec2(0.022, 0.085) + 0.13 + TIME * 0.0004, 1.0).r;
+		vec2 w = vec2(dot(q, vec2(0.86, 0.5)), dot(q, vec2(-0.5, 0.86))) + vec2(TIME * 0.004, 0.0);          // all of it goes with one wind
+		float n1 = textureLod(g_noise, w * vec2(0.022, 0.085) + 0.13, 1.0).r;
 		float n2 = textureLod(g_noise, w * vec2(0.055, 0.21) + 0.6, 1.0 + detail).r;
 		float n3 = textureLod(g_noise, w * vec2(0.12, 0.60) + 0.3, 2.0 + detail).g;
 		float n = n1 * 0.56 + n2 * 0.30 + n3 * 0.14;
@@ -45,7 +45,7 @@ vec3 sky_with(vec3 d, float detail, float with_sun) {
 	float disc = dot(d, g_sun);
 	float near = max(disc, 0.0);           // the air round the sun shines too, most of all close in
 	c += g_glow * ((pow(near, 1800.0) * 1.1 + pow(near, 260.0) * 0.42) * with_sun + pow(near, 36.0) * 0.16) * smoothstep(-0.02, 0.03, g_sun.y);
-	c += g_glow * smoothstep(0.99965, 0.99985, disc) * 9.0 * step(0.0, d.y + 0.05) * with_sun;
+	c += g_glow * smoothstep(0.99991, 0.99996, disc) * 9.0 * step(0.0, d.y + 0.05) * with_sun;
 	// three ridges of hills, each paler than the one in front
 	float az = atan(d.z, d.x) / 6.2831853;
 	for (int i = 0; i < 3; i++) {
@@ -54,8 +54,8 @@ vec3 sky_with(vec3 d, float detail, float with_sun) {
 		top *= mix(1.0, 0.12, smoothstep(0.90, 0.995, a));          // the lake runs out between them where the sun goes down
 		float el = d.y / length(d.xz);
 		float edge = 0.0016 + 0.022 * detail, m = smoothstep(top + edge, top - edge, el);          // ripples blur an outline
-		vec3 hc = mix(g_cloud * vec3(0.62, 0.72, 0.95), sky_base(vec3(d.x, 0.02, d.z)), 0.62 - fi * 0.2);
-		hc = mix(hc, sky_base(vec3(d.x, 0.0, d.z)), 0.55 * smoothstep(top, 0.0, el));      // haze in the valleys
+		vec3 hc = mix(g_cloud * vec3(0.62, 0.72, 0.95), sky_base(vec3(d.x, max(d.y, 0.02), d.z)), 0.62 - fi * 0.2);
+		hc = mix(hc, sky_base(vec3(d.x, max(d.y, 0.0), d.z)), 0.55 * smoothstep(top, 0.0, el));      // haze in the valleys
 		c = mix(c, hc, m);
 	}
 	return c;

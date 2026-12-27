@@ -70,7 +70,7 @@ textures.
 | - | - |
 | Town, about 120 m across, walkable end to end in 2 minutes | 1 |
 | Boathouse to come home to | 1 |
-| Houses you can go into | 6 |
+| Houses you can go into | 5, and the church and its tower |
 | Letters | 5 |
 | Kinds of machine | 1 |
 | Guns | 1 |
@@ -83,7 +83,7 @@ trees, multiplayer, anomalies, procedural anything the player would notice.
 
 ## Done means
 
-1. **Pictures.** Ten fixed views, listed in `tools/views.json`, taken after every
+1. **Pictures.** Sixteen fixed views, listed in `tools/views.json`, taken after every
    visual change. Each one has to be a picture you'd stop for. Someone who hasn't
    seen the notes scores them; anything under 7 out of 10 is still being worked on.
 2. **It plays.** A bot does the whole evening: down, letter found, Heron dodged,

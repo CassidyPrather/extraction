@@ -1,11 +1,11 @@
 extends SceneTree
 # Turns tools/*.py output (build/*.bin) into Godot resources. Run headless.
 const LOOPS := ["roar", "flood", "lap", "hull", "shore", "under", "lens", "tick", "wind", "night", "day"]
-const OLD := {"step_stone": "footsteps/concrete", "step_wood": "footsteps/wood", "step_water": "footsteps/water", "step_grass": "footsteps/gravel", "wind": "ambience/wind_mountain", "night": "ambience/insects_night", "day": "ambience/rural",
-	"shot": "lake/shot", "far_shot": "guns/distant_shot", "dry": "guns/dry_fire", "round": "guns/shell_insert", "open": "guns/shotgun_open", "close": "guns/shotgun_close", "casing": "guns/casing", "hit_stone": "impacts/concrete", "hit_metal": "impacts/metal", "hit_wood": "impacts/wood", "ricochet": "impacts/ricochet",
+const OLD := {"step_stone": "footsteps/concrete", "step_wood": "footsteps/wood", "step_water": "footsteps/water", "step_grass": "footsteps/grass", "step_mud": "footsteps/mud", "wind": "ambience/wind_mountain", "night": "ambience/insects_night", "day": "ambience/rural",
+	"dry": "guns/dry_fire", "round": "guns/shell_insert", "close": "guns/shotgun_close", "casing": "guns/casing", "hit_stone": "impacts/concrete", "hit_metal": "impacts/metal", "hit_wood": "impacts/wood", "ricochet": "impacts/ricochet",
 	"clank": "machines/clank", "groan": "machines/groan", "servo": "machines/servo", "cloth": "physical/cloth", "catch": "physical/catch", "glass": "physical/glass_break", "wood": "physical/drop_wood", "metal": "physical/drop_metal", "tin": "physical/handle_metal", "whoosh": "physical/whoosh", "creak": "physical/door_creak", "paper": "lake/paper", "hurt": "physical/body_hit",
 	"gull": "lake/gull", "wings": "lake/wings", "flop": "lake/flop", "lap": "lake/lap", "hull": "lake/hull", "shore": "lake/shore", "roar": "lake/roar", "flood": "lake/flood", "under": "lake/under", "splash": "lake/splash", "dip": "lake/dip", "swim": "lake/swim", "land": "lake/land", "rope": "lake/rope", "strain": "lake/strain", "lantern": "lake/lantern", "handbell": "lake/handbell", "crash": "lake/crash"}
-const LATE := {"clank": [1, 7, 8], "servo": [4], "open": [1], "step_stone": [5], "tin": [7]}          # takes that keep you waiting for the hit
+const LATE := {"clank": [1, 2, 6, 7, 8], "servo": [4], "dry": [2, 6], "step_stone": [5], "step_grass": [5], "step_mud": [6], "tin": [7]}          # takes that keep you waiting for the hit
 
 func _init() -> void:
 	var only := OS.get_cmdline_user_args()               # -- show: just that one; -- snd: just what you hear; -- ink: just the letters

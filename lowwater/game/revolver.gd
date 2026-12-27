@@ -54,9 +54,12 @@ func pull() -> void:
 	if hand: q.exclude = [hand.rig.get_rid()]
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
 	Fx.tracer(m.origin, h.position if h else m.origin - m.basis.z * 90.0)
-	if h:
+	var lake := World.it.water; var to: Vector3 = h.position if h else m.origin - m.basis.z * 160.0
+	if m.origin.y > lake and to.y < lake and not Main.it.boat.aboard or m.origin.y > lake + 0.05 and to.y < lake - 0.6:          # into the lake, and that's the end of it
+		var q_ := m.origin.lerp(to, (m.origin.y - lake) / (m.origin.y - to.y)); Fx.splash(q_, 0.6); Sound.at("dip", q_, 0, 1.2, 8)
+	elif h:
 		if h.collider.has_meta("heron"): h.collider.get_meta("heron").shot(h.collider.get_meta("zone"), h.position)
-		elif h.collider.has_meta("bell"): Main.it.life.toll(0.6); Sound.at("hit_metal", h.position, -4, 1.3, 8); Main.it.noise(h.position, 70.0)
+		elif h.collider.has_meta("bell"): Main.it.life.toll(0.6); Sound.at("churchbell", Main.it.life.bell.global_position, -8, 1, 40); Sound.at("hit_metal", h.position, -4, 1.3, 8); Main.it.noise(h.position, 70.0)
 		else: Fx.puff(h.position, h.normal); Sound.at(Rig.stuff(h.collider, h.position), h.position, 0, 1, 8)
 
 func load_one() -> bool:

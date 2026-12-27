@@ -1,6 +1,6 @@
 """Sounds nobody recorded, made from noise and sines. python3 tools/sounds.py (from lowwater/)
 What somebody did record is in ../assets/audio; tools/pack.gd says which."""
-import os, numpy as np
+import os, subprocess, numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt, fftconvolve
 SR = 44100; rng = np.random.default_rng(1); os.makedirs('build/snd', exist_ok=True); [os.remove(f'build/snd/{f}') for f in os.listdir('build/snd')]
@@ -37,19 +37,19 @@ save('swept', np.tanh(x * .9) * np.clip((5 - t) / 1.2, 0, 1))
 # a heavy thing sets down: the ground's note, and the knock of what it is made of
 t = T(1.2); n = rng.normal(size=len(t)); save('thud', (lp(n, 260) * np.exp(-t * 16) * 3 + np.sin(2 * np.pi * 58 * t) * np.exp(-t * 9) + bp(n, 300, 2400) * np.exp(-t / .012) * 1.6 + sum(a * np.sin(2 * np.pi * f * t + f) * np.exp(-t / d) for f, a, d in ((143, .7, .09), (261, .6, .06), (407, .4, .045), (688, .25, .03)))) * np.clip(t / .001, 0, 1))
 def strike(f, s, ps, d): t = T(s); return sum(a * np.sin(2 * np.pi * f * r * t + r) * np.exp(-t * d * q) for r, a, q in ps) * np.clip(t * 900, 0, 1)
-# The church bell. It is 0.96 m across, so it strikes near G4, which is also the key of the tunes.
+# The church bell. It is 1.25 m across, so it strikes near E4, which is in the key of the tunes.
 # (ratio, level, seconds to die), as measured on real ones; each partial is a pair, not quite in tune.
 B = ((.5, .30, 20), (1, .55, 13), (1.186, 1, 12), (1.5, .35, 6), (2, .75, 5), (2.02, .30, 4), (2.51, .30, 3.5), (2.98, .55, 4), (3.08, .28, 3.5), (4.10, .50, 3.0), (5.33, .40, 2.6), (6.68, .30, 2.2), (8.06, .28, 1.8), (8.30, .20, 1.8), (10.5, .18, 1.3), (12.6, .12, .9))
 t = T(14); n = rng.normal(size=len(t)); x = 2.4 * bp(n, 1500, 7000) * np.exp(-t / .007) + .8 * bp(n, 500, 1800) * np.exp(-t / .018)
-for i, (r, a, d) in enumerate(B): x += a * np.exp(-6.91 * t / d) * (np.sin(2 * np.pi * 392 * r * t + i) + .45 * np.sin(2 * np.pi * (392 * r + .35 + .22 * i) * t + 2 * i))
+for i, (r, a, d) in enumerate(B): x += a * np.exp(-6.91 * t / (d * 1.2)) * (np.sin(2 * np.pi * 329.6 * r * t + i) + .45 * np.sin(2 * np.pi * (329.6 * r + .35 + .22 * i) * t + 2 * i))
 save('churchbell', air(x * np.clip(t / .0008, 0, 1) * np.clip((14 - t) / 1.5, 0, 1), ((.13, .16, 3000), (.34, .10, 2000), (.8, .06, 1200))))
-save('tick', np.r_[strike(2100, .05, ((1, 1, 1), (1.7, .6, 1)), 120), np.zeros(int(.45 * SR)), strike(1750, .05, ((1, 1, 1), (1.7, .6, 1)), 120), np.zeros(int(.45 * SR))], .35)
+save('tick', np.r_[strike(2100, .05, ((1, 1, 1), (1.7, .6, 1)), 120), np.zeros(int(.30 * SR)), strike(1750, .05, ((1, 1, 1), (1.7, .6, 1)), 120), np.zeros(int(.30 * SR))], .35)
 # brighter the harder it is blown, which is what makes it brass: the bell lets everything out up to a kilohertz or so
 def brass(f, s):
     t = T(s); e = np.clip(t / .05, 0, 1) ** .7 * np.clip((s - t) / .14, 0, 1); p = 2 * np.pi * np.cumsum(f * (1 + .006 * np.sin(2 * np.pi * 5.4 * t) * np.clip(t * 2 - .4, 0, 1) - .02 * np.exp(-t / .025))) / SR
     tone = lambda c: sum(np.sin(p * i + i * i) * (f * i / (f * i + 200)) / (1 + (f * i / c) ** 2.4) for i in range(1, 25))
     return (tone(600) * e + tone(1500) * e ** 3 * (.75 + .25 * np.exp(-t / .12)) + bp(rng.normal(size=len(t)), 900, 5000) * .15 * np.exp(-t / .02)) * np.clip(t / .004, 0, 1)
-for i, f in enumerate((233.1, 293.7, 349.2, 466.2)): save(f'cornet_{i + 1}', air(brass(f, 1.1), ((.16, .13, 1800), (.42, .09, 1200), (.95, .05, 800))))
+for i, f in enumerate((233.1, 349.2, 466.2, 587.3)): save(f'cornet_{i + 1}', air(brass(f, 1.1), ((.16, .13, 1800), (.42, .09, 1200), (.95, .05, 800))))
 # a music-box tune for a window lighting: five endings, each a bit fuller than the last
 def box(f, s=2.2): return strike(f, s, ((1, 1, 1), (2.0, .25, 1.6), (5.8, .18, 5)), 2.4)
 N = dict(G4=392, A4=440, B4=493.9, D5=587.3, E5=659.3, Fs5=740, G5=784, A5=880, B5=987.8, D6=1174.7, D4=293.7, G3=196, E4=329.6, C5=523.3, C4=261.6)
@@ -76,3 +76,10 @@ for i, c in enumerate(seq): p = pad(c); j = int(i * 11 * SR); x[j:j + len(p)] +=
 for i, (n, b) in enumerate(tune[:8]): y = box(N[n] * .5, 4) * 3; j = int((14 + b * 5.2) * SR); x[j:j + len(y)] += y
 save('descent', hall(x, 5, .5, 2500), .6)
 print(sorted(os.listdir('build/snd')))
+# recorded, and put right: a gun that breaks open in a sixth of a second clacks then, not a third of a second later; a revolver throws no brass; and a shot from down the valley has lost its edge
+def rec(p): return np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f'../assets/audio/{p}.ogg', '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, 'f4').astype(float)
+def keep(n, x): save(n, x, np.abs(x).max())
+for i in (1, 2, 3):
+    x = rec(f'guns/shotgun_open_{i}'); a, b, f = int(.085 * SR), int(.30 * SR) + np.abs(x[int(.30 * SR):]).argmax() - int(.05 * SR), int(.005 * SR); u = np.linspace(0, 1, f); keep(f'open_{i}', np.r_[x[:a], x[a:a + f] * (1 - u) + x[b - f:b] * u, x[b:]])
+for i in range(1, 7):
+    x = rec(f'lake/shot_{i}'); k = np.clip((np.arange(len(x)) / SR - .45) / .05, 0, 1); keep(f'shot_{i}', x * (1 - k) + lp(lp(x, 3500), 3500) * k); keep(f'far_shot_{i}', lp(lp(rec(f'guns/distant_shot_{i}'), 1100), 1100))

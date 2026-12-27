@@ -168,9 +168,9 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);
-		float drowned = smoothstep(0.7, -0.3, wp.y) * max(smoothstep(58.0, 74.0, wp.z), smoothstep(-60.0, -68.0, wp.z));
+		float drowned = smoothstep(0.7, -0.3, wp.y) * max(max(smoothstep(58.0, 74.0, wp.z), smoothstep(-60.0, -68.0, wp.z)), max(smoothstep(46.0, 62.0, wp.x), smoothstep(-60.0, -70.0, wp.x)));
 		if (drowned > 0.0) {                             // every level the lake ever stood at cut its own small step, and left a line of shells on the lip
-			if (wp.z > 0.0) c = mix(c, fields(c, wp.xz, 1.0), 0.62 * drowned);
+			c = mix(c, fields(c, wp.xz, 1.0), 0.62 * drowned * smoothstep(58.0, 74.0, wp.z));
 			drowned *= smoothstep(0.05, 0.13, length(n.xz)); float ty = (wp.y + (broad.r - 0.5) * 0.05 + (textureLod(g_noise, wp.xz * 0.008, 3.0).g - 0.5) * 1.1) / 1.25, id = fract(floor(ty) * 0.618), f = fract(ty), fw = fwidth(ty), near = smoothstep(0.55, 0.15, fw) * drowned * (0.45 + 0.55 * id);
 			vec3 down = vec3(n.x, 0.0, n.z) / max(length(n.xz), 0.02); float riser = smoothstep(0.0, 0.14 + fw, f) * smoothstep(0.32 + fw, 0.20, f), lip = smoothstep(0.24, 0.30, f) * smoothstep(0.46 + fw, 0.32, f) * smoothstep(0.30, 0.55, fine.g * 0.6 + broad.b * 0.4);
 			o.normal = normalize(o.normal + (down * 0.5 - vec3(0.0, 0.2, 0.0)) * riser * near);
@@ -243,7 +243,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		o.wet = smoothstep(0.35, -0.35, wp.y - g_wet + (broad.r - 0.5) * 1.4);
 		if (k == 5 || k == 10) {                         // pools lie where the ground is low, and shrink for a while after the lake goes
 			float low = basin(wp.xz, wp.y);
-			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.004 + fw, -0.004 - fw, low) * below * smoothstep(k == 5 ? 0.985 : 0.997, k == 5 ? 0.997 : 0.9993, n.y);          // none on the Long Hill: water runs down it
+			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.004 + fw, -0.004 - fw, low) * below * smoothstep(k == 5 ? 0.995 : 0.997, 0.9993, n.y);          // none on a slope: water runs down it
 			o.wet = max(o.wet * 0.85, max(pool, below * max(smoothstep(0.034, 0.022, low) * 0.95, smoothstep(0.11, 0.0, low) * 0.5)));
 		}
 	}
@@ -297,7 +297,7 @@ vec4 air(vec3 wp, vec3 eye) {
 	if (eye.y <= g_water) return vec4(wc * g_out, w);
 	float La = wp.y < g_water && eye.y > g_water && !in_boat(wp) ? L * (eye.y - g_water) / max(eye.y - wp.y, 0.01) : L;       // there's no mist under water
 	float f = 1.0 - exp(-max(La - 6.0, 0.0) * (0.0006 + 0.0042 * g_mist * low));
-	vec3 fc = sky_base(normalize(vec3(d.x, 0.03, d.z)));
+	vec3 fc = sky_base(normalize(vec3(d.x, max(d.y, 0.03), d.z)));
 	fc = mix(fc, g_amb, 0.25);
 	float t = 1.0 - (1.0 - w) * (1.0 - f);
 	return vec4((wc * w * (1.0 - f) + fc * f) / max(t, 1e-4) * g_out, t);

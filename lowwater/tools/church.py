@@ -255,7 +255,30 @@ def clock_works(m, y):
                 else: m.lathe([(0, at - w / 2), (r + .012, at - w / 2), (r + .012, at - w / 2 + .012), (r, at - w / 2 + .014), (r, at + w / 2 - .014), (r + .012, at + w / 2 - .012), (r + .012, at + w / 2), (0, at + w / 2)], '#6f4b2c', WOOD, 22, solid=False)
     axle(-.24, .42, ((.085, .30, 0, -.06), (.20, .022, 44, .15))); axle(.45, .42, ((.085, .30, 0, -.10), (.17, .022, 38, .15)))
     axle(.02, .42, ((.055, .030, 12, .15), (.13, .018, 30, -.22))); axle(.20, .56, ((.045, .022, 10, -.22), (.11, .016, 28, .19)))
+    # what makes it a clock and not a weight falling: the last wheel, thirty hooked teeth, let go one at a time by the pallets on the pendulum
+    axle(.33, .69, ((.030, .022, 8, .19),))
+    with m.at((.33, y + .69, -.36), pitch=90):
+        m.lathe([(.080, -.006), (.092, -.006), (.092, .006), (.080, .006), (.080, -.006)], pr.BRASS, METAL, 30, solid=False); [m.box((.165, .008, .012), pr.BRASS, METAL, 0, pos=(0, 0, 0), solid=False) if k == 0 else [h_ := m.at(yaw=90), h_.__enter__(), m.box((.165, .008, .012), pr.BRASS, METAL, 0, solid=False), h_.__exit__(None, None, None)] for k in range(2)]
+        q = np.arange(30) * 2 * math.pi / 30; e = lambda r, a, h: np.stack([r * np.cos(a), a * 0 + h, r * np.sin(a)], -1); m.tris(np.concatenate([np.stack([e(.091, q, .005), e(.091, q + .11, .005), e(.110, q + .13, .005)], 1), np.stack([e(.091, q, -.005), e(.110, q + .13, -.005), e(.091, q + .11, -.005)], 1)]), np.repeat(np.repeat([[(0., 1., 0.)], [(0., -1., 0.)]], 30, 0), 3, 1), pr.BRASS, METAL, solid=False)
+    m.tube([(.24, y + .795, -.36), (.27, y + .825, -.36), (.33, y + .835, -.36), (.39, y + .825, -.36), (.42, y + .795, -.36)], .007, pr.IRONL, METAL, 6, solid=False); m.box((.04, .10, .05), I, METAL, .005, pos=(.33, y + .85, -.35), solid=False, fine=True); m.box((.045, .20, .035), I, METAL, .006, pos=(.33, y + .79, -.325), solid=False, fine=True)
+    m.box((.30, .014, .09), '#120e0b', WOOD, 0, pos=(.33, y - .004, -.41), solid=False); m.box((.022, 1.52, .010), '#8a6a45', WOOD, .002, pos=(.33, y + .10, -.41), solid=False, fine=True)          # it hangs through a slot in the floor
+    with m.at((.33, y - .62, -.41), pitch=90): m.lathe([(0, -.045), (.06, -.040), (.120, -.018), (.140, 0), (.120, .018), (.06, .040), (0, .045)], pr.IRONB, METAL, 30, solid=False)
+    m.tube([(.33, y - .80, -.41), (.33, y - .66, -.41)], .006, pr.BRASS, METAL, 6, solid=False)
     m.box((1.30, .74, .66), I, METAL, pos=(.07, y + .37, -.04)); pr.drop(m)
+
+
+def clock_rods(m, y, wall):
+    """From the movement on the belfry floor at y down to the two faces: a rod in the well, a level one across the stair to each wall, over your head, and one down the wall to the back of the hands."""
+    I, L = pr.IRONB, pr.IRONL; rod = lambda a, b, r=.0125: m.tube([a, b], r, L, METAL, 8, solid=False); x, z = .02, .365
+    def bevel(p, s=.055):
+        m.box((s * 2, s * 2, s * 2), I, METAL, .010, pos=p, solid=False, fine=True)
+    rod((x, y + .42, .27), (x, y + .42, z)); bevel((x, y + .42, z)); m.lathe([(.020, 0), (.045, 0), (.045, .012), (.020, .014)], I, METAL, 16, solid=False); m.P[-1] = m.P[-1] + m.stack[-1][0] @ np.array([x, y, z])
+    lo, hi = 13.9, 14.9; rod((x, y + .42, z), (x, lo, z)); bevel((x, hi, z)); bevel((x, lo, z))
+    for (bx, bz), h, foot in (((x, wall - .10), lo, 12.90), ((-wall + .10, x), hi, 12.98)):
+        a, b = np.array([x, h, z]), np.array([bx, h, bz]); rod(tuple(a), tuple(b)); bevel(tuple(b), .045); rod(tuple(b), (bx, foot, bz)); n = np.array([0, 0, 1.]) if bz > 1 else np.array([-1., 0, 0])
+        m.box((.20, .20, .11) if bz > 1 else (.11, .20, .20), I, METAL, .010, pos=(bx + n[0] * .045, foot, bz + n[2] * .045), solid=False, fine=True)          # behind the hands
+        m.box((.05, .24, .012) if bz > 1 else (.012, .24, .05), I, METAL, .003, pos=(bx + n[0] * .095, h, bz + n[2] * .095), solid=False, fine=True); c = b + n * .07; m.box((.03, .03, .08) if bz > 1 else (.08, .03, .03), I, METAL, .004, pos=tuple(c), solid=False, fine=True)
+        k = a + (b - a) * .5; m.tube([(k[0], h, k[2]), (k[0], h + .001, k[2])], .02, I, METAL, 8, solid=False)
 
 
 def clock_weights(m, y, rng):

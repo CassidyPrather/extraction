@@ -1116,13 +1116,23 @@ def pole(m, h, r0, r1, rng, color='#8a7a68', bend=.03, solid=None, start=0.0):
 def collar(m, y, r, h=.05, color=IRONB, seg=14):
     band(m, lambda q: r, y - h / 2, y + h / 2, color, seg, .007)
 
-def wash_pole(m, rng, h=4.75, arm=.62):
+def sinker(m, rng):
+    """What holds the ferry's buoy where it is: a block of stone with an iron eye let into it, and the slack of the chain, dropped in a heap."""
+    m.box((.62, .40, .50), STN2, STONE, .045, pos=(0, .19, 0)); m.box((.09, .012, .09), IRONB, METAL, .002, pos=(0, .394, 0), solid=False, fine=True); m.tube(loop(.062, 15, 'xy', (0, .425, 0)), .013, IRONB, METAL, 7, solid=False)
+    q = np.array([(0, .47, 0), (.015, .440, .11), (.03, .425, .215), (.045, .385, .285), (.05, .20, .305), (.09, .03, .37), (.30, .018, .47), (.50, .02, .36), (.46, .02, .16), (.62, .018, .02), (.86, .02, .10), (.90, .02, .32), (.72, .05, .42), (.52, .055, .30), (.66, .06, .14), (.88, .05, .20), (1.06, .02, .40), (1.10, .018, .62)])
+    p = curve(list(map(tuple, q)), 8); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; n = int(d[-1] / .066); at = lambda s: np.stack([np.interp(s, d, p[:, k]) for k in range(3)], -1)
+    for i in range(n):                                        # each link lies across the last
+        c, t = at((i + .5) * .066), norm(at((i + .5) * .066 + .01) - at((i + .5) * .066 - .01)); up = np.array([0, 1., 0]) if abs(t[1]) < .8 else np.array([0, 0, 1.]); w = norm(np.cross(t, up)); v = np.cross(w, t); a = math.pi / 4 * (1 if i % 2 else -1); w, v = w * math.cos(a) + v * math.sin(a), v
+        g = np.linspace(0, 2 * math.pi, 11); m.tube(c + t * (np.cos(g) * .046)[:, None] + w * (np.sin(g) * .027)[:, None], .0085, tint(['#6b4630', '#5a4034', '#77503a'][i % 3], rng, .85, 1.1), METAL, 5, solid=False)
+
+
+def wash_pole(m, rng, h=4.75, arm=.62, no=0):
     """One end of a washing line: a pole with a braced arm and two pulleys, in a stone shoe, with somewhere to hang the peg bag."""
     m.lathe([(.30, -.05), (.30, .16), (.26, .22), (.17, .25), (0, .25)], STN2, STONE, 7)
     j = len(m.P); pole(m, h, .092, .058, rng, bend=.045, start=.1); mid = plumb(m, j, .28, h - .33); collar(m, .30, .098); collar(m, h - .33, .068, .06); g = own(rng)
     for k in range(3):                                       # wedged upright in its shoe
         with m.at((.112 * C(k * 2.1 + .4), .262, .112 * Sn(k * 2.1 + .4)), yaw=-math.degrees(k * 2.1 + .4), roll=8): m.box((.030, .085, .070), OAK, WOOD, .005, solid=False)
-    signpost(m, lambda y: np.interp(y, [0, h], [.094, .062]), h + .008, int(g.choice([2, 4, 6, 7, 8, 9])), g, g.uniform(0, 6), at=mid)
+    signpost(m, lambda y: np.interp(y, [0, h], [.094, .062]), h + .008, (int(g.choice([2, 4, 6, 7, 8, 9])), no)[no > 0], g, g.uniform(0, 6), at=mid)
     y = h - .33
     for s in (-1, 1):
         plank(m, (arm, .062, .05), WOODC, (0, y, s * .062), rng, .008, 0, solid=False)
@@ -1437,9 +1447,15 @@ def nook(m, rng, kind='blue'):
         with m.at((.09, 0, .34)): carboy(m, r, .62)
     elif kind == 'school':                                    # the football, and a hoop
         with m.at((-.22, 0, .26)):
-            m.ball(.110, '#8a5230', CLOTH, (0, .109, 0), seg=20, rings=12, solid=False)
-            for a in range(6):
-                q = np.linspace(-1.35, 1.35, 13); m.tube(np.stack([.1106 * np.cos(q) * C(a * math.pi / 3 + .3), .109 + .1106 * np.sin(q), .1106 * np.cos(q) * Sn(a * math.pi / 3 + .3)], 1), .0016, '#3d2415', CLOTH, 4, solid=False)
+            tilt = np.array([[.80, -.36, .48], [.0, .80, .60], [-.60, -.48, .64]]); at = lambda x, r=.1102: norm(np.asarray(x, float) @ tilt) * r + (0, .109, 0)
+            m.ball(.110, '#74452a', CLOTH, (0, .109, 0), seg=28, rings=18, solid=False); q = np.linspace(-1, 1, 9)
+            for a in range(3):                                # eighteen strips of hide, three to a side, each side laid across the next; and the mouth it was blown up by, laced shut
+                for s in (-1, 1):
+                    for v in (-1, -1 / 3, 1 / 3): p = np.zeros((9, 3)); p[:, a], p[:, (a + 1) % 3], p[:, (a + 2) % 3] = s, q, v; m.tube(at(p), .0013, '#33200f', CLOTH, 4, solid=False)
+            for a in range(3):
+                for s in (-1, 1): p = np.zeros((9, 3)); p[:, a], p[:, (a + 1) % 3], p[:, (a + 2) % 3] = s, q, 1; m.tube(at(p), .0013, '#33200f', CLOTH, 4, solid=False)
+            m.tube(at([(0, 1, q_) for q_ in (-.42, 0, .42)]), .0016, '#1d120a', CLOTH, 4, solid=False)
+            for k in range(6): z = -.36 + k * .144; m.tube(at([(-.13, 1, z), (0, 1, z + .03), (.13, 1, z + .06)], .1118), .0018, '#c9b48c', CLOTH, 5, solid=False)
         with m.at((-.02, .345, .085), pitch=-11): m.tube(loop(.33, 41, 'xy'), .0125, '#b5523f', PAINT, 8, solid=False)
     else:
         with m.at((-.24, 0, .24), yaw=30): bucket(m, r)
@@ -1641,6 +1657,21 @@ def oar(m, rng, L=2.55, c=CHALK):
     def blade(u, v): a = u * TAU; w = np.interp(v, [0, .3, .75, .97, 1], [.020, .058, .076, .072, .055]); t = np.interp(v, [0, .25, 1], [.020, .011, .005]); return np.stack([w * np.cos(a), L - .63 + v * .63, t * np.sin(a)], -1)
     m.grid(blade, 16, 10, tint(c, rng), WOOD, solid=False); face_out(m); m.quad((-.055, L, -.005), (.055, L, -.005), (.055, L, .005), (-.055, L, .005), c, WOOD, (0, 1, 0), solid=False)
 
+def hanging_lamp(m, drop_, color=GREEN):
+    """An oil lamp for the middle of a room: a brass font in a wire harp, a tall chimney, an enamelled shade, and a cap to keep the soot off the ceiling. The flame is at the origin, the hook at drop_."""
+    turned(m, [(.012, -.205), (.030, -.200), (.062, -.180), (.080, -.150), (.082, -.125), (.070, -.100), (.040, -.082), (.026, -.076), (.026, -.066), (.033, -.060), (.033, -.040), (.024, -.032), (.020, -.026)], BRASS, 26, METAL, solid=False); m.lathe([(0, -.206), (.012, -.205)], BRASS, METAL, 14, solid=False)
+    with m.at((.030, -.050, 0), roll=-90): turned(m, [(.003, 0), (.003, .022), (.010, .023), (.010, .028), (0, .029)], BRASS, 12, METAL, solid=False)          # what turns the wick
+    m.lathe([(0, -.030), (.0105, -.024), (.0125, -.008), (.0085, .012), (0, .034)], '#ffdc9a', GLOW, 14, solid=False)
+    m.lathe([(.026, -.036), (.034, -.012), (.031, .016), (.0215, .050), (.0205, .215)], '#cfd6cf', GLASS, 22, solid=False)
+    m.lathe([(.034, .118), (.075, .105), (.135, .070), (.185, .022), (.192, .004), (.196, .0), (.196, -.006)], color, METAL, 28, solid=False); m.lathe([(.194, -.006), (.190, .002), (.130, .062), (.072, .097), (.034, .110)], '#efe7d6', METAL, 28, solid=False, flip=True); inward(m)
+    for s in (-1, 1): m.tube(curve([(s * .080, -.140, 0), (s * .150, -.120, 0), (s * .206, -.030, 0), (s * .206, .060, 0), (s * .120, .230, 0), (s * .030, .300, 0), (0, .315, 0)], 5), .0032, IRONB, METAL, 6, solid=False)
+    for a in (0, 2.09, 4.19): m.tube([(.036 * C(a), .112, .036 * Sn(a)), (.05 * C(a), .235, .05 * Sn(a))], .0018, IRONB, METAL, 4, solid=False)
+    m.lathe([(.060, .232), (.048, .250), (.020, .258), (0, .260)], '#7f8a86', METAL, 18, solid=False); m.lathe([(.058, .232), (.046, .248), (0, .256)], '#2a2622', METAL, 18, solid=False, flip=False); m.N[-1] = -np.abs(m.N[-1])
+    n = max(2, int((drop_ - .33) / .034)); h = (drop_ - .315) / n
+    for i in range(n):                                       # a light chain
+        a = np.linspace(0, TAU, 9); k = i % 2; m.tube(np.stack([.008 * np.cos(a) * (1 - k), .315 + (i + .5) * h + (h / 2 + .003) * np.sin(a), .008 * np.cos(a) * k], 1), .0020, IRONB, METAL, 4, solid=False)
+
+
 def pendant(m, drop_, color=GREEN):
     """An enamelled shade on its flex, bulb at the origin, ceiling at drop_."""
     m.tube([(0, .20, 0), (0, drop_, 0)], .005, INK, CLOTH, 6, solid=False); m.lathe([(.006, drop_ - .036), (.030, drop_ - .034), (.045, drop_ - .028), (.05, drop_ - .012), (.05, drop_)], CREAM, PLAIN, 14, solid=False)
@@ -1771,9 +1802,9 @@ def jetty_post(m, rng, y0, y1, rope=False):
 
 def yard_lamp(m, rng, h=2.75, down=1.6):
     """A timber post with an iron bracket; the bulb hangs at (.50, h - .18, 0)."""
-    j = len(m.P); pole(m, h + .12, .070, .055, rng, bend=.012, start=-down); mid = plumb(m, j, 0, h - .18); signpost(m, lambda y: np.interp(y, [-down, h + .12], [.072, .058]), h + .126, 9, own(rng), -1.2, at=mid)
+    j = len(m.P); pole(m, h + .12, .070, .055, rng, bend=.012, start=-down); mid = plumb(m, j, 0, h - .18); signpost(m, lambda y: np.interp(y, [-down, h + .12], [.072, .058]), h + .126, 2, own(rng), -1.2, at=mid)
     rod(m, [(.05, h, 0), (.20, h + .10, 0), (.42, h + .08, 0), (.50, h - .02, 0)], .013, IRONB); rod(m, [(.055, h - .34, 0), (.16, h - .10, 0), (.24, h + .08, 0)], .010, IRONB); collar(m, h - .02, .062); collar(m, h - .34, .064)
-    with m.at((.50, h - .18, 0)): pendant(m, .19, GREEN)
+    with m.at((.50, h - .18, 0), scale=.58): hanging_lamp(m, .19 / .58, GREEN)
 
 
 # ---- what people left ----
@@ -1848,7 +1879,10 @@ def supper(m, rng, r=.115):
 
 def left(m, rng, meal=True):
     """For a table: a place laid and used, knife beside it. Its middle at the origin, the eater at +z."""
-    plate(m, rng); supper(m, rng)
+    plate(m, rng)
+    if not wet(m): supper(m, rng)
+    else:
+        with m.at((.0345, .0215, .036), yaw=-52, pitch=-4): fork(m)
     with m.at((.150, 0, .01), yaw=-6): knife(m)
 
 def mug(m, rng, c='#a8433a', seg=30):
@@ -2027,10 +2061,12 @@ def dresser(m, rng, W=1.25, color=None):
 
 def herbs(m, rng):
     """A bundle hung head down from the origin."""
-    c = rng.choice(['#6f7d45', '#8a7f4a', '#7d6a80', '#5e7350']); m.tube([(0, 0, 0), (0, -.10, 0)], .003, ROPE, LAID, 4, solid=False); m.tube(loop(.020, 9, 'xz', (0, -.12, 0)), .006, ROPE, LAID, 4, solid=False)
+    c = rng.choice(['#6f7d45', '#8a7f4a', '#7d6a80', '#5e7350']); bare = wet(m)          # the lake leaves the stalks
+    m.tube([(0, 0, 0), (0, -.10, 0)], .003, ROPE, LAID, 4, solid=False); m.tube(loop(.020, 9, 'xz', (0, -.12, 0)), .006, ROPE, LAID, 4, solid=False)
     for i in range(16):
-        a = rng.uniform(0, TAU); s = rng.uniform(.03, .10); L = rng.uniform(.26, .40); p = np.array([[0, -.08, 0], [s * .3 * C(a), -.18, s * .3 * Sn(a)], [s * C(a), -L, s * Sn(a)]]); m.tube(p, .0025, '#6d6a3e', CLOTH, 3, solid=False)
-        for k in range(3): m.ball(.016, tint(c, rng, .75, 1.2), CLOTH, tuple(p[1] + (p[2] - p[1]) * (.4 + .3 * k) + rng.normal(0, .008, 3)), 1.7, 5, 4, solid=False)
+        a = rng.uniform(0, TAU); s = rng.uniform(.03, .10); L = rng.uniform(.26, .40); p = np.array([[0, -.08, 0], [s * .3 * C(a), -.18, s * .3 * Sn(a)], [s * C(a), -L, s * Sn(a)]]); _ = p if not bare or i % 7 else p.__setitem__(2, p[1] + (p[2] - p[1]) * .35)
+        if not bare or i % 2: m.tube(p, .0025, '#5b4c38' if bare else '#6d6a3e', CLOTH, 3, solid=False)
+        for k in range(3) if not bare else (): m.ball(.016, tint(c, rng, .75, 1.2), CLOTH, tuple(p[1] + (p[2] - p[1]) * (.4 + .3 * k) + rng.normal(0, .008, 3)), 1.7, 5, 4, solid=False)
 
 def mortar(m, rng):
     """Turned stone, its lip worn smooth and pinched to pour."""
@@ -2112,7 +2148,7 @@ def globe(m, rng, r=.13):
     m.tube([(0, .088, 0), (.004, .100, 0)], .008, BRASS, METAL, 10, solid=False)
 HAND = {'a': ([[(.85, .75), (.5, 1), (.12, .6), (.2, .1), (.55, .03), (.85, .5)], [(.87, 1), (.85, .2), (1.0, 0), (1.18, .15)]], 1.15), 'd': ([[(.85, .75), (.5, 1), (.12, .6), (.2, .1), (.55, .03), (.85, .5)], [(.9, 2), (.85, .2), (1.0, 0), (1.18, .15)]], 1.15), 'e': ([[(.08, .45), (.7, .62), (.55, .98), (.22, .88), (.08, .45), (.35, .01), (.88, .25)]], .85), 'i': ([[(.15, 1), (.14, .2), (.3, 0), (.48, .15)], [(.17, 1.45), (.21, 1.52)]], .45), 'l': ([[(.02, .15), (.42, 1.3), (.38, 1.98), (.18, 1.6), (.16, .25), (.32, 0), (.52, .15)]], .5), 'm': ([[(.1, 1), (.12, 0)], [(.12, .55), (.36, 1), (.52, .75), (.52, 0)], [(.52, .55), (.78, 1), (.94, .75), (.93, .15), (1.08, 0), (1.25, .15)]], 1.22),
         'n': ([[(.1, 1), (.12, 0)], [(.12, .55), (.42, 1), (.62, .75), (.6, .15), (.76, 0), (.92, .15)]], .9), 'o': ([[(.55, .98), (.2, .85), (.1, .4), (.4, .02), (.78, .3), (.75, .8), (.45, .98), (.7, .85), (1.0, .9)]], .95), 'r': ([[(.1, 1), (.12, 0)], [(.12, .5), (.34, .95), (.62, .9)]], .66), 'w': ([[(.05, 1), (.1, .25), (.3, .02), (.52, .3), (.56, .85)], [(.56, .5), (.7, .05), (.95, .2), (1.02, .95), (1.2, .85)]], 1.15), 'y': ([[(.1, 1), (.15, .35), (.42, .15), (.72, .45)], [(.78, 1), (.76, -.3), (.5, -.95), (.18, -.75), (.55, -.25), (.95, .1)]], .92), 't': ([[(.3, 1.7), (.26, .2), (.42, 0), (.62, .15)], [(.02, 1.12), (.58, 1.16)]], .6), 'h': ([[(.12, 2), (.12, 0)], [(.12, .55), (.42, 1), (.62, .75), (.6, .15), (.76, 0), (.92, .15)]], .9), 'k': ([[(.12, 2), (.12, 0)], [(.62, 1), (.16, .5)], [(.28, .6), (.72, 0)]], .75),
-        'M': ([[(.05, 0), (.25, 1.9)], [(.25, 1.9), (.78, .55)], [(.78, .55), (1.32, 1.9)], [(1.32, 1.9), (1.42, .2), (1.58, 0), (1.75, .15)]], 1.8), 'T': ([[(-.05, 1.75), (.5, 1.95), (1.25, 1.85)], [(.62, 1.92), (.55, .3), (.35, 0), (.05, .2)]], 1.05), '2': ([[(.1, 1.5), (.42, 1.9), (.8, 1.5), (.5, .8), (.05, .05)], [(.05, .05), (.92, .08)]], 1.1), '4': ([[(.6, 1.9), (.05, .72)], [(.05, .72), (1, .7)], [(.72, 1.25), (.7, 0)]], 1.15), '6': ([[(.8, 1.9), (.32, 1.35), (.1, .6), (.32, .03), (.7, .08), (.85, .5), (.6, .95), (.18, .7)]], 1.1), '7': ([[(.05, 1.8), (.92, 1.85)], [(.92, 1.85), (.3, 0)]], 1.1), '8': ([[(.5, 1), (.15, 1.42), (.45, 1.9), (.8, 1.45), (.5, 1), (.1, .5), (.45, .02), (.86, .5), (.5, 1)]], 1.1), '9': ([[(.8, 1.5), (.45, 1.9), (.1, 1.4), (.4, 1), (.8, 1.45), (.76, .5), (.45, 0)]], 1.1), 'x': ([[(.1, .9), (.75, .1)], [(.75, .9), (.1, .1)]], .95), '=': ([[(.05, .75), (.85, .78)], [(.05, .35), (.85, .38)]], 1.05)}
+        'M': ([[(.05, 0), (.25, 1.9)], [(.25, 1.9), (.78, .55)], [(.78, .55), (1.32, 1.9)], [(1.32, 1.9), (1.42, .2), (1.58, 0), (1.75, .15)]], 1.8), 'T': ([[(-.05, 1.75), (.5, 1.95), (1.25, 1.85)], [(.62, 1.92), (.55, .3), (.35, 0), (.05, .2)]], 1.05), '2': ([[(.1, 1.5), (.42, 1.9), (.8, 1.5), (.5, .8), (.05, .05)], [(.05, .05), (.92, .08)]], 1.1), '4': ([[(.6, 1.9), (.05, .72)], [(.05, .72), (1, .7)], [(.72, 1.25), (.7, 0)]], 1.15), '5': ([[(.85, 1.88), (.22, 1.86)], [(.22, 1.86), (.14, 1.08), (.52, 1.2), (.86, .82), (.78, .28), (.42, .02), (.06, .22)]], 1.1), '6': ([[(.8, 1.9), (.32, 1.35), (.1, .6), (.32, .03), (.7, .08), (.85, .5), (.6, .95), (.18, .7)]], 1.1), '7': ([[(.05, 1.8), (.92, 1.85)], [(.92, 1.85), (.3, 0)]], 1.1), '8': ([[(.5, 1), (.15, 1.42), (.45, 1.9), (.8, 1.45), (.5, 1), (.1, .5), (.45, .02), (.86, .5), (.5, 1)]], 1.1), '9': ([[(.8, 1.5), (.45, 1.9), (.1, 1.4), (.4, 1), (.8, 1.45), (.76, .5), (.45, 0)]], 1.1), 'x': ([[(.1, .9), (.75, .1)], [(.75, .9), (.1, .1)]], .95), '=': ([[(.05, .75), (.85, .78)], [(.05, .35), (.85, .38)]], 1.05)}
 
 def written(m, text, x, y, h, w, z, c, slope=.22, run=0.0):
     """A line in a schoolteacher's hand from x, an `o` h high."""
@@ -2344,7 +2380,7 @@ def bread_rack(m, rng, W=1.1, H=1.7):
         x = -W / 2 + .20
         while x < W / 2 - .16 and y > .4:
             lg = r.random() < .35
-            if r.random() < .75:
+            if r.random() < .75 and not wt:
                 with m.at((x, y + (.0135 if k == 2 else .007), r.uniform(-.03, .03)), yaw=90 + r.normal(0, 8) if not lg else r.normal(0, 5)): loaf(m, r, long=lg)
             x += .26 if not lg else .36
     if wt: stood(m, j0, r.uniform(.07, .10))
@@ -2458,8 +2494,15 @@ def millstones(m, rng):
         for x in (-.105, .105): beam(m, (x, .545, 1.20), (x, .335, 1.60), .020, .13, WOODC, rng)
         beam(m, (0, .490, 1.20), (0, .280, 1.60), .20, .018, WOODL, rng);
 
-def hopper(m, rng):
-    """Over the stones: a square funnel on a frame, a slide to close it, and the shoe that shook the grain out."""
+def hopper(m, rng, horse=False):
+    """Over the stones: a square funnel on a frame, a slide to close it, and the shoe that shook the grain out. On its horse, which stands astride a pair of stones: the origin is then their middle."""
+    if horse:
+        for s in (-1, 1):
+            beam(m, (-1.42, .985, s * .54), (1.38, .985, s * .54), .09, .09, OAK, rng)
+            for x in (-1.36, 1.32): beam(m, (x, 0, s * .54), (x, .940, s * .54), .09, .09, OAK, rng)
+        for x in (-1.36,): beam(m, (x, .30, -.54), (x, .30, .54), .05, .09, OAK, rng)
+        with m.at((-.69, 1.030, 0), yaw=90): hopper(m, rng)
+        return
     j0 = len(m.P); g = own(rng); fr = OAK; bd = PINE
     for sx in (-1, 1):
         for sz in (-1, 1): beam(m, (sx * .54, 0, sz * .54), (sx * .478, 1.09, sz * .478), .07, .07, fr, rng)
@@ -2475,9 +2518,9 @@ def hopper(m, rng):
             beam(m, P(.03, .006), P(.985, .006), .022, .010, IRONL, None, .002, kind=METAL)          # iron down each corner
             m.box((2 * a + .03, .05, .035), fr, WOOD, .006, pos=(0, 1.15, a), fine=True, solid=False)
     m.box((.24, .014, .34), fr, WOOD, .003, pos=(0, .408, .075), fine=True, solid=False); m.box((.06, .030, .020), fr, WOOD, .004, pos=(0, .408, .250), fine=True, solid=False)          # the slide, pulled a little way
-    with m.at((0, .345, .10), pitch=11):                         # the shoe: a tray slung underneath
+    with m.at((0, .335, .21), pitch=9):                         # the shoe: a tray slung underneath
         m.box((.22, .012, .52), bd, WOOD, 0, solid=False); [m.box((.014, .075, .52), bd, WOOD, .003, pos=(s * .108, .032, 0), solid=False) for s in (-1, 1)]; m.box((.22, .075, .014), bd, WOOD, .003, pos=(0, .032, -.255), solid=False)
-    for s in (-1, 1): m.tube([(s * .115, .350, .30), (s * .118, .62, .42), (s * .118, 1.02, .452)], .0045, ROPE, LAID, 5, solid=False); m.tube([(s * .115, .420, -.13), (s * .20, .60, -.30), (s * .22, 1.02, -.452)], .0045, ROPE, LAID, 5, solid=False)
+    for s in (-1, 1): m.tube([(s * .115, .345, .40), (s * .118, .62, .43), (s * .118, 1.02, .452)], .0045, ROPE, LAID, 5, solid=False); m.tube([(s * .115, .400, -.02), (s * .20, .60, -.28), (s * .22, 1.02, -.452)], .0045, ROPE, LAID, 5, solid=False)
     with m.at((0, 0, 0)):                                      # painted on the side it was filled from
         j = len(m.P); u = .70; M = (0, *P(u, .0028)[1:]); up = np.array([0, .72, a - b]) / np.hypot(.72, a - b)
         with m.at(M, pitch=math.degrees(math.atan2(a - b, .72))): lettered(m, 'BARLEY', 0, -.035, .070, lambda V: mix('#3a5f73', bd, .35 * noise(V * 60)[..., None]), 0, .16)
@@ -2559,7 +2602,7 @@ def desk(m, rng, ajar=None):
                                 u += (w + .16) * h
                     cut(names.pop(), r.uniform(-.20, -.10), r.uniform(.02, .12), r.uniform(.026, .036), r.normal(0, 9)); cut(names.pop()[:1], .06, r.uniform(-.09, .0), .030, r.normal(0, 14))
                     if s == side and love: x, y = .02, .10; cut(names.pop()[:1], x - .055, y, .032, 6); cut(names.pop()[:1], x + .040, y, .032, -5); h_ = [(0, -.030), (-.032, .006), (-.022, .030), (0, .016), (.022, .030), (.032, .006), (0, -.030)]; [stroke(m, [(x + .012 + a * 1.9 + d, y + .012 + b * 1.7 - d) for a, b in h_], .0032, e, c, 4) for d, e, c in ((.0010, .0004, mix(wood, '#e2bd86', .75)), (0, .0007, '#3a2212'))]
-                    if sums[int(s > 0)] or up: [stroke(m, q, .0026, .0006 + .0002 * (k > 4), '#3a2212') for k, q in enumerate([[(.15 + i * .012, -.14), (.153 + i * .012, -.115)] for i in range(5)] + [[(.143, -.137), (.206, -.118)]])]          # days left, perhaps
+                    if sums[int(s > 0)] or up: [stroke(m, q, .0026, .0006 + .0002 * (k > 3), '#3a2212') for k, q in enumerate([[(.15 + i * .012, -.14), (.153 + i * .012, -.115)] for i in range(4)] + [[(.143, -.137), (.196, -.118)]])]          # days left, perhaps
                     if s != side: blot(m, *ink, r.uniform(.016, .036), .0005, mix(wood, '#1d2340', .84), r); blot(m, ink[0] + .08, ink[1] + .05, .011, .0005, mix(wood, '#1d2340', .8), r, 9, 2)
                     for i in range(4): a = r.uniform(-.2, .2), r.uniform(-.18, .18); q = r.uniform(0, 3); stroke(m, [a, (a[0] + .06 * C(q), a[1] + .06 * Sn(q))], .0011, .0003, mix(wood, '#e2bd86', .6))
         if up:                                                   # a copybook, swollen, is what's holding it open
