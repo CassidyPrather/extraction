@@ -9,7 +9,11 @@ var step := 1.0
 
 static func create() -> Lantern:
 	var l := Lantern.new(); l.build("lantern", 0.7); l.title = "lantern"; l.soft = "lantern"; l.reach = 0.2; World.thing("flame", l); World.thing("lantern_glass", l); l.hold = Transform3D(Basis.IDENTITY, Vector3(-0.005, 0.0, -0.02))
-	l.lamp.omni_range = 9.0; l.lamp.light_color = Color(1.0, 0.70, 0.38); l.lamp.light_energy = 1.6; l.lamp.omni_attenuation = 1.3; l.lamp.position.y = -0.28; l.add_child(l.lamp); return l
+	l.lamp.omni_range = 9.0; l.lamp.light_color = Color(1.0, 0.70, 0.38); l.lamp.light_energy = 1.6; l.lamp.omni_attenuation = 1.3; l.lamp.position.y = -0.28; l.add_child(l.lamp); shade(l.lamp); for q in l.find_children("*", "MeshInstance3D", true, false): q.layers = World.LANTERN
+	return l
+
+## What stands in its light throws a shadow.
+static func shade(o: OmniLight3D) -> void: o.shadow_enabled = true; o.shadow_caster_mask = 0xFFFFF & ~(World.PLAIN | World.LANTERN); o.shadow_bias = 0.04; o.shadow_normal_bias = 1.0; o.shadow_blur = 1.0
 
 func nudge(k: float) -> void: step = -step; rate += Main.it.rig.velocity.cross(Vector3.UP).normalized() * step * k      # a footstep
 

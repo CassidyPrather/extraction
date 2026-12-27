@@ -285,8 +285,10 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
     band = (('#8c4a38', 0, 1.18), ('#d9b36a', 1.18, 1.235), ('#8c4a38', 1.265, 1.285))                      # a painted dado, limewash above
     for s in (1, -1):
         with m.at((0, 0, 0), yaw=0 if s > 0 else 180), m.at((-L / 2 + T, 0, -D / 2 + T + .002)):
-            for c, a, b in band: m.quad((0, a, 0), (L - T * 2, a, 0), (L - T * 2, b, 0), (0, b, 0), c, PLASTER, (0, 0, 1), solid=False)
-            m.box((L - T * 2, .16, .07), STN2, STONE, .02, pos=((L - T * 2) / 2, .10, .02), solid=False)
+            lo, hi = (-.10, L - T * 2) if s > 0 else (0, L - T * 2 + .10); n = lo if s > 0 else hi - .10          # the west wall is thinner: the corner goes that much further
+            m.quad((n, 0, -.002), (n + .10, 0, -.002), (n + .10, 6.6, -.002), (n, 6.6, -.002), CHALK, PLASTER, (0, 0, 1), solid=False)
+            for c, a, b in band: m.quad((lo, a, 0), (hi, a, 0), (hi, b, 0), (lo, b, 0), c, PLASTER, (0, 0, 1), solid=False)
+            m.box((hi - lo, .16, .07), STN2, STONE, .02, pos=((lo + hi) / 2, .10, .02), solid=False)
             for x in wins:                                                                              # stone round each window, inside too
                 x = x - T
                 m.box((1.55, .10, .16), STN, STONE, .025, pos=(x, 1.65, .05), solid=False)

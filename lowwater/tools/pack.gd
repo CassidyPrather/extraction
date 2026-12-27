@@ -60,6 +60,10 @@ func pack(name: String) -> void:
 		var h: Dictionary = head.parts[part]
 		var get_f := func(k: String) -> PackedFloat32Array:
 			f.seek(base + int(h[k][0])); return f.get_buffer(int(h[k][1])).to_float32_array()
+		if not h.has("n"):                                    # shape alone, for shadows
+			var q: PackedFloat32Array = get_f.call("p"); var at := PackedVector3Array(); at.resize(q.size() / 3); f.seek(base + int(h.i[0])); var s := []; s.resize(Mesh.ARRAY_MAX); s[Mesh.ARRAY_INDEX] = f.get_buffer(int(h.i[1])).to_int32_array()
+			for i in at.size(): at[i] = Vector3(q[i * 3], q[i * 3 + 1], q[i * 3 + 2]).snappedf(1.0 / 1024.0)
+			s[Mesh.ARRAY_VERTEX] = at; var bare := ArrayMesh.new(); bare.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, s); ResourceSaver.save(bare, "res://build/%s.%s.res" % [name, part]); continue
 		var p: PackedFloat32Array = get_f.call("p"); var nn: PackedFloat32Array = get_f.call("n")
 		var c: PackedFloat32Array = get_f.call("c"); var u: PackedFloat32Array = get_f.call("uv"); var w: PackedFloat32Array = get_f.call("uv2")
 		f.seek(base + int(h.i[0])); var idx := f.get_buffer(int(h.i[1])).to_int32_array()

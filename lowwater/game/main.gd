@@ -261,3 +261,4 @@ func quality(l: int) -> void:
 	for p in world.pooled: p[0].layers = 1 if l < 1 else 0
 	get_viewport().scaling_3d_scale = [1.0, 1.0, 0.88, 0.8, 0.72][l]
 	for m in world.mirrored: m.layers = 1 if l < 4 else 0
+	lamp.shadow_enabled = l < 3

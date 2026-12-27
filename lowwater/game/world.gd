@@ -39,6 +39,9 @@ const KEYS := [
 ]
 
 static var it: World
+const TOWN := 16                  # layers: what of the town shades the lantern, what shades the sun, and the lantern, which shades nothing
+const PLAIN := 32
+const LANTERN := 64
 
 ## A part from tools/things.py, lit by the town around it.
 static func thing(part: String, parent: Node = null, at := Vector3.ZERO) -> MeshInstance3D:
@@ -85,19 +88,20 @@ func _ready() -> void:
 		else:
 			var part: String = f.split(".")[1]
 			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = paint; m.name = part; add_child(m, true)
-			if part != "ground" and part != "shore" and not part.begins_with("lite"): town.append(m)
+			if part not in ["ground", "shore", "shade"] and not part.begins_with("lite"): town.append(m)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
 			if part == "shore": m.lod_bias = 0.75          # never closer than the river
 			if part.begins_with("cast"):          # the town as plain shapes, seen by the sun alone. Both sides stop light, or it comes in behind a wall
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.35; m.material_override = both
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.2; m.material_override = both; m.layers = PLAIN
+			if part == "shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.layers = TOWN; m.material_override = both          # as plain, but all of it, for the lantern
 			if part.begins_with("lite"):          # the light version of the town: what the pools see
 				m.visible = false
 				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)
 				var plain := reflect(r); plain.lod_bias = 0.3; plain.name = "lite_%d" % mirrored.size()
 			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r); seen.lod_bias = 1.0 if r.get_aabb().end.y > 6.0 and part == "civic" else 0.35; if part == "civic": seen.set_meta("civic", true)
-	sun = DirectionalLight3D.new(); sun.shadow_enabled = true
+	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.12
 	sun.shadow_blur = 1.0; sun.shadow_normal_bias = 1.2; sun.shadow_bias = 0.03          # any more and shadows start a hand away from the feet that cast them

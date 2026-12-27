@@ -13,6 +13,7 @@ func _ready() -> void:
 	var views: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("VIEWS") if OS.has_environment("VIEWS") else "res://tools/views.json"))
 	await get_tree().physics_frame; await get_tree().physics_frame
 	var lit := OmniLight3D.new(); add_child(lit); lit.omni_range = m.lamp.omni_range; lit.light_color = m.lamp.light_color; lit.light_energy = m.lamp.light_energy; lit.omni_attenuation = m.lamp.omni_attenuation; lit.visible = false      # the lantern you carry
+	if OS.get_environment("SHADE") != "0": Lantern.shade(lit)
 	print("ready ", Time.get_ticks_msec())
 	for n in views:
 		if only.size() and not only.has(n): continue
@@ -37,7 +38,7 @@ func _ready() -> void:
 		for i in 4: await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, n])
 		if own: own.queue_free()
-		print(n, "  tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), "  draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		print(n, "  tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), "  draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), "  of it shadow ", get_viewport().get_render_info(1, 1), " ", get_viewport().get_render_info(1, 2))
 	get_tree().quit()
 
 # "me": {"right": "gun", "left": "lantern"} what you see of yourself: hands, what is in them, and your belt

@@ -82,7 +82,7 @@ def true_colours(lists, p, a, P0, T0, A0):
     lists: (triangles, how far off they may be). Returns them over p and a with the new corners added."""
     s = EmbreeScene(); TriangleMesh(s, P0[T0].astype(np.float32)); f0 = np.cross(P0[T0[:, 2]] - P0[T0[:, 0]], P0[T0[:, 1]] - P0[T0[:, 0]]); f0 /= np.linalg.norm(f0, axis=1, keepdims=True) + 1e-12; k0 = np.floor(A0[T0[:, 0], 9] + .5); out, P_, A_, count = [], [p], [a], len(p)
     for I, e in lists:
-        T = I.reshape(-1, 3).astype(np.int64).copy(); out.append(T); f = np.cross(p[T[:, 2]] - p[T[:, 0]], p[T[:, 1]] - p[T[:, 0]]); L = np.linalg.norm(f, axis=1); kind = np.floor(a[T[:, 0], 9] + .5); big = np.flatnonzero((L > 4e-4) & (kind != WEED) & (kind != TILE) & (kind != 1)); hung = []          # 1 is plaster: it has no joints, and paint would run
+        T = I.reshape(-1, 3).astype(np.int64).copy(); out.append(T); f = np.cross(p[T[:, 2]] - p[T[:, 0]], p[T[:, 1]] - p[T[:, 0]]); L = np.linalg.norm(f, axis=1); kind = np.floor(a[T[:, 0], 9] + .5); big = np.flatnonzero((L > 4e-4) & np.isin(kind, (2, 3, 5, 10, 12, 14))); hung = []          # what is laid in pieces with joints: stone, boards, ground. On anything else colours would run, or be another layer's
         for w in np.array_split(big, len(big) // 40000 + 1):
             if not len(w): continue
             n = f[w] / L[w, None]; c = p[T[w]]; x = np.einsum('qk,tkj->tqj', BARY, c); have = a[T[w], 3:9]; now = np.einsum('qk,tkj->tqj', BARY, have); d = np.repeat(-n, len(BARY), 0); h = .0025 + e; o = x.reshape(-1, 3) - d * h
@@ -99,6 +99,16 @@ def true_colours(lists, p, a, P0, T0, A0):
 
 def tidy(I, count):
     out = np.zeros(len(I), np.uint32); mo.optimize_vertex_cache(out, I.astype(np.uint32), len(I), count); return out
+
+
+def plain(d, err):
+    """The bare shape of a block, a centimetre or so off, without weed or tiles: what the lantern's shadows are made from."""
+    p, i = d['p'], d['i'].reshape(-1, 3); k = np.floor(d['uv2'][i[:, 0], 0] + .5); i, k = i[(k != WEED) & (k != TILE)], k[(k != WEED) & (k != TILE)]; out = [np.zeros((0, 3, 3), np.float32)]
+    side = np.round(d['n']) * (np.floor(d['uv2'][:, :1] + .5) == 11)          # 11 is cloth: its front and back lie on each other, and taken for one body it would shrink from its edges to nothing
+    _, first, inv = np.unique(np.c_[np.round(p * 1e3), side], axis=0, return_index=True, return_inverse=True); p = np.ascontiguousarray(p[first], np.float32); i = inv.reshape(-1)[i]; whole = (i[:, 0] != i[:, 1]) & (i[:, 1] != i[:, 2]) & (i[:, 0] != i[:, 2])
+    for w, e in (whole & (k != 11), err), (whole & (k == 11), min(err, .006)):
+        if w.any(): out.append(p[fewer(i[w].reshape(-1).astype(np.uint32), p, np.zeros((len(p), 1), np.float32), np.zeros(1), e, True)].reshape(-1, 3, 3))
+    return np.concatenate(out)
 
 
 def thin(job):
@@ -144,19 +154,24 @@ def thin(job):
         for n, j in enumerate(every[1:]): d[f'l{n}'] = tidy(j, len(pp)).astype('<i4')
         d['errs'] = [e for e, _ in lods]; out[f'{part}.{q}'] = d
     if 'col' in h: out[f'{part}.0']['col'] = g('col', '<f4')
-    return part, len(I), out
+    return part, len(I), out, [plain(d, .006 if small else .016) for d in out.values()] if not far and not part.startswith(('cast', 'lite', 'ground', 'meadow')) else []
 
 
 if __name__ == '__main__':
     t = time.time(); path, to = sys.argv[1:3]; head, _ = read(path); parts = sorted(head['parts'], key=lambda k: -head['parts'][k]['i'][1])
     with Pool(4) as pool, open(to + '.raw', 'wb') as raw:
-        done, at, was, now, far = {}, 0, 0, 0, 0
-        for part, n, out in pool.imap_unordered(thin, [(path, p) for p in parts], chunksize=1):
-            was += n
+        done, at, was, now, far, bare = {}, 0, 0, 0, 0, []
+        for part, n, out, shapes in pool.imap_unordered(thin, [(path, p) for p in parts], chunksize=1):
+            was += n; bare += shapes
             for k, d in out.items():
                 e = {'errs': d.pop('errs')}; now += len(d['i']) // 3
                 for l, a in d.items(): b = np.ascontiguousarray(a).tobytes(); e[l] = [at, len(b)]; raw.write(b); at += len(b)
                 done[k] = e
+        T = np.concatenate(bare); _, own = np.unique(np.floor(T.mean(1)[:, [0, 2]] / 6).astype(int), axis=0, return_inverse=True); own = own.reshape(-1); o = np.argsort(own, kind='stable'); T, own = T[o], own[o]          # small blocks, for a light that reaches nine metres
+        for q, x in enumerate(np.split(T, np.flatnonzero(np.diff(own)) + 1)):
+            p, i = np.unique(x.reshape(-1, 3), axis=0, return_inverse=True); done[f'shade.{q}'] = e = {}
+            for l, a in dict(p=p.astype('<f4'), i=i.reshape(-1).astype('<i4')).items(): b = a.tobytes(); e[l] = [at, len(b)]; raw.write(b); at += len(b)
+        print('lantern: %d triangles in %d blocks' % (len(T), own[-1] + 1))
     j = json.dumps(dict(meta=head['meta'], parts=done)).encode()
     import os, shutil
     with open(to, 'wb') as f: f.write(struct.pack('<I', len(j))); f.write(j); shutil.copyfileobj(open(to + '.raw', 'rb'), f)

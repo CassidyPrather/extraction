@@ -2113,7 +2113,7 @@ def blackboard(m, rng, w=2.8, h=1.2):
     """Against z = 0, its middle at the origin: the last lesson, half of it wiped. Where the water would come to, and tomorrow."""
     r = own(rng); j0 = len(m.P); slate = rgb('#2f4a40'); base = lambda V: slate * (.86 + .34 * fbm(V * (2.1, 2.1, 0) + 3, 3) + .10 * np.clip(-V[..., 1] / h - .2, 0, 1))[..., None]; z = .0265; cx, cy = .52, -.02
     SW = [((.10, -.46), (.52, .06), (1.24, .26)), ((.06, -.30), (.46, .22), (1.18, .42)), ((.30, -.50), (.72, -.10), (1.30, .08)), ((.74, -.50), (1.0, -.30), (1.33, -.14)), ((.30, .16), (.62, .34), (1.05, .48))]; half = .078
-    paths = [np.asarray(curve([(*q, 0) for q in s], 9))[:, :2] for s in SW]
+    paths = [np.asarray(curve([(*q, 0) for q in s], 70))[:, :2] for s in SW]
     def wiped(V):                                             # 1 where the duster went
         a = np.zeros(V.shape[:-1])
         for p in paths: d = np.sqrt(((V[..., None, :2] - p) ** 2).sum(-1)).min(-1); a = np.maximum(a, np.clip((half * 1.02 - d) / (half * .22), 0, 1))
@@ -2126,12 +2126,8 @@ def blackboard(m, rng, w=2.8, h=1.2):
             D = V[..., None, :2] - p; e = np.sqrt((D ** 2).sum(-1)); i = e.argmin(-1); d = norm(np.gradient(p, axis=0))[i]; q = np.take_along_axis(D, i[..., None, None], -2)[..., 0, :]; lat = q[..., 1] * d[..., 0] - q[..., 0] * d[..., 1]; along = q[..., 0] * d[..., 0] + q[..., 1] * d[..., 1]; t = i / (len(p) - 1)
             a = np.maximum(a, np.interp(lat / half, np.linspace(-1, 1, 13), g) * np.interp(t + .10 * (noise(V * (0, 24, 0) + 3) - .5), [0, .14, .55, .98], [0, 1, .75, 0]) * (np.abs(along) < .03))
         return a[..., None]
-    for i, p in enumerate(paths):
-        d = norm(np.gradient(p, axis=0)); s = np.column_stack([-d[:, 1], d[:, 0]]); k = len(p) - 1; L_ = np.linspace(-1, 1, 13)
-        P = np.stack([np.column_stack([p + s * half * a, np.full(k + 1, .0258 + i * .0001)]) for a in L_]); Q = mix(base(P), rgb('#c9cdc2'), dust(P)); T, U = [], []
-        for a in range(12):
-            for b in range(k): e = ((a, b), (a, b + 1), (a + 1, b + 1), (a + 1, b)); T += [[P[e[q]] for q in o] for o in ((0, 1, 2), (0, 2, 3))]; U += [[Q[e[q]] for q in o] for o in ((0, 1, 2), (0, 2, 3))]
-        m.tris(T, np.tile((0., 0., 1.), (len(T), 3, 1)), np.array(U), PLAIN, solid=False)
+    A, B = np.concatenate(paths).min(0) - half, np.minimum(np.concatenate(paths).max(0) + half, (w / 2 - .002, h / 2 - .002)); A = np.maximum(A, (-w / 2, -h / 2 + .002)); nx, ny = (int(q / .015) for q in B - A)          # one patch for all of it: swipes laid over each other would cut each other up
+    m.grid(lambda u, v: np.stack([A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * v, u * 0 + .0258], -1), nx, ny, lambda V: mix(base(V), rgb('#c9cdc2'), dust(V)), PLAIN, solid=False)
     def chalk(c, by=.86): return lambda V: (lambda a, k: k * (1 - a) + (base(V) * .55 + k * .45 * .75) * a)(wiped(V) * by, rgb(c) * (.78 + .30 * noise(V * 90))[..., None])
     W, B, Y = chalk('#e4e2d6'), chalk('#8fb4c4'), chalk('#dcb765'); X, L = -1.30, .0068
     written(m, 'Monday', X + .02, .40, .056, L, z, W); stroke(m, [(X + .02, .345), (X + .30, .35), (X + .56, .338)], L, z, W)

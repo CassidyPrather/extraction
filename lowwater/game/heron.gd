@@ -103,7 +103,7 @@ func _ready() -> void:
 	beam_mat = ShaderMaterial.new(); beam_mat.shader = load("res://shaders/beam.gdshader"); beam.material_override = beam_mat; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.rotation.x = PI / 2; beam.position = Vector3(0, 0.02, -12.45); head.add_child(beam)
 	for q in find_children("*", "MeshInstance3D", true, false): q.layers = 2        # its own beak must not shade its lamp
-	lamp.shadow_caster_mask = 0xFFFFF & ~2; lamp.shadow_normal_bias = 1.5
+	lamp.shadow_caster_mask = 0xFFFFF & ~(2 | World.TOWN); lamp.shadow_normal_bias = 1.5
 	prize = Life.halo(Color(1.0, 0.62, 0.25), 1.5, 0.55); prize.position = Vector3(0, -0.34, -1.15); prize.visible = false; head.add_child(prize)
 	whine = Sound.loop("lens", head, -80, 5.0)
 	lens.set_instance_shader_parameter("glow", Color(1, 0.75, 0.4, 1))
