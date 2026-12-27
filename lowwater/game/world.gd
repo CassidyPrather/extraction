@@ -47,7 +47,7 @@ static func thing(part: String, parent: Node = null, at := Vector3.ZERO) -> Mesh
 	if parent: parent.add_child(m); m.position = at
 	return m
 
-const SMALL := [12.0, 28.0, 55.0]        # how far off a 5 cm, a 13 cm and a 35 cm thing are drawn
+const SMALL := [12.0, 28.0, 55.0, 0.0, 26.0]        # how far off a 5 cm, a 13 cm and a 35 cm thing are drawn, and furniture indoors
 
 func _init() -> void: name = "World"
 

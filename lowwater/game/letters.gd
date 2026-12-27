@@ -57,8 +57,9 @@ class Find extends Item:
 
 func _init() -> void: name = "Letters"
 
-func start(done: Array) -> void:
+func start(done: Array, unseen := []) -> void:
 	for k in done: back.append(k)
+	for k in unseen: due.append(k)                          # you left before you had looked up: they light this morning instead
 	for i in ALL.size():
 		var a: Dictionary = ALL[i]; window(a)
 		var f := Find.new(); f.build(a.part, a.mass); f.title = {tin = "recipe tin", bell = "school bell", clock = "clock", cornet = "cornet", ironcat = "iron cat"}[a.part]; f.soft = a.soft; f.heavy = a.part == "ironcat"; f.reach = 0.16
@@ -99,7 +100,7 @@ func _process(d: float) -> void:
 	for k in due.size():
 		n = windows[due[k]]; n.visible = true
 		for m in n.get_children(): m.scale = Vector3.ONE * 0.01; var t := create_tween(); t.tween_interval(k * 0.9 + 0.01); t.tween_property(m, "scale", Vector3.ONE, 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	due.clear()
+	due.clear(); Main.it.save()
 	if back.size() == ALL.size(): Main.it.ending()
 
 ## What ought to be on the board this morning: M.'s note, the letters so far, and an answer from whoever has had theirs. The newest, if any has come.

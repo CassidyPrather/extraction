@@ -69,7 +69,7 @@ def silt(m, x0, z0, x1, z1, rng, h=.020, against='lb', n=10, cut=.42, c=MUD, y=0
         for k in 'lrbf':
             if k not in against: a = a - .9 * np.exp(-(d[k] / (L * .10)) ** 2)
         return h * np.where(a > 0, 1 - np.exp(-a * 2.6), np.maximum(a * 3, -.3))
-    m.grid(lambda u, v: (lambda x, z: np.stack([x, y + H(x, z), z], -1))(x0 + W * v, z0 + D_ * u), n, n, lambda V: rgb(c) * (.55 + .55 * np.clip((V[..., 1] - y) / (h * .5), 0, 1) + .24 * (noise(V * 60 + s) - .5))[..., None], PLAIN, solid=False)
+    m.grid(lambda u, v: (lambda x, z: np.stack([x, y + H(x, z), z], -1))(x0 + W * v, z0 + D_ * u), n, n, lambda V: rgb(c) * (.55 + .55 * np.clip((V[..., 1] - y) / (h * .5), 0, 1) + .24 * (noise(V * 60 + s) - .5))[..., None], PLAIN, sway=lambda u, v: 0 * u + 1.0, solid=False)          # `sway` tells the shader it's mud
     k = local(m, -1)[..., 1].max(1) > y + 2e-4
     for l in 'PNCKSG': getattr(m, l)[-1] = getattr(m, l)[-1][k]
 
@@ -1414,7 +1414,8 @@ def nook(m, rng, kind='blue'):
         with m.at((-.02, .345, .085), pitch=-11): m.tube(loop(.33, 41, 'xy'), .0125, '#b5523f', PAINT, 8, solid=False)
     else:
         with m.at((-.24, 0, .24), yaw=30): bucket(m, r)
-        with m.at((-.02, 0, .20), yaw=12, pitch=0): m.grid(lambda u, v: np.stack([(u - .5) * .26, .006 + .040 * (1 - v) ** 3 + .004 * (np.abs(u * 2 - 1) > .97), (v - .2) * .24], -1), 14, 8, '#6c7f86', METAL, True, solid=False); m.tube([(0, .040, -.045), (0, .055, -.10), (0, .058, -.17)], [.009, .011, .010], '#8a5a36', WOOD, 9, solid=False)
+        with m.at((-.02, 0, .20), yaw=12, pitch=0): m.box((.25, .004, .20), '#7d3b34', METAL, 0, pos=(0, .034, .07), fine=True, solid=False); [m.box((.004, .045, .20), '#7d3b34', METAL, 0, pos=(s * .125, .056, .07), fine=True, solid=False) for s in (-1, 1)]; m.box((.254, .062, .004), '#7d3b34', METAL, 0, pos=(0, .063, -.03), fine=True, solid=False);          # a tin dustpan, lying on the drift
+        with m.at((-.02, .012, .20), yaw=12): m.tube([(0, .040, -.045), (0, .055, -.10), (0, .058, -.17)], [.009, .011, .010], '#8a5a36', WOOD, 9, solid=False)
     if wet(m): silt(m, -.46, .0, .50, .50, r, .030, 'b', 12, .34)
 
 def crane(m, rng):
@@ -2243,7 +2244,7 @@ def oven(m, rng, W=2.2, H=1.9, D=1.25, up=2.87, lit=False):
     t = np.linspace(0, 1, 15); sec = lambda gw, gh, y0: np.vstack([[(gw, y0)], np.column_stack([gw * np.cos(t * math.pi), y0 + sp + gh * np.sin(t * math.pi)]), [(-gw, y0)]])
     rings = [(z - .06, mw / 2 - .008, mr - .008, .30), (z - .20, mw / 2 - .02, mr - .015, .15), (z - .33, mw / 2 - .02, mr - .02, .09), (z - .335, mw / 2 + .05, mr + .05, .05), (z - .60, .60, mr + .10, .035), (z - .95, .50, mr + .05, .028), (z - 1.12, .30, mr - .08, .022)]; V = np.stack([np.column_stack([sec(a, b, my), np.full(17, zz)]) for zz, a, b, _ in rings]); sh = np.array([q[3] for q in rings])[:, None, None]
     m.grid(lambda u, v: V, 6, 16, lambda V: rgb('#a8765a') * sh * (.8 + .5 * noise(V * 8))[..., None], STONE, solid=False); point_out(m, (0, my + .12, z - .5)); m.N[-1] = -m.N[-1]
-    m.tris([[(0, my + .15, z - 1.12), V[-1][i], V[-1][i + 1]] for i in range(16)], np.tile((0., 0., 1.), (16, 3, 1)), rgb('#a8765a') * .02, PLAIN, solid=False)
+    m.tris([[(0, my + .15, z - 1.12), V[-1][i], V[-1][i + 1]] for i in range(16)], np.tile((0., 0., 1.), (16, 3, 1)), rgb('#a8765a') * .02, PLAIN, solid=False); m.tris([[(0, my + .15, z - 1.12), V[-1][-1], V[-1][0]]], [[(0., 0., 1.)] * 3], rgb('#a8765a') * .02, PLAIN, solid=False)
     m.grid(lambda u, v: np.stack([(u - .5) * 1.16, my + .002 + 0 * u, z + .02 - v * 1.10], -1), 6, 6, lambda V: rgb('#a3907a') * (.10 + .62 * np.clip((V[..., 2:] - z + .42) / .44, 0, 1)), STONE, solid=False); m.N[-1] = np.abs(m.N[-1])
     m.grid(lambda u, v: (lambda x, d: np.stack([x, my + .004 + np.clip(.075 * (1 - (x / .40) ** 2 - ((d - .56) / .27) ** 2), -.01, 1) + .012 * noise(np.stack([x * 30, d * 30, x * 0], -1)), z - d], -1))((u - .5) * .9, .24 + v * .62), 12, 10, lambda V: rgb('#8f877a') * (.16 + .55 * noise(V * 34))[..., None], PLAIN, solid=False); m.N[-1] = m.N[-1] * np.sign(m.N[-1][..., 1:2] + 1e-9)          # ash, and what was left of the last fire
     for i in range(26):

@@ -323,5 +323,6 @@ func t_days() -> void:                                 # what is left where, wha
 	ok(seen.size() == Main.BEATS.size(), "%d different evenings" % seen.size())
 	# saves
 	m.saving = true; m.save(); ok(m.recall().back.size() == 3 and not FileAccess.file_exists(Main.SAVE + ".new"), "saved")
+	m.letters.due.append(m.letters.back[0]); m.save(); ok(m.recall().due == [m.letters.back[0]], "a window you left before seeing is still to come"); m.letters.due.clear()
 	for bad: String in ['{"back":null}', '{"day":"x","back":["tin",3,"tin","cow"],"ammo":[]}', '[1', '', '7']:
 		var w := FileAccess.open(Main.SAVE, FileAccess.WRITE); w.store_string(bad); w.close(); var s := m.recall(); ok(s.day >= 1 and s.ammo >= 0 and s.back.size() == (1 if "tin" in bad else 0) and FileAccess.file_exists(Main.SAVE + ".bad"), "a save of %s is survived, and kept" % bad)

@@ -24,6 +24,7 @@ def cast(o, d): r = s.run(o.astype('f4'), d.astype('f4'), output=1); return r['p
 
 home = rng.random(looks) < .15                                # ground under foot, then up to the eye
 o = np.stack([rng.uniform(-56, 44, looks), rng.uniform(-24, 5, looks), rng.uniform(-60, 56, looks)], 1); o[home] = np.stack([rng.uniform(-6, 6, home.sum()), np.full(home.sum(), 3.), rng.uniform(-97, -86, home.sum())], 1)
+inn = (rng.random(looks) < .35) & ~home; h_ = np.array(HALLS)[rng.integers(len(HALLS), size=looks)]; f_ = rng.uniform(-.9, .9, (looks, 2)); o[inn, 0] = (h_[:, 0] + f_[:, 0] * h_[:, 2])[inn]; o[inn, 2] = (h_[:, 1] + f_[:, 1] * h_[:, 3])[inn]          # a third of the time, indoors
 hit, far = cast(o, np.broadcast_to(down, o.shape)); ok = (hit >= 0) & (far < 30); ok[ok] = (g[hit[ok]][:, 1] > .85 * area[hit[ok]]) & (kind[hit[ok]] != TILE)
 for x, z, base, w, d, yaw, seed in json.load(open('../build/town.json'))['lots']:          # nobody gets into a shut house
     if yaw % 180: w, d = d, w

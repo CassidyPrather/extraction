@@ -33,7 +33,7 @@ for k, (t, n) in enumerate(things):
     if not len(rest): print('ALONE', t, np.round(c, 1)); bad += 1; continue
     e = np.concatenate([me[:, [0, 1]], me[:, [1, 2]], me[:, [2, 0]]]); L = np.linalg.norm(e[:, 1] - e[:, 0], axis=1); e = e[(L > .02) & (e[..., 1].min(1) > lo[1] + .05)]; L = np.linalg.norm(e[:, 1] - e[:, 0], axis=1)
     sc = scene(rest); hit, far = cast(sc, e[:, 0], (e[:, 1] - e[:, 0]) / L[:, None]); h = (hit >= 0) & (far < L - .004) & (far > .004)
-    OK = dict(bollard=('ground', 'props'), wash_pole=('props',), stove=('house', 'boathouse'), herbs=('house',), waterwheel=('millrace',), millrace=('house', 'ground', 'waterwheel', 'props'))
+    OK = dict(bollard=('ground', 'props'), wash_pole=('props',), stove=('house', 'boathouse'), oven=('house',), spindle=('house', 'plank'), herbs=('house',), waterwheel=('millrace',), millrace=('house', 'ground', 'waterwheel', 'props'))
     if h.sum() > 2 and not all(who(q).startswith(OK.get(t, ('-',))) for q in ro[hit[h]]):
         by = {}
         for q in ro[hit[h]]: by[who(q)] = by.get(who(q), 0) + 1
@@ -54,4 +54,23 @@ for x, z, base, w, d, yaw, seed in marks['lots']:                    # walk roun
         n = open_.sum(1); n[n == 4] = 0; n = np.minimum(n, np.maximum(np.r_[0, n[:-1]], np.r_[n[1:], 0])); k = n.argmax()          # open all the way up is a doorway, one alone a chink in a door
         if [0, .05, .3, .6][n[k]] > worst: worst = [0, .05, .3, .6][n[k]]; where = o[k]
     if worst > .05: print('HANGS  house', seed, (round(x, 1), round(z, 1)), 'open at the foot by %.2f or more' % worst, 'at', where.round(1)); bad += 1
+crossed = {}
+for q in marks.get('panes', []):                     # nothing is nailed up across a window, inside or out
+    c, out = np.array(q[:3]), np.array(q[3:6]); out = out - c; along = np.cross([0, 1.0, 0], out); g = np.array([(a, b) for a in np.linspace(-.42, .42, 9) for b in np.linspace(-.42, .42, 11)])
+    for s, reach in ((1, .45), (-1, .40)):
+        o = c + along * (g[:, :1] * q[6]) + np.array([0, 1.0, 0]) * (g[:, 1:] * q[7]) + out * s * .06; hit, far = cast(sc, o, np.broadcast_to(out * s, o.shape)); h = own[hit[(hit >= 0) & (far < reach)]]
+        for k in np.unique(h[h >= 0]):
+            if (h == k).sum() > 4 and not things[k][0].startswith('house'): crossed[(who(k), tuple(c.round(1)))] = (h == k).sum()
+for (k, c), n in crossed.items(): print('ACROSS a window:', k, c, '%d%% of it' % n); bad += 1
+grown = 0
+for n in CHUNKS:                                     # and nothing grows indoors, but up by the roof
+    if n in ('shore', 'meadow'): continue
+    m = pickle.load(open(f'../build/cache/{n}.mesh', 'rb'))[1]
+    for K, V in zip(m.K, m.P):
+        if K[0] != WEED: continue
+        c = V.mean(1)
+        for x, z, base, w, d, yaw, seed in marks['lots']:
+            if yaw % 180: w, d = d, w
+            grown += int(((np.abs(c[:, 0] - x) < w / 2 - .45) & (np.abs(c[:, 2] - z) < d / 2 - .45) & (c[:, 1] > base + .05) & (c[:, 1] < base + 2.2)).sum())
+if grown: print('GROWS indoors:', grown, 'leaves'); bad += 1
 print(len(things) + len(marks['lots']), 'things looked at,', bad, 'wrong'); sys.exit(bad > 0)

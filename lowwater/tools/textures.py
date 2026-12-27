@@ -65,7 +65,7 @@ hollow = np.clip(.62 + sand * .10 - pit * .62 + (h - soft(h, 14)) * .55, 0, 1); 
 Image.fromarray((np.stack([.5 - gx, .5 - gy, hollow, fleck], -1) * 255).astype('uint8'), 'RGBA').save('build/grit.png')
 
 # weathered timber, 2.4 m along the grain (x) by 60 cm round (y): long splits that taper out, fibres standing up, two knots the grain bends round
-from scipy.ndimage import gaussian_filter1d as g1, map_coordinates
+from scipy.ndimage import gaussian_filter, gaussian_filter1d as g1, map_coordinates
 q = np.random.default_rng(31); LX, LY = 2.4, .6; y, x = np.mgrid[0:M, 0:M] / M; X, Y = x * LX, y * LY; wrap = lambda a, L: (a + L / 2) % L - L / 2
 def slow(s, cx, cy): a = np.fft.ifft2(np.fft.fft2(np.random.default_rng(s).normal(size=(M, M))) * np.exp(-(np.abs(f2)[None] / cx) ** 2 - (np.abs(f2)[:, None] / cy) ** 2)).real; return (a - a.mean()) / a.std()
 def fibre(s, along, across): a = g1(g1(np.random.default_rng(s).normal(size=(M, M)), along, axis=1, mode='wrap'), across, axis=0, mode='wrap'); return (a - a.mean()) / a.std()
@@ -84,3 +84,15 @@ at = [(y * M - bendy / LY * M), x * M]; H, dark, fib = (map_coordinates(a, at, o
 H = H * (1 - eye) + (ring * .0007 + eye * .0015); dark = np.maximum(dark * (1 - eye), eye * .42 + .25 * ring * eye)
 gx, gy = np.gradient(H, LX / M, axis=1), np.gradient(H, LY / M, axis=0)
 Image.fromarray((np.stack([np.clip(.5 - gx * .5, 0, 1), np.clip(.5 - gy * .32, 0, 1), np.clip(1 - dark * .92, 0, 1), np.clip(.5 + fib * .17, 0, 1)], -1) * 255).astype('uint8'), 'RGBA').save('build/drift.png')
+
+# lake mud that has dried: plates with a crack all round them, their edges curling up, and finer cracks across the big ones. Two and a half metres
+LM, rng = 2.4, np.random.default_rng(47); Y, X = np.mgrid[0:M, 0:M] / M
+def split(n, jitter, warp):                                   # distance to the nearest crack, in metres, and whose plate it is
+    C = (np.stack(np.meshgrid(np.arange(n), np.arange(n), indexing='ij'), -1).reshape(-1, 2) + .5 + rng.uniform(-jitter, jitter, (n * n, 2))) / n; ids = rng.random(n * n)
+    x, y = X + warp[0], Y + warp[1]; W = np.concatenate([C + (a, b) for a in (-1, 0, 1) for b in (-1, 0, 1)]); d, i = cKDTree(W).query(np.stack([y, x], -1).reshape(-1, 2), k=3); P = W[i]; q = np.stack([y, x], -1).reshape(-1, 2)
+    e = [np.abs(((q - (P[:, 0] + P[:, k]) / 2) * (P[:, k] - P[:, 0])).sum(1) / np.linalg.norm(P[:, k] - P[:, 0], axis=1)) for k in (1, 2)]; return (np.minimum(*e) * LM).reshape(M, M), ids[i[:, 0] % (n * n)].reshape(M, M)
+def soft(n, s): a = gaussian_filter(rng.random((M, M)), M / n, mode='wrap'); return (a - a.mean()) / a.std() * s
+wob = (soft(26, .0042) + soft(110, .0014), soft(26, .0042) + soft(110, .0014)); big, who = split(8, .42, wob); small, part = split(19, .40, wob); some = np.clip(soft(5, 1.2) + .3, 0, 1)
+gap = np.maximum(np.clip(1.25 - big / (.0060 + .0035 * np.clip(soft(9, 1), -1, 1.5)), 0, 1), np.clip(1.2 - small / .0030, 0, 1) * some * .8)
+H = .0045 * np.exp(-big / .022) + .0016 * np.exp(-small / .012) * some - .012 * gap + soft(60, .00035) + soft(200, .00016); gx, gy = np.gradient(H, LM / M, axis=1), np.gradient(H, LM / M, axis=0)
+Image.fromarray((np.stack([np.clip(.5 - gx * .8, 0, 1), np.clip(.5 - gy * .8, 0, 1), 1 - gap, np.clip(.5 + .34 * (who - .5) + .22 * (part - .5) * some + soft(40, .05), 0, 1)], -1) * 255).astype('uint8'), 'RGBA').save('build/mud.png')

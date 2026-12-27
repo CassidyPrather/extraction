@@ -1,6 +1,6 @@
 """The drowned town. y = 0 is the full lake. North (-z) is uphill and the home
 shore, south (+z) runs down to the old river, the dam is east, the sun sets west."""
-import sys, math, json, os, copy
+import sys, math, json, os, copy, re
 from multiprocessing import Pool
 import numpy as np
 from kit import *
@@ -190,7 +190,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             with m.at((0, 0, 0), yaw=yw):
                 with m.at((-L / 2, 0, off)):
                     ops, wins = [], []
-                    k = max(1, int((L - .9) // 2.05))
+                    k = max(1, int((L - .9) // 2.05)); k -= k > 1 and L / (k + 1) < 2.16          # room between two windows for a shutter of each
                     xs = [L * (i + 1) / (k + 1) for i in range(k)] if k > 1 else [L / 2]
                     dx = None
                     if side == 0 and door is not None:
@@ -206,6 +206,8 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                             if inside and f == 0: ww, wh, y0 = 1.05, 1.4, .95
                             ops.append((q - ww / 2, y0, q + ww / 2, y0 + wh)); wins.append((q - ww / 2, y0, ww, wh))
                     m.wall(L, H, ops, T, wall, inner, inset=T, bare=(.86, sh + .30, L - .86, H - .38) if side == 2 and ad else None)          # what is painted there is the wall
+                    for a, b, ww, wh in wins: MARKS.setdefault('panes', []).append([*map(float, m.point((a + ww / 2, b + wh / 2, -.21))), *map(float, m.point((a + ww / 2, b + wh / 2, .79))), float(ww), float(wh)])
+                    WINS[side] = [(a - L / 2, a + ww - L / 2) for a, b, ww, wh in wins if b < sh]
                     if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], dado, line, (n > 1) * sh, side)
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8))
                     if dx is not None:
@@ -320,6 +322,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
     for i in range(c0, len(m.col)): m.col[i] = bend(m.col[i].reshape(-1, 3)).reshape(-1, 3, 3)
 
 
+WINS = {}                # of the house being built: where along each side the ground floor's windows are
 MARKS = {'cupboards': [], 'finds': {}, 'lamps': [], 'rooms': {}}
 
 
@@ -340,13 +343,16 @@ def rooms(m, w, d, n, sh, kind, rng):
         for i in range(int((w - 1) // .8)): m.box((.12, .20, idp + gz - .04), WOODD, WOOD, .012, pos=(-iw + .4 + i * .8, sh - .065, -(idp - gz) / 2 - .02), solid=False, fine=True)
         m.box((w - .7, .24, .10), WOODD, WOOD, .012, pos=(0, sh - .07, gz - .02), solid=False, fine=True)
         st, run = 13, .24; top, bot = gz, gz + .1 + st * run * .92; x0 = iw - 1.04
-        for i in range(st): pr.plank(m, (1.00, .040, run + .045), WOODL, (iw - .51, (i + 1) * sh / st, gz + .1 + (st - i - .5) * run * .92), rng, .007, .1, solid=False); m.box((1.00, sh / st - .03, .018), WOODC, WOOD, 0, pos=(iw - .51, (i + .5) * sh / st, gz + .1 + (st - i) * run * .92 - .03), solid=False)
+        for i in range(st): pr.plank(m, (1.00, .040, run + .045), WOODL, (iw - .51, (i + 1) * sh / st, gz + .1 + (st - i - .5) * run * .92), rng, .007, .1, solid=False); m.box((1.00, sh / st - .008, .030), WOODC, WOOD, 0, pos=(iw - .51, (i + .5) * sh / st, gz + .1 + (st - i) * run * .92 - .03), solid=False)
         for x, e in ((x0 + .02, .05), (iw + .02, .062)): pr.beam(m, (x, -.10, bot + .02), (x, sh - .06, top + .10), e, .30, WOODC, rng)          # strings carry the treads, one of them against the wall
         m.col.append(np.array([[m.point(q) for q in t] for t in (((iw - 1.02, sh + .08, top), (iw, sh + .08, top), (iw, 0, bot)), ((iw - 1.02, sh + .08, top), (iw, 0, bot), (iw - 1.02, 0, bot)))]))
         def newel(x, y, z, h=1.08):
             with m.at((x, y, z)): m.box((.09, h, .09), WOODC, WOOD, .010, pos=(0, h / 2, 0), solid=False, fine=True); pr.turned(m, [(.030, h), (.040, h + .02), (.046, h + .05), (.036, h + .085), (0, h + .10)], WOODC, 12, solid=False)
-        def baluster(x, y, z, h):
-            with m.at((x, y, z)): pr.turned(m, [(.016, 0), (.018, .10), (.012, .13), (.021, .26), (.013, h * .62), (.018, h * .80), (.014, h)], WOODC, 7, solid=False)
+        def baluster(x, y, z, h):                    # square where it's let in, turned between: ring, vase, a long taper, ring
+            with m.tag('spindle'), m.at((x, y, z)):
+                a, b = .115, h - .125; q = lambda f: a + (b - a) * f
+                for lo, hi in ((0, a), (b, h)): m.box((.030, hi - lo, .030), WOODC, WOOD, .003, pos=(0, (lo + hi) / 2, 0), solid=False, fine=True)
+                pr.turned(m, [(.0145, a), (.0105, q(.020)), (.0105, q(.035)), (.0155, q(.052)), (.0155, q(.066)), (.0100, q(.085)), (.0150, q(.13)), (.0190, q(.19)), (.0205, q(.24)), (.0190, q(.30)), (.0150, q(.40)), (.0118, q(.55)), (.0100, q(.74)), (.0095, q(.88)), (.0150, q(.915)), (.0150, q(.932)), (.0105, q(.95)), (.0105, q(.975)), (.0145, b)], WOODC, 10, solid=False, crease=40)
         newel(x0 + .02, 0, bot + .03); newel(x0 + .02, sh + .08, top); newel(-iw + .05, sh + .08, top); pr.beam(m, (x0 + .02, .98, bot), (x0 + .02, sh + 1.02, top), .055, .055, WOODL, rng)
         for i in range(st - 1): baluster(x0 + .02, (i + 1) * sh / st - .05, gz + .1 + (st - i - .5) * run * .92, .93)          # they stand on the string
         k = int((x0 + iw) / .16)
@@ -400,8 +406,9 @@ def rooms(m, w, d, n, sh, kind, rng):
         f('shelf', iw - .85, -idp + .2, books=.95); sit('globe', .35, 1.0, -idp + 1.15, 20)
         for j in range(3):
             with m.at((-1.25 + j * .004, .996 + j * .037, -idp + 1.2), yaw=8 - j * 9): pr.bookflat(m, rng, .23 - j * .01, .034, .16)
-        with m.at((-iw - .048, 1.45, .15), yaw=90): pr.pegs(m, rng, 1.3, 5)
-        for z, k in ((-.38, 'buckle'), (.40, 'blue')):
+        clear = [c for c in np.arange(-idp + .75, idp - .74, .05) if all(b < c - .78 or a > c + .78 for a, b in WINS.get(3, ()))]; at = min(clear, key=lambda c: abs(c - .15)) if clear else None; print('pegs at', at, WINS)
+        with m.at((-iw - .048, 1.45, at), yaw=90): pr.pegs(m, rng, 1.3, 5)          # on the wall between the windows
+        for z, k in ((at - .53, 'buckle'), (at + .25, 'blue')):
             with m.at((-iw + .05, 1.47, z), yaw=90): pr.satchel(m, rng, look=k)
         f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
         with m.at((0, sh + .08, 0)):                         # the teacher lived over the shop
@@ -602,14 +609,36 @@ def ground():
         n = 70; a = rng.uniform(-35, 43, n); q.append(np.stack([a, a * 0, zc + rng.normal(0, w * .5, n)], 1))
     for xc in (-45.4, -36.8): n = 60; a = rng.uniform(-48, 48, n); q.append(np.stack([xc + rng.normal(0, .4, n), a * 0, a], 1))
     a = rng.uniform((-36, 0, -22), (43, 0, 50), (900, 3)); q.append(a[(paved(a[:, 0], a[:, 2]) < .35)])
-    q = np.concatenate(q); q = q[(np.abs(q[:, 0] - 14.2) > 3)]; q[:, 1] = height(q[:, 0], q[:, 2]) - .03
+    q = np.concatenate(q); q = q[(np.abs(q[:, 0] - 14.2) > 3)]; q = q[~np.any([(np.abs(q[:, 0] - x) < u) & (np.abs(q[:, 2] - z) < v) for x, z, u, v in HALLS], 0)]          # and none up through anybody's floor
+    q[:, 1] = height(q[:, 0], q[:, 2]) - .03
     weeds(m, q, rng, 9500, (.25, 1.0), .034)
+    tracks(m, np.random.default_rng(12))
     for i in range(170):
         x, z = rng.uniform(-110, 110), rng.uniform(-100, 110)
         if paved(x, z) > .05 or (-60 < x < 46 and -60 < z < 50): continue
         s = rng.uniform(.3, 1.6) * (1.6 if rng.random() < .1 else 1)
         rock(m, x, float(lies(x, z)) - s * rng.uniform(.08, .30), z, s, i)
     return m
+
+
+def tracks(m, rng):
+    """Where the Herons walk every day (the network in game/heron.gd), and the mud lay deep enough to take a print: three long toes, the mud squeezed up round them."""
+    src = open('../game/heron.gd').read(); at = {k: tuple(map(float, v)) for k, *v in re.findall(r'(\w+) = \[(-?[\d.]+), (-?[\d.]+)\]', src)}; links = re.findall(r'"([A-Z]2?)([A-Z]2?)"', src[src.index('LINKS'):src.index('HIPS')]); n = 0
+    def toe(o, c, s, y, yaw, L):                                # one toe, from the ankle out: across it a low bank, the wall of the print, its floor
+        def f(u, v):
+            r = .02 + L * u; w = np.interp(u, [0, .12, .6, .93, 1], [.062, .075, .056, .046, .004]) * (1 + .10 * np.sin(u * 19 + yaw)); e = np.array([-.105, -.052, -.022, -.002, 0, 0, 0, .002, .022, .052, .105]); k = np.round(v * 10).astype(int)
+            q = np.array([-1, -1, -1, -.92, -.6, 0, .6, .92, 1, 1, 1])[k] * w + e[k] * np.interp(u, [0, .1, .95, 1], [.3, 1, 1, .5]); h = np.array([-.012, .010, .021, .004, .0015, .001, .0015, .004, .021, .010, -.012])[k] * np.interp(u, [0, .15, 1], [.6, 1, .9]) + .003
+            return np.stack([o[0] + c * r - s * q, y(o[0] + c * r - s * q, o[1] + s * r + c * q) + h, o[1] + s * r + c * q], -1)
+        for a, b, kind, col in ((0, .3, COBBLE, '#6b5a42'), (.7, 1, COBBLE, '#6b5a42'), (.3, .7, PLAIN, '#33281b')): m.grid(lambda u, v, a=a, b=b: f(1 - u, a + (b - a) * v), 9, round((b - a) * 10), col, kind, sway=lambda u, v: u * 0 + 1.0, solid=False)
+    for a, b in links:
+        p, q = np.array(at[a]), np.array(at[b]); L = np.linalg.norm(q - p); d = (q - p) / L; side = np.array([-d[1], d[0]])
+        for i in range(int(L / 1.55)):
+            for k, (out, on) in enumerate(((-1.25, 1.10), (1.25, 1.10), (0, -1.75))):
+                o = p + d * ((i + k / 3) * 1.55 + on) + side * out + rng.normal(0, .07, 2); near = o + 1.0 * np.array([[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]); h = height(near[:, 0], near[:, 1])
+                if paved(o[0], o[1]) > .30 or np.ptp(h) > .10 or rng.random() < .35 or not (-45 < o[0] < 43 and -51 < o[1] < 49): continue
+                g = math.atan2(d[1], d[0]) + rng.normal(0, .12); n += 1
+                for j in (0, 1, 2): w = g + j * 2.0944; toe(o, math.cos(w), math.sin(w), lies, w, 1.0)
+    print('prints', n)
 
 
 def rock(m, x, y, z, s, seed, color='#93897a'):
@@ -1211,10 +1240,19 @@ def shore():
                 s = rng.uniform(.8, 1.7); m.ball(1.0, rgb(rng.choice(['#66763c', '#7a7f42', '#8f7a3a', '#5b6b3c'])) * rng.uniform(.8, 1.1), WEED, (x, float(height(x, z)) + .5 * s, z), .8, 7, 5, solid=False)
                 j = len(m.P) - 1; o = np.array((x, float(height(x, z)), z)); m.P[j] = o + (m.P[j] - o) * (s * 1.5, s, s * 1.5)
     kinds = lambda x, z: np.clip(((fbm(np.stack([x * .021 + 50, x * 0, z * .026], -1)) - .30) * 10 + .7 * (rng.random(np.shape(x)) - .5)).astype(int), 0, 3)          # like grows with like
-    for i in range(1000):                                    # our side
-        x, z = rng.uniform(-260, 260), rng.uniform(-150, -84); y = float(height(x, z))
-        if y < 1.2 or (abs(x) < 13 and -130 < z < -80) or fbm(np.array([[x * .03, 1, z * .03]]))[0] < .53: continue
-        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7), i, [gold, olive, rust, olive][int(kinds(np.array(x), np.array(z)))], tall=rng.random() < .22, detail=0 if abs(x) > 130 else 3 if math.hypot(x, z + 97) < 36 else 2 if abs(x) < 48 and z > -128 else 1)
+    fits = lambda x, z: float(height(x, z)) >= 1.2 and not (abs(x) < 13 and -130 < z < -80) and abs(x) < 262 and -152 < z < -84; put_ = []
+    for _ in range(330):                                     # our side: in clumps, the old ones in the middle and their seedlings round the edge; and a few on their own
+        cx, cz = rng.uniform(-255, 255), rng.uniform(-150, -86)
+        if fbm(np.array([[cx * .03, 1, cz * .03]]))[0] < .50: continue
+        alone = rng.random() < .22; n = 1 if alone else int(rng.integers(4, 11)); wide = rng.uniform(3.2, 5.4); c0 = int(kinds(np.array(cx), np.array(cz)))
+        for k in range(n):
+            r = 0 if k == 0 else wide * math.sqrt(k / 3) * rng.uniform(.75, 1.2); a = k * 2.4 + rng.normal(0, .5); x, z = cx + r * math.cos(a), cz + r * math.sin(a) * .8; s = rng.uniform(1.35, 1.75) if alone or k == 0 else float(np.interp(r, [0, wide * 1.9], [1.55, .70])) * rng.uniform(.88, 1.15)
+            if not fits(x, z) or any((x - q[0]) ** 2 + (z - q[1]) ** 2 < (1.75 * (s + q[2]) / 2 * 1.35) ** 2 for q in put_): continue
+            put_.append((x, z, s, c0 if rng.random() < .8 else int(rng.integers(4)), r > wide))
+    by_us = sorted(math.hypot(q[0], q[1] + 97) for q in put_)[12]          # leaf by leaf for the dozen by the house
+    for i, (x, z, s, c, edge) in enumerate(put_):
+        leaf_tree(m, x, float(height(x, z)) - .2, z, s, i, [gold, olive, rust, olive][c], tall=rng.random() < (.30 if edge else .15), detail=0 if abs(x) > 130 else 3 if math.hypot(x, z + 97) < by_us else 2 if math.hypot(x, z + 97) < 34 else 1)
+    print('near trees', len(put_), 'close', sum(math.hypot(q[0], q[1] + 97) < 36 for q in put_), 'middling', sum(abs(q[0]) < 48 and q[1] > -128 for q in put_))
     woods(m, rng, kinds, [gold, olive, rust, olive])
     m.solid = True
     # far cottages, in three hamlets; five of them are the people you write to
@@ -1472,6 +1510,17 @@ def glow(pool, P, N, f):
     shape = (*np.ceil((hi - lo) / Glow.CELL).astype(int), 6, 3); r = pool.map(first, [(p[k::4], n[k::4], shape) for k in range(4)]); o = np.concatenate([np.arange(len(p))[k::4] for k in range(4)])
     s, b, l, land, alb = (np.concatenate(x) for x in zip(*r)); g = Glow.build(lo, hi, p[o], n[o], np.stack([s, b, l], 1), land, alb, 20); np.save(f, g.E)
 
+def watch(pool):
+    """A worker killed for want of memory takes its job with it, and the pool would wait for that job for ever."""
+    import threading, time
+    first_ = {w.pid for w in pool._pool}
+    def look_in():
+        while pool._state == 'RUN':
+            if {w.pid for w in pool._pool} != first_: print('BUILD FAILED Error: a worker was killed, most likely for memory', flush=True); os._exit(1)
+            time.sleep(2)
+    threading.Thread(target=look_in, daemon=True).start()
+
+
 def make(name):
     MARKS.clear(); MARKS.update(cupboards=[], finds={}, lamps=[], rooms={}, lots=[])       # a worker builds several
     m = CHUNKS[name]()
@@ -1488,7 +1537,10 @@ def bake(job):
     lim = (lambda q: np.where((q[..., 0] > 235) & (np.abs(q[..., 2] - 58) < 40) & (q[..., 1] > 6), 2.6, np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40]))) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
     # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels
     k = np.array([3 if q[0] in (WEED, GLOW) or name in ('ground', 'shore', 'meadow') else int(np.searchsorted(SMALL, np.linalg.norm(np.ptp(p.reshape(-1, 3), 0)))) for p, q in zip(m.P, m.K)]); out = {}
-    for b in range(4):
+    for t_, a, b in m.tags:                                   # and so does furniture indoors: nobody sees that from two streets away
+        if name[:2] == 'h_' and not t_.startswith('house'):
+            for i in range(a, b): c = (m.P[i].min((0, 1)) + m.P[i].max((0, 1))) / 2; k[i] = 4 if k[i] == 3 and any(abs(c[0] - x) < u - .5 and abs(c[2] - z) < v - .5 for x, z, u, v in HALLS) else k[i]
+    for b in range(5):
         w = np.flatnonzero(k == b)
         if not len(w): continue
         t = Mesh()
@@ -1505,6 +1557,7 @@ if __name__ == '__main__':
     t = time.time(); out = sys.argv[1]; rays = int(sys.argv[2]); same = sys.argv[3:] == ['light']; only = list(CHUNKS) if same else sys.argv[3:] or list(CHUNKS)    # name chunks to rebuild just those; 'light' bakes again what was built last
     os.makedirs('../build/cache', exist_ok=True); open('../build/cache/.gdignore', 'w').close()
     with Pool(4) as pool:
+        watch(pool)
         fresh = [pickle.load(open(f'../build/cache/{n}.mesh', 'rb')) for n in CHUNKS] if same else pool.map(make, only, chunksize=1)
         for b in fresh: pickle.dump(b, open(f'../build/cache/{b[0]}.mesh', 'wb'))
         built = fresh + [pickle.load(open(f'../build/cache/{n}.mesh', 'rb')) for n in CHUNKS if n not in only]
@@ -1522,6 +1575,7 @@ if __name__ == '__main__':
         lamps = [(l, 4.4) for l in marks['lamps']]; gl = '../build/cache/glow.npy'
     ALL = Scene(occP, occC, lamps); ALL.s.run(np.zeros((1, 3), np.float32), np.array([[0, 1, 0]], np.float32))
     with Pool(int(os.environ.get('JOBS', 4))) as pool:
+        watch(pool)
         if same or not sys.argv[3:] or not os.path.exists(gl): glow(pool, occP, occN, gl); print('glow %.1fs' % (time.time() - t))
         res = dict(pool.imap_unordered(bake, [(n, m, rays, gl) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, 12, gl) for n, m in lite(built)], chunksize=1))
         if same or not sys.argv[3:]:                  # a stack of slices, buried points borrowing from their neighbours

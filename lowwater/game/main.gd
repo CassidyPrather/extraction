@@ -54,7 +54,7 @@ func _ready() -> void:
 	boat.arrived.connect(func() -> void: if clock < 0.0 and wait < 0.0: wait = 3.0)
 	boat.grounded.connect(func() -> void: life.strand(); Sound.at("descent", boat.global_position, -8, 1, 30))
 	await get_tree().physics_frame; await get_tree().physics_frame
-	var s := recall(); day = int(s.day); letters.start(s.back)
+	var s := recall(); day = int(s.day); letters.start(s.back, s.due)
 	gun = Revolver.create(); add_child(gun); rig.holster_it(gun); rig.ammo = maxi(int(s.ammo) - gun.live(), 0)
 	lantern = Lantern.create(); add_child(lantern); lamp = lantern.lamp
 	if vr: await rig.donned()
@@ -87,19 +87,19 @@ func brought(p: Vector3) -> bool: var q := boat.global_transform.affine_inverse(
 func save() -> void:
 	if not saving: return
 	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE); if f == null: push_warning("can't write to " + OS.get_user_data_dir()); return
-	f.store_string(JSON.stringify({day = day, back = letters.back, ammo = rig.ammo + gun.live()})); var ok := f.get_error() == OK; f.close()
+	f.store_string(JSON.stringify({day = day, back = letters.back, due = letters.due, ammo = rig.ammo + gun.live()})); var ok := f.get_error() == OK; f.close()
 	if ok: DirAccess.rename_absolute(SAVE + ".new", SAVE)          # all of it or none of it
 
 ## What was saved, as far as it makes sense. One that doesn't is kept to one side, and never stops the game.
 func recall() -> Dictionary:
-	var s := {day = 1.0, back = [], ammo = 24.0}; if not saving or not FileAccess.file_exists(SAVE): return s
+	var s := {day = 1.0, back = [], due = [], ammo = 24.0}; if not saving or not FileAccess.file_exists(SAVE): return s
 	var j := JSON.new(); var r: Dictionary = j.data if j.parse(FileAccess.get_file_as_string(SAVE)) == OK and j.data is Dictionary else {}; var bad := false
 	for k in s:
 		if typeof(r.get(k)) == typeof(s[k]): s[k] = r[k]
-		else: bad = true
+		elif k != "due" or r.has(k): bad = true                    # saves from before Christmas don't have it
 	var known := Letters.ALL.map(func(a: Dictionary) -> String: return a.part); var back: Array[String] = []
 	for k: Variant in s.back: if k is String and k in known and k not in back: back.append(k)
-	s.back = back; s.day = clampf(s.day, 1.0, 1e6); s.ammo = clampf(s.ammo, 0.0, 999.0)
+	s.due = s.due.filter(func(k: Variant) -> bool: return k is String and k in back); s.back = back; s.day = clampf(s.day, 1.0, 1e6); s.ammo = clampf(s.ammo, 0.0, 999.0)
 	if bad: DirAccess.copy_absolute(SAVE, SAVE + ".bad")
 	return s
 
