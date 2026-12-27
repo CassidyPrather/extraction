@@ -57,7 +57,7 @@ vec4 paving(vec2 p, out float run) {
 		vec4 s = flag(w + vec2(0.0, 0.30), vec2(0.95, 0.60), fw); run = 1.0; s.xy = u * s.x + vec2(-u.y, u.x) * s.y; return s;
 	}
 	float g = 0.19; vec4 s = a < g ? flag(q + vec2(0.0, g), vec2(0.42, g), lane ? fw.yx : fw) : flag(vec2(q.x + 0.3, abs(q.y) - 0.80 + (q.y > 0.0 ? 9.6 : 4.8)), vec2(1.15, 0.48), lane ? fw.yx : fw);
-	if (lane) s.xy = s.yx; else if (a >= g && q.y < 0.0) s.y = -s.y;
+	if (lane) { s.xy = s.yx; if (a >= g && q.y < 0.0) s.x = -s.x; } else if (a >= g && q.y < 0.0) s.y = -s.y;
 	if (a < g) { run = -1.0; s.z *= 0.72; return s; }
 	if (a > 0.80 && a < 1.28) { run = 1.0; return s; }
 	return o;
@@ -243,7 +243,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		o.wet = smoothstep(0.35, -0.35, wp.y - g_wet + (broad.r - 0.5) * 1.4);
 		if (k == 5 || k == 10) {                         // pools lie where the ground is low, and shrink for a while after the lake goes
 			float low = basin(wp.xz, wp.y);
-			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.004 + fw, -0.004 - fw, low) * below * smoothstep(k == 5 ? 0.985 : 0.93, k == 5 ? 0.997 : 0.97, n.y);
+			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.004 + fw, -0.004 - fw, low) * below * smoothstep(k == 5 ? 0.985 : 0.997, k == 5 ? 0.997 : 0.9993, n.y);          // none on the Long Hill: water runs down it
 			o.wet = max(o.wet * 0.85, max(pool, below * max(smoothstep(0.034, 0.022, low) * 0.95, smoothstep(0.11, 0.0, low) * 0.5)));
 		}
 	}
@@ -267,10 +267,10 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
 	float gleam = k == 7 ? smoothstep(2.0, 3.2, c.g / max(c.b, 0.004)) * smoothstep(2.6, 2.1, c.r / max(c.g, 0.004)) : 0.0;                  // brass and gilt: bare, not enamelled
 	shine = mix(shine, (0.62 + 0.45 * fr) * (1.0 - 0.80 * down), gleam); e *= 1.0 - 0.35 * gleam;
-	if (shine > 0.004) e += sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * (1.0 - 0.30 * puddle) * smoothstep(0.05, 0.55, sk);
+	if (shine > 0.004) e += sky_with(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0, 0.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * (1.0 - 0.30 * puddle) * smoothstep(0.05, 0.55, sk);
 	if (k == 7 && !lake) {                              // bare metal in the hand shows you the sky more than itself
 		vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.02);
-		e = e * 0.50 + sky_color(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0) * hue * (0.05 + 0.80 * max(c.r, max(c.g, c.b))) * (0.42 + 0.55 * fr) * smoothstep(0.03, 0.5, sk) * (0.65 + 0.5 * fine.b);
+		e = e * 0.50 + sky_with(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0, 0.0) * hue * (0.05 + 0.80 * max(c.r, max(c.g, c.b))) * (0.42 + 0.55 * fr) * smoothstep(0.03, 0.5, sk) * (0.65 + 0.5 * fine.b);
 	}
 	if (k == 6) e += c * g_bounce * pow(clamp(dot(-v, g_sun), 0.0, 1.0), 3.0) * 1.6 * sk;    // light through leaves
 	if (k == 8) e = c * g_lamp * 5.0;

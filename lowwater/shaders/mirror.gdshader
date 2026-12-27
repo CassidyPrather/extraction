@@ -8,6 +8,7 @@ render_mode unshaded, cull_disabled, depth_draw_always;
 uniform bool depth_only = false;
 uniform bool pools = false;            // reflect in the pools on a street at height `level`, not in the lake
 instance uniform float level = 0.0;
+global uniform vec3 g_sunlight;
 const float room = 0.05;                // how thick a slice of depth reflections get. The same for all, or the far would cover the near; more, and they creep over what stands in the water
 varying vec3 wp; varying vec3 wn; varying float cut;
 void vertex() {
@@ -28,7 +29,7 @@ void fragment() {
 	vec3 s = eye + (vec3(wp.x, g - cut, wp.z) - eye) * he / (he + cut);                 // where on the water you see it
 	if (!pools && in_boat(s * vec3(1.0, 0.0, 1.0) + vec3(0.0, g_water + 0.02, 0.0))) discard;
 	if (pools) {
-		vec2 street = level > -20.0 ? vec2(-22.9, 16.6) : level > -24.0 ? vec2(16.6, 35.6) : vec2(35.6, 51.0);          // a street's water stops where the street does, or it would hang in the air over the one below
+		vec2 street = level > -12.0 ? vec2(-59.0, -36.5) : level > -20.0 ? vec2(-22.9, 16.6) : level > -24.0 ? vec2(16.6, 35.6) : vec2(35.6, 51.0);          // a street's water stops where the street does, or it would hang in the air over the one below
 		if (s.x < -36.0 || s.x > 47.0 || s.z < street.x || s.z > street.y) discard;
 		float low = basin(s.xz, level), fw = min(fwidth(low), 0.05); hold = smoothstep(0.004 + fw, -0.004 - fw, low);
 		if (hold < 0.02 || g_water > level) discard;
@@ -37,13 +38,14 @@ void fragment() {
 	vec3 n = normalize(wn);
 	vec2 lit = vec2(max(UV.x, 0.62 * smoothstep(80.0, 180.0, distance(wp, eye))), UV.y);
 	Paint p = paint(wp, n, eye, COLOR, lit, UV2, true);
-	vec3 c = p.emit + p.albedo * g_bounce * max(dot(n, g_sun), 0.0) * lit.x * 1.2;
+	vec3 c = p.emit + p.albedo * g_sunlight * max(dot(n, g_sun), 0.0) * lit.x;
 	c = max(c, p.albedo * g_amb * 0.55 * smoothstep(25.0, 90.0, distance(wp, eye)));       // far off, the dark between the leaves is finer than a pixel
 	vec3 v = eye - s; float L = length(v); v /= L;
 	vec4 fg = air(wp, eye);
 	float f = 0.03 + 0.97 * pow(1.0 - clamp(v.y, 0.0, 1.0), 4.2);
 	float shim = texture(g_noise, s.xz * vec2(0.5) + TIME * 0.03).r;
 	ALBEDO = mix(c * g_out, fg.rgb, fg.a) * (pools ? 0.80 : 1.0); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0) * smoothstep(0.2, 0.42, shim + 0.12);
+	ALPHA = mix(ALPHA, hold, smoothstep(0.90, 0.99, dot(reflect(-v, vec3(0.0, 1.0, 0.0)), g_sun)));          // what stands before the sun hides it here too
 	FOG = vec4(0.0);
 	}
 }

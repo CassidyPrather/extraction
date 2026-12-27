@@ -25,6 +25,7 @@ var pull_in := 0.0              # desk and bots
 var corks: MultiMeshInstance3D
 var lines: Array[MeshInstance3D] = []
 var buoy: MeshInstance3D
+var pools := []                  # itself, in the pools round where it stands
 var stays: Array[MeshInstance3D] = []
 var lap: AudioStreamPlayer3D
 var hook := Vector3(-0.28, 1.96, 1.35)
@@ -50,7 +51,7 @@ func _ready() -> void:
 	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; corks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; get_parent().add_child(corks)
 	for i in 7: var to := lines if i < 5 else stays; to.append(World.thing("line", get_parent()))
-	World.it.reflect(load("res://build/things.boat.0.res"), visual)
+	World.it.reflect(load("res://build/things.boat.0.res"), visual); pools = World.it.dip([visual.get_child(0)])
 	lap = Sound.loop("hull", self, -14.0, 3.0); place()
 
 static func flat(c: Color) -> StandardMaterial3D:
@@ -142,6 +143,7 @@ func plank_down() -> float:
 	return asin(clampf(0.78 / 2.6, 0, 0.6))
 
 func place() -> void:
+	if pools and Main.it and Main.it.rig: World.it.dipped(pools, Vector3(global_position.x, World.it.marks_y if aground else 99.0, global_position.z), Main.it.rig.head())
 	var w := World.it; var p := A.lerp(B, s); var y := w.water - DRAFT
 	var bed: float = w.marks_y + 0.03
 	var g := s > 0.9 and y <= bed

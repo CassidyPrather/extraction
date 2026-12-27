@@ -650,7 +650,7 @@ def tracks(m, rng):
             q = np.sign(a) * (np.minimum(abs(a), 1) * w + np.maximum(abs(a) - 1, 0) * .085); x, z = o[0] + c * r - z_ * q, o[1] + z_ * r + c * q
             h = np.interp(abs(a), at_, deep_) * np.interp(u, [0, .05, .9, 1], [.0, .8, 1, .2]) * (.8 + .5 * noise(np.stack([x * 7, x * 0, z * 7], -1))); return np.stack([x, h * k, z], -1)
         for a, b, kind, sw in ((0, 4, COBBLE, 1.0), (4, 8, PLAIN, 1.0), (8, K, COBBLE, 1.0)):
-            m.grid(lambda u, v: f(u, (a + (b - a) * v) / K), 12, b - a, '#5f5442' if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + sw, solid=False)
+            m.grid(lambda u, v: f(u, (a + (b - a) * v) / K), 12, b - a, np.array([.30, .24, .165]) * (1 - .34 * k_) if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + sw, solid=False)          # the same mud, a shade wetter
             P, N = m.P[-1], m.N[-1]; N = N * np.sign(N[..., 1:2]); y = net(P[..., 0], P[..., 2]); m.P[-1] = np.stack([P[..., 0], y + .006, P[..., 2]], -1); m.N[-1] = N
             t = m.P[-1]; f_ = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 1] < 0
             if f_.mean() > .5:
@@ -661,7 +661,7 @@ def tracks(m, rng):
         for i in range(int(L / 1.55)):
             for k, (out, on) in enumerate(((-1.25, 1.10), (1.25, 1.10), (0, -1.75))):
                 o = p + d * ((i + k / 3) * 1.55 + on) + side * out + rng.normal(0, .07, 2); near = o + 1.0 * np.array([[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]]); h = height(near[:, 0], near[:, 1])
-                if paved(o[0], o[1]) > .30 or np.ptp(h) > .10 or rng.random() < .45 or not (-45 < o[0] < 43 and -51 < o[1] < 49): continue
+                if paved(near[:, 0], near[:, 1]).max() > .14 or np.ptp(h) > .10 or rng.random() < .45 or not (-45 < o[0] < 43 and -51 < o[1] < 49): continue
                 g = math.atan2(d[1], d[0]) + rng.normal(0, .12); deep = rng.uniform(.35, 1.0)          # some fresh, some half filled
                 own_ = np.concatenate([o + np.outer(np.linspace(0, 1.08, 9), (math.cos(g + j * 2.0944), math.sin(g + j * 2.0944))) for j in range(3)])
                 if len(trod) and np.linalg.norm(trod[:, None] - own_, axis=2).min() < .26: continue          # one trodden across another would only be a tangle
@@ -1170,18 +1170,19 @@ def street():
         with m.at((x + w / 2, QUAY - .10 + rng.normal(0, .006), 50.52), yaw=rng.normal(0, .25)): m.box((w - .018, .32, 1.34), pr.tint(STN if rng.random() < .7 else STN2, rng, .84, 1.08), STONE, .045, solid=False)
         x += w
     stand(m, 'crane', -4, QUAY, 48.4, 20, rng)          # near enough the edge to swing out over a boat
-    # washing lines across the lower street, still up: a loop of cord over two pulleys at each end
-    for (x, z0, z1) in ((-14, 18.5, 26.5), (-24.4, 18.5, 26.7), (20.2, 18.5, 26.5)):
-        for z in (z0, z1): stand(m, 'wash_pole', x, LOWER, z, 0, rng)
-        y = LOWER + 4.75 - .33 - .095; q = np.linspace(0, 1, 25); sag = lambda t: .62 * np.sin(t * np.pi)
-        for s in (-1, 1): m.tube(np.stack([np.full(25, x + s * .25), y - sag(q), z0 + (z1 - z0) * q], 1), .006, '#8a7a5c', CLOTH, 5, solid=False)
-        L = z1 - z0; t = .14; kinds = list(rng.permutation(['sheet', 'shirt', 'trousers', 'socks', 'shirt', 'sheet'])); cols = list(rng.permutation([CHALK, ROSE, SKY, MUST, CREAM, '#8fa0a8']))
-        while kinds and t < .84:
-            k, c = kinds.pop(), cols.pop(); w = {'sheet': rng.uniform(.8, 1.15), 'shirt': .5, 'trousers': .42, 'socks': .28}[k]; t += w / 2 / L
-            with m.at((x + .25, y - float(sag(np.array(t))), z0 + L * t), yaw=90, roll=0):
-                slope = math.degrees(math.atan(.62 * math.pi * math.cos(t * math.pi) / L))
-                with m.at(roll=slope): pr.garment(m, k, c, rng, w)
-            t += w / 2 / L + rng.uniform(.04, .09)
+    # washing lines along the lower street, under the wall, still up: a loop of cord over two pulleys at each end. Not across it: a Heron has to get by
+    for x0, L in ((-31, 8.0), (-20.4, 8.2), (-9.6, 8.0)):
+        with m.at((x0, 0, 19.7), yaw=90):
+            for z in (0, L): stand(m, 'wash_pole', 0, LOWER, z, 0, rng)
+            y = LOWER + 4.75 - .33 - .095; q = np.linspace(0, 1, 25); sag = lambda t: .62 * np.sin(t * np.pi)
+            for s in (-1, 1): m.tube(np.stack([np.full(25, s * .25), y - sag(q), L * q], 1), .006, '#8a7a5c', CLOTH, 5, solid=False)
+            t = .14; kinds = list(rng.permutation(['sheet', 'shirt', 'trousers', 'socks', 'shirt', 'sheet'])); cols = list(rng.permutation([CHALK, ROSE, SKY, MUST, CREAM, '#8fa0a8']))
+            while kinds and t < .84:
+                k, c = kinds.pop(), cols.pop(); w = {'sheet': rng.uniform(.8, 1.15), 'shirt': .5, 'trousers': .42, 'socks': .28}[k]; t += w / 2 / L
+                with m.at((.25, y - float(sag(np.array(t))), L * t), yaw=90, roll=0):
+                    slope = math.degrees(math.atan(.62 * math.pi * math.cos(t * math.pi) / L))
+                    with m.at(roll=slope): pr.garment(m, k, c, rng, w)
+                t += w / 2 / L + rng.uniform(.04, .09)
     worn = np.random.default_rng(8)
     for name, a, b in m.tags:                              # all of it has stood at the bottom of a lake: silvered, some more than some
         if name in WORN: pr.weather(m, a, WORN[name] + float(worn.uniform(-.12, .12)), end=b)
@@ -1208,7 +1209,7 @@ def meadow():
     m.tris(T, both(T), '#d9a441', WEED, solid=False); m.C[-1] = C
     # flowers in it, each kind in drifts of its own
     for k, (c, r0, h0) in enumerate((('#f2ead2', .021, .30), ('#c8503c', .026, .36), ('#6f86c0', .017, .26), ('#e6bb3c', .019, .22))):
-        q = rng.uniform((-40, 0, -122), (40, 0, -90), (9000, 3)); q[:, 1] = lies(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .5) & (fbm(q * .22 + 9 * k, 2) + rng.normal(0, .045, len(q)) > .57) & ~((np.abs(q[:, 0]) < 4.4) & (q[:, 2] > -95.8))][:520]; n = len(q)
+        q = rng.uniform((-40, 0, -122), (40, 0, -90), (9000, 3)); q[:, 1] = lies(q[:, 0], q[:, 2]); q = q[(q[:, 1] > .5) & (fbm(q * .22 + 9 * k, 2) + rng.normal(0, .045, len(q)) > .57) & ~((np.abs(q[:, 0]) < 4.4) & (q[:, 2] > -95.8)) & ~((np.abs(q[:, 0] - 4.8) < .75) & (q[:, 2] > -100.2))][:520]; n = len(q)
         h = rng.uniform(.7, 1.25, n)[:, None] * h0; a = rng.random(n) * 6.28; top = q + np.stack([np.cos(a) * .05, h[:, 0], np.sin(a) * .05], 1); w = np.stack([-np.sin(a), a * 0, np.cos(a)], 1) * .003
         S = np.stack([q - w, q + w, top], 1); S = np.concatenate([S, S[:, ::-1]]); m.tris(S, both(S), '#6f8442', WEED, solid=False)
         up = norm(np.stack([np.cos(a) * .35, np.ones(n), np.sin(a) * .35], 1)); e0 = norm(np.cross(up, [[1., 0, .2]])); e1 = np.cross(up, e0); R = (r0 * rng.uniform(.8, 1.3, n))[:, None]; P = []; K = []
@@ -1490,6 +1491,24 @@ def boathouse():
         for i in range(2):
             with m.at((-W / 2 + .34 + i * .16, 0, 3.30), roll=5.5 - i, pitch=2): pr.oar(m, rng, c=[CHALK, BLUE][i])
         for sx, zs in ((1, (-1.45, 1.45)), (-1, (-1.45, 1.45))): pass
+    # and a way ashore: a walk of boards from the jetty along the side of the house, to where the bank is as high as the floor
+    rj = np.random.default_rng(909); wx, wy, end = 4.80, 1.10, -99.55
+    def board(x, z, yaw, L): 
+        with m.at((x, wy + rj.normal(0, .003), z), yaw=yaw + rj.normal(0, .5)):
+            m.box((L + rj.uniform(-.05, .05), .06, rj.uniform(.262, .284)), pr.tint(('#a18a6e', '#948069', '#ab9474')[int(rj.integers(3))], rj, .84, 1.1), DEAD, .012, solid=True, fine=True)
+            for sx in (-1, 1):
+                for q in (-.07, .07): pr.nail(m, (sx * (L / 2 - .15) + rj.normal(0, .012), .030, q + rj.normal(0, .008)), 1, 1, .008)
+    for i in range(14): board(1.50 + i * .2925, -87.78, 90, 1.02)
+    for i in range(38): board(wx, -88.47 - i * .2925, 0, 1.08)
+    for z in (-88.14, -87.42): pr.beam(m, (1.30, wy - .115, z), (5.36, wy - .115, z), .09, .17, '#7d6b56', rj, .010, .03, DEAD)
+    for x in (wx - .40, wx + .40): pr.beam(m, (x, wy - .115, -88.2), (x, wy - .115, end + .02), .09, .17, '#7d6b56', rj, .010, .03, DEAD)
+    tops = []
+    for z in (-87.78, -90.2, -92.6, -95.0, -97.3):
+        for x in (wx - .47, wx + .62):
+            tall = x > wx; y = float(height(x, z)); pr.log(m, (x, y - .5, z), (x, 2.06 if tall else wy - .20, z), .098, .080, rj, bend=.01, cap=tall)
+            if tall: tops.append((x, 1.98, z))
+        pr.beam(m, (wx - .62, wy - .255, z - .11), (wx + .74, wy - .255, z - .11), .09, .15, '#75634f', rj, .012, 0, DEAD)
+    for a, b in zip(tops, tops[1:]): pr.beam(m, (a[0] - .11, a[1], a[2] + .10), (b[0] - .11, b[1], b[2] - .10), .06, .10, '#8f7b63', rj, .010, .004, DEAD)          # something to hold on to in the dark
     # jetty
     m2 = 0
     for i in range(74):
@@ -1540,8 +1559,15 @@ def lite(built):
             # every face of a small thing goes together, so nothing is left with holes
             piece = np.repeat(np.arange(len(src.P)), [len(p) for p in src.P])
             size = np.bincount(piece, a)[piece]
-            k = (K != WEED) & (K != TILE) & (size > .45) & (a > 6e-3)
-            for l, x in zip('PNCKSG', all_): getattr(m, l).append(x[k])
+            stout = np.zeros(len(src.P), bool)
+            for t, i, e in src.tags: stout[i:e] |= t in ('lamp', 'barrel', 'well', 'crate')          # what stands in a pool is small, and still has to be in it
+            k = (K != WEED) & (K != TILE) & ((size > .45) | stout[piece] & (size > .012)) & (a > np.where(stout[piece], 4e-5, 6e-3))
+            for l, x in zip('PNCKSG', all_): getattr(m, l).append(x[k & ~stout[piece]])
+            for i, e in ((i, e) for t, i, e in src.tags if t in ('lamp', 'barrel', 'well', 'crate')):          # those in few faces: a pool shows no more
+                q = np.flatnonzero(k & (piece >= i) & (piece < e) & stout[piece])
+                if len(q) == 0: continue
+                c_ = plainer(P[q], N[q], .02); w = (q[c_ // 3], c_ % 3); m.K.append(K[w[0][::3]])
+                for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(m, l).append(x[w].reshape(-1, *x.shape[1:]))
             # for the sun, what is made of many small faces is drawn with fewer: only leave some out and light gets in
             ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
             no = getattr(src, 'shadeless', ())

@@ -12,7 +12,7 @@ const EYES := 13.0
 static var glows := {}                            # plain materials that shine, and how bright each is by day
 var marks_y := -17.5              # where the boat comes to rest
 # street height -> what its pools can see
-const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.0: ["lite_square", "lite_low"]}
+const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.0: ["lite_square", "lite_low"], -10.5: ["lite_low"]}
 
 var evening := 0.0
 var water := FULL
@@ -34,8 +34,9 @@ var pooled := []
 const KEYS := [
 	[0.00, {zen = Color(0.10, 0.25, 0.46), mid = Color(0.42, 0.48, 0.56), hor = Color(0.98, 0.66, 0.40), glow = Color(1.10, 0.50, 0.17), cloud = Color(0.44, 0.36, 0.46), amb = Color(0.44, 0.53, 0.72), bounce = Color(1.25, 0.72, 0.38), sun = Color(1.0, 0.66, 0.36), deep = Color(0.010, 0.085, 0.095), power = 3.4, elev = 15.0, night = 0.0, mist = 0.35}],
 	[0.45, {zen = Color(0.10, 0.13, 0.34), mid = Color(0.42, 0.28, 0.45), hor = Color(0.95, 0.42, 0.30), glow = Color(1.15, 0.30, 0.12), cloud = Color(0.33, 0.20, 0.36), amb = Color(0.42, 0.37, 0.58), bounce = Color(0.95, 0.38, 0.24), sun = Color(1.0, 0.40, 0.20), deep = Color(0.012, 0.050, 0.075), power = 2.1, elev = 7.0, night = 0.0, mist = 0.6}],
-	[0.72, {zen = Color(0.030, 0.050, 0.150), mid = Color(0.12, 0.13, 0.29), hor = Color(0.46, 0.26, 0.33), glow = Color(0.45, 0.13, 0.12), cloud = Color(0.09, 0.08, 0.17), amb = Color(0.13, 0.16, 0.33), bounce = Color(0.10, 0.06, 0.08), sun = Color(0.5, 0.25, 0.3), deep = Color(0.006, 0.025, 0.045), power = 0.15, elev = 2.0, night = 0.35, mist = 0.8}],
-	[1.00, {zen = Color(0.010, 0.020, 0.062), mid = Color(0.032, 0.055, 0.125), hor = Color(0.105, 0.130, 0.215), glow = Color(0.055, 0.030, 0.050), cloud = Color(0.022, 0.030, 0.062), amb = Color(0.060, 0.090, 0.190), bounce = Color(0.0, 0.0, 0.0), sun = Color(0.45, 0.6, 1.0), deep = Color(0.002, 0.010, 0.022), power = 0.0, elev = 2.0, night = 1.0, mist = 0.9}],
+	[0.64, {zen = Color(0.052, 0.080, 0.215), mid = Color(0.215, 0.180, 0.345), hor = Color(0.74, 0.34, 0.31), glow = Color(0.95, 0.23, 0.12), cloud = Color(0.18, 0.12, 0.24), amb = Color(0.23, 0.23, 0.42), bounce = Color(0.42, 0.18, 0.14), sun = Color(0.95, 0.30, 0.16), deep = Color(0.008, 0.034, 0.056), power = 0.62, elev = 1.6, night = 0.0, mist = 0.74}],
+	[0.72, {zen = Color(0.030, 0.050, 0.150), mid = Color(0.12, 0.13, 0.29), hor = Color(0.46, 0.26, 0.33), glow = Color(0.45, 0.13, 0.12), cloud = Color(0.09, 0.08, 0.17), amb = Color(0.13, 0.16, 0.33), bounce = Color(0.10, 0.06, 0.08), sun = Color(0.5, 0.25, 0.3), deep = Color(0.006, 0.025, 0.045), power = 0.0, elev = -1.6, night = 0.10, mist = 0.8}],
+	[1.00, {zen = Color(0.010, 0.020, 0.062), mid = Color(0.032, 0.055, 0.125), hor = Color(0.105, 0.130, 0.215), glow = Color(0.055, 0.030, 0.050), cloud = Color(0.022, 0.030, 0.062), amb = Color(0.060, 0.090, 0.190), bounce = Color(0.0, 0.0, 0.0), sun = Color(0.45, 0.6, 1.0), deep = Color(0.002, 0.010, 0.022), power = 0.0, elev = -8.0, night = 1.0, mist = 0.9}],
 ]
 
 static var it: World
@@ -101,6 +102,8 @@ func _ready() -> void:
 				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)
 				var plain := reflect(r); plain.lod_bias = 0.3; plain.name = "lite_%d" % mirrored.size()
 			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r); seen.lod_bias = 1.0 if r.get_aabb().end.y > 6.0 and part == "civic" else 0.35; if part == "civic": seen.set_meta("civic", true)
+	for q: Array in [[93.5, 0.0, 1.0, 230.0], [-93.5, 0.0, 1.0, 230.0], [0.0, 88.5, 190.0, 1.0], [0.0, -123.5, 190.0, 1.0]]:          # past here the hills are only to look at. Nothing but you is stopped
+		var b := StaticBody3D.new(); b.collision_layer = Boat.RAIL; b.collision_mask = 0; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(q[2], 90.0, q[3]); c.shape = x; b.add_child(c); b.position = Vector3(q[0], 0, q[1]); add_child(b)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.12
@@ -142,6 +145,7 @@ func sky_seen(at: Vector3, turn: int) -> float:
 func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 	if dt <= 0.0: sky = 0.0; for k in 5: sky += sky_seen(at, k) / 5.0
 	else: sky = lerpf(sky, sky_seen(at, Engine.get_process_frames()), 1.0 - exp(-dt * 9.0))          # a few looks a frame, evened out over the next ones
+	if absf(at.x + 9.6) < 3.4 and absf(at.z + 17.2) < 3.4: sky = maxf(sky, 0.3 * smoothstep(-0.6, 0.7, at.y))          # up among the bells: the piers hide the sky from most places, and yet it's all light
 	var room := AABB()
 	for r in indoors: if r.has_point(at): room = r
 	var open := minf(sky, 0.1) if room.size.x > 0.0 else sky; var inside := open < 0.12;          # the church has holes in its roof
@@ -174,7 +178,17 @@ func pool(m: Mesh, street: float) -> void:
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 30.0
 	add_child(r); r.set_instance_shader_parameter("level", street + 0.05); pooled.append([r, street])
 
-const STREETS := {-17.5: Vector2(-22.9, 16.6), -21.5: Vector2(16.6, 35.6), -25.0: Vector2(35.6, 51.0)}          # as in mirror.gdshader
+## The same for something that moves: its parts, each mirrored in whatever street it stands on. Say where it is, and they show or don't.
+func dip(parts: Array) -> Array:
+	var out := []
+	for p: MeshInstance3D in parts: var r := MeshInstance3D.new(); r.mesh = p.mesh; r.material_override = pool_mat; r.lod_bias = 0.4; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 14.0; r.visible = false; p.add_child(r); out.append(r)
+	return out
+func dipped(parts: Array, foot: Vector3, eye: Vector3) -> void:
+	var on := INF
+	for s in POOLS: if absf(foot.y - s) < 0.5 and water < s and eye.y > s and Vector2(eye.x - foot.x, eye.z - foot.z).length() < 26.0: on = s
+	for r in parts: r.visible = is_finite(on); if r.visible: r.set_instance_shader_parameter("level", on + 0.05)
+
+const STREETS := {-17.5: Vector2(-22.9, 16.6), -21.5: Vector2(16.6, 35.6), -25.0: Vector2(35.6, 51.0), -10.5: Vector2(-59.0, -36.5)}          # as in mirror.gdshader
 func lands(b: AABB, level: float, eye: Vector3) -> bool:          # does its reflection fall on the street at all? You see it part of the way towards it: less, the taller it stands
 	var he := eye.y - level; var a := he / (he + maxf(b.end.y - level, 0.0)); var c := he / (he + maxf(b.position.y - level, 0.0)); var lo := Vector2.INF; var hi := -Vector2.INF
 	for i in 8:
@@ -214,7 +228,7 @@ func set_evening(e: float) -> void:
 	var d := Vector3(h.x, sin(el), h.y)
 	RenderingServer.global_shader_parameter_set("g_sun", d); RenderingServer.global_shader_parameter_set("g_night", float(k.night))
 	RenderingServer.global_shader_parameter_set("g_mist", float(k.mist))
-	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun_power = k.power; sun.light_energy = sun_power * pow(eyes, 0.55); sun.visible = k.power > 0.02
+	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun_power = k.power * smoothstep(-0.1, 0.8, float(k.elev)); RenderingServer.global_shader_parameter_set("g_sunlight", Vector3(k.sun.r, k.sun.g, k.sun.b) * sun_power); sun.light_energy = sun_power * pow(eyes, 0.55); sun.visible = sun_power > 0.02
 
 func ground(p: Vector3) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 40, 1)      # the world only, not whoever is standing there

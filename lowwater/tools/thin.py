@@ -119,7 +119,7 @@ def thin(job):
     if part.startswith('cast'):                          # shape is all that matters: one point where several met, and no colour
         _, first, i = np.unique(np.round(P * 2e3), axis=0, return_index=True, return_inverse=True); P = P[first]; I = i.reshape(-1).astype('<i4')[I]
         I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; N, C, U, W = (np.broadcast_to(np.zeros(1, '<f4'), (len(P), q)).copy() for q in (3, 4, 2, 2)); N[:, 1] = 1
-    small, far = '~' in part, part.startswith('shore'); true_ = .0015 if part.startswith(('lite', 'shore', 'walls', 'civic')) else .0005          # how far from the shape as built, at arm's length
+    small, far = '~' in part, part.startswith('shore'); true_ = .014 if part.startswith('lite') else .0015 if part.startswith(('shore', 'walls', 'civic')) else .0005          # how far from the shape as built, at arm's length
     cell = 160. if far else 72. if part == 'ground' else 15. if not small else 20. if part.endswith('2') else 12.
     # what is all one thing and not too big stays in one block; where a wall or the ground must be cut, both sides hold on to the points of the cut, or light would show through
     spot = np.unique(np.round(P * 1e4).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1); S = spot[I]; n = S.max() + 1

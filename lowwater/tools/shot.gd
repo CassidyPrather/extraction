@@ -26,8 +26,9 @@ func _ready() -> void:
 		if v.water < -20: m.life.strand()
 		for h in m.herons: h.queue_free()
 		m.herons.clear()
-		for q in v.get("herons", []):          # [x, z, yaw, look x, y, z]
+		for q in v.get("herons", []):          # [x, z, yaw, look x, y, z, 1 if it is down]
 			var h := Heron.new(); add_child(h); m.herons.append(h); Heron.NODES.STAGE = [q[0], q[1]]; h.start("STAGE"); h.rotation.y = deg_to_rad(q[2]); h.look_at_only = Vector3(q[3], q[4], q[5]); h.settle()
+			if q.size() > 6: for k in 3: h.shot("knee%d" % k, h.global_position); if k == 2: for f in 240: h._physics_process(1.0 / 60.0)          # sat down for the night
 		var p := Vector3(v.eye[0], v.eye[1], v.eye[2]); var t := Vector3(v.look[0], v.look[1], v.look[2])
 		if v.get("stand", false): p = w.ground(p) + Vector3.UP * 1.65
 		if v.has("down"): t = p + Vector3(t.x - p.x, -v.down, t.z - p.z)

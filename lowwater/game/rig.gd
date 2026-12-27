@@ -313,7 +313,7 @@ func let_go(h: Hand) -> void:
 	if near_bag(h) and i.can_bag() and bag.size() < BAG and not i is Revolver: put_in_bag(h); return
 	if Main.it.shelve(h, i): return
 	h.drop()
-	if i is Revolver and holstered == null: holstered = null; drops += 1; var n := drops; get_tree().create_timer(6.0).timeout.connect(func() -> void: if n == drops and is_instance_valid(i) and i.where == "" and not busy: holster_it(i))   # a lost gun finds its way back
+	if i is Revolver and holstered == null: holstered = null; drops += 1; var n := drops; get_tree().create_timer(6.0, false).timeout.connect(func() -> void: if n == drops and is_instance_valid(i) and i.where == "" and not busy: holster_it(i))   # a lost gun finds its way back
 
 func stow(h: Hand) -> void:
 	var i := h.item; h.item = null; holster_it(i); h.buzz(0.4, 0.05)
@@ -363,7 +363,7 @@ func desk_take() -> void:                              # E: pick up, or put away
 	reach(r); var i := pointed()
 	if i:
 		if r.item: stow(r)
-		if i is Letters.Find and i.can_bag() and bag.size() < BAG and i.where == "": r.take(i); put_in_bag(r)
+		if i is Letters.Find and i.can_bag() and bag.size() < BAG and i.where == "" and i.part != "cornet": r.take(i); put_in_bag(r)
 		else: r.take(i)
 		r.grip = 1.0; r.gripped = true
 	elif bag.size() > 0 and Main.it.at_shelf():

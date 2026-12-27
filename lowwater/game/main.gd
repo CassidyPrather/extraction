@@ -60,15 +60,17 @@ func _ready() -> void:
 	boat.grounded.connect(func() -> void: life.strand(); Sound.at("descent", boat.global_position, -8, 1, 30))
 	await get_tree().physics_frame; await get_tree().physics_frame
 	var s := recall(); day = int(s.day); letters.start(s.back, s.due)
-	gun = Revolver.create(); add_child(gun); rig.holster_it(gun); rig.ammo = maxi(int(s.ammo) - gun.live(), 0)
-	lantern = Lantern.create(); add_child(lantern); lamp = lantern.lamp
+	gun = Revolver.create(); add_child(gun); rig.holster_it(gun); for i in 6: gun.chamber[i] = 1 if i < int(s.gun) else 0
+	gun.show_rounds(); rig.ammo = int(s.ammo) - gun.live()
+	lantern = Lantern.create(); add_child(lantern); lamp = lantern.lamp; for q in lantern.get_children(): if q.name == "flame": world.reflect(q.mesh, q)          # brightest of all in the water
 	if vr: await rig.donned()
 	else: add_hint()
 	started = true; morning()
 
 ## ---- the day ----
 func morning() -> void:
-	clock = -1.0; wait = -1.0; health = 3; swim = 0.0; blown.clear(); life.alarm = false; life.falling = false; life.rising = false; sleepy = 0.0; haste = 0.0; rig.lids = 0.0
+	clock = -1.0; wait = -1.0; health = 3; swim = 0.0; blown.clear(); life.alarm = false; for b in life.boats: b[0].queue_free()
+	life.boats.clear(); life.falling = false; life.rising = false; sleepy = 0.0; haste = 0.0; rig.lids = 0.0
 	for h in herons: for i in h.creel: letters.put_back(i)
 	for h in herons: h.queue_free()
 	herons.clear()
@@ -93,23 +95,23 @@ func save() -> void:
 	if not saving: return
 	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE); if f == null: push_warning("can't write to " + OS.get_user_data_dir()); return
 	var with := letters.finds.values().filter(func(i: Item) -> bool: return clock >= 720.0 and boat.s <= 0.0 and i.where != "creel" and not letters.back.has(i.part) and (i.where == "bag" or brought(i.global_position))).map(func(i: Item) -> String: return i.part)          # home again with it: it's yours, even if you stop here
-	var text := JSON.stringify({day = day, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live()}); f.store_string(text); f.close()
+	var text := JSON.stringify({day = day, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live(), gun = gun.live()}); f.store_string(text); f.close()
 	if FileAccess.get_file_as_string(SAVE + ".new") != text: push_warning("the save was not written"); return
 	DirAccess.rename_absolute(SAVE, SAVE + ".old"); DirAccess.rename_absolute(SAVE + ".new", SAVE)          # all of it or none of it, and the one before it is still there
 
 ## What was saved, as far as it makes sense. One that doesn't is kept to one side, and never stops the game.
 func recall() -> Dictionary:
-	var s := {day = 1.0, back = [], due = [], ammo = 24.0}; var r := {}; var bad := false; if not saving: return s
+	var s := {day = 1.0, back = [], due = [], ammo = 24.0, gun = 6.0}; var r := {}; var bad := false; if not saving: return s
 	for p: String in [SAVE, SAVE + ".new", SAVE + ".old"]:          # the machine may have stopped halfway through writing one
 		var j := JSON.new(); if FileAccess.file_exists(p) and j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary: r = j.data; break
 		bad = bad or p == SAVE and FileAccess.file_exists(p)
 	if r.is_empty() and not FileAccess.file_exists(SAVE): return s
 	for k in s:
 		if typeof(r.get(k)) == typeof(s[k]): s[k] = r[k]
-		elif k != "due" or r.has(k): bad = true                    # saves from before Christmas don't have it
+		elif k not in ["due", "gun"] or r.has(k): bad = true                    # older saves don't have them
 	var known := Letters.ALL.map(func(a: Dictionary) -> String: return a.part); var back: Array[String] = []
 	for k: Variant in s.back: if k is String and k in known and k not in back: back.append(k)
-	s.due = s.due.filter(func(k: Variant) -> bool: return k is String and k in back); s.back = back; s.day = clampf(s.day, 1.0, 1e6); s.ammo = clampf(s.ammo, 0.0, 999.0)
+	s.due = s.due.filter(func(k: Variant) -> bool: return k is String and k in back); s.back = back; s.day = clampf(s.day, 1.0, 1e6); s.ammo = clampf(s.ammo, 0.0, 999.0); s.gun = clampf(s.gun, 0.0, minf(s.ammo, 6.0))
 	if bad: DirAccess.copy_absolute(SAVE, SAVE + ".bad")
 	return s
 
@@ -148,11 +150,11 @@ func away(gone: bool) -> void:
 	get_tree().paused = gone and started
 
 func ending() -> void:
-	await get_tree().create_timer(3.0).timeout; life.boats_out()
-	for i in 5: Sound.at("window_%d" % (i + 1), Vector3(-20 + i * 12, 4, 60), -2, 1, 80); await get_tree().create_timer(0.92).timeout          # two beats apart, so they make a round
+	await get_tree().create_timer(3.0, false).timeout; life.boats_out()
+	for i in 5: Sound.at("window_%d" % (i + 1), Vector3(-20 + i * 12, 4, 60), -2, 1, 80); await get_tree().create_timer(0.92, false).timeout          # two beats apart, so they make a round
 
 func played(p: Vector3) -> void:                          # the cornet, at the top of the tower
-	if p.y > -2.0 and Vector2(p.x - life.bell.position.x, p.z - life.bell.position.z).length() < 4.0 and not blown.has("bruno"): blown.bruno = true; await get_tree().create_timer(1.6).timeout; life.toll()
+	if p.y > -2.0 and Vector2(p.x - life.bell.position.x, p.z - life.bell.position.z).length() < 4.0 and not blown.has("bruno"): blown.bruno = true; await get_tree().create_timer(1.6, false).timeout; life.toll()
 
 ## ---- what the rest asks for ----
 func may_sail() -> bool: return clock < 0.0 or clock >= 720.0
@@ -185,7 +187,7 @@ func belt_lantern() -> void: lantern.taken(null); lantern.where = "belt"; lanter
 func lantern_to_hand() -> void:
 	var h := rig.hands[1]
 	if h.item == lantern: shelve(h, lantern)
-	elif h.item == null: h.take(lantern); h.grip = 1.0; h.gripped = true
+	elif h.item == null and (lantern.where == "belt" or lantern.global_position.distance_to(rig.head()) < 2.6): h.take(lantern); h.grip = 1.0; h.gripped = true
 func drop_rounds(p: Vector3) -> void:
 	for k in 2:
 		var b := Item.make("cartridge_box", 0.3); b.title = "rounds"; b.soft = "tin"; add_child(b); b.global_position = p + Vector3(0.25 * k, 0.3, 0); loose.append(b)
@@ -196,7 +198,7 @@ static func along(t: Array, x: float) -> float:
 	return t[-1][1]
 
 func horn(n: int) -> void:
-	for i in n: Sound.at("horn", Vector3(240, 6, 58), 0, 1, 160); if n > 1: await get_tree().create_timer(6.0).timeout; if clock < 0.0: return          # and by then it may be another day
+	for i in n: Sound.at("horn", Vector3(240, 6, 58), 0, 1, 160); if n > 1: await get_tree().create_timer(6.0, false).timeout; if clock < 0.0: return          # and by then it may be another day
 
 func _physics_process(d: float) -> void:
 	if not started: return
@@ -211,7 +213,7 @@ func _physics_process(d: float) -> void:
 		if y0 >= -3.2 and y < -3.2: life.toll(0.8)
 		var set_ := (day - 1) % BEATS.size()
 		for i in mini(3, 1 + day): if was < 88.0 + i * 22.0 and clock >= 88.0 + i * 22.0: var h := Heron.new(BEATS[set_][i]); add_child(h); h.start(DOORS[set_][i]); herons.append(h)
-		if was < 560.0 and clock >= 560.0: for h in herons: if h.state != Heron.DOWN: h.path = Heron.route(Heron.nearest(h.global_position), "Z"); h.enter(Heron.LEAVE)
+		if clock >= 560.0: for h in herons: h.off_home(was < 560.0)
 		for h in herons.duplicate():
 			if world.water > h.global_position.y + 6.5:
 				for i in h.creel: letters.put_back(i)
@@ -238,7 +240,7 @@ func lake(d: float) -> void:
 	swim = swim + d if deep > 1.05 else maxf(swim - d, 0.0)
 	if swim > 0.3 and rig.global_position.distance_to(boat.global_position) < 4.6 and boat.floats(): haul()
 	elif swim > 9.0:
-		if clock < 0.0 or clock > 730: swim = 0.0; wait = -1.0; boat.go_home(); rig.place(Vector3(0, 1.3, -86), PI); rig.dark = 1.0; rig.fade(0.0, 1.5)      # washed up at home, and the boat with you
+		if clock < 0.0 or clock > 730: swim = 0.0; wait = -1.0; boat.go_home(); rig.place(Vector3(0, 1.3, -86), PI); rig.dark = 1.0; rig.fade(0.0, 1.5); save()      # washed up at home, and the boat with you
 		else: swept()
 	if clock >= 722.0 and not boat.aboard and rig.global_position.z > -50.0 and swim <= 0.0 and rig.is_on_floor() and rig.global_position.distance_to(boat.global_position) > 7.0:       # dry, on top of the tower: not on the plank, or just out of the lake
 		sleep()

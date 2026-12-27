@@ -36,7 +36,7 @@ static func at(k: String, pos: Vector3, db := 0.0, pitch := 1.0, reach := 6.0) -
 
 ## The same, in a moment.
 static func after(s: float, k: String, pos: Vector3, db := 0.0, pitch := 1.0, reach := 6.0) -> void:
-	if it: it.get_tree().create_timer(s).timeout.connect(func() -> void: Sound.at(k, pos, db, pitch, reach))
+	if it: it.get_tree().create_timer(s, false).timeout.connect(func() -> void: Sound.at(k, pos, db, pitch, reach))
 
 ## Whatever is playing under that name dies away.
 static func hush(k: String, s := 1.0) -> void:

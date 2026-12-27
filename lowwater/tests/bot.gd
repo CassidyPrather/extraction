@@ -26,7 +26,7 @@ func settle(s: float) -> void: for i in int(s * Engine.physics_ticks_per_second)
 func bake() -> void:                                  # where a person can walk, from the real collision
 	if baked: return
 	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS; nav.geometry_collision_mask = 1
-	nav.cell_size = 0.12; nav.cell_height = 0.08; nav.agent_radius = 0.24; nav.agent_height = 1.6; nav.agent_max_climb = 0.32; nav.agent_max_slope = 50.0; nav.filter_baking_aabb = AABB(Vector3(-50, -29, -98), Vector3(100, 32, 155))
+	nav.cell_size = 0.12; nav.cell_height = 0.08; nav.agent_radius = 0.24; nav.agent_height = 1.6; nav.agent_max_climb = 0.32; nav.agent_max_slope = 50.0; nav.filter_baking_aabb = AABB(Vector3(-50, -29, -106), Vector3(100, 32, 163))
 	var src := NavigationMeshSourceGeometryData3D.new(); NavigationServer3D.parse_source_geometry_data(nav, src, m.world)
 	var ix := src.get_indices(); var back := ix.duplicate(); back.reverse(); ix.append_array(back); src.set_indices(ix)      # thin floors count from both sides, as they do for the player
 	NavigationServer3D.bake_from_source_geometry_data(nav, src)
@@ -202,7 +202,7 @@ func t_tower() -> void:                               # ninety-six steps, on foo
 		if t >= 6.0:
 			for i in m.rig.get_slide_collision_count(): var q := m.rig.get_slide_collision(i); print("  against ", (q.get_collider() as Node).name, " at ", (q.get_position() - c).snappedf(0.01), " normal ", q.get_normal().snappedf(0.01))
 			ok(false, "stuck at %s going to %s" % [(m.rig.global_position - c).snappedf(0.01), p]); return
-	m.rig.move_in = Vector2.ZERO; ok(m.rig.global_position.y > 0.0, "at the top, %.2f" % m.rig.global_position.y); var f: Item = m.letters.finds.cornet; await settle(0.2); look(f.global_position); await settle(0.4); m.rig.desk_take(); await settle(0.2); ok(f.where == "bag", "the cornet is in the bag")
+	m.rig.move_in = Vector2.ZERO; ok(m.rig.global_position.y > 0.0, "at the top, %.2f" % m.rig.global_position.y); var f: Item = m.letters.finds.cornet; await settle(0.2); look(f.global_position); await settle(0.4); m.rig.desk_take(); await settle(0.2); ok(f.where == "hand", "the cornet comes to hand, to be played where it was asked for"); m.rig.desk_take(); await settle(0.2); ok(f.where == "bag", "and then goes in the bag")
 	var from := m.rig.head(); var q := PhysicsRayQueryParameters3D.create(from, from + (m.life.bell.global_position + Vector3.DOWN * 0.7 - from) * 1.2, 1); q.exclude = [m.rig.get_rid()]; var hit := m.get_world_3d().direct_space_state.intersect_ray(q)
 	ok(hit and hit.collider.has_meta("bell"), "the bell is there to be shot at"); m.played(Vector3(2, 1.6, 1)); await settle(1.8); ok(m.life.swing == 0.0, "a cornet in the boat doesn't ring it"); m.played(m.rig.head()); await settle(1.8); ok(m.life.swing > 0.0, "one up here does"); m.life.toll(); await settle(0.7); ok(absf(m.life.bell.rotation.x) > 0.1, "and it swings, %.2f" % m.life.bell.rotation.x)
 
@@ -309,6 +309,27 @@ func t_real() -> void:                                 # things that have to be 
 	ok(r.on_boards(Vector3(-18.8, -21.4, 31.2)) and r.on_boards(Vector3(-9.6, 0.2, -17.2)) and not r.on_boards(Vector3(6, -17.5, 6)) and not r.on_boards(Vector3(1.2, -17.5, -17.6)), "boards in a house and the belfry, stone in the square and the church")
 	m.world.set_water(World.LOW); m.clock = 230.0; m.started = true; await settle(0.2); ok(w.wet < -18.0 and w.wet > -23.0, "the square has dried by the time you're well in: %.1f" % w.wet); m.clock = 700.0; await settle(0.1); ok(w.wet >= w.water, "and is wet again when the lake is back over it")
 	m.clock = -1.0; r.place(Vector3(20, -17.4, 10), 0.0); m.belt_lantern(); await settle(0.1); w.set_water(-17.4); await settle(0.1); ok(m.lantern.lamp.visible, "the lantern burns with your feet wet"); w.set_water(-16.2); await settle(0.1); ok(not m.lantern.lamp.visible, "and not under the lake"); w.set_water(World.LOW); await settle(0.1); ok(m.lantern.lamp.visible, "but it catches again")
+
+func t_ashore() -> void:                              # home on foot, the edge of the world, and a stride that saves you
+	strict = true; await bake(); m.world.set_water(World.LOW); m.clock = 300.0; m.rig.place(m.world.ground(Vector3(9, 6, -100)), 0.0); await settle(0.5)
+	var there := await walk(Vector3(-1.9, 1.2, -91.2), 0.3, false, 60); ok(there and m.at_bed(), "from the bank, along the side of the house, to bed: %s" % m.rig.global_position.snappedf(0.1))
+	for q: Array in [[Vector3(-41, 30, 80), PI], [Vector3(60, 30, -115), 0.0], [Vector3(85, 30, -40), -PI / 2]]:
+		m.rig.place(m.world.ground(q[0]), q[1]); await settle(0.3); m.rig.move_in = Vector2(0, 1); m.rig.run_in = true; await settle(9.0); m.rig.move_in = Vector2.ZERO; ok(m.rig.is_on_floor(), "the hills hold you up as far as you can go: %s" % m.rig.global_position.snappedf(1))
+	# only the iron cat, home first, and by way of the lake
+	var L := m.letters; var h := m.rig.hands[0]; m.saving = true; m.started = true; m.clock = 735.0; m.world.set_water(World.FULL); m.rig.place(Vector3(20, -6, 20), 0.0); h.take(L.finds.ironcat); m.rig.put_in_bag(h)
+	ok(await until(func() -> bool: return m.rig.global_position.z < -80.0, 14), "the lake takes you home"); await settle(0.2); ok("ironcat" in m.recall().back, "and what is in your bag is yours even if you stop there"); m.saving = false
+	L.shelve(L.finds.ironcat); m.rig.bag.clear(); m.life.boats_out(); m.sleep(); await m.woke; await settle(0.3); ok(L.board.any(func(l: Letters.Letter) -> bool: return l.text == Letters.ALL[4].reply), "Oskar answers, though he was the first"); ok(m.life.boats.is_empty(), "the paper boats have gone by morning")
+	# what is in the gun is in the gun tomorrow
+	for i in 6: m.gun.chamber[i] = 2
+	m.saving = true; m.rig.ammo = 12; m.save(); var s := m.recall(); ok(s.gun == 0.0 and s.ammo == 12.0, "an empty gun is saved empty"); m.saving = false
+	m.rig.vr = false; m.lantern_to_hand(); ok(m.rig.hands[1].item == null, "a lantern on the boat stays there till you're beside it")
+	# its beak comes down where you were
+	m.world.set_water(World.LOW); m.clock = 210.0; m.boat.s = 1.0; m.boat.place()
+	for v: float in [0.0, 2.3]:
+		m.rig.place(m.world.ground(Vector3(6, -14, 9)), 0.0); m.rig.busy = false; await settle(0.3); var hen := Heron.new(["M"]); m.add_child(hen); hen.start("M"); m.herons.append(hen); hen.path = []; hen.global_position = m.rig.global_position + Vector3(0, 0, 3.4); hen.rotation.y = 0.0; await settle(0.6)
+		var was: int = m.stats.hurt; hen.last_seen = m.rig.global_position; hen.strike(hen.last_seen); var t := 0.0
+		while not hen.struck and t < 4.0: await get_tree().physics_frame; t += get_physics_process_delta_time(); m.rig.global_position += Vector3(v, 0, 0) * get_physics_process_delta_time()
+		await settle(0.1); ok(hen.struck and (m.stats.hurt > was) == (v == 0.0), "standing still it has you" if v == 0.0 else "a brisk step to the side and it hasn't"); m.herons.clear(); hen.queue_free(); await settle(1.5)
 
 func t_days() -> void:                                 # what is left where, what comes back, and what a bad save can do
 	var r := m.rig; var L := m.letters; var h := r.hands[0]; var f := L.finds; var free := func(i: Item, p: Vector3) -> void: h.take(i); h.drop(); i.global_position = p

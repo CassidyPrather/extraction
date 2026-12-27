@@ -49,5 +49,5 @@ void fragment() {
 	ROUGHNESS = mix(settle(p.rough, p.normal), 0.9, far); SPECULAR = mix(0.4, 0.12, far); METALLIC = k == 7 ? 0.75 * close : 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
 	EMISSION = p.emit + glow.rgb * glow.a;
-	EMISSION *= g_eyes; FOG = air(wp, eye);
+	EMISSION *= mix(g_eyes, g_out, smoothstep(0.10, 0.42, light.r) * (1.0 - inside)); FOG = air(wp, eye);
 }

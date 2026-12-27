@@ -19,7 +19,7 @@ static func shade(o: OmniLight3D) -> void: o.shadow_enabled = true; o.shadow_cas
 func _process(_d: float) -> void:
 	var under := global_position.y - 0.30 < World.it.water and visible
 	if under == out: return
-	out = under; lamp.visible = not out; for q in get_children(): if q.name == "flame": q.visible = not out
+	out = under; lamp.visible = not out; World.it.globe.set_shader_parameter("lit", 0.0 if out else 1.0); for q in get_children(): if q.name == "flame": q.visible = not out
 	Sound.at("dip" if out else "lantern", global_position, -4)
 
 func nudge(k: float) -> void:

@@ -52,6 +52,7 @@ g_cloud={"type":"vec3","value":Vector3(0.5,0.4,0.5)}
 g_amb={"type":"vec3","value":Vector3(0.4,0.45,0.6)}
 g_bounce={"type":"vec3","value":Vector3(1.0,0.6,0.35)}
 g_deep={"type":"vec3","value":Vector3(0.01,0.08,0.1)}
+g_sunlight={"type":"vec3","value":Vector3(3.4,2.2,1.2)}
 g_sun={"type":"vec3","value":Vector3(-0.88,0.27,0.39)}
 g_night={"type":"float","value":0.0}
 g_eyes={"type":"float","value":1.0}

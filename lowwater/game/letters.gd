@@ -114,7 +114,9 @@ func _process(d: float) -> void:
 ## What ought to be on the board this morning: M.'s note, the letters so far, and an answer from whoever has had theirs. The newest, if any has come.
 func post() -> Letter:
 	var new: Letter = null; var had := board.size(); known = back.duplicate()
-	for i in mini(4 + back.size(), ALL.size() + 1):
+	var last := 0
+	for k in ALL.size(): if known.has(ALL[k].part): last = k + 1
+	for i in mini(maxi(4 + back.size(), last + 1), ALL.size() + 1):          # whoever has had theirs answers, in whatever order they were found
 		var text: String = (NOTE if back.is_empty() else AGAIN) if i == 0 else ALL[i - 1].reply if known.has(ALL[i - 1].part) else ALL[i - 1].text
 		if i < board.size():
 			hang(board[i]); if board[i].text == text: continue

@@ -2,16 +2,16 @@ class_name Heron extends Node3D
 ## A tall wading machine. What its lamp touches it sees; what it can't see it may hear.
 ## Shoot out the lens and it is blind. Break its knees and it sits down for the night.
 enum {WALK, LOOK, PICK, HUNT, SEARCH, STRIKE, BLIND, DOWN, LEAVE}
-static var NODES := {A = [-30, 43], B = [-8, 41.5], C = [10, 43.5], C2 = [14.25, 43.5], D = [21, 43], E = [-41, 23], F = [-20, 23], G = [0, 22], H = [14.25, 26], I = [40, 23], Z = [72, 23], J = [-41, 0], K = [-27, 9], L = [-8, 8], M = [11, 10], M2 = [14.25, 14.6], N = [28, 9.5], O = [27.5, -9], P = [8, -9.5], Q = [-15, -9],
+static var NODES := {A = [-30, 43], B = [-8, 41.5], C = [10, 44.3], C2 = [14.25, 43.5], D = [21, 44.2], E = [-41, 23], F = [-20, 23], G = [0, 22], H = [14.25, 26], H2 = [23.3, 26.4], I = [40, 23], Z = [72, 23], J = [-41, 0], K = [-24, 6], K2 = [-18, 11.5], L = [-8, 8], M = [11, 10], M2 = [14.25, 14.6], N = [28, 9.5], O = [28.5, -4], O2 = [14.3, -7], P = [8, -9.5], Q = [-15, -9],
 	R = [-41, -41], S = [-20, -41.5], T = [0, -41.5], V = [38, -41.5], J2 = [-41, -20], E2 = [-41, 43], Y = [-34, 1], X = [74, -41.5]}
-const LINKS := ["AB", "BC", "CD", "CC2", "C2H", "AE2", "E2E", "EF", "FG", "GH", "HI", "IZ", "HM2", "M2M", "EJ", "JY", "YK", "YQ", "KL", "LM", "MN", "NO", "OP", "PQ", "PL", "QL", "JJ2", "J2R", "RS", "ST", "TV", "VX"]
+const LINKS := ["AB", "BC", "CD", "CC2", "C2H", "AE2", "E2E", "EF", "FG", "GH", "HH2", "H2I", "IZ", "HM2", "M2M", "EJ", "JY", "YK", "YQ", "KK2", "K2L", "LM", "MN", "NO", "OO2", "O2P", "PQ", "PL", "QL", "JJ2", "J2R", "RS", "ST", "TV", "VX"]
 const HIPS := [Vector3(-0.32, -0.38, -0.40), Vector3(0.32, -0.38, -0.40), Vector3(0, -0.38, 0.62)]
 const REST := [Vector3(-1.25, 0, -1.10), Vector3(1.25, 0, -1.10), Vector3(0, 0, 1.75)]
 const L1 := 1.95
 const L2 := 3.3
 const TALL := 4.35
 const NECK := 2.1                # five links with bellows between: an eighth shorter or a little longer, no more
-const BEAK := Vector3(0, -0.22, -1.42)
+const BEAK := Vector3(0, -0.30, -1.42)
 const TURN := [0.0, -TAU / 3.0, TAU / 3.0]          # which way each toe points
 const PAD := 0.62                # from a toe's hinge out to where it bears
 const BY := [Vector3(0, 0, 0.4), Vector3(0, 0, -0.4), Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.9), Vector3(0.5, 0, 0.9), Vector3(-0.5, 0, 0.9), Vector3(0.9, 0, 0), Vector3(-0.9, 0, 0), Vector3(1.4, 0, 0.2), Vector3(-1.4, 0, 0.2)]          # where else to try, beside a bad foothold
@@ -39,6 +39,7 @@ var lid: MeshInstance3D
 var lift := 0.4                  # how open the eye is
 var blink := 3.0
 var dead_lens: MeshInstance3D
+var dark_lens: MeshInstance3D
 var legs := []                   # {thigh, shin, foot, at, from, to, k, knee, load, bend and fit: how its toes are and should be}
 var lamp := SpotLight3D.new()
 var beam: MeshInstance3D
@@ -71,7 +72,14 @@ var peck := Vector3.ZERO
 var rouse := 0.0
 var landed := 0.0                # seconds since it hit the ground
 var tick := 0
-var toes := MultiMeshInstance3D.new()
+var toes: MultiMeshInstance3D
+var yokes: MultiMeshInstance3D
+var barrels: MultiMeshInstance3D   # the rams that work hips and knees, and the rods that slide in them
+var rods: MultiMeshInstance3D
+var far := PackedFloat32Array()  # how far the light gets, eight ways round the edge of it
+var due := Vector3.INF           # blind, and turning towards a noise to strike at it
+var image := []                  # itself, in the pools
+var bed := Vector3.ZERO          # what it lies on: how high, and how it slopes
 var creel: Array[Item] = []
 var lifting: Tween
 var prize: MeshInstance3D          # the light on what it took
@@ -114,13 +122,13 @@ static func route(a: String, b: String) -> Array:
 func _ready() -> void:
 	body = Node3D.new(); add_child(body); World.thing("h_body", body)
 	for i in 5: neck.append(World.thing("h_neck", self))
-	add_child(head); World.thing("h_head", head); lens = World.thing("h_eye", head); dead_lens = World.thing("h_eye_dead", head); dead_lens.visible = false
+	add_child(head); World.thing("h_head", head); lens = World.thing("h_eye", head); dead_lens = World.thing("h_eye_dead", head); dead_lens.visible = false; dark_lens = World.thing("h_eye_out", head); dark_lens.visible = false
 	lid = World.thing("h_lid", head, Vector3(0, 0.02, -0.33))
-	jaw_a = World.thing("h_beak", head, Vector3(0, -0.20, -0.30)); jaw_b = World.thing("h_beak", head, Vector3(0, -0.24, -0.30)); jaw_b.scale.y = -1.0
+	jaw_a = World.thing("h_beak", head, Vector3(0, -0.28, -0.30)); jaw_b = World.thing("h_beak", head, Vector3(0, -0.32, -0.30)); jaw_b.scale.y = -1.0
 	for i in 3:
-		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, turn = Basis.IDENTITY, was = Basis.IDENTITY, knee = null, hurt = false, buck = 0.0, load = 1.0, bend = [0.0, 0.0, 0.0], fit = [0.0, 0.0, 0.0], miss = 0.0, tries = 9, top = 0.0, tall = 0.75, spot = Vector3.ZERO, now = Basis.IDENTITY, old = [0.0, 0.0, 0.0], base = 0.0, high = 0.0, up = Vector3.UP, blob = blot()}
+		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, turn = Basis.IDENTITY, was = Basis.IDENTITY, knee = null, hurt = false, buck = 0.0, load = 1.0, bend = [0.0, 0.0, 0.0], fit = [0.0, 0.0, 0.0], miss = 0.0, tries = 9, top = 0.0, tall = 0.75, spot = Vector3.ZERO, now = Basis.IDENTITY, old = [0.0, 0.0, 0.0], base = 0.0, high = 0.0, fold = 1.0, up = Vector3.UP, blob = blot()}
 		l.knee = zone("knee%d" % i, 0.34); legs.append(l)
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = load("res://build/things.h_toe.0.res"); mm.instance_count = 9; toes.multimesh = mm; toes.material_override = World.it.held; toes.set_instance_shader_parameter("close", 0.06); toes.top_level = true; toes.layers = 2; add_child(toes)
+	toes = many("h_toe", 9)
 	zone("eye", 0.36, head, Vector3(0, 0.02, -0.38)); zone("body", 0.75, body)
 	lamp.spot_range = 34.0; lamp.spot_angle = 17.0; lamp.spot_attenuation = 0.7; lamp.light_color = Color(1.0, 0.80, 0.48); lamp.position = Vector3(0, 0.02, -0.5); lamp.shadow_enabled = true; lamp.shadow_blur = 1.5; head.add_child(lamp)
 	beam = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.24; c.bottom_radius = 7.2; c.height = 24.0; c.radial_segments = 28; c.rings = 6; c.cap_top = false; c.cap_bottom = false; beam.mesh = c
@@ -128,10 +136,15 @@ func _ready() -> void:
 	beam.rotation.x = PI / 2; beam.position = Vector3(0, 0.02, -12.45); head.add_child(beam)
 	for q in find_children("*", "MeshInstance3D", true, false): q.layers = 2        # its own beak must not shade its lamp
 	lamp.shadow_caster_mask = 0xFFFFF & ~(2 | World.TOWN); lamp.shadow_normal_bias = 1.5
-	prize = Life.halo(Color(1.0, 0.62, 0.25), 1.5, 0.55); prize.position = Vector3(0, -0.34, -1.15); prize.visible = false; head.add_child(prize)
+	prize = Life.halo(Color(1.0, 0.62, 0.25), 1.5, 0.55); prize.position = Vector3(0, -0.42, -1.15); prize.visible = false; head.add_child(prize)
 	whine = Sound.loop("lens", head, -80, 5.0)
-	lens.set_instance_shader_parameter("glow", Color(1, 0.75, 0.4, 1))
+	lens.set_instance_shader_parameter("glow", Color(1, 0.75, 0.4, 1)); far.resize(8); far.fill(24.0)
+	image = World.it.dip([body.get_child(0), legs[0].thigh, legs[1].thigh, legs[2].thigh, legs[0].shin, legs[1].shin, legs[2].shin, neck[1], neck[3]]) if World.it.pool_mat else []
+	yokes = many("h_yoke", 3); barrels = many("h_barrel", 6); rods = many("h_rod", 6)
 	set_physics_process(true)
+
+func many(part: String, n: int) -> MultiMeshInstance3D:
+	var o := MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = load("res://build/things.%s.0.res" % part); mm.instance_count = n; o.multimesh = mm; o.material_override = World.it.held; o.set_instance_shader_parameter("close", 0.06); o.top_level = true; o.layers = 2; add_child(o); return o
 
 func zone(k: String, r: float, up: Node = self, at := Vector3.ZERO) -> StaticBody3D:
 	var b := StaticBody3D.new(); b.collision_layer = 4; b.collision_mask = 0; var c := CollisionShape3D.new(); var s := SphereShape3D.new(); s.radius = r; c.shape = s; b.add_child(c); b.position = at
@@ -149,8 +162,13 @@ func settle() -> void:
 	for i in 90: carry(0.05)
 	set_physics_process(false)
 
+## The lake is coming back. Whatever it was doing, it goes: all but the one that has you in its light.
+func off_home(now: bool) -> void:
+	if state in [DOWN, LEAVE, STRIKE] or not now and (sees or t < 4.0): return
+	path = route(nearest(global_position), "Z"); enter(LEAVE)
+
 func enter(s: int) -> void:
-	var was := state; state = s; t = 0.0
+	var was := state; state = s; t = 0.0; if s != SEARCH: due = Vector3.INF
 	match s:
 		HUNT:
 			lost = 0.0; if was != STRIKE: Sound.at("heron_see", head.global_position, -9, 1, 14)          # not again after every blow
@@ -165,7 +183,7 @@ func steal(i: Item) -> void:
 	Main.it.rig.forget(i)
 	if i.hand: i.hand.item = null
 	i.hand = null; i.where = "creel"; i.freeze = true; i.visible = true; i.reparent(head); i.inside(0.0); i.glow(0.18); creel.append(i); prize.visible = true; Sound.at("whoosh", i.global_position, 0, 1, 10); rattle(4.0)
-	lifting = create_tween(); lifting.tween_property(i, "transform", Transform3D(Basis.IDENTITY, Vector3(0, -0.22, -1.72 + 0.3 * creel.size())), 0.45)
+	lifting = create_tween(); lifting.tween_property(i, "transform", Transform3D(Basis.IDENTITY, Vector3(0, -0.30, -1.72 + 0.3 * creel.size())), 0.45)
 	await get_tree().create_timer(1.3).timeout; if creel: Sound.at("heron_idle", head.global_position, -12, 1.5, 12); rattle(0.0)
 func rattle(db: float) -> void:
 	if creel: var bell: bool = creel[-1].part == "bell"; Sound.at("handbell" if bell else creel[-1].soft, head.global_position, db - (12.0 if bell else 6.0), 1, 10)
@@ -179,7 +197,9 @@ func empty_creel() -> void:
 
 ## Where each foot ends up when nothing holds it: outward, as far as there is room.
 func buckle() -> void:
-	landed = 0.0; next = -1; peck = World.it.ground(global_position + Vector3.UP * 0.5)
+	landed = 0.0; next = -1; peck = World.it.ground(global_position + Vector3.UP * 0.5); var y := []; bed.y = peck.y
+	for o: Vector3 in [Vector3(0, 0, -0.9), Vector3(0, 0, 0.9), Vector3(-0.5, 0, 0), Vector3(0.5, 0, 0)]: y.append(clampf(World.it.ground(global_position + global_basis * o).y, peck.y - 0.8, peck.y + 0.8)); bed.y = maxf(bed.y, y[-1] - 0.12)
+	bed.x = clampf(atan2(y[0] - y[1], 1.8), -0.5, 0.5); bed.z = clampf(atan2(y[3] - y[2], 1.0), -0.5, 0.5); bed.y = maxf(minf(bed.y, (y[0] + y[1]) / 2.0 + 0.35), peck.y)
 	for i in 3:
 		var l: Dictionary = legs[i]; var v: Vector3 = l.at - global_position; v.y = 0; v = (v if v.length() > 0.4 else global_basis * REST[i]).normalized(); var a := global_position + Vector3.UP * 0.6; var far: float = [3.5, 4.1, 3.4][i]; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + v * (far + 0.8), 1))
 		if r: far = maxf(a.distance_to(r.position) - 0.9, 1.9)
@@ -210,10 +230,17 @@ func hear(p: Vector3, r: float) -> void:
 	heard = p
 	if state == HUNT: return
 	last_seen = p
-	if blind and d < 9.0 and open_air(p + Vector3.UP * 0.4): strike(p)          # not through a roof
+	if blind and d < 9.0 and open_air(p + Vector3.UP * 0.4): due = p; enter(SEARCH)          # not through a roof
 	elif state != SEARCH or t > 1.5: enter(SEARCH); if r > 30: Sound.after(randf_range(0.0, 0.9), "heron_idle", head.global_position, -12, 1.2, 10)          # one after another
 
-func strike(p: Vector3) -> void: strike_at = p; enter(STRIKE); rush = Vector2(p.x - global_position.x, p.z - global_position.z).length() > 4.8 and clear_to(p)
+## How far round it would have to turn.
+func off(p: Vector3) -> float: return absf(wrapf(atan2(global_position.x - p.x, global_position.z - p.z) - rotation.y, -PI, PI))
+
+func strike(p: Vector3) -> void: due = Vector3.INF; strike_at = p; enter(STRIKE); rush = Vector2(p.x - global_position.x, p.z - global_position.z).length() > 4.8 and clear_to(p)
+
+## Did the beak touch? You are as wide as your shoulders, and as tall as you stand.
+func reached(rig: Rig) -> bool:
+	var a := head.global_transform * Vector3(0, -0.30, -0.4); var b := head.global_transform * BEAK; var q := Geometry3D.get_closest_points_between_segments(a, b, rig.global_position + Vector3.UP * 0.2, rig.head() + Vector3.UP * 0.1); return q[0].distance_to(q[1]) < 0.55
 
 func look_for(d: float) -> void:
 	sees = false
@@ -230,13 +257,13 @@ func look_for(d: float) -> void:
 
 func _physics_process(d: float) -> void:
 	t += d; sway += d; voice -= d; look_for(d)
-	var rig := Main.it.rig; var want := 0.0; var to := goal
+	var rig := Main.it.rig; var want := 0.0; var to := goal; var under := false
 	var flat := func(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
 	match state:
 		WALK, LEAVE:
 			if path.is_empty() and state == WALK: path = route(nearest(global_position), beat[randi() % beat.size()]); if path.size() < 2: enter(LOOK)
 			if path.size():
-				var n := spot(path[0]); to = n; want = 1.35 if state == WALK else 2.2
+				var n := spot(path[0]); to = n; want = 1.35 if state == WALK or blind else 2.2
 				if flat.call(global_position, n) < 1.0: path.pop_front(); if state == WALK and randf() < 0.45: enter(PICK if randf() < 0.4 else LOOK)
 			look_yaw = curious() + sin(glance(sway * 0.55 + phase)) * 0.75
 			gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * (9.0 + 3.0 * sin(sway * 0.23)), 2.0)
@@ -251,6 +278,7 @@ func _physics_process(d: float) -> void:
 			if alarm > 0.35: enter(SEARCH)
 			elif t > 4.5: enter(WALK); Sound.at("tin", head.global_position, -6)
 		SEARCH:
+			if blind and due.is_finite(): gaze_to(due, 5.0); if off(due) < 0.6: strike(due); return
 			if not blind: gaze_to(last_seen + Vector3(sin(t * 1.3) * 2.2 * minf(t * 0.3, 1.0), 0.8, cos(t * 0.9) * 1.6 * minf(t * 0.3, 1.0)), 4.0)
 			if flat.call(global_position, last_seen) > 8.0: to = last_seen; want = 1.8
 			if alarm >= 1.0: enter(HUNT)
@@ -259,7 +287,8 @@ func _physics_process(d: float) -> void:
 			gaze_to(last_seen + Vector3.UP * 1.1, 6.0); lost = 0.0 if sees else lost + d
 			var q: float = flat.call(global_position, last_seen)
 			if q > 3.6: to = last_seen; want = 3.1
-			if q < 4.6 and lost < 1.0 and t > 1.2 and open_air(): strike(rig.global_position)
+			under = q < 1.4 and t > 1.2 and lost < 2.0 and clear_to(global_position + global_basis.z * 3.0)          # too close to peck at: it backs off you
+			if q < 4.6 and lost < 1.0 and t > 1.2 and not under and off(rig.global_position) < 0.6 and open_air(): strike(rig.global_position)
 			if lost > 5.0: enter(SEARCH)
 		STRIKE:
 			if t < 0.55 and not blind and sees: strike_at = rig.global_position
@@ -267,22 +296,36 @@ func _physics_process(d: float) -> void:
 			if t > 0.92 and not struck:
 				var tip: Vector3 = head.global_transform * BEAK; if flat.call(tip, strike_at) > 0.6: strike_at = World.it.ground(tip)          # as far as its neck goes
 				struck = true; Sound.at("clank", strike_at, 2, 0.8, 9); Sound.at("thud", strike_at, -2, 0.9, 9); Fx.puff(strike_at, Vector3.UP); if World.it.water > strike_at.y - 0.1: Fx.splash(strike_at, 2.0)
-				if not Main.it.boat.aboard and flat.call(rig.global_position, strike_at) < 1.15 and absf(rig.global_position.y - strike_at.y) < 2.0: Main.it.hurt(self)
+				if not Main.it.boat.aboard and reached(rig): Main.it.hurt(self)
 			if t > 2.3: enter(SEARCH if blind or lost > 1 else HUNT); lost = 0.0
 		BLIND:
 			if path.is_empty(): path = route(nearest(global_position), beat[randi() % beat.size()])
 			if path.size(): to = spot(path[0]); want = 0.8; if flat.call(global_position, to) < 1.2: path.pop_front()
 			gaze_to(global_position + Vector3(sin(sway * 2.1), 0.2 * sin(sway * 3.3), cos(sway * 1.3)) * 6.0 + Vector3.UP * 3.0, 3.0)
 	if state != STRIKE: veer = 0.0
-	if state in [SEARCH, HUNT] and want == 0.0 and not blind and absf(wrapf(atan2(global_position.x - last_seen.x, global_position.z - last_seen.z) - rotation.y, -PI, PI)) > 0.9: face(last_seen, d, 1.6)          # it can't look behind it
+	var turn_to := due if blind else last_seen
+	if state in [SEARCH, HUNT] and want == 0.0 and turn_to.is_finite() and off(turn_to) > (0.4 if state == HUNT or blind else 0.9): face(turn_to, d, 1.6)          # it can't look behind it, nor strike there
 	want *= 0.72 if knees else 1.0; aim = Vector3.ZERO                    # it is heavy: it leans into a walk, and out of one
 	if state != DOWN and want > 0.0:
 		var steer := way(to); face(steer, d, 1.6); var f := -global_basis.z; var v := steer - global_position; v.y = 0; v = v.normalized()
 		aim = (f * 0.4 + v * 0.6) * want * clampf(f.dot(v) + 0.3, 0.05, 1.0)
+	if under: aim = global_basis.z * 1.5
+	aim = room_for(aim)
 	if rush and state == STRIKE and t < 0.70 and flat.call(global_position, strike_at) > 4.4: aim = Vector3(strike_at.x - global_position.x, 0, strike_at.z - global_position.z).normalized() * 6.0
 	going = going.move_toward(aim, d * (18.0 if rush and state == STRIKE else 6.0 if state == DOWN else 1.5 + 0.9 * going.length())); speed = going.length(); global_position += going * d
 	spin = move_toward(spin, veer, d * (3.0 if state in [HUNT, STRIKE] else 1.6)); rotation.y += spin * d
 	stride(d); carry(d)
+
+## Two of them never stand in one place: the one that is farther from where it wants to be waits, and leans away.
+func room_for(v: Vector3) -> Vector3:
+	var was := v
+	for h in Main.it.herons:
+		if h == self: continue
+		var o: Vector3 = global_position - h.global_position; o.y = 0; var l := o.length(); var wide := 7.5 if state in [HUNT, SEARCH, LOOK] or h.state in [HUNT, SEARCH] else 5.0; if l > wide or l < 0.1: continue
+		o /= l; var mine := global_position.distance_to(last_seen if state in [HUNT, SEARCH] else h.global_position); var its: float = h.global_position.distance_to(h.last_seen if h.state in [HUNT, SEARCH] else global_position)
+		var in_ := -v.dot(o); if in_ > 0.0: v += o.cross(Vector3.UP) * in_ * 0.7 * smoothstep(wide, wide - 1.0, l) + o * in_ * (1.0 if mine > its or h.state in [DOWN, STRIKE] or mine == its and get_instance_id() > h.get_instance_id() else 0.6) * smoothstep(wide, wide - 1.0, l)
+		if state != STRIKE: v += o * 0.9 * smoothstep(wide - 0.5, wide - 1.5, l)
+	return v if v == was or clear_to(global_position + v.normalized() * 2.5) else was
 
 ## Off the network it walks along it as far as it can, so it never tries a wall.
 func way(to: Vector3) -> Vector3:
@@ -378,7 +421,7 @@ func stride(d: float) -> void:
 
 ## Where the head has to be for the tip of the beak to be on p, and which way it looks from h.
 func over(p: Vector3) -> Vector3: var v := p - global_position; v.y = 0; return p - v.normalized() * 0.70 + Vector3.UP * 1.22
-func point(h: Vector3, p: Vector3) -> Basis: var v := (p - h).normalized(); return Basis.looking_at(v, Vector3.UP if absf(v.y) < 0.98 else -global_basis.z) * Basis(Vector3.RIGHT, 0.154)
+func point(h: Vector3, p: Vector3) -> Basis: var v := (p - h).normalized(); return Basis.looking_at(v, Vector3.UP if absf(v.y) < 0.98 else -global_basis.z) * Basis(Vector3.RIGHT, 0.208)
 
 func collar() -> Vector3: return body.global_transform * Vector3(0, 0.12, -0.98)
 func tethered(p: Vector3) -> Vector3: var n := collar(); return n + (p - n).normalized() * clampf(p.distance_to(n), 1.35, NECK)
@@ -437,19 +480,19 @@ func look_along(b: Basis, d: float) -> void:
 
 ## Three knees gone: the body drops as anything heavy does, and the head comes down after it.
 func fall(d: float) -> void:
-	var side := 1.0 if legs[0].buck > legs[1].buck else -1.0; var give := smoothstep(0.05, 0.4, t); var p := body.global_position; var bed := peck.y + 0.60
+	var side := 1.0 if legs[0].buck > legs[1].buck else -1.0; var give := smoothstep(0.05, 0.4, t); var p := body.global_position; var low := bed.y + 0.60
 	if give < 1.0: tilt_v += Vector2(-0.6, 1.4 * side) * d
 	sway_v.y -= 9.8 * give * d; var drag := exp(-(1.0 if landed == 0.0 else 7.0) * d); sway_v.x *= drag; sway_v.z *= drag; p += (sway_v + going) * d
-	if p.y < bed:
-		p.y = bed
+	if p.y < low:
+		p.y = low
 		if landed == 0.0:
 			landed = 1e-4; tilt_v += Vector2(-1.4, -2.2 * side); hold_v += -global_basis.z * 1.3 + global_basis.x * 0.8 * side; Sound.at("crash", global_position, -2, 0.7, 16); Sound.at("thud", global_position, 0, 0.6, 16)
 			for q in 5: Fx.puff(peck + Vector3(cos(q * 1.26), 0.1, sin(q * 1.26)) * 0.9, Vector3.UP * 0.5)
 			if World.it.water > peck.y: Fx.splash(Vector3(p.x, World.it.water, p.z), 3.0)
 		sway_v.y = -0.2 * sway_v.y if sway_v.y < -1.0 else 0.0
 	if landed > 0.0: landed += d
-	body.global_position = p; var tv := sprung(Vector3(tilt_v.x, tilt_v.y, 0), Vector3(-0.07 - tilt.x, 0.17 * side - tilt.y, 0) * smoothstep(0.0, 0.7, t), 6.5, 0.32, d); tilt_v = Vector2(tv.x, tv.y); tilt += tilt_v * d; body.basis = Basis.from_euler(Vector3(tilt.x, 0, tilt.y))
-	var was := hold; var bottom := World.it.ground(Vector3(hold.x, peck.y - 0.3, hold.z)).y + 0.33
+	body.global_position = p; var tv := sprung(Vector3(tilt_v.x, tilt_v.y, 0), Vector3(bed.x - 0.07 - tilt.x, bed.z + 0.17 * side - tilt.y, 0) * smoothstep(0.0, 0.7, t), 6.5, 0.32, d); tilt_v = Vector2(tv.x, tv.y); tilt += tilt_v * d; body.basis = Basis.from_euler(Vector3(tilt.x, 0, tilt.y))
+	var was := hold; var bottom := World.it.ground(Vector3(hold.x, peck.y - 0.5, hold.z)).y + 0.33
 	if landed == 0.0: hold_v = sprung(hold_v, body.global_transform * Vector3(0, 1.75, -1.35) - hold, 5.0, 0.7, d)
 	else: hold_v.y -= 9.8 * d
 	hold = tethered(hold + hold_v * d)
@@ -474,23 +517,30 @@ func carry(d: float) -> void:
 	lift = lerpf(lift, open, 1.0 - exp(-(26.0 if blink < 0.3 or state == HUNT else 7.0) * d)); lid.rotation.x = lift
 	jaw_a.rotation.x = gape; jaw_b.rotation.x = -gape
 	crane()
+	if tick % 9 == 0: World.it.dipped(image, Vector3(global_position.x, ground_y, global_position.z), Main.it.rig.head())
 	for i in 3:
 		var l: Dictionary = legs[i]; var hip: Vector3 = body.global_transform * HIPS[i]; var ank: Vector3 = l.at + Vector3.UP * 0.17
 		var a := ank - hip; var dist := clampf(a.length(), absf(L2 - L1) + 0.05, L1 + L2 - 0.02); var dir := a.normalized(); ank = hip + dir * dist
 		var out: Vector3 = (global_basis * REST[i]).normalized() + Vector3.UP * 0.85; out = (out - dir * out.dot(dir)).normalized(); var pin := dir.cross(out)
-		if state == DOWN: var f: float = [0.95, -0.80, 0.75][i] * smoothstep(0.1, 1.2, t); out = out * cos(f) + pin * sin(f); pin = dir.cross(out)
+		if state == DOWN: var f: float = [0.95, -0.80, 0.75][i] * smoothstep(0.1, 1.2, t) * l.fold; out = out * cos(f) + pin * sin(f); pin = dir.cross(out)
 		var x := (L1 * L1 - L2 * L2 + dist * dist) / (2.0 * dist); var kn := hip + dir * x + out * sqrt(maxf(L1 * L1 - x * x, 0.0))
+		if state == DOWN and l.fold > 0.0 and t < 6.0 and kn.y < World.it.ground(kn).y + 0.24: l.fold = maxf(l.fold - d * 2.5, 0.0)          # as flat as the ground lets it
 		limb(l.thigh, hip, kn, L1, -1.0, pin); limb(l.shin, kn, ank, L2, -1.0, pin); l.foot.global_transform = Transform3D(l.turn, ank); l.knee.global_position = kn
 		for j in 3: var b: Basis = l.turn * Basis(Vector3.UP, TURN[j]); toes.multimesh.set_instance_transform(i * 3 + j, Transform3D(b * Basis(Vector3.RIGHT, l.bend[j]), ank + b * Vector3(0, -0.055, -0.069)))
 		var s := 1.0 - smoothstep(0.0, 0.5, l.high); l.blob.visible = s > 0.02; if s > 0.02: l.blob.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, l.up)).scaled(Vector3.ONE * s), Vector3(l.at.x, l.base + 0.035, l.at.z))
+		var seat := hip.direction_to(body.global_transform * Vector3(0, -0.38, 0.05)); var px := pin.normalized(); var pz := (seat - px * seat.dot(px)).normalized(); yokes.multimesh.set_instance_transform(i, Transform3D(Basis(px, pz.cross(px), pz), hip))
+		var th: Transform3D = l.thigh.global_transform; var sh: Transform3D = l.shin.global_transform
+		ram(i, body.global_transform * (HIPS[i] * Vector3(0.45, 1, 0.45) + Vector3(0, -0.20, 0)), th * Vector3(0, -0.70, 0.24), px); ram(i + 3, th * Vector3(0, -0.90, 0.24), sh * Vector3(0, -0.28, 0.25), px)
 	var e := World.it.evening; var on := 0.0 if blind or state == DOWN else 1.0; var hot := 1.0 if state in [HUNT, STRIKE] else smoothstep(0.1, 1.0, alarm) * 0.7
-	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; lamp.light_energy = World.it.eyes * on * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0
-	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot)); lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
+	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; var shut := smoothstep(-0.55, 0.05, lift) * (0.45 if state == LEAVE else 1.0); lamp.light_energy = World.it.eyes * on * shut * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0; lens.visible = on > 0; dark_lens.visible = on == 0.0 and not blind
+	if on > 0.0:                                          # a wall stops the haze as it stops the light
+		var i := tick % 8; var a := i * TAU / 8.0; var o := lamp.global_position; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + head.global_basis * Vector3(cos(a) * 0.2, -sin(a) * 0.2, -1.0) * 24.0, 1)); far[i] = o.distance_to(r.position) if r else 24.0; beam_mat.set_shader_parameter("far", far)
+	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot) * shut); lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
 	if whine: whine.volume_db = lerpf(-60.0, -8.0, sqrt(alarm)) if on > 0 else -80.0; whine.pitch_scale = 0.7 + alarm * 0.7
 
 ## Five links of one length between body and head: the nearer the head, the deeper the S.
 func crane() -> void:
-	var a := collar(); var z := head.global_position + head.global_basis.z * 0.02; var u := (body.global_basis * Vector3(0, 0.75, -0.75)).normalized(); var v := (head.global_basis.z * 0.75 + Vector3.DOWN * (0.6 if state != DOWN else -0.4)).normalized(); var long := clampf(a.distance_to(z) * 1.07, 1.72, NECK * 1.04); var lo := 0.0; var hi := 2.8; var p := PackedVector3Array(); p.resize(6)
+	var a := collar(); var z := head.global_position + head.global_basis.z * 0.02; var u := (body.global_basis * Vector3(0, 0.75, -0.75)).normalized(); var v := (head.global_basis.z * 0.75 + Vector3.DOWN * (0.6 if state != DOWN else -0.4)).normalized(); var long := clampf(a.distance_to(z) * 1.07, 1.84, NECK * 1.04); var lo := 0.0; var hi := 2.8; var p := PackedVector3Array(); p.resize(6)
 	for n in 8:
 		var k := (lo + hi) / 2.0; var l := 0.0
 		for i in 6: p[i] = a.bezier_interpolate(a + u * k, z + v * k, z, i / 5.0); if i: l += p[i].distance_to(p[i - 1])
@@ -505,6 +555,9 @@ func crane() -> void:
 func blot() -> MeshInstance3D:
 	var q := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(1.9, 1.9); q.mesh = p; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.top_level = true
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/blot.gdshader"); q.material_override = m; add_child(q); return q
+
+func ram(i: int, a: Vector3, b: Vector3, pin: Vector3) -> void:
+	var y := a.direction_to(b); var x := (pin - y * pin.dot(y)).normalized(); barrels.multimesh.set_instance_transform(i, Transform3D(Basis(x, y, x.cross(y)), a)); rods.multimesh.set_instance_transform(i, Transform3D(Basis(x, -y, -x.cross(y)), b))
 
 ## Lay a part between two points, its pin along x. `s` is +1 if it is modelled up +y, -1 if down.
 func limb(m: Node3D, a: Vector3, b: Vector3, l: float, s: float, x: Vector3) -> void:
