@@ -118,7 +118,7 @@ func _ready() -> void:
 	lid = World.thing("h_lid", head, Vector3(0, 0.02, -0.33))
 	jaw_a = World.thing("h_beak", head, Vector3(0, -0.20, -0.30)); jaw_b = World.thing("h_beak", head, Vector3(0, -0.24, -0.30)); jaw_b.scale.y = -1.0
 	for i in 3:
-		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, turn = Basis.IDENTITY, was = Basis.IDENTITY, knee = null, hurt = false, buck = 0.0, load = 1.0, bend = [0.0, 0.0, 0.0], fit = [0.0, 0.0, 0.0], miss = 0.0, tries = 9, top = 0.0, spot = Vector3.ZERO, now = Basis.IDENTITY, old = [0.0, 0.0, 0.0], base = 0.0, high = 0.0, up = Vector3.UP, blob = blot()}
+		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, turn = Basis.IDENTITY, was = Basis.IDENTITY, knee = null, hurt = false, buck = 0.0, load = 1.0, bend = [0.0, 0.0, 0.0], fit = [0.0, 0.0, 0.0], miss = 0.0, tries = 9, top = 0.0, tall = 0.75, spot = Vector3.ZERO, now = Basis.IDENTITY, old = [0.0, 0.0, 0.0], base = 0.0, high = 0.0, up = Vector3.UP, blob = blot()}
 		l.knee = zone("knee%d" % i, 0.34); legs.append(l)
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = load("res://build/things.h_toe.0.res"); mm.instance_count = 9; toes.multimesh = mm; toes.material_override = World.it.held; toes.set_instance_shader_parameter("close", 0.06); toes.top_level = true; toes.layers = 2; add_child(toes)
 	zone("eye", 0.36, head, Vector3(0, 0.02, -0.38)); zone("body", 0.75, body)
@@ -346,13 +346,13 @@ func stride(d: float) -> void:
 		var far := 0.40 + speed * 0.1
 		for i in 3: var g: Vector3 = global_position + v + lead * REST[i] - legs[i].at; var q := Vector2(g.x, g.z).length(); if legs[i].k >= 1.0 and q > far: far = q; next = i
 	if not brace and air < 2:                          # one stretched straight can't wait its turn
-		var most := 1.0
-		for i in 3: var g: Vector3 = global_transform * REST[i] - legs[i].at; var q := Vector2(g.x, g.z).length(); if legs[i].k >= 1.0 and q > most and (legs[i].at as Vector3).distance_to(body.global_transform * HIPS[i]) > L1 + L2 - 0.12: most = q; next = i
-		if most > 1.0: legs[next].load = 0.0
+		var most := 0.5
+		for i in 3: var g: Vector3 = global_transform * REST[i] - legs[i].at; var q := Vector2(g.x, g.z).length(); if legs[i].k >= 1.0 and q > most and (legs[i].at as Vector3).distance_to(body.global_transform * HIPS[i]) > L1 + L2 - 0.2: most = q; next = i
+		if most > 0.5: legs[next].load = 0.0
 	if next >= 0 and (brace or legs[next].load < 0.15):
 		var l: Dictionary = legs[next]; next = -1
 		if not brace:
-			l.spot = global_position + v + lead * REST[legs.find(l)]; l.spot.y = ground_y + 1.8; l.now = lead.orthonormalized(); l.was = l.turn; l.from = l.at; l.old = l.bend.duplicate(); l.merge(footing(l.spot, l.now, l), true); l.k = 0.0; l.tries = 0; l.top = -99.0; step = 0.0; pace = swing + shift
+			l.spot = global_position + v + lead * REST[legs.find(l)]; l.spot.y = ground_y + 1.8; l.now = lead.orthonormalized(); l.was = l.turn; l.from = l.at; l.old = l.bend.duplicate(); l.merge(footing(l.spot, l.now, l), true); l.k = 0.0; l.tries = 0; l.top = -99.0; l.tall = 0.75; step = 0.0; pace = swing + shift
 			if randf() < 0.5: Sound.at("servo", l.at + Vector3.UP * 3, -10, 0.75, 6)
 	var y := 0.0
 	for i in 3:
@@ -362,7 +362,7 @@ func stride(d: float) -> void:
 				var o: Vector3 = BY[l.tries]; l.tries += 1; var f := footing(l.spot + l.now * o, l.now, l); if f.miss + 0.35 * o.length() < l.miss: l.merge(f, true)
 			if l.k < 0.09: var m: Vector3 = l.from.lerp(l.to, 0.2 + l.k * 7.0); l.top = maxf(l.top, World.it.ground(Vector3(m.x, ground_y + 0.6, m.z)).y)          # and what lies between: a bench, a wall, the side of a stair
 			l.k = minf(l.k + d / (swing * (1.35 if l.hurt else 0.8 if sore else 1.0)), 1.0); var k: float = l.k; var e := smoothstep(0.08, 0.95, k); var by: Vector3 = l.to - l.from
-			l.base = lerpf(l.from.y, l.to.y, smoothstep(0.04, 0.5, k) if by.y > 0.0 else smoothstep(0.5, 0.98, k)); l.high = maxf(0.75 + absf(by.y) * 0.25, l.top + 0.95 - (l.from.y + l.to.y) / 2.0 if l.top > maxf(l.from.y, l.to.y) + 0.15 else 0.0) * clampf(0.35 + 0.4 * Vector2(by.x, by.z).length(), 0.4, 1.0) * (0.45 if l.hurt else 1.0) * sin(PI * pow(k, 0.85))
+			l.base = lerpf(l.from.y, l.to.y, smoothstep(0.04, 0.5, k) if by.y > 0.0 else smoothstep(0.5, 0.98, k)); l.tall = move_toward(l.tall, maxf(0.75 + absf(by.y) * 0.25, l.top + 0.95 - (l.from.y + l.to.y) / 2.0 if l.top > maxf(l.from.y, l.to.y) + 0.15 else 0.0), d * 5.0); l.high = l.tall * clampf(0.35 + 0.4 * Vector2(by.x, by.z).length(), 0.4, 1.0) * (0.45 if l.hurt else 1.0) * sin(PI * pow(k, 0.85)); l.high = minf(l.high, maxf(body.global_position.y - 2.9 - l.base, 0.3))          # no higher than the leg folds
 			l.at = Vector3(l.from.x + by.x * e, l.base + l.high, l.from.z + by.z * e); l.turn = (l.was as Basis).slerp(l.now, e)        # a foot turns in the air, never on the ground
 			for j in 3: l.bend[j] = lerpf(lerpf(l.old[j], -asin(clampf(l.high / 0.9, 0.0, 0.8)), smoothstep(0.0, 0.25, k)), l.fit[j] + 0.22, smoothstep(0.55, 0.9, k))          # the toes peel off, hang, and open again to land
 			if l.k >= 1.0:
@@ -405,7 +405,7 @@ func ride(d: float) -> void:
 		var x: float = 1.0 - l.buck; var f := smoothstep(0.0, 0.18, x) * (1.0 - smoothstep(0.3, 1.0, x)) + 0.9 * maxf(l.load / sum - 0.34, 0.0)          # the knee gives, and it favours it after
 		off += Vector3(HIPS[i].x, -0.55, HIPS[i].z * 0.6) * f; lean += Vector2(HIPS[i].z * 0.5, -HIPS[i].x * 0.7) * f
 	var seat := global_position + Vector3.UP * TALL + me * off
-	for i in 3: if i != next: var l: Dictionary = legs[i]; var hip: Vector3 = seat + me * HIPS[i]; seat.y = minf(seat.y, l.to.y + 0.55 + sqrt(maxf(26.0 - Vector2(hip.x - l.to.x, hip.z - l.to.z).length_squared(), 1.0)))          # it stoops to reach a lower step
+	for i in 3: if i != next: var l: Dictionary = legs[i]; var hip: Vector3 = seat + me * HIPS[i]; seat.y = minf(seat.y, l.to.y + 0.55 + sqrt(maxf(24.0 - Vector2(hip.x - l.to.x, hip.z - l.to.z).length_squared(), 1.0)))          # it stoops to reach a lower step
 	seat.y = maxf(seat.y, global_position.y + minf(TALL - 1.0, TALL + off.y)); sway_v += (sprung(sway_v, seat - body.global_position, w, z, d) - sway_v).limit_length((60.0 if state == STRIKE else 14.0) * d); body.global_position += (sway_v + going + Vector3.UP * climb) * d
 	var tv := sprung(Vector3(tilt_v.x, tilt_v.y, 0), Vector3(lean.x - tilt.x, lean.y - tilt.y, 0), w * 0.85, 0.6, d); tilt_v = Vector2(tv.x, tv.y); tilt += tilt_v * d
 	body.basis = Basis.from_euler(Vector3(tilt.x, 0, tilt.y + 0.075 * sin(PI * rouse) * sin(rouse * 24.0)))

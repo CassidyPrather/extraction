@@ -105,6 +105,7 @@ func act(n: String, v: Dictionary) -> void:
 				for q: Vector3 in tips: var g := w.ground(q - Vector3.UP * 0.5).y - q.y; if g < 0.9: r.drag = maxf(r.drag, g); if loud and g > 0.15: print("   %.2f s: toe %.2f through something at %s" % [now, g, q.snappedf(0.1)])
 			for part in [l.thigh, l.shin]: var s: float = part.global_basis.y.length(); r.leg = [minf(r.leg[0], s), maxf(r.leg[1], s)]
 			var hip: Vector3 = l.thigh.global_position; var kn: Vector3 = l.shin.global_position; var ank: Vector3 = kn - l.shin.global_basis.y * Heron.L2; var gap := ank.distance_to(l.foot.global_position)
+			if loud and tick > 5 and rad_to_deg((kn - hip).angle_to(was[i][3])) / DT > 450.0: print("   %.2f s: leg %d swings its thigh %.0f deg/s, step %.2f done, hip to foot %.2f" % [now, i, rad_to_deg((kn - hip).angle_to(was[i][3])) / DT, l.k, hip.distance_to(l.foot.global_position)])
 			if tick > 5: r.reach = maxf(r.reach, gap); r.thigh = maxf(r.thigh, rad_to_deg((kn - hip).angle_to(was[i][3])) / DT); r.shin = maxf(r.shin, rad_to_deg((ank - kn).angle_to(was[i][4])) / DT)
 			if hits(hip, kn) or hits(kn, l.foot.global_position + Vector3.UP * 0.25): r.wall += 1
 			for j in i: var o: Dictionary = h.legs[j]; r.cross = minf(r.cross, apart(kn, ank, o.shin.global_position, o.shin.global_position - o.shin.global_basis.y * Heron.L2))
