@@ -5,21 +5,23 @@ drowned town is yours. See [GOALS.md](GOALS.md) for what this is trying to be.
 
 ## Play
 
-Built with Godot 4.7.2. It starts in a headset if SteamVR (or any OpenXR
+Built with Godot 4.7.2. In a headset it stays dark until you have it on. It starts in a headset if SteamVR (or any OpenXR
 runtime) is running, and at a desk if not. Add `-- --desk` to force the desk.
 
 | | Headset | Desk |
 | - | - | - |
 | Walk, turn | left stick, right stick | WASD, mouse |
-| Run | push the stick all the way | Shift |
-| Pick up, hold | grip | E |
-| Ferry rope | grip it and pull, hand over hand | hold Space |
+| Run | click the stick; you run till you let go of it | Shift |
+| Pick up, hold | close your hand on it, or squeeze if your fingers rest on the controller; open your hand to let go | E |
+| Ferry rope | grip it and pull, hand over hand. Back in the boat early, the same brings the water sooner | hold Space; look back at the jetty to go back |
 | Revolver | right hip | 1, or G to put away |
 | Fire | trigger | left mouse button |
 | Reload | A or B breaks it open. Take rounds from the box on your belt, or push the open gun into it. Flick it shut. | R |
 | Bag | let go over your left hip | E |
 | Lantern | take it off its hook | F |
-| Sleep | hold the blanket | B, by the bed |
+| Church bell | pull the rope, or shoot it | shoot it |
+| Cornet | hold it to your lips; lift it for a higher note | left mouse button |
+| Sleep | after an evening out: take hold of the quilt and keep hold | B, by the bed |
 
 ## Build
 

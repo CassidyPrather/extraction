@@ -15,6 +15,11 @@ func _ready() -> void:
 	for i in 28:
 		var p := AudioStreamPlayer3D.new(); p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE; add_child(p); pool.append(p)
 
+static var low := AudioEffectLowPassFilter.new()
+static func muffle(k: float) -> void:                       # ears under the lake
+	if AudioServer.get_bus_effect_count(0) == 0: AudioServer.add_bus_effect(0, low)
+	AudioServer.set_bus_effect_enabled(0, 0, k > 0.01); low.cutoff_hz = lerpf(7000.0, 420.0, sqrt(k))
+
 static func at(k: String, pos: Vector3, db := 0.0, pitch := 1.0, reach := 6.0) -> void:
 	if it == null or not it.takes.has(k): return
 	var best: AudioStreamPlayer3D = null
