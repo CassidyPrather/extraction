@@ -32,7 +32,7 @@ runtime) is running, and at a desk if not. Add `-- --desk` to force the desk.
     godot --headless --path . -s tools/pack.gd
     godot --headless --path . --export-release Windows export/LowWater.exe
 
-Everything in `build/` is made by those scripts, in about two minutes.
+Everything in `build/` is made by those scripts, in about three minutes.
 
 The words of the letters are in `game/letters.gd`. After changing any, run `python3 hand.py` in `tools/` and then
 `godot --headless --path . -s tools/pack.gd -- ink`; until you do, that letter is shown typed. `python3 hand.py look.png`

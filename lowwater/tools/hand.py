@@ -31,6 +31,7 @@ PRINT.update({'0': '5,17 1.6,13 1.2,5 4.6,0 8.2,4 8.4,12 5,17', '1': '1.4,13.4 4
     ':': '.6,8.4 1,8 / .6,.6 1,.2', ';': '.8,8.4 1.2,8 / 1.2,.8 1,-1.2 -.2,-3.4', '(': '4.4,20 1.4,14 1,5 4,-2.6', ')': '.6,20 3.6,14 4,5 1,-2.6', '&': '11,.2 3,12 3.4,16.6 6.4,17.4 7.2,14 1.6,6.4 2,1.2 5.6,0 10.4,6.4', '/': '7,19.4 .4,-2', '+': '.6,6.6 8.6,6.8 / 4.7,11 4.5,2.4',
     '=': '.6,8.6 8,8.8 / .5,4.6 8,4.8', '*': '3.6,17 3.4,10 / .6,15.4 6.6,11.6 / 6.6,15.6 .4,11.4', '%': '10,17 1.4,0 / 3,17 .8,14.4 3,11.4 5.2,14 3,17 / 9.4,6 7.2,3 9.4,.2 11.6,3 9.4,6', '£': '9.4,14.6 6.6,17.4 4,14 4,5 1,.3* 9.6,.3 / 1,8.6 7.4,8.8',
     '#': '4.4,17 2.6,0 / 9,17 7.2,0 / .8,11.4 11,11.8 / .4,5.4 10.6,5.8', '@': '9.4,9.8 6.4,11 4.4,7.6 6.4,4.6 9,6.6 10,10.4* 10,5.4 13,7 13,12.4 8.4,16.6 2,13.4 1,6.4 4,.6 10,.4'})
+PRINT.update({'’': PRINT["'"], '‘': PRINT["'"], '“': PRINT['"'], '”': PRINT['"'], '…': '.4,.5 .8,.1 / 5.4,.5 5.8,.1 / 10.4,.5 10.8,.1'})
 JOINED = dict(PRINT,
     a='<2.2,7 <5,9.7 8.4,8.8* 5.2,10 1.7,7.2 1.2,2.8 3.6,0 6.6,2.4 8.7,9.6* 8.5,3 10,0 ^13,3', b='~0,1 3.6,9 5.2,17 4,20.4 2.3,18 2,9 2.2,3 4.6,0 7.8,2.8 7.4,8.2 6,9 7,7.6 9,7.8 ^11,8.6', c='<2.4,7.2 <5.2,9.7 8,8.4* 5.6,10 2,7.4 1.4,3 4.2,0 7,.4 ^10.4,3',
     d='<2.2,7 <5,9.7 8.2,8.6* 5.2,10 1.7,7.2 1.2,2.8 3.6,0 6.6,2.6 8.8,10 9.8,19.6* 8.9,8 8.8,2.6 10.2,0 ^13,3', e='~0,1 3.2,4.2 6.8,7.2 5.6,10 2.6,8.4 1.4,3.6 4,0 6.6,.4 ^10,3.2', f='~0,1 3.6,9 5.4,17 4.2,20.4 2.6,17 2.4,6 2.2,-5 2.9,-8.8 4.5,-6 3.8,-1 2.8,.6 6,1 ^8,2.4',
@@ -40,14 +41,14 @@ JOINED = dict(PRINT,
     p='~0,1 2.4,10* 2,-8.8* 2.6,5 5.4,9.8 8.4,7.6 8.2,2.4 5.6,0 3,1.2* 6,-.2 8.4,.4 ^11.5,2.8', q='<2.2,7 <5,9.7 8.2,8.8* 5.2,10 1.7,7.2 1.2,2.8 3.6,0 6.6,2.6 8.6,9.6* 8.2,-4 8.2,-9 9.8,-7 9.4,-2 10.6,.2 ^12.5,3', r='~0,1 2,9.8* 1.9,.2* 2.4,6 4,9.3 5.8,10 7,8.6 ^8.8,8.4',
     s='~0,1 4.4,9.6 4.9,10.4* 5,7.4 6.8,3.4 5,.1 1.8,1.2* 5.4,-.1 7,.2 ^10,3', t='~0,1 3,9.6 3.6,15* 3,6 3.1,2 4.9,0 ^8,3 / .4,10.4 7.6,11.2', u='~0,1 2,10* 1.8,3.2 4,0 7,2.8 8.2,10* 8,3 9.6,0 ^12.6,3', v='~0,1 1.4,8.4 2.8,9.8 3.8,7 5,.3 7.6,5 8.4,9.4 8.2,8 10,7.8 ^11.6,8.8',
     w='~0,1 2,10* 1.9,3 3.8,0 6.4,2.8 7.2,9.4* 7,3 8.8,0 11.6,3 12.2,9.4 12,8 13.8,7.8 ^15.4,8.8', x='~0,1 2.4,9.4 3.8,9 7.2,1 9,.1 ^11.6,3 / 8.6,9.8 1.6,.2', y='~0,1 2,10* 1.8,4 4,1 7,3.4 8.2,10* 7.8,-2 6.2,-8 3.2,-9 2,-6.6 6,-2.4 9.6,.4 ^11.6,3', z='~0,1 2,9 7.4,9.6* 1.6,.4* 7.4,.2 ^10.4,2.6')
-SWASH = dict(A='.6,1.6 2.6,.4 6.6,8 10.4,17.8* 10,6 11.4,0 13.6,1.6 / 4.6,6.8 11.8,7.2', D='5.4,16 4.8,6 3,.4 .8,1.6 3.4,2 8,.2 13,6 12.4,14.6 7,18.4 1.6,16.4 2,13.4', H='.6,15 3,17.4 3.6,9 2.4,0 / 12.4,18.2 10.6,9 10.8,1 13.4,1.4 / 2,8.6 11.4,9.6', I='.6,14.6 2.6,17.4 6,16.6 10.4,18 / 6.6,17 5.6,6 3.6,.4 .4,1.8',
+SWASH = dict(A='.6,1.6 2.6,.4 6.6,8 10.4,17.8* 10,6 11.4,0 13.6,1.6 / 4.6,6.8 11.8,7.2', D='5.4,16 4.8,6 3,.4 .8,1.6 3.4,2 8,.2 13,6 12.4,14.6 7,18.4 1.6,16.4 2,13.4', H='.6,15 3,17.4 3.6,9 2.4,0 / 12.4,18.2 10.6,9 10.8,1 13.4,1.4 / 2,8.6 11.4,9.6', I='1.6,16.6 4,17.9 8.6,17.4 / 5.4,17.6 5,9 4.6,.3 / .4,1.2 4,.1 8.4,1',
     L='2.6,13 6,14.4 8,17.2 6,18.4 4.6,14 4.4,5 2.4,.6 1,1.8 3.4,2.2 8,.2 11.6,1.6', M='-.4,1.4 1.6,.4 4.2,17.6* 8,3* 13,17.6* 13.2,3 14.6,0 16.8,1.8', T='.6,14.6 2.6,17.4 7,16.4 13,18.4 / 7.6,16.8 6.6,6 4.6,.4 .8,1.8', W='.4,14.8 2.8,17.6 3.8,10 5,.2* 9.2,14* 10.6,.2* 14,10 16.8,18.6',
     Y='.6,14.8 2.6,17.8 3,11 5.4,8.4 9,11 11.2,18* 9.8,4 7.6,-6 4.2,-8 2.8,-5 9,0', B='4,17 3.2,5 2,0* 3.8,12 5,17.8 9.4,17.2 9.6,12 5.6,9.6 5,9* 10.2,9 11.4,3.8 7.4,0 1.4,1.4', S='.4,1.8 5,2.6 9.4,9 11,16 8.4,18.4 5.6,15 8,9 9.4,3.6 5.4,0 .4,1.4', O='7.6,18 2.6,15.6 .9,8.8 3.4,1.6 7.2,0 11.6,3.2 12.8,9.6 10.6,16 7,17.4 7.6,15 13.6,16.4')
 OTHER = dict(a='1.8,8.4 4.6,10 7.2,8.2 7.4,3 7.8,.2 ^9.4,.6 / 7.3,5.8 3.2,5.2 1,2.6 2.8,0 5.6,.8 7.4,3.2', d='8,7 5.2,9.6 1.8,7 1.2,2.8 4,0 7.6,3 8,8.6 5.4,15 .8,19.2', e='7.4,8.6 4.8,10 2.2,8.2 4.6,5.6* 1.4,4 1.6,1 4.6,0 ^7.8,1.6', f='8.4,18.6 6,20 4.2,16 3.4,4 2.4,-6 -.6,-8 / .6,9.8 7.4,10.4',
     g='8.4,9 5,10 1.8,7.4 1.6,3.4 4,1 6.8,3.2 8.2,9.4* 7.6,-1 4.4,-7.4 -2,-8.6', k='1.4,20* 1.2,0* 1.6,4.6 5.4,9.6 7,7.4 5,5 1.8,4.6* 5,3.4 8.6,.1', r='1,8.6 2.4,9.8* 2,.2* 2.4,5.6 4.6,9.4 7.4,9', t='3.8,16* 2.6,4 3.8,.2 ^7,1.4 / -1.6,10.4 9,11.6', y='1,10* 4.6,1.4 / 8.4,10 4.4,-1.6 .8,-8.4',
     I='1.4,18 1.2,0', E='9,15.6 6,18 2.6,15.4 3.6,10.8 6.6,9.8* 2,8.4 1,3.6 5,0 10,2.4', B='1.8,17 1.4,0 / -1.6,14 1,18 8,18.4 10,14 6.6,10 3,9.4* 9.4,9 12,4.6 7.6,-.4 -2,.6', s='7.4,8.8 4.4,10 2.6,7.8 5,5 6.4,2 3.4,-.2 -.4,.8')
 
-# ---- the paper: millimetres from the middle of a sheet 150 by 210, y upwards. things.py rules it and stains it by the same numbers ----
+# ---- the paper: millimetres from the middle of a sheet 150 by 210, y upwards. things.py rules it by the same numbers, and the game has the colours ----
 HALF = (75., 105.)
 SHEETS = [                                                      # rule: first line and pitch, or None. box: left, right, top and foot of where they write. stains: what, x, y, radius, how dark, how wet
     dict(paper='#e9dcbc', rule=(75.6, 8.6), box=(-67, 68, 76.8, -98), stains=[('ring', 34, -70, 24, .62, .8)]),               # out of the ferry's log, and the bottom of a mug
@@ -66,17 +67,17 @@ SHEETS = [                                                      # rule: first li
 def who(**k): return dict(dict(base=PRINT, x=2.5, wide=1., asc=1., desc=1., lean=0, stiff=0., gap=2.6, space=6.5, join=0., free=1., bob=.25, rise=0., indent=0, para=.5, pitch=9.5, pencil=0., alt={}, slip={}, smear=0.), **k)
 WRITERS = [
     # M. A ferryman's log hand: small, upright, quick print, the same pressure from end to end. Nothing wasted
-    who(x=2.9, wide=.92, asc=.90, desc=.82, lean=5, gap=2.75, space=9., join=.4, free=.9, bob=.16, indent=7, para=0, nib=(.225, .9, 40, .10, .25, .05), alt=dict(k=.5, t=.25, y=.4, I=.35, r=.2), slip={'wake': 'wak'}, sign=dict(size=2.4, at=.48, lean=9, under='-2,-5 9,-3.4 24,-4.6', gap=5)),
+    who(x=2.9, wide=.92, asc=.90, desc=.82, lean=5, gap=2.75, space=9., join=.4, free=.9, bob=.16, indent=7, para=0, nib=(.225, .9, 40, .10, .25, .05), alt=dict(k=.5, t=.25, y=.4, I=.35, r=.2), slip={'wake': 'wak'}, sign=dict(size=2.4, at=.48, lean=9, under='-2,-5 9,-3.4 24,-4.6')),
     # Ines, who bakes: round, warm and joined, with fat loops, sitting a little uneven
-    who(base=JOINED, x=3.7, wide=1.12, asc=.90, desc=.95, lean=9, gap=2.8, space=10., join=.97, free=1.15, bob=.42, rise=.006, indent=9, para=.35, nib=(.20, .85, 40, .35, .45, .14), alt=dict(I=.0), slip={'pretzel,': 'prez'}, sign=dict(size=2.3, at=.46, lean=12, under='-1,-4 14,-7 34,-3 40,-1 30,-5 20,-6')),
+    who(base=JOINED, x=3.7, wide=1.12, asc=.90, desc=.95, lean=9, gap=2.8, space=10., join=.97, free=1.15, bob=.42, rise=.006, indent=9, para=.35, nib=(.20, .85, 40, .35, .45, .14), slip={'pretzel,': 'prez'}, sign=dict(size=2.3, at=.46, lean=12, under='-1,-4 14,-7 34,-3 40,-1 30,-5 20,-6')),
     # Miss Adair: twenty-two years at a blackboard. A pointed nib, thin up and thick down, on the rule and never off it
     who(base=dict(JOINED, **SWASH), x=3.5, wide=1.0, asc=1.02, desc=1.0, lean=24, gap=3.3, space=8., join=1., free=.42, bob=.05, indent=11, para=0, nib=(.24, 1., 0, .62, .45, .06), sign=dict(size=1.6, at=.36, lean=26, under='4,-7 24,-5.6 58,-6.4')),
     # Tomas: a thin biro in the left hand, leaning back and running uphill, late as he is
-    who(x=3.4, wide=.98, asc=1.08, desc=1.05, lean=-9, gap=3.2, space=12., join=.5, free=1.7, bob=.42, rise=.030, indent=0, para=.7, nib=(.145, 1., 0, .18, .15, .11), alt=dict(e=.2, y=.8, f=.4, r=.4, I=1., s=.2, g=.6), smear=.22, slip={'late.': 'lat', 'shelf.': 'shlef'}, sign=dict(size=2.0, at=.46, lean=-4, under='')),
+    who(x=3.4, wide=.98, asc=1.08, desc=1.05, lean=-9, gap=3.2, space=12., join=.5, free=1.7, bob=.42, rise=.030, indent=0, para=.7, nib=(.17, 1., 0, .18, .15, .11), alt=dict(e=.2, y=.8, f=.4, r=.4, I=1., s=.2, g=.6), smear=.22, slip={'late.': 'lat', 'shelf.': 'shlef'}, sign=dict(size=2.0, at=.46, lean=-4, under='')),
     # Bruno, who plays: a broad nib, held flat, big swinging letters that take the breath they need
-    who(x=3.7, wide=1.12, asc=.92, desc=.86, lean=12, gap=3.1, space=12.5, join=.3, free=1.1, bob=.55, indent=0, para=.25, nib=(.36, .32, 38, .12, .15, .12), alt=dict(d=.75, f=.7, t=.55, B=1., g=.7, E=.6, s=.25), slip={}, sign=dict(size=2.0, at=.46, lean=15, under='66,1 78,8 70,13 64,6 74,-5 40,-7 -4,-5')),
+    who(x=3.7, wide=1.12, asc=.92, desc=.86, lean=12, gap=3.1, space=12.5, join=.3, free=1.1, bob=.55, indent=0, para=.25, nib=(.36, .32, 38, .12, .15, .12), alt=dict(d=.75, f=.7, t=.55, B=1., g=.7, E=.6, s=.25), sign=dict(size=2.0, at=.46, lean=15, under='61,9.6 70,9 73,2 64,-4.6 34,-6.4 -4,-4.6')),
     # Oskar, the miller: a carpenter's pencil, pressed hard; square, separate letters, set down like sacks
-    who(x=3.8, wide=1.10, asc=.84, desc=.72, lean=1, stiff=.55, gap=3.3, space=12.5, join=0., free=1.35, bob=.38, rise=-.006, indent=0, para=.5, nib=(.36, .62, 20, .15, 0., .05), pencil=1., alt=dict(a=1., g=.0, k=.5, t=.0, y=1., r=.35), sign=dict(size=1.75, at=.42, lean=1, under='0,-5.4 58,-4.6'))]
+    who(x=3.8, wide=1.10, asc=.84, desc=.72, lean=1, stiff=.55, gap=3.3, space=12.5, join=0., free=1.35, bob=.38, rise=-.006, indent=0, para=.5, nib=(.36, .62, 20, .15, 0., .05), pencil=1., alt=dict(a=1., k=.5, y=1., r=.35), sign=dict(size=1.75, at=.42, lean=1, under='0,-5.4 58,-4.6'))]
 
 
 def cut(s):                                                     # a glyph's strokes: points, which are corners, and what marks them
@@ -115,7 +116,7 @@ def word(text, w, rng, joins=None):
         for i, (p, c, m) in enumerate(S):
             p = p * (w['wide'], 1); y = p[:, 1]; p[:, 1] = np.where(y > 10, 10 + (y - 10) * w['asc'], np.where(y < 0, y * w['desc'], y)); p = p @ J.T + (0, lift) + rng.normal(0, .20, p.shape) * w['free'] + (rng.normal(0, .5, 2) * w['free'] if i and len(p) == 2 else 0)
             T.append((p, c, m))
-        on = bool(last) and prev.islower() and ch.islower() and rng.random() < join and (loops or ch in 'imnruwpyvje' and '^' in last[2])
+        on = bool(last) and prev.islower() and ch.islower() and (rng.random() < join or loops and (ch == 's' or prev in 'ovwb')) and (loops or ch in 'imnruwpyvje' and '^' in last[2])
         pick = lambda no: [(p[k], c[k], m) for p, c, m in T for k in [np.array([q not in no for q in m])]]; L, r = sides(pick('~<^')); L = L if on or not k else sides(pick('<~^'))[0]
         if R is not None:                                       # by the space between them, not from edge to edge
             R = R if on else full
@@ -158,7 +159,7 @@ def layout(text, i, w, rng):
     while True:                                                 # as large as they like to write, or as the page allows
         u = w['x'] * k / 10; pitch = sh['rule'][1] if sh['rule'] else w['pitch'] * k; lines = []; n = 0.
         for j, p in enumerate(W):
-            x = l + (w['indent'] * k if j or not text.split('\n\n')[0].endswith(',') else 0); row = []; edge = 0
+            x = l + (w['indent'] * k if j or not text.split('\n\n')[0].endswith(',') else 0); row = []
             for S_, wd in p:
                 if row and x + wd * u > r + (1.5 if wd * u < 14 else 0): lines.append((n, row)); n += 1; row = []; x = l
                 row.append((S_, x)); x += (wd + w['space'] * (1 + rng.normal(0, .10) * w['free'])) * u
@@ -170,15 +171,15 @@ def layout(text, i, w, rng):
     down = min(spare * .22, 12); step = 1.; air = 0.                          # the rest of the page: a little above, a little between, a little before the name
     if sh['rule']: down = pitch if spare > (len(W) + 2) * pitch else 0; gaps = max(len(W), 1); air = 1. if spare - down >= gaps * pitch else 0.
     else: step = 1 + min(spare * .4 / max(need, 1), .20); air = min(spare * .35 / pitch / len(W), 1.)
-    out = []; tilt = math.tan(math.radians(w['lean'])); seen = -1; rows = 0
+    out = []; tilt = math.tan(math.radians(w['lean'])); rows = 0
     def put(S, x, y0, u, tilt, ph, am):
         for p, c, _ in S:
             q = p * u; q[:, 0] += q[:, 1] * tilt + x; f = (q[:, 0] - l) / 100; q[:, 1] += y0 + am * (np.sin(f * 7 + ph) + .6 * np.sin(f * 17 + ph * 2.3)) * .7 + w['rise'] * (q[:, 0] - l); out.append((q, c, u))
     par = np.cumsum([len(p) for p in W]); count = 0
     for n_, row in lines:
         j = int(np.searchsorted(par, count, 'right')); count += len(row); y = top - down - (n_ * step + j * air) * pitch; inn = rng.normal(0, .55) * w['free'] + (1.2 * rows / len(lines)) * w['free']; rows += 1
-        for S_, x in row: put(S_, x + inn, y, u, tilt, rng.uniform(0, 6.28) if x == row[0][1] else ph, w['bob']); ph = seen = seen if x != row[0][1] else rng.uniform(0, 6.28)
-    y -= pitch * (.95 + big * .5 + (min((y - foot) / pitch - big, 2.) * .5 if not sh['rule'] else 0)); y = max(y, foot)
+        ph = rng.uniform(0, 6.28); [put(S_, x + inn, y, u, tilt, ph, w['bob']) for S_, x in row]
+    y -= pitch * (.95 + big * .5 + (min((y - foot) / pitch - big, 2.) * .5 if not sh['rule'] else (y - foot) / pitch > big + 3)); y = max(y, foot)
     if sh['rule']: y = sh['rule'][0] + 1.2 - round((sh['rule'][0] + 1.2 - y) / pitch) * pitch
     us = u * s['size']; put(S, min(l + (r - l) * s['at'], r - sn * us), y, us, math.tan(math.radians(s['lean'])), 0, 0); return out
 
@@ -216,19 +217,19 @@ def page(job):
     small = lambda A: (np.clip(A, 0, 1).reshape(shape[0] // SS, SS, PX, SS).mean((1, 3)) * 255 + .5).astype(np.uint8); Image.fromarray(np.dstack([small(ink), small(mess), small(ink * 0)])).save(dest); return dest
 
 
-def letters():                                                  # (words, whose) out of the game's own list
+def letters():                                                  # (words, whose) out of the game's own list, and the inks
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../game/letters.gd')).read(); get = lambda k: [json.loads('"%s"' % t) for t in re.findall(r'\b%s\s*:?=\s*"((?:[^"\\]|\\.)*)"' % k, src)]
-    return [(t, 0) for t in get('NOTE') + get('AGAIN')] + [(t, i + 1) for k in ('text', 'reply') for i, t in enumerate(get(k)[:5])]
+    return [(t, 0) for t in get('NOTE') + get('AGAIN')] + [(t, i + 1) for k in ('text', 'reply') for i, t in enumerate(get(k)[:5])], re.findall(r'"(\w{6})"', re.search('const INKS.*', src)[0])
 
 
 if __name__ == '__main__':
-    dest = sys.argv[1] if len(sys.argv) > 1 else '../build'; jobs = [(t, i, hashlib.md5(t.encode()).hexdigest()[:8]) for t, i in letters()]
+    dest = sys.argv[1] if len(sys.argv) > 1 else '../build'; jobs, inks = letters(); jobs = [(t, i, hashlib.md5(t.encode()).hexdigest()[:8]) for t, i in jobs]
     if dest.endswith('.png'): os.makedirs('/tmp/hand', exist_ok=True); pick = [int(v) for v in sys.argv[2:]] or range(12); jobs = [(t, i, n, f'/tmp/hand/{n}.png') for t, i, n in jobs]; jobs = [jobs[k] for k in pick]
     else:
         for f in glob.glob(dest + '/ink.*'): os.remove(f)
         jobs = [(t, i, n, f'{dest}/ink.{n}.png') for t, i, n in jobs]
     with Pool(min(4, len(jobs))) as p: done = p.map(page, jobs, 1)
     if dest.endswith('.png'):                                   # a look at them, side by side on something like the paper
-        COL = ['#1d2433', '#4a2a22', '#1f2c5c', '#20242c', '#2b2a33', '#2a1c10']; rgb = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], np.float32); T = []
-        for (_, i, _, _), f in zip(jobs, done): a = np.asarray(Image.open(f), np.float32)[..., :1] / 255; T.append(rgb(SHEETS[i]['paper']) * (1 - a + a * rgb(COL[i]) / 255))
+        rgb = lambda h: np.array([int(h[-6:][i:i + 2], 16) for i in (0, 2, 4)], np.float32); T = []
+        for (_, i, _, _), f in zip(jobs, done): a = np.asarray(Image.open(f), np.float32)[..., :1] / 255; T.append(rgb(SHEETS[i]['paper']) * (1 - a + a * rgb(inks[i]) / 255))
         Image.fromarray(np.hstack(T).astype(np.uint8)).save(dest)

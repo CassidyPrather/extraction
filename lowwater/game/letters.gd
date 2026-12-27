@@ -138,7 +138,7 @@ func pin(text: String, i: int) -> void:
 		var p: ShaderMaterial = World.it.held.duplicate(); p.shader = load("res://shaders/paper.gdshader"); p.set_shader_parameter("ink", load(path)); p.set_shader_parameter("ink_colour", Color(INKS[i])); p.set_shader_parameter("spilt", Color(SPILT[i])); p.set_shader_parameter("lead", 1.0 if i == 5 else 0.0); l.mesh.material_override = p
 	else: type(l, text, i)
 	var m: Array = World.it.marks.rooms.letters; var b := Basis(Vector3.UP, deg_to_rad(m[3])); var row := i / 3; var col := i % 3
-	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.22 - row * 0.40, 0.012 + 0.002 * i)); hang(l)
+	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.208 - row * 0.40, 0.012 + 0.002 * i)); hang(l)
 	if i < board.size(): board[i] = l
 	else: board.append(l)
 
@@ -154,7 +154,7 @@ func type(l: Letter, text: String, i: int) -> void:
 		px *= 0.97
 	t.visibility_range_end = 9.0
 	t.text = line; t.pixel_size = px; t.width = (right - left) / px; t.line_spacing = PITCH / px - f.get_height(64); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.autowrap_trim_flags = 0; t.modulate = Color(INKS[i]); t.outline_size = 0
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.vertical_alignment = VERTICAL_ALIGNMENT_TOP; t.position = Vector3(left, FIRST + f.get_ascent(64) * px, 0.0016); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.vertical_alignment = VERTICAL_ALIGNMENT_TOP; t.position = Vector3(left, FIRST + f.get_ascent(64) * px, 0.013); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
 
 func hang(l: Letter) -> void:
 	if l.hand: l.hand.item = null

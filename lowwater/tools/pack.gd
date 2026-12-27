@@ -26,7 +26,6 @@ func _init() -> void:
 	quit()
 
 func ink() -> void:                                       # what tools/hand.py wrote
-	for f in DirAccess.get_files_at("res://build"): if f.begins_with("ink.") and f.ends_with(".res"): DirAccess.remove_absolute("res://build/" + f)
 	for f in DirAccess.get_files_at("res://build"):
 		if not (f.begins_with("ink.") and f.ends_with(".png")): continue
 		var img := Image.load_from_file("res://build/" + f); img.convert(Image.FORMAT_RG8); img.generate_mipmaps()
