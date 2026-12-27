@@ -1,13 +1,17 @@
 extends SceneTree
 # Turns tools/*.py output (build/*.bin) into Godot resources. Run headless.
-const LOOPS := ["roar", "lap", "lens", "tick", "wind", "night", "day"]
+const LOOPS := ["roar", "flood", "lap", "hull", "shore", "under", "lens", "tick", "wind", "night", "day"]
 const OLD := {"step_stone": "footsteps/concrete", "step_wood": "footsteps/wood", "step_water": "footsteps/water", "step_grass": "footsteps/gravel", "wind": "ambience/wind_mountain", "night": "ambience/insects_night", "day": "ambience/rural",
-	"shot": "guns/pistol_shot", "far_shot": "guns/distant_shot", "dry": "guns/dry_fire", "round": "guns/shell_insert", "open": "guns/shotgun_open", "close": "guns/shotgun_close", "casing": "guns/casing", "hit_stone": "impacts/concrete", "hit_metal": "impacts/metal", "hit_wood": "impacts/wood", "ricochet": "impacts/ricochet",
-	"clank": "machines/clank", "groan": "machines/groan", "servo": "machines/servo", "cloth": "physical/cloth", "catch": "physical/catch", "glass": "physical/glass_break", "wood": "physical/drop_wood", "metal": "physical/drop_metal", "tin": "physical/handle_metal", "whoosh": "physical/whoosh", "creak": "physical/door_creak", "paper": "physical/handle_plastic", "hurt": "physical/body_hit"}
+	"shot": "lake/shot", "far_shot": "guns/distant_shot", "dry": "guns/dry_fire", "round": "guns/shell_insert", "open": "guns/shotgun_open", "close": "guns/shotgun_close", "casing": "guns/casing", "hit_stone": "impacts/concrete", "hit_metal": "impacts/metal", "hit_wood": "impacts/wood", "ricochet": "impacts/ricochet",
+	"clank": "machines/clank", "groan": "machines/groan", "servo": "machines/servo", "cloth": "physical/cloth", "catch": "physical/catch", "glass": "physical/glass_break", "wood": "physical/drop_wood", "metal": "physical/drop_metal", "tin": "physical/handle_metal", "whoosh": "physical/whoosh", "creak": "physical/door_creak", "paper": "lake/paper", "hurt": "physical/body_hit",
+	"gull": "lake/gull", "wings": "lake/wings", "flop": "lake/flop", "lap": "lake/lap", "hull": "lake/hull", "shore": "lake/shore", "roar": "lake/roar", "flood": "lake/flood", "under": "lake/under", "splash": "lake/splash", "dip": "lake/dip", "swim": "lake/swim", "land": "lake/land", "rope": "lake/rope", "strain": "lake/strain", "lantern": "lake/lantern", "handbell": "lake/handbell", "crash": "lake/crash"}
+const LATE := {"clank": [1, 7, 8], "servo": [4], "open": [1], "step_stone": [5], "tin": [7]}          # takes that keep you waiting for the hit
 
 func _init() -> void:
-	var only := OS.get_cmdline_user_args()               # -- show: just that one
-	if only.size(): for f in only: pack(f)
+	var only := OS.get_cmdline_user_args()               # -- show: just that one; -- snd: just what you hear
+	for f in only:
+		if f == "snd": sounds()
+		else: pack(f)
 	if "town" in only: ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")
 	if only.size(): quit(); return
 	for n in ["noise", "cobble", "sett", "ashlar", "grit", "drift"]:
@@ -15,21 +19,26 @@ func _init() -> void:
 		img.generate_mipmaps()
 		ResourceSaver.save(ImageTexture.create_from_image(img), "res://build/%s.res" % n)
 	ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")       # headless Godot can't save 3D textures; world.gd slices it
+	sounds()
+	for f in DirAccess.get_files_at("res://build"):
+		if f.ends_with(".bin") and f not in ["show.bin", "town_thin.bin"]: pack(f.get_basename())
+	quit()
+
+func sounds() -> void:
 	DirAccess.make_dir_recursive_absolute("res://build/snd")
+	for f in DirAccess.get_files_at("res://build/snd"): if f.ends_with(".res"): DirAccess.remove_absolute("res://build/snd/" + f)
 	for f in DirAccess.get_files_at("res://build/snd"):
 		if not f.ends_with(".wav"): continue
 		var w := AudioStreamWAV.load_from_file("res://build/snd/" + f, {"compress/mode": 2})
 		if f.get_basename() in LOOPS: w.loop_mode = AudioStreamWAV.LOOP_FORWARD; w.loop_end = int(w.get_length() * w.mix_rate)
 		ResourceSaver.save(w, "res://build/snd/%s.res" % f.get_basename(), ResourceSaver.FLAG_COMPRESS)
-	for k in OLD:                                     # from the first game's CC0 library
+	for k in OLD:                                     # recorded; ../CREDITS.md says by whom
 		for i in range(1, 9):
 			var p: String = "../assets/audio/%s_%d.ogg" % [OLD[k], i]
 			if not FileAccess.file_exists(p): break
+			if i in LATE.get(k, []): continue
 			var o := AudioStreamOggVorbis.load_from_file(p); o.loop = k in LOOPS
 			ResourceSaver.save(o, "res://build/snd/%s_%d.res" % [k, i])
-	for f in DirAccess.get_files_at("res://build"):
-		if f.ends_with(".bin") and f not in ["show.bin", "town_thin.bin"]: pack(f.get_basename())
-	quit()
 
 func pack(name: String) -> void:
 	for f in DirAccess.get_files_at("res://build"):         # what an earlier, larger build left would be drawn too

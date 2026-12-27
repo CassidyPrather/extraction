@@ -125,12 +125,15 @@ func _physics_process(d: float) -> void:
 	velocity.x = lerpf(velocity.x, go.x, 1.0 - exp(-14.0 * d)); velocity.z = lerpf(velocity.z, go.z, 1.0 - exp(-14.0 * d))
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 9.8 * d
 	if depth > 1.15 and Main.it.boat.aboard == false: velocity.y = clampf((depth - 1.15) * 2.0, -1.0, 1.4)     # afloat
-	var from := global_position; var stood := is_on_floor(); move_and_slide(); if stood and go.length() > 0.3: step_up(from, go, d)
+	var from := global_position; var stood := is_on_floor(); var fell := -velocity.y; move_and_slide(); if fell > 2.6 and is_on_floor(): Sound.at("land", global_position, clampf(fell * 1.6 - 13.0, -9, 0)); if depth > 0.3: Sound.at("splash", global_position, -8)
+	if stood and go.length() > 0.3: step_up(from, go, d)
 	lag = lerpf(lag, 0.0, 1.0 - exp(-11.0 * d)); origin.position.y = -lag
 	var went := Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	if is_on_floor() and went > 0.002:
 		steps += went
 		if steps > (1.05 if run else 0.8): steps = 0.0; footstep(run)
+	elif depth > 1.0 and not Main.it.boat.aboard:              # a stroke, each metre or so
+		steps += went; if steps > 1.2: steps = 0.0; Sound.at("swim", head() + f * 0.5 - Vector3.UP * 0.2, -4)          # the water in your ears takes 7 off
 	if global_position.y < -45.0: place(World.it.ground(Vector3(2, -10, -4)), 0)
 
 ## The body goes where the head has gone, if it can. Where it can't, the view never jumps: you may lean out over a rail
@@ -166,8 +169,8 @@ func footstep(run: bool) -> void:
 	if depth > 0.04: k = "step_water"
 	elif Main.it.boat.aboard or (global_position.z < -64.0 and absf(global_position.x) < 4.5): k = "step_wood"
 	elif global_position.z < -64.0: k = "step_grass"
-	Sound.at(k, Vector3(global_position.x, y, global_position.z), -3.0 if run else -15.0)
-	if run: for i in bag + hands.map(func(h: Hand) -> Item: return h.item): if i and i.part == "bell": Sound.at("handbell", i.global_position, -12, 1, 9); Main.it.noise(global_position, 22.0)      # like carrying soup
+	Sound.at(k, Vector3(global_position.x, y, global_position.z), {step_stone = -1.0, step_wood = -8.0, step_grass = -8.0, step_water = -7.0}[k] + (6.0 if run else 0.0))          # recorded at different levels; heard at the same
+	if run: for i in bag + hands.map(func(h: Hand) -> Item: return h.item): if i and i.part == "bell": Sound.at("handbell", i.global_position, -16, 1, 9); Main.it.noise(global_position, 22.0)      # like carrying soup
 	if Main.it.lantern: Main.it.lantern.nudge(1.0 if run else 0.45)
 	if depth > 0.04: Fx.splash(global_position + Vector3.UP * depth, 0.4)
 	Main.it.noise(global_position, 13.0 if run else 5.0)
@@ -265,11 +268,11 @@ func touch(h: Hand, d: float) -> void:
 	var under := tip.y < w and not (b.floats() and absf(q.x) < 1.05 and absf(q.z) < 2.75)
 	if under:
 		h.stir += to.length()
-		if not h.wet or h.stir > 0.14: Fx.ring(Vector3(tip.x, w, tip.z), 0.5); Sound.at("step_water" if h.wet else "splash", tip, -24.0 if h.wet else -17.0, 1.5, 3); h.buzz(0.15 if h.wet else 0.3, 0.02); h.stir = 0.0
+		if not h.wet or h.stir > 0.14: Fx.ring(Vector3(tip.x, w, tip.z), 0.5); Sound.at("step_water" if h.wet else "dip", tip, -12.0 if h.wet else -4.0, 1.5 if h.wet else 1.0, 3); h.buzz(0.15 if h.wet else 0.3, 0.02); h.stir = 0.0
 	h.wet = under
 	if h.rope or h.tug or h.tapped > 0.0 or to.length() / d < 0.5: return
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, p + to.normalized() * 0.05, 1))
-	if hit: h.tapped = 0.25; Sound.at(h.item.soft if h.item else stuff(hit.collider, hit.position), hit.position, clampf(-24.0 + to.length() / d * 5.0, -22, -8), 1.15, 3); h.buzz(0.4, 0.02)
+	if hit: h.tapped = 0.25; var k: String = h.item.soft if h.item else stuff(hit.collider, hit.position); var bell := k == "churchbell"; Sound.at(k, hit.position, clampf(-16.0 + to.length() / d * 4.0, -14, -4) - (14.0 if bell else 0.0), 1.0 if bell else 1.15, 3); h.buzz(0.4, 0.02)
 
 ## What a wall sounds like, as far as anybody can tell from here.
 static func stuff(c: Node, p: Vector3) -> String:
@@ -279,11 +282,12 @@ static func stuff(c: Node, p: Vector3) -> String:
 
 func grab(h: Hand) -> void:
 	if h.full(): return
-	if Main.it.boat.rope_near(h): h.rope = true; h.buzz(0.4, 0.05); return
+	if Main.it.boat.rope_near(h): h.rope = true; Sound.at("rope", h.global_position, -14); h.buzz(0.4, 0.05); return
 	if near_pouch(h) and ammo > 0 and (h.near == null or h.near.where in ["holster", "belt"]): var n := mini(6, ammo); ammo -= n; h.take(Rounds.create(n)); return
 	if h.near: h.take(h.near); return
 	h.tug = Main.it.tug_at(h); h.pulled = h.global_position.y
-	if h.tug == "quilt": Sound.at("cloth", h.global_position, -6); h.buzz(0.2, 0.05)
+	if h.tug == "bell": Sound.at("rope", h.global_position, -12)
+	if h.tug == "quilt": Sound.at("cloth", h.global_position, -8); h.buzz(0.2, 0.05)
 
 func let_go(h: Hand) -> void:
 	h.rope = false; h.tug = ""
@@ -300,10 +304,10 @@ func stow(h: Hand) -> void:
 	var i := h.item; h.item = null; holster_it(i); h.buzz(0.4, 0.05)
 func holster_it(i: Item) -> void:
 	if i.hand: i.hand.item = null
-	i.taken(null); i.where = "holster"; holstered = i; i.reparent(belt, false); i.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2 + 0.12), Vector3(0.215, 0.05, 0.105)); Sound.at("cloth", global_position + Vector3.UP, -8)
+	i.taken(null); i.where = "holster"; holstered = i; i.reparent(belt, false); i.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2 + 0.12), Vector3(0.215, 0.05, 0.105)); Sound.at("cloth", global_position + Vector3.UP, -10)
 	if i is Revolver and (i as Revolver).opening: (i as Revolver).toggle()
 func put_in_bag(h: Hand) -> void:
-	var i := h.item; h.item = null; bag.append(i); i.hand = null; i.where = "bag"; i.reparent(belt, false); Sound.at("cloth", bag_mouth(), -6); h.buzz(0.4, 0.05)
+	var i := h.item; h.item = null; bag.append(i); i.hand = null; i.where = "bag"; i.reparent(belt, false); Sound.at("cloth", bag_mouth(), -8); h.buzz(0.4, 0.05)
 func forget(i: Item) -> void:
 	bag.erase(i); i.scale = Vector3.ONE
 	if holstered == i: holstered = null

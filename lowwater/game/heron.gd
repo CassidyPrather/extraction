@@ -125,12 +125,13 @@ func settle() -> void:
 	set_physics_process(false)
 
 func enter(s: int) -> void:
-	state = s; t = 0.0
+	var was := state; state = s; t = 0.0
 	match s:
-		HUNT: Sound.at("heron_see", head.global_position, 4, 1, 14); lost = 0.0
-		STRIKE: struck = false; veer = 0.0; Sound.at("servo", head.global_position, 2, 0.7, 8)
-		BLIND: Sound.at("heron_hurt", head.global_position, 4, 1, 14)
-		DOWN: Sound.at("heron_down", body.global_position, 6, 1, 16); empty_creel()
+		HUNT:
+			lost = 0.0; if was != STRIKE: Sound.at("heron_see", head.global_position, -9, 1, 14)          # not again after every blow
+		STRIKE: struck = false; veer = 0.0; Sound.at("servo", head.global_position, -2, 0.7, 10)
+		BLIND: Sound.at("heron_hurt", head.global_position, -9, 1, 14)
+		DOWN: Sound.at("heron_down", body.global_position, -7, 1, 16); Sound.at("groan", body.global_position, -6, 0.9, 16); Sound.after(1.1, "crash", global_position, -2, 0.7, 16); Sound.after(1.1, "thud", global_position, 0, 0.6, 16); empty_creel()
 
 ## It holds up what it took in the tip of its beak, shining, where you can see it and hear it rattle, until somebody sits it down.
 func steal(i: Item) -> void:
@@ -138,8 +139,9 @@ func steal(i: Item) -> void:
 	if i.hand: i.hand.item = null
 	i.hand = null; i.where = "creel"; i.freeze = true; i.visible = true; i.reparent(head); i.inside(0.0); i.glow(0.18); creel.append(i); prize.visible = true; Sound.at("whoosh", i.global_position, 0, 1, 10); rattle(4.0)
 	create_tween().tween_property(i, "transform", Transform3D(Basis.IDENTITY, Vector3(0, -0.34, -1.5 + 0.3 * creel.size())), 0.45)
-	await get_tree().create_timer(1.3).timeout; if creel: Sound.at("heron_idle", head.global_position, 2, 1.5, 12); rattle(0.0)
-func rattle(db: float) -> void: if creel: Sound.at("handbell" if creel[-1].part == "bell" else creel[-1].soft, head.global_position, db, 1, 10)
+	await get_tree().create_timer(1.3).timeout; if creel: Sound.at("heron_idle", head.global_position, -12, 1.5, 12); rattle(0.0)
+func rattle(db: float) -> void:
+	if creel: var bell: bool = creel[-1].part == "bell"; Sound.at("handbell" if bell else creel[-1].soft, head.global_position, db - (12.0 if bell else 6.0), 1, 10)
 
 func empty_creel() -> void:
 	var from := body.global_position; var to := head.global_position - head.global_basis.z * 1.15; var room := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty(); rattle(6.0)
@@ -151,12 +153,12 @@ func shot(z: String, p: Vector3) -> void:
 	Fx.spark(p, (Main.it.rig.head() - p).normalized())
 	if state == DOWN: Sound.at("hit_metal", p, 0, 1, 8); return
 	if z == "eye" and not blind:
-		blind = true; lens.visible = false; dead_lens.visible = true; Sound.at("glass", p, 6, 0.8, 12); enter(BLIND); stagger = 1.0
+		blind = true; lens.visible = false; dead_lens.visible = true; Sound.at("glass", p, 2, 0.8, 12); enter(BLIND); stagger = 1.0
 	elif z.begins_with("knee"):
 		var l: Dictionary = legs[int(z.right(1))]
-		Sound.at("hit_metal", p, 4, 0.8, 10); stagger = 0.8; knees += 1 if l.hurt else 1; l.hurt = true
+		Sound.at("hit_metal", p, 3, 0.8, 10); stagger = 0.8; knees += 1 if l.hurt else 1; l.hurt = true
 		if knees >= 3: enter(DOWN)
-		else: Sound.at("heron_hurt", head.global_position, 0, 1.1, 12); last_seen = Main.it.rig.global_position; if state != BLIND: enter(SEARCH if blind else HUNT)
+		else: Sound.at("heron_hurt", head.global_position, -11, 1.1, 12); last_seen = Main.it.rig.global_position; if state != BLIND: enter(SEARCH if blind else HUNT)
 	else:
 		Sound.at("hit_metal", p, 2, 1, 9); stagger = 0.3
 		if not blind and state != HUNT and state != STRIKE: last_seen = Main.it.rig.global_position; enter(SEARCH)
@@ -169,7 +171,7 @@ func hear(p: Vector3, r: float) -> void:
 	if state == HUNT: return
 	last_seen = p
 	if blind and d < 9.0: strike(p)
-	elif state != SEARCH or t > 1.5: enter(SEARCH); if r > 30: Sound.at("heron_idle", head.global_position, 0, 1.2, 10)
+	elif state != SEARCH or t > 1.5: enter(SEARCH); if r > 30: Sound.after(randf_range(0.0, 0.9), "heron_idle", head.global_position, -12, 1.2, 10)          # one after another
 
 func strike(p: Vector3) -> void: strike_at = p; enter(STRIKE)
 
@@ -201,7 +203,7 @@ func _physics_process(d: float) -> void:
 			look_yaw = curious() + sin(sway * 0.55 + phase) * 0.75
 			gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * (9.0 + 3.0 * sin(sway * 0.23)), d, 2.0)
 			if alarm > 0.35 and state == WALK: enter(SEARCH)
-			if voice < 0: voice = randf_range(14, 34); Sound.at("heron_idle", head.global_position, -6, 1, 10)
+			if voice < 0: voice = randf_range(14, 34); Sound.at("heron_idle", head.global_position, -16, 1, 10)
 		LOOK:
 			look_yaw = curious() + sin(t * 1.0) * 1.35; gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * 10.0, d, 2.0)
 			if alarm > 0.35: enter(SEARCH)
@@ -209,7 +211,7 @@ func _physics_process(d: float) -> void:
 		PICK:
 			gaze_to(global_position - global_basis.z * 3.0, d, 2.0)
 			if alarm > 0.35: enter(SEARCH)
-			elif t > 4.5: enter(WALK); Sound.at("tin", head.global_position, -8)
+			elif t > 4.5: enter(WALK); Sound.at("tin", head.global_position, -6)
 		SEARCH:
 			if not blind: gaze_to(last_seen + Vector3(sin(t * 1.3) * 2.2 * minf(t * 0.3, 1.0), 0.8, cos(t * 0.9) * 1.6 * minf(t * 0.3, 1.0)), d, 4.0)
 			if flat.call(global_position, last_seen) > 8.0: to = last_seen; want = 1.8
@@ -225,7 +227,7 @@ func _physics_process(d: float) -> void:
 			if t < 0.55 and not blind and sees: strike_at = rig.global_position
 			gaze_to(strike_at, d, 9.0); face(strike_at, d, 2.0)
 			if t > 0.92 and not struck:
-				struck = true; Sound.at("clank", strike_at, 4, 0.8, 9); Fx.puff(strike_at, Vector3.UP); if World.it.water > strike_at.y - 0.1: Fx.splash(strike_at, 2.0)
+				struck = true; Sound.at("clank", strike_at, 2, 0.8, 9); Sound.at("thud", strike_at, -2, 0.9, 9); Fx.puff(strike_at, Vector3.UP); if World.it.water > strike_at.y - 0.1: Fx.splash(strike_at, 2.0)
 				if not Main.it.boat.aboard and flat.call(rig.global_position, strike_at) < 1.15 and absf(rig.global_position.y - strike_at.y) < 2.0: Main.it.hurt(self)
 			if t > 2.3: enter(SEARCH if blind or lost > 1 else HUNT); lost = 0.0
 		BLIND:
@@ -284,7 +286,7 @@ func stride(d: float) -> void:
 		var l: Dictionary = legs[worst]; var rest: Vector3 = global_transform * REST[worst] - global_basis.z * minf(speed * 0.55, 1.3)
 		l.was = l.turn; l.from = l.at; l.to = World.it.ground(Vector3(rest.x, ground_y + 2.6, rest.z)); l.k = 0.0
 		if absf(l.to.y - ground_y) > 3.0: l.to.y = ground_y
-		if randf() < 0.5: Sound.at("servo", l.at + Vector3.UP * 3, -12, 0.75, 6)
+		if randf() < 0.5: Sound.at("servo", l.at + Vector3.UP * 3, -10, 0.75, 6)
 	var y := 0.0
 	for i in 3:
 		var l: Dictionary = legs[i]
@@ -293,7 +295,7 @@ func stride(d: float) -> void:
 			l.at = (l.from as Vector3).lerp(l.to, e) + Vector3.UP * sin(PI * l.k) * (0.75 + absf(l.to.y - l.from.y) * 0.5)
 			l.turn = (l.was as Basis).slerp(global_basis.orthonormalized(), e)        # a foot turns in the air, never on the ground
 			if l.k >= 1.0:
-				var wet: bool = World.it.water > l.at.y - 0.05; Sound.at("clank", l.at, -7, 0.62, 7)
+				var wet: bool = World.it.water > l.at.y - 0.05; Sound.at("clank", l.at, -3, 0.62, 9)
 				rattle(-6.0); var by: float = l.at.distance_to(Main.it.rig.global_position)
 				if by < 8.0: Sound.at("thud", l.at, lerpf(-3.0, -14.0, by / 8.0), 0.8, 6); for h in Main.it.rig.hands: h.buzz(0.35 * (1.0 - by / 8.0), 0.05)          # in the ground, and in you
 				if wet: Sound.at("splash", l.at + Vector3.UP * 0.2, -4, 0.8, 7); Fx.splash(Vector3(l.at.x, World.it.water, l.at.z), 1.6)

@@ -237,6 +237,36 @@ it. Thirty seconds now versus archaeology later.
 | `assets/audio/machines/truck_depart_*.ogg` | Freesound "R19-48-Old Large Truck Start Idle Out.wav" — <https://freesound.org/s/487161/> | craigsmith | CC0 1.0 | 2026-10 |
 | `assets/audio/explosions/grenade_sharp_*.ogg` | OpenGameArt "25 CC0 bang / firework SFX" (bang_01.ogg, bang_02.ogg, bang_04.ogg, bang_05.ogg, bang_07.ogg, bang_10.ogg) — <https://opengameart.org/content/25-cc0-bang-firework-sfx> | rubberduck | CC0 1.0 | 2026-10 |
 | `assets/audio/explosions/grenade_heavy_*.ogg` | OpenGameArt "25 CC0 bang / firework SFX" (cannon_01.ogg, cannon_02.ogg, cannon_03.ogg, cannon_04.ogg, cannon_05.ogg) — <https://opengameart.org/content/25-cc0-bang-firework-sfx> | rubberduck | CC0 1.0 | 2026-10 |
+| `assets/audio/lake/gull_*.ogg` | Freesound "Herring Gull 1.wav" — <https://freesound.org/s/538016/> | Canardo55 | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/gull_*.ogg` | Freesound "Herring Gull passing over roof" — <https://freesound.org/s/744592/> | genghisattenborough | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/gull_*.ogg` | Freesound "Herring Gull 2.wav" — <https://freesound.org/s/538015/> | Canardo55 | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/lap_*.ogg` | Freesound "water lake waves light gentle lap at boats on beach.flac" — <https://freesound.org/s/637945/> | kyles | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/shore_*.ogg` | Freesound "water lake waves light gentle lap at boats on beach.flac" — <https://freesound.org/s/637945/> | kyles | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/hull_*.ogg` | Freesound "waves lap at small boat hull motorboat +distant birds.flac" — <https://freesound.org/s/637980/> | kyles | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/roar_*.ogg` | Freesound "field recording atmo waterfall weir zoom h2n" — <https://freesound.org/s/415997/> | Garuda1982 | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/flood_*.ogg` | Freesound "Water running through weir" — <https://freesound.org/s/191879/> | zachrau | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/under_*.ogg` | Freesound "Underwater [Loop] AMB.wav" — <https://freesound.org/s/366159/> | DCSFX | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/handbell_*.ogg` | Freesound "handbell.wav" — <https://freesound.org/s/352242/> | dikt | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/paper_*.ogg` | Freesound "PageRustle" — <https://freesound.org/s/211246/> | Tomoyo Ichijouji | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/paper_*.ogg` | Freesound "Paper Rustling 01.wav" — <https://freesound.org/s/171320/> | swidmark | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/paper_*.ogg` | Freesound "rustling paper.wav" — <https://freesound.org/s/181774/> | keweldog | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/rope_*.ogg` | Freesound "ropes" — <https://freesound.org/s/391946/> | ssierra1202 | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/strain_*.ogg` | Freesound "hamp rope creaks" — <https://freesound.org/s/231438/> | 6polnic | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/splash_*.ogg` | Freesound "Big Water Splash" — <https://freesound.org/s/442773/> | qubodup | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/splash_*.ogg` | Freesound "Rock Splash" — <https://freesound.org/s/583348/> | Fission9 | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/splash_*.ogg` | Freesound "water splash- small" — <https://freesound.org/s/390005/> | morganveilleux | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/dip_*.ogg` | Freesound "water_splash_10shots.wav" — <https://freesound.org/s/50623/> | vibe_crc | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/swim_*.ogg` | Freesound "lake swimming" — <https://freesound.org/s/372518/> | dawidwmika | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/land_*.ogg` | Freesound "Footsteps_Mountain_Boots_Rock_Jump_Sequence_Mono.wav" — <https://freesound.org/s/558477/> | Nox_Sound | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/lantern_*.ogg` | Freesound "Oil Lantern Open and Close" — <https://freesound.org/s/516740/> | ImAFoley | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/lantern_*.ogg` | Freesound "Oil Lantern Rattle" — <https://freesound.org/s/516739/> | ImAFoley | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/crash_*.ogg` | Freesound "Scrap metal dropping / crashing" — <https://freesound.org/s/587443/> | SamsterBirdies | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/wings_*.ogg` | Freesound "Bird flapping wings" — <https://freesound.org/s/238555/> | Elfman-Rox | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/flop_*.ogg` | Freesound "Water Slapping (fast)" — <https://freesound.org/s/679390/> | adviseme333 | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/flop_*.ogg` | Freesound "FishFlappingTail.wav" — <https://freesound.org/s/649003/> | ramattahatta | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/shot_*.ogg` | Freesound "gun_9mm_5m_left_side_m10.wav" — <https://freesound.org/s/377787/> | johanwestling | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/shot_*.ogg` | Freesound "gun_.22mm_7.5mm_9mm_close_single_shots_m10.wav" — <https://freesound.org/s/377786/> | johanwestling | CC0 1.0 | 2026-12 |
+| `assets/audio/lake/shot_*.ogg` | Freesound "Bryco Arms Model 38 - 1 shot" — <https://freesound.org/s/159703/> | AnthonyChan0 | CC0 1.0 | 2026-12 |
 | `assets/audio/hrir/sadie_d2_kemar.bin` | SADIE II database, D2 (KEMAR) HRIRs, 48 kHz 256-tap — <https://zenodo.org/records/12092466>; built by `scripts/audio_hrir.py`, see `assets/audio/hrir/NOTICE` | University of York AudioLab (Armstrong, Thresh, Murphy, Kearney) | Apache-2.0 | 2026-10 |
 
 The texture rows are produced by `scripts/fetch_assets.py`. The exact source

@@ -28,7 +28,7 @@ var stays: Array[MeshInstance3D] = []
 var lap: AudioStreamPlayer3D
 var hook := Vector3(-0.28, 1.96, 1.35)
 var drift := 0.0
-var creak := 3.0
+var creak := 3.0; var tug := 0.0
 var left := false                # you have been ashore since it came down
 var felt := [0.0, 0.0]
 signal arrived
@@ -50,7 +50,7 @@ func _ready() -> void:
 	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; corks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; get_parent().add_child(corks)
 	for i in 7: var to := lines if i < 5 else stays; to.append(World.thing("line", get_parent()))
 	World.it.reflect(load("res://build/things.boat.0.res"), visual)
-	lap = Sound.loop("lap", self, -14.0, 3.0); place()
+	lap = Sound.loop("hull", self, -14.0, 3.0); place()
 
 static func flat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.9; m.emission_enabled = true; m.emission = c * 0.25; return m
@@ -91,13 +91,15 @@ func _physics_process(d: float) -> void:
 		if can_go() and not aboard and s < 1.0 and Main.it.clock < 0.0: speed = move_toward(speed, -1.2, d * 0.6)          # nobody in it: it goes home
 		elif can_go() and absf(s - to) * length < 4.0 and (Main.it.clock >= 0.0 or to > 0.5 or speed < -0.05): speed = move_toward(speed, 0.6 if to > 0.5 else -0.6, d * 0.6)
 	var haste := minf(absf(want), 2.2) * 7.0 if held and work else 0.0
-	if haste > 3.0 and Main.it.haste < 0.1: Sound.at("groan", Vector3(293, 6, 58), 8, 0.5, 160)          # the gates answer
+	if haste > 3.0 and Main.it.haste < 0.1: Sound.at("groan", Vector3(293, 6, 58), 0, 0.5, 160)          # the gates answer
 	Main.it.haste = move_toward(Main.it.haste, haste, d * (12.0 if haste > Main.it.haste else 6.0))
-	if held and absf(want) > 0.6 and randf() < d * 1.6: Sound.at("rope", line_at(0), -12)
+	tug -= d; if held and absf(want) > 0.6 and tug < 0.0:          # each new hold sounds in rig.gd; at a desk there are none
+		tug = randf_range(0.8, 1.05); if pull_in != 0.0: Sound.at("rope", line_at(0), -14)
+		if randf() < 0.3: Sound.at("strain", line_at(-1.0), -6)
 	if not can_go() or Main.it.wait >= 0.0: speed = 0.0          # and once it has come to the buoy it stays for the horn
 	var s0 := s; s = clampf(s + speed * d / length, 0.0, 1.0)
 	if s in [0.0, 1.0]:
-		if absf(speed) > 0.15 and s != s0: Sound.at("wood", global_position, -6)
+		if absf(speed) > 0.15 and s != s0: Sound.at("wood", global_position, 0)
 		speed = 0.0
 	drift += d; place()
 	left = aground and (left or not aboard); if lap: lap.volume_db = move_toward(lap.volume_db, -14.0 if floats() else -80.0, d * 20.0)
@@ -119,7 +121,7 @@ func _physics_process(d: float) -> void:
 	creak -= d
 	if creak < 0.0:
 		creak = randf_range(5, 14)
-		if floats() and aboard: Sound.at("creak", global_position, -20, 0.7)
+		if floats() and aboard: Sound.at("creak", global_position, -14, 0.7)
 
 func swing() -> void:
 	var tilt := -0.16 * (1.0 - plank_a * plank_a) + plank_a * plank_a * plank_down()
@@ -137,7 +139,7 @@ func place() -> void:
 	var w := World.it; var p := A.lerp(B, s); var y := w.water - DRAFT
 	var bed: float = w.marks_y + 0.03
 	var g := s > 0.9 and y <= bed
-	if g and not aground and is_inside_tree() and Main.it and Main.it.started: grounded.emit(); Sound.at("thud", global_position, 2)
+	if g and not aground and is_inside_tree() and Main.it and Main.it.started: grounded.emit(); Sound.at("thud", global_position, 0)
 	aground = g
 	global_position = Vector3(p.x, maxf(y, bed) if s > 0.9 else y, p.z)
 	RenderingServer.global_shader_parameter_set("g_boat", Vector4(p.x, global_position.y, p.z, 0))

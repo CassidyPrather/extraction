@@ -58,7 +58,7 @@ static func tracer(a: Vector3, b: Vector3) -> void:
 
 static func casing(g: Transform3D, v: Vector3) -> void:
 	if it == null: return
-	var m := World.thing("casing", it); m.global_transform = g; it.bits.append([m, v, 9.8, 0.0, 1.4, 0.0, -1.0]); Sound.at("casing", g.origin, -10)
+	var m := World.thing("casing", it); m.global_transform = g; it.bits.append([m, v, 9.8, 0.0, 1.4, 0.0, -1.0]); Sound.after(randf_range(0.55, 0.8), "casing", g.origin - Vector3.UP, -6)          # when it lands
 
 func _process(d: float) -> void:
 	for i in range(bits.size() - 1, -1, -1):

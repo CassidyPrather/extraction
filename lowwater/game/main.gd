@@ -79,7 +79,7 @@ func morning() -> void:
 	rig.ammo = maxi(rig.ammo, 12)
 	var to := letters.board[0].global_position - BED; rig.place(BED, atan2(-to.x, -to.z)); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
 	await get_tree().create_timer(1.7).timeout                 # the board is what you wake to; it stirs, the more so with something new on it
-	for i in (3 if news else 1): Sound.at("paper", (news if news else letters.board[0]).slot.origin, -2 if news else -6, 1, 4); await get_tree().create_timer(0.45).timeout
+	for i in (3 if news else 1): Sound.at("paper", (news if news else letters.board[0]).slot.origin, 0 if news else -6, 1, 4); await get_tree().create_timer(0.45).timeout
 
 ## Is it home, or in the boat? Then it stays.
 func brought(p: Vector3) -> bool: var q := boat.global_transform.affine_inverse() * p; return p.z < -62.0 and p.y > -0.5 or absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > -0.1 and q.y < 1.5
@@ -106,17 +106,18 @@ func recall() -> Dictionary:
 func sleep(lost := false) -> void:
 	if rig.busy: return
 	rig.busy = true; for h in rig.hands: rig.let_go(h)
+	Sound.hush("descent", 1.5)
 	await rig.fade(1.0, 1.6).finished
 	if lost: for i in rig.bag.duplicate(): letters.put_back(i)
 	day += 1; await get_tree().create_timer(0.8).timeout; morning()
 
 func swept() -> void:
 	if rig.busy: return
-	stats.swept += 1; Sound.at("roar", rig.head(), -6); Sound.at("splash", rig.head(), 2); sleep(true)
+	stats.swept += 1; Sound.at("swept", rig.head(), -5); sleep(true)
 
 func hurt(by: Heron) -> void:
 	if rig.busy: return
-	health -= 1; heal = 0.0; stats.hurt += 1; rig.tired = 1.0; Sound.at("hurt", rig.head(), 2); for h in rig.hands: h.buzz(1.0, 0.25)
+	health -= 1; heal = 0.0; stats.hurt += 1; rig.tired = 1.0; Sound.at("hurt", rig.head(), 0); for h in rig.hands: h.buzz(1.0, 0.25)
 	if not vr: rig.velocity += (rig.global_position - by.global_position).normalized() * 5.0          # in a headset the dark after a blow says it
 	var i: Item = null
 	for j in rig.bag: if j is Letters.Find: i = j
@@ -131,7 +132,7 @@ func away(gone: bool) -> void:
 
 func ending() -> void:
 	await get_tree().create_timer(3.0).timeout; life.boats_out()
-	for i in 5: Sound.at("window_%d" % (i + 1), Vector3(-20 + i * 12, 4, 60), 8, 1, 80); await get_tree().create_timer(0.9).timeout
+	for i in 5: Sound.at("window_%d" % (i + 1), Vector3(-20 + i * 12, 4, 60), -2, 1, 80); await get_tree().create_timer(0.92).timeout          # two beats apart, so they make a round
 
 func played(p: Vector3) -> void:                          # the cornet, at the top of the tower
 	if p.y > -2.0 and p.z > -30.0 and not blown.has("bruno"): blown.bruno = true; await get_tree().create_timer(1.6).timeout; life.toll()
@@ -150,8 +151,11 @@ func tug_at(h: Hand) -> String:
 func late() -> bool: return clock >= 200.0                # the lake has been down: there is an evening to sleep off
 func at_bed() -> bool: return Vector2(rig.global_position.x + 3.2, rig.global_position.z + 91.6).length() < 1.7 and rig.global_position.y > 0.6
 func shelve(h: Hand, i: Item) -> bool:
-	if i is Letters.Letter: h.item = null; letters.hang(i); Sound.at("paper", i.global_position, -8); h.buzz(0.2, 0.03); return true
-	if i == lantern: h.item = null; hook_lantern() if boat.aboard else belt_lantern(); return true
+	if i is Letters.Letter: h.item = null; letters.hang(i); Sound.at("paper", i.global_position, -4); h.buzz(0.2, 0.03); return true
+	if i == lantern:
+		h.item = null; if boat.aboard: hook_lantern(); Sound.at("lantern", lantern.global_position, -6)
+		else: belt_lantern()
+		return true
 	if i is Letters.Find:
 		var near := false
 		for k in 5: near = near or i.global_position.distance_to(letters.slot(k) + Vector3.UP * 0.12) < 0.5
@@ -160,7 +164,7 @@ func shelve(h: Hand, i: Item) -> bool:
 func hook_lantern() -> void:
 	rig.forget(lantern); if lantern.hand: lantern.hand.item = null
 	lantern.taken(null); lantern.where = ""; lantern.visible = true; lantern.reparent(boat.visual, false); lantern.transform = Transform3D(Basis.IDENTITY, boat.hook)
-func belt_lantern() -> void: lantern.taken(null); lantern.where = "belt"; lantern.reparent(rig.belt, false); lantern.transform = Transform3D(Basis.IDENTITY, Vector3(-0.17, 0.02, -0.16)); Sound.at("tin", lantern.global_position, -12)
+func belt_lantern() -> void: lantern.taken(null); lantern.where = "belt"; lantern.reparent(rig.belt, false); lantern.transform = Transform3D(Basis.IDENTITY, Vector3(-0.17, 0.02, -0.16)); Sound.at("lantern", lantern.global_position, -8)
 func lantern_to_hand() -> void:
 	var h := rig.hands[1]
 	if h.item == lantern: shelve(h, lantern)
@@ -175,7 +179,7 @@ static func along(t: Array, x: float) -> float:
 	return t[-1][1]
 
 func horn(n: int) -> void:
-	for i in n: Sound.at("horn", Vector3(240, 6, 58), 14, 1, 160); if n > 1: await get_tree().create_timer(4.5).timeout
+	for i in n: Sound.at("horn", Vector3(240, 6, 58), 0, 1, 160); if n > 1: await get_tree().create_timer(6.0).timeout
 
 func _physics_process(d: float) -> void:
 	if not started: return
@@ -205,7 +209,7 @@ func _physics_process(d: float) -> void:
 	rig.lids = maxf(smoothstep(0.0, 2.2, sleepy) * 0.9, smoothstep(2.0, 9.0, swim) * 0.85); Sound.muffle(smoothstep(0.0, 2.0, swim))
 	if sleepy > 2.2: sleepy = 0.0; sleep()
 	letters.far()
-	for i: Item in loose.duplicate(): if is_instance_valid(i) and i.where == "hand": rig.ammo += 6; i.hand.item = null; loose.erase(i); i.queue_free(); Sound.at("round", rig.head(), -4)
+	for i: Item in loose.duplicate(): if is_instance_valid(i) and i.where == "hand": rig.ammo += 6; i.hand.item = null; loose.erase(i); i.queue_free(); Sound.at("round", rig.head(), -6)
 	if lantern.where == "" and lantern.get_parent() == self: belt_lantern()
 
 ## The water takes you, unless the boat is there to be climbed into.
@@ -219,7 +223,7 @@ func lake(d: float) -> void:
 		else: swept()
 	if clock >= 722.0 and not boat.aboard and rig.global_position.z > -50.0 and swim <= 0.0:       # dry, on top of the tower
 		sleep()
-func haul() -> void: stats.hauled += 1; swim = 0.0; Sound.at("splash", rig.global_position, 0); rig.place(boat.global_transform * Vector3(0, 0.45, 0.3), rig.facing()); rig.dark = 1.0; rig.fade(0.0, 0.8)
+func haul() -> void: stats.hauled += 1; swim = 0.0; Sound.at("splash", rig.global_position, -2); rig.place(boat.global_transform * Vector3(0, 0.45, 0.3), rig.facing()); rig.dark = 1.0; rig.fade(0.0, 0.8)
 
 ## ---- desk help, and keeping up with a headset ----
 func add_hint() -> void:
