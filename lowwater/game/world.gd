@@ -106,13 +106,13 @@ func _ready() -> void:
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
 			if part == "shore": m.lod_bias = 0.75          # never closer than the river
 			if part.begins_with("cast"):          # the town as plain shapes, seen by the sun alone. Both sides stop light, or it comes in behind a wall
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.17; m.material_override = both; m.layers = PLAIN
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.12; m.material_override = both; m.layers = PLAIN
 			if part == "shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.layers = TOWN; m.material_override = both          # as plain, but all of it, for the lantern
 			if part.begins_with("lite"):          # the light version of the town: what the pools see
 				m.visible = false
 				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)
 				var plain := reflect(r); plain.lod_bias = 0.3; plain.name = "lite_%d" % mirrored.size()
-			if r.get_aabb().end.y > 0.1 and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r); seen.lod_bias = 1.0 if r.get_aabb().end.y > 6.0 and part == "civic" else 0.35; if part == "civic": seen.set_meta("civic", true)
+			if (r.get_aabb().end.y > 0.1 or part == "ground") and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r if r.get_aabb().end.y > 0.1 else coarse(r, 0.5)); seen.lod_bias = 1.0 if r.get_aabb().end.y > 6.0 and part == "civic" else 0.35; if part == "civic": seen.set_meta("civic", true)
 	for q: Array in [[93.5, 0.0, 1.0, 230.0], [-93.5, 0.0, 1.0, 230.0], [0.0, 88.5, 190.0, 1.0], [0.0, -123.5, 190.0, 1.0]]:          # past here the hills are only to look at. Nothing but you is stopped
 		var b := StaticBody3D.new(); b.collision_layer = Boat.RAIL; b.collision_mask = 0; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(q[2], 90.0, q[3]); c.shape = x; b.add_child(c); b.position = Vector3(q[0], 0, q[1]); add_child(b)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)
@@ -179,6 +179,14 @@ func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 	var flame := Main.it.lamp.global_position if Main.it.lamp.is_inside_tree() else Vector3.ZERO; RenderingServer.global_shader_parameter_set("g_flame", Vector4(flame.x, flame.y, flame.z, float(Main.it.lamp.visible)))
 	Main.it.lamp.light_energy = 1.6 * maxf(minf(eyes, 1.9), 1.0 + 1.2 * smoothstep(0.62, 0.95, evening))            # the lantern shouldn't dazzle eyes that are used to the dark
 
+## One of a mesh's plainer versions, for good: the engine never picks one while you stand on it.
+func coarse(m: ArrayMesh, off: float) -> ArrayMesh:
+	var s := RenderingServer.mesh_get_surface(m.get_rid(), 0); var best := PackedByteArray()
+	for q: Dictionary in s.get("lods", []): if q.edge_length <= off: best = q.index_data
+	if best.is_empty(): return m
+	var i := PackedInt32Array(); var wide: bool = s.vertex_count > 65536; i.resize(best.size() / (4 if wide else 2)); for k in i.size(): i[k] = best.decode_u32(k * 4) if wide else best.decode_u16(k * 2)
+	var a := m.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = i; var c := ArrayMesh.new(); c.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return c
+
 func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:
 	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = depth
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 60.0
@@ -216,7 +224,7 @@ func set_water(y: float) -> void:
 	for q in mirrored:
 		if q.get_parent() != self: continue
 		var b := q.get_aabb(); var plain := q.name.begins_with("lite")                 # full: the tower as it is. Falling: the whole town, plainly. Down: only what the river sees
-		q.visible = (y < -1.2 and b.end.y > y and (y > -19.0 or b.end.z > 47.0)) if plain else y > -1.2 if q.has_meta("civic") else y > -19.0 or b.get_center().z > 70.0 or b.end.x > 200.0
+		q.visible = (y < -1.2 and b.end.y > y and (y > -19.0 or b.end.z > 47.0)) if plain else y > -1.2 if q.has_meta("civic") else b.end.y > y + 0.3 and (y > -19.0 or b.end.z > 56.0) if b.end.y < 0.1 else y > -19.0 or b.get_center().z > 70.0 or b.end.x > 200.0
 	RenderingServer.global_shader_parameter_set("g_water", y); RenderingServer.global_shader_parameter_set("g_wet", wet)
 
 func drown(eye: Vector3) -> void:       # looking along the lake you see the sky in it, not the streets below: don't draw them

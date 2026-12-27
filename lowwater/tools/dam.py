@@ -49,10 +49,10 @@ def house(m, L, tall, rng, dial, marks, up):
     m.box((12.9, .8, 5.0), TRIM, STONE, .12, pos=(0, 5.5, 1.2), **o); m.box((13.5, .8, 6.0), TRIM, STONE, .14, pos=(0, 6.3, 1.3), **o)
     # two gates in stone frames at the foot, their lifting rods in brackets all the way up
     tilt = -math.degrees(math.atan(LEAN))
-    ajar = 0 if up else 2.6                                 # the pair the river goes out by stands open
+    ajar = 2.6                                              # all three pairs stand open tonight; the river goes out by the lowest
     for x in (-3.0, 3.0):
         with m.at((x, TOP, 3.0), pitch=tilt):
-            if ajar: m.box((3.2, 3.2, .20), '#0b0a09', PLAIN, 0, pos=(0, -33.9, .06), **o)
+            m.box((3.2, 3.2, .20), '#0b0a09', PLAIN, 0, pos=(0, -33.9 + up, .06), **o)
             m.box((.30, 40 - up, .30), '#5a4034', METAL, 0, pos=(0, -20.5 + up / 2, .55), **o)
             for sx in (-1, 1): m.box((.34, 46, .36), PIER, STONE, .05, pos=(sx * 1.75, -23, .10), **o)
             for k in range(11):
@@ -64,13 +64,22 @@ def house(m, L, tall, rng, dial, marks, up):
         for yw, w, off, n in ((0, W, D / 2, 3), (90, D, W / 2, 2), (-90, D, W / 2, 2), (180, W, D / 2, 0)):
             with m.at((0, 0, 0), yaw=yw), m.at((-w / 2, 0, off)):
                 xs = [w * (i + 1) / (n + 1) + (i - (n - 1) / 2) * .35 for i in range(n)]
-                m.wall(w, H, [(x - .85, 1.5, x + .85, 5.6, .85) for x in xs], .55, CREAM, CHALK, PLASTER, PLASTER, **o)
-                for x in xs:
+                way = {90: 1, -90: 0}.get(yw)           # at either end one window goes down to the ground: a door, for whoever walks along the top
+                m.wall(w, H, [(x - .85, 0 if i == way else 1.5, x + .85, 5.6, .85) for i, x in enumerate(xs)], .55, CREAM, CHALK, PLASTER, PLASTER, **o)
+                for i, x in enumerate(xs):
+                    if i == way:
+                        m.box((1.74, 3.0, .12), '#3d5348', WOOD, .01, pos=(x, 1.5, -.42), **o); m.box((1.74, .24, .34), TRIM, STONE, .03, pos=(x, 3.1, -.30), **o); m.box((2.5, .34, 1.1), TRIM, STONE, .05, pos=(x, -.15, .50), **o)
+                        for q in (-.41, .41):
+                            for y_, h_ in ((.78, 1.0), (2.12, 1.2)): m.box((.62, h_, .05), '#4b6456', WOOD, .02, pos=(x + q, y_, -.35), **o)
+                        with m.at((x, 3.2, -.42)): sash(m, 1.7, 2.4, .85)
+                        with m.at((x, 3.2, -.60)): lamps_lit(m, 1.8, 2.5)
+                        pr.arch(m, x, 4.75, .85, .85, 9, .48, -.11, .19, TRIM, None, rng, .035); continue
                     with m.at((x, 1.5, -.42)): sash(m, 1.7, 4.1, .85)
                     with m.at((x, 1.5, -.60)): lamps_lit(m, 1.8, 4.2)
                     m.box((2.3, .28, .6), TRIM, STONE, .05, pos=(x, 1.38, .06), **o)
                     pr.arch(m, x, 4.75, .85, .85, 9, .48, -.11, .19, TRIM, None, rng, .035)
-                m.box((w + .5, .9, .34), PIER, STONE, .08, pos=(w / 2, .45, .02), **o); m.box((w + .3, .34, .34), TRIM, STONE, .06, pos=(w / 2, 6.55, .0), **o)
+                for a, b in (((-.25, xs[way] - .85), (xs[way] + .85, w + .25)) if way is not None else ((-.25, w + .25),)): m.box((b - a, .9, .34), PIER, STONE, .08, pos=((a + b) / 2, .45, .02), **o)
+                m.box((w + .3, .34, .34), TRIM, STONE, .06, pos=(w / 2, 6.55, .0), **o)
                 m.box((w + .9, .5, .9), TRIM, STONE, .1, pos=(w / 2, H - .1, .1), **o); m.box((w + 1.5, .36, 1.4), TRIM, STONE, .1, pos=(w / 2, H + .32, .1), **o)
                 for k in range(int(H / .95)):
                     if 1.0 < k * .95 + .45 and abs(k * .95 + .45 - 6.55) > .3: m.box((1.25 if k % 2 else .85, .78, .24), pr.tint(PIER, rng), STONE, .05, pos=((1.25 if k % 2 else .85) / 2 - .1, k * .95 + .45, .02), **o); m.box((.85 if k % 2 else 1.25, .78, .24), pr.tint(PIER, rng), STONE, .05, pos=(w - (.85 if k % 2 else 1.25) / 2 + .1, k * .95 + .45, .02), **o)

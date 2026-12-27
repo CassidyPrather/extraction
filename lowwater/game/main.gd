@@ -41,6 +41,8 @@ var sleepy := 0.0
 var pulse := 0.0
 var veiled := false                    # the dashboard is up
 var off := false                       # the headset has been taken off
+var wake_to := Vector3.ZERO; var was_up := false
+var lag := 0.0                         # how far the sun is behind: hands on the rope hurry the water, not the evening
 var unseen := false                    # you were put to bed, or woke, with nobody in the headset
 var best := 0.0                        # the highest rate the headset has run at
 signal woke
@@ -96,11 +98,15 @@ func morning() -> void:
 		if f.where == "shelf": continue
 		if f.where == "bag" or letters.back.has(f.part) or brought(f.global_position): letters.shelve(f)      # somebody has tidied up
 		else: letters.put_back(f)
-	var news := letters.post()                                # the first new thing on the board, if there is one
-	world.set_evening(0.05); world.set_wet(-60.0); world.set_water(World.FULL); boat.s = 0.0; boat.speed = 0.0; boat.aground = false; boat.place(); hook_lantern()
+	# the last of them home, and nobody has seen its window lit: you wake again the same night, and see it from your bed
+	var night := letters.back.size() == Letters.ALL.size() and not letters.due.is_empty(); if night: clock = 760.0; if was_up: day -= 1
+	was_up = true; lag = 0.0; letters.sat = 0.0
+	var news := letters.post(night)                           # the first new thing on the board, if there is one
+	world.set_evening(1.0 if night else 0.05); world.set_wet(-60.0); world.set_water(World.FULL); boat.s = 0.0; boat.speed = 0.0; boat.aground = false; boat.place(); hook_lantern()
 	if gun.where != "holster": rig.holster_it(gun)
 	rig.ammo = maxi(rig.ammo, 12)
-	var to := letters.board[0].global_position - BED; rig.place(BED, atan2(-to.x, -to.z)); unseen = get_tree().paused or not rig.tracked(); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
+	wake_to = (letters.windows[letters.due[-1]] if night else letters.board[0]).global_position; rig.place(BED, atan2(BED.x - wake_to.x, BED.z - wake_to.z)); unseen = get_tree().paused or not rig.tracked(); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
+	if night: return
 	await get_tree().create_timer(1.7, false).timeout                 # the board is what you wake to; it stirs, the more so with something new on it
 	for i in (3 if news else 1): Sound.at("paper", (news if news else letters.board[0]).slot.origin, 0 if news else -6, 1, 4); await get_tree().create_timer(0.45, false).timeout
 
@@ -170,7 +176,7 @@ func away(gone: bool) -> void:
 	for h in rig.hands:
 		if gone: h.keep = h.item != null
 		else: boat.slack = 0.35; h.last = Transform3D.IDENTITY; h.hist.clear(); h.was_at = Vector3.INF          # it was put down and picked up, it didn't swing
-	if not gone and unseen and clock < 0.0 and rig.global_position.distance_to(BED) < 0.5: unseen = false; rig.place(BED, atan2(BED.x - letters.board[0].global_position.x, BED.z - letters.board[0].global_position.z))          # so you do wake facing the board
+	if not gone and unseen and (clock < 0.0 or clock >= 760.0) and rig.global_position.distance_to(BED) < 0.5: unseen = false; rig.place(BED, atan2(BED.x - wake_to.x, BED.z - wake_to.z))          # so you do wake facing the board
 	elif not gone and started and Vector2(rig.head().x - rig.global_position.x, rig.head().z - rig.global_position.z).length() > 0.6: rig.recentre()          # put on again somewhere else in the room
 	get_tree().paused = gone and started
 
@@ -231,7 +237,7 @@ func _physics_process(d: float) -> void:
 	if clock >= 0.0:
 		var was := clock; clock += d * (pace + haste); if was < 0.001: was = -1.0
 		for t in HORNS: if was < t and clock >= t: horn(HORNS[t])
-		var y0 := world.water; var y := along(TIDE, clock); world.set_water(y); world.set_evening(along(LATE, clock))
+		var y0 := world.water; var y := along(TIDE, clock); world.set_water(y); lag = maxf(lag + d * haste - d * pace * 0.6, 0.0); world.set_evening(along(LATE, clock - lag))
 		if clock < 420.0: world.set_wet(maxf(y, along(WET, clock)))
 		life.falling = y < y0 - 1e-5; life.rising = y > y0 + 1e-5; life.surfaced(y0, y); life.alarm = clock < 200.0 or clock > 400.0 and clock < 722.0
 		if y0 >= -0.6 and y < -0.6 or y0 < -0.6 and y >= -0.6: life.toll()          # its rope hangs down the tower into the lake: when that moves, it pulls

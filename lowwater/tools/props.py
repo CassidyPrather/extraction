@@ -1124,6 +1124,8 @@ def sinker(m, rng):
         c, t = at((i + .5) * .066), norm(at((i + .5) * .066 + .01) - at((i + .5) * .066 - .01)); up = np.array([0, 1., 0]) if abs(t[1]) < .8 else np.array([0, 0, 1.]); w = norm(np.cross(t, up)); v = np.cross(w, t); a = math.pi / 4 * (1 if i % 2 else -1); w, v = w * math.cos(a) + v * math.sin(a), v
         g = np.linspace(0, 2 * math.pi, 11); m.tube(c + t * (np.cos(g) * .046)[:, None] + w * (np.sin(g) * .027)[:, None], .0085, tint(['#6b4630', '#5a4034', '#77503a'][i % 3], rng, .85, 1.1), METAL, 5, solid=False)
 
+    with m.at((-.62, .012, .10)): ropecoil(m, .30, 9, .016, own(rng))          # and the length of rope that reaches from there to the top of the lake
+
 
 def wash_pole(m, rng, h=4.75, arm=.62, no=0):
     """One end of a washing line: a pole with a braced arm and two pulleys, in a stone shoe, with somewhere to hang the peg bag."""

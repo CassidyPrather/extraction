@@ -221,9 +221,10 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8), room=L / (k + 1) / 2)
                     if dx is not None:
                         q0 = dx - .58
-                        for sx in (-1, 1): m.box((.21, 2.1, .22 if inside else .42), STN, STONE, pos=(dx + sx * .675, 1.02, 0 if inside else -.10), solid=False)          # a centimetre into the opening, like the arch, so the plaster behind never shows
-                        pr.arch(m, dx, 1.9, .58, .4, 7, .235, -.12 if inside else -.30, .12, STN, CHALK, rng)
+                        for sx in (-1, 1): m.box((.24, 2.1, .22 if inside else .42), STN, STONE, pos=(dx + sx * .66, 1.02, 0 if inside else -.10), solid=False)          # four centimetres into the opening, like the arch, so the plaster behind never shows, not even from far off
+                        pr.arch(m, dx, 1.9, .58, .4, 7, .235, -.12 if inside else -.30, .12, STN, CHALK, rng, lap=.04)
                         m.box((1.5, .14, .5), STN2, STONE, pos=(dx, .0, .2))
+                        if not inside: m.box((1.14, .14, .46), STN2, STONE, .01, pos=(dx, -.004, -.24), solid=False)          # and on under the leaf
                         out = m.point((dx, 0, .75)); drop = base - float(lies(out[0], out[2])) - .07          # steps, where the street lies lower
                         for i in range(1, 1 + max(0, math.ceil((drop - .06) / .17))): m.box((1.5 + .24 * i, .17, .5 + .28 * i), STN2 if i % 2 else STN, STONE, .02, pos=(dx, .07 - .17 * i - .085 + .015, .2 + .14 * i))
                         n_ = max(0, math.ceil((drop - .06) / .17)); foot = -.07 - .17 * n_ + .015; hw_, zo = .75 + .12 * n_, .45 + .28 * n_          # the lowest is bedded on the street, however the street slopes
@@ -1302,7 +1303,7 @@ def farm(m):
     rng = np.random.default_rng(1907); at = lambda a, b: np.array([a * .93 - b * .37, b * .93 + a * .37]); rows = lambda v: (v * .618) % 1          # in step with fields() in the shader
     ends, posts = [], []
     def wall_(p, q):
-        if p[1] < 90 and (p[0] + 41) * (q[0] + 41) < 0 and abs(q[0] - p[0]) > 8:          # a gateway where the road over the bridge goes through
+        if p[1] < 215 and (p[0] + 41) * (q[0] + 41) < 0 and abs(q[0] - p[0]) > 8:          # a gateway where the road over the bridge goes through
             e = (q - p) / abs(q[0] - p[0]); c = p + e * abs(p[0] + 41)
             for a, b in ((p, c - e * 1.9), (c + e * 1.9, q)): wall_(a, b)
             for s in (-1, 1):                         # a post only where there's a wall for it to end
@@ -1313,7 +1314,7 @@ def farm(m):
             return
         for k in range(k_ := max(1, int(np.linalg.norm(q - p) / 11))):
             u, v = p + (q - p) * k / k_, p + (q - p) * (k + 1.02) / k_; c = (u + v) / 2; y = float(height(*c))
-            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05: ends.extend((u, v)); drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2, cope=bool(c[1] < 108 and abs(c[0]) < 80))
+            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05 and min(float(height(*u)), float(height(*v))) > -26.9: ends.extend((u, v)); drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2, cope=bool(c[1] < 108 and abs(c[0]) < 80))
     for v in range(-5, 3):
         for u in range(-6, 9):
             wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u + 1 - rows(v)) * 44, (v + 6) * 30)); wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u - rows(v)) * 44, (v + 7) * 30))
@@ -1342,7 +1343,7 @@ def farm(m):
                         if np.linalg.norm(q - p) < 1.5: continue
                         k_ = max(1, int(np.linalg.norm(q - p) / 13))
                         for k in range(k_): drystone(m, p + (q - p) * k / k_, p + (q - p) * (k + 1.02 * (k < k_ - 1) + (k == k_ - 1)) / k_, r2, 1.05, step=1.1 if abs(a) < 80 else 2.0)
-    for x, z, w, d, yaw in ((34, 92, 9, 5.5, 14), (-46, 121, 11, 6, -20)):
+    for x, z, w, d, yaw in ((34, 92, 9, 5.5, 14), (-60, 121, 11, 6, -20)):
         a = math.radians(yaw); g = lambda u, v: np.array([x + u * math.cos(a) + v * math.sin(a), z - u * math.sin(a) + v * math.cos(a)])
         for p, q, h in ((g(-w / 2, d / 2), g(-1.0, d / 2), 2.3), (g(1.0, d / 2), g(w / 2, d / 2), 2.0), (g(w / 2, d / 2), g(w / 2, -d / 2), 3.3), (g(w / 2, -d / 2), g(-w / 2, -d / 2), 2.4), (g(-w / 2, -d / 2), g(-w / 2, d / 2), 3.1)): drystone(m, p - norm(q - p) * .2, q + norm(q - p) * .2, rng, h, .55, .5, .08)
 
@@ -1351,7 +1352,7 @@ def woods(m, rng, kinds, cols):
     """The far side's trees: thick woods on the heights and down the gullies, a few left standing in the fields. Each crown is a lumpy dome; from here nobody can see a trunk."""
     gx, gz = np.meshgrid(np.arange(-370, 340, 5.0), np.arange(212, 372, 5.0)); x, z = gx.ravel() + rng.uniform(-2.2, 2.2, gx.size), gz.ravel() + rng.uniform(-2.2, 2.2, gx.size); y = height(x, z)
     thick = fbm(np.stack([x * .013 + 3, x * 0 + 1, z * .019], -1)) + .16 * smooth(262, 330, z) - .05
-    keep = (y > 1.6) & ((thick > .555) | (rng.random(len(x)) < .012)); x, y, z = x[keep], y[keep], z[keep]; n = len(x); k = kinds(x, z); tall = rng.random(n) < np.where(k == 3, .75, .06)
+    keep = (y > 1.6) & ((thick > .555) | (rng.random(len(x)) < .012)); x, z = x[keep], z[keep]; y = lies(x, z); n = len(x); k = kinds(x, z); tall = rng.random(n) < np.where(k == 3, .75, .06)
     nu, nv = 8, 5; u, v = np.meshgrid(np.arange(nu + 1) / nu * 2 * math.pi, np.linspace(-.28, 1, nv + 1) * math.pi / 2, indexing='ij'); d = np.stack([np.cos(u) * np.cos(v), np.sin(v), np.sin(u) * np.cos(v)], -1)          # one dome, for all of them
     s = rng.uniform(2.9, 4.6, n) * np.where(tall, .72, 1); up = s * np.where(tall, rng.uniform(2.3, 3.2, n), rng.uniform(.95, 1.35, n)); lump = 1 + .34 * (noise((d[None] * 1.9 + rng.uniform(0, 90, (n, 1, 1, 3))).reshape(-1, 3)).reshape(n, nu + 1, nv + 1) - .5); lump[:, -1] = lump[:, 0]
     r = np.where(tall[:, None, None], (1 - .55 * np.clip(d[None, ..., 1], 0, 1)), 1) * lump; V = np.stack([x[:, None, None] + d[None, ..., 0] * r * s[:, None, None], y[:, None, None] + s[:, None, None] * .55 + d[None, ..., 1] * lump * up[:, None, None], z[:, None, None] + d[None, ..., 2] * r * s[:, None, None]], -1)
@@ -1395,7 +1396,7 @@ def shore():
     # far cottages, in three hamlets; five of them are the people you write to
     homes = []
     for i in range(17):
-        x0, k = ((-132, i), (28, i - 6), (128, i - 12))[(i > 5) + (i > 11)]; x = x0 + (k // 2) * 17 + (k % 2) * 8 + rng.uniform(-3, 3); z = 226 + (k % 2) * 15 + rng.uniform(-3, 4)
+        x0, k = ((-132, i), (28, i - 6), (128, i - 12))[(i > 5) + (i > 11)]; x = x0 + (k // 2) * 23 + (k % 2) * 11.5 + rng.uniform(-3, 3); z = 226 + (k % 2) * 15 + rng.uniform(-3, 4)
         for _ in range(20): z += 2 * (float(lies(x, z - 4)) < 1.2)          # clear of a full lake
         y = float(lies(x, z - 3.9)) + .05                       # level with the ground at the door, and dug in behind
         with m.at((x, y + .15, z), yaw=180 + rng.uniform(-24, 24), scale=1.25): dam.cottage(m, i, rng, homes, lies)

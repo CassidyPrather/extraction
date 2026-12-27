@@ -545,6 +545,7 @@ func carry(d: float) -> void:
 		var th: Transform3D = l.thigh.global_transform; var sh: Transform3D = l.shin.global_transform
 		ram(i, body.global_transform * (HIPS[i] * Vector3(0.45, 1, 0.45) + Vector3(0, -0.20, 0)), th * Vector3(0, -0.70, 0.24), px); ram(i + 3, th * Vector3(0, -0.90, 0.24), sh * Vector3(0, -0.28, 0.25), px)
 	var e := World.it.evening; var on := 0.0 if blind or state == DOWN else 1.0; var hot := 1.0 if state in [HUNT, STRIKE] else smoothstep(0.1, 1.0, alarm) * 0.7
+	if head.global_position.y < World.it.water + 0.1: on = 0.0          # a lamp doesn't burn under water
 	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; var shut := smoothstep(-0.55, 0.05, lift) * (0.45 if state == LEAVE else 1.0); lamp.light_energy = World.it.eyes * on * shut * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0; lens.visible = on > 0; dark_lens.visible = on == 0.0 and not blind
 	if on > 0.0:                                          # a wall stops the haze as it stops the light
 		var i := tick % 8; var a := i * TAU / 8.0; var o := lamp.global_position; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + head.global_basis * Vector3(cos(a) * 0.2, -sin(a) * 0.2, -1.0) * 24.0, 1)); far[i] = o.distance_to(r.position) if r else 24.0; beam_mat.set_shader_parameter("far", far)

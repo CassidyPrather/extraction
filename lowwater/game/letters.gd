@@ -102,22 +102,25 @@ func shelve(f: Item) -> void:
 func lit(part: String) -> void: due.append(part); hush = 0.0; Sound.at("wood", finds[part].global_position, -4)
 
 ## A window waits to be seen: it lights when you turn to the lake, or after ten seconds if you don't. Several share one tune.
+var sat := 0.0          # how long you've stayed at home this morning
 func _process(d: float) -> void:
-	var hour := 17.8 + maxf(Main.it.clock, 0.0) / 3600.0 if hands and finds.clock.has_meta("goes") else 10.17          # stopped at ten past ten till it's home and wound; then it keeps time
+	if Main.it.clock < 0.0: sat += d
+	var hour := 17.8 + (sat + maxf(Main.it.clock, 0.0)) / 3600.0 if hands and finds.clock.has_meta("goes") else 10.17          # stopped at ten past ten till it's home and wound; then it keeps time
 	for k in hands.size(): hands[k].rotation.z = -hour * TAU / [12.0, 1.0][k]
 	if due.is_empty() or Main.it.rig.busy: return
 	hush += d; var cam := Main.it.rig.cam; var n: Node3D = windows[due[-1]]
-	if hush < 1.2 or hush < 10.0 and (n.global_position - cam.global_position).normalized().dot(-cam.global_basis.z) < 0.7: return
+	var last := back.size() == ALL.size(); if last and (World.it.evening < 0.9 or World.it.water < -1.0): return          # the last of all is for the dark, with the lake there to carry it, and never behind your back
+	if hush < 1.2 or (last or hush < 10.0) and (n.global_position - cam.global_position).normalized().dot(-cam.global_basis.z) < 0.7: return
 	Sound.at("window_%d" % back.size(), n.global_position, 5, 1, 120)          # three hundred metres off
 	for k in due.size():
 		n = windows[due[k]]; n.visible = true
 		for m in n.get_children(): m.scale = Vector3.ONE * 0.01; var t := create_tween(); t.tween_interval(k * 0.9 + 0.01); t.tween_property(m, "scale", Vector3.ONE, 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	due.clear(); Main.it.save()
-	if back.size() == ALL.size(): Main.it.ending()
+	if last: Main.it.ending()
 
 ## What ought to be on the board this morning: M.'s note, the letters so far, and an answer from whoever has had theirs. The newest, if any has come.
-func post() -> Letter:
-	var new: Letter = null; var had := board.size(); known = back.duplicate()
+func post(night := false) -> Letter:
+	var new: Letter = null; var had := board.size(); known = back.filter(func(k: String) -> bool: return not (night and due.has(k)))
 	var last := 0
 	for k in ALL.size(): if known.has(ALL[k].part): last = k + 1
 	for i in mini(maxi(4 + back.size(), last + 1), ALL.size() + 1):          # whoever has had theirs answers, in whatever order they were found
@@ -173,7 +176,7 @@ func window(a: Dictionary) -> void:
 	var to := Vector3(0, 2, -70) - n.position; n.rotation.y = atan2(to.x, to.z)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var k := int(a.home) / 2; var warm := Color(1.0, 0.62 + 0.05 * (k % 4), 0.24 + 0.05 * (k % 3))          # nobody's lamp is quite like next door's
-	for r: Rect2 in [Rect2(-1.0, -1.3, 1.5 + 0.3 * (k % 3), 2.4), Rect2(5.0 if k % 2 == 0 else -6.4, -0.9, 1.3, 1.7), Rect2(1.9 if k % 2 == 0 else -2.7, -2.2, 0.8, 3.0)].slice(0, 1 + k % 3):
+	for r: Rect2 in [Rect2(-1.0, -1.3, 1.5 + 0.3 * (k % 3), 2.4), Rect2(3.9, -0.9, 1.3, 1.7), Rect2(1.9, -2.2, 0.8, 3.0)].slice(0, 1 + k % 3):
 		for q in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]: st.set_color(warm); st.set_normal(Vector3.BACK); st.set_uv(Vector2.ONE); st.set_uv2(Vector2(8, 0)); st.add_vertex(Vector3(r.position.x + r.size.x * q.x, r.position.y + r.size.y * q.y, 0.8))
 	var mesh := st.commit(); var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = World.it.paint; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); World.it.reflect(mesh, n)
 	n.add_child(Life.halo(Color(1.0, 0.60, 0.22), 24.0, 0.8))

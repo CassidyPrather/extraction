@@ -118,7 +118,7 @@ class Gull:
 		if perch >= 0:
 			var who := Main.it.rig.head(); if p.distance_to(who) < 4.5: up_from(who); return
 			if w > p.y - 0.15: up_from(p + Vector3(randf() - 0.5, 0, randf() - 0.5)); return
-			if until < 0.0 and e < 0.66: up_from(p + Vector3(randf() - 0.5, 0, randf() - 0.5)); return
+			if until < 0.0 and e < 0.80: up_from(p + Vector3(randf() - 0.5, 0, randf() - 0.5)); return
 			if randf() < d * 0.25: look = yaw + randf_range(-1.3, 1.3)
 			var turn := wrapf(look - n.rotation.y, -PI, PI); if absf(turn) > 0.01: n.transform = Transform3D(Basis(Vector3.UP, n.rotation.y + clampf(turn, -d * 5.0, d * 5.0)) * Basis.from_scale(Vector3.ONE * SIZE), p)
 			return
@@ -171,6 +171,9 @@ func _process(d: float) -> void:
 			var p := fly_at[i] + Vector3(sin(t * 0.5 + i * 1.7) * 1.2, sin(t * 0.7 + i * 2.3) * 0.5, cos(t * 0.43 + i * 0.9) * 1.2); var k := smoothstep(0.5, 0.75, e) * pow(maxf(sin(t * 1.1 + i * 5.1), 0.0), 3.0)
 			if p.y < w.water + 0.3: k = 0.0
 			flies.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, p)); flies.multimesh.set_instance_color(i, Color(k, k, k, 1))
+	if not boats.is_empty() and Main.it.clock >= 0.0 and w.water < -0.6:
+		for b in boats: b[0].queue_free()
+		boats.clear()
 	for b in boats:
 		b[1] += Vector3(sin(b[2]) * 0.1, 0, -0.55 * smoothstep(0.0, 2.0, b[1].z - b[3])) * d; b[2] += d * 0.2; var by: Vector3 = b[1] - Main.it.boat.global_position; if absf(by.z) < 5.0 and absf(by.x) < 1.6: b[1].x += (1.7 * signf(by.x + 0.001) - by.x) * minf(d * 2.5, 1.0)          # and the bow wave puts them aside
 		if absf(b[1].x + 9.6) < 3.6 and b[1].z > -21.0 and b[1].z < 6.0: b[1].x = move_toward(b[1].x, -9.6 + 3.7 * signf(b[1].x + 9.6 + 0.001), d * 0.5)          # round the tower

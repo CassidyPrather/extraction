@@ -94,6 +94,10 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 		float wind = (sin(wp.x * 0.061) * 5.0 + sin(wp.x * 0.027 + 1.0) * 9.0) * smoothstep(44.0, 120.0, wp.x), off = min(abs(wp.z - 22.5 - wind), abs(wp.z + 41.0 + wind * 0.7)) + (fine.g - 0.5) * 0.5, there = smoothstep(210.0, 120.0, wp.x) * smoothstep(0.25, 0.45, mid.r);
 		grown *= 1.0 - there * smoothstep(2.1, 1.7, off); grown = max(grown, there * smoothstep(0.42 + e * 8.0, 0.42 - e * 8.0, off)); bed = mix(bed, vec3(0.47, 0.41, 0.31), there * smoothstep(0.42 + e * 9.0, 0.42 - e * 9.0, abs(off - 0.95)) * 0.8);
 	}
+	if (wp.z > 78.0 && wp.z < 215.0 && abs(wp.x + 41.0) < 4.0 && n.y > 0.72) {          // and the road over the bridge, up through the fields to the villages
+		float off = abs(wp.x + 41.0) + (fine.g - 0.5) * 0.5, there = smoothstep(78.0, 82.0, wp.z) * smoothstep(0.20, 0.38, mid.r);
+		grown *= 1.0 - there * smoothstep(2.1, 1.7, off); grown = max(grown, there * smoothstep(0.42 + e * 8.0, 0.42 - e * 8.0, off)); bed = mix(bed, vec3(0.47, 0.41, 0.31), there * smoothstep(0.42 + e * 9.0, 0.42 - e * 9.0, abs(off - 0.95)) * 0.8);
+	}
 	if (n.y > 0.72) {                                             // where it has dried it has cracked, as in the streets
 		vec4 md = texture(g_mud, p / 2.4), wide = texture(g_mud, p / 7.3 + 0.4); float dry = smoothstep(0.42, 0.56, mid.a * 0.6 + broad.r * 0.4) * smoothstep(0.6, 0.0, grown) * (1.0 - lawn) * smoothstep(0.02, 0.30, wp.y - g_water), k = smoothstep(0.10, 0.03, px); vec2 g = mix(wide.rg, md.rg, k) - 0.5;
 		bed = mix(bed, bed * vec3(1.22, 1.24, 1.26) * (1.0 + (mix(wide.a, md.a, k) - 0.5) * 0.5) * (1.0 - 0.65 * (1.0 - mix(wide.b, md.b, k))), dry); nn = normalize(nn + vec3(g.x, 0.0, g.y) * 1.3 * dry);
