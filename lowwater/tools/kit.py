@@ -618,7 +618,8 @@ def write(path, parts, meta=None):
                    i=d['i'].astype('<i4'))
         if 'col' in d: arr['col'] = d['col'].astype('<f4')
         if 'bones' in d: arr['bi'], arr['bw'] = d['bones'][0].astype('<i4'), d['bones'][1].astype('<f4')
-        h = {}
+        for l, (_, i) in enumerate(d.get('lods', ())): arr[f'l{l}'] = i.astype('<i4')
+        h = {'errs': [float(e) for e, _ in d['lods']]} if 'lods' in d else {}
         for k, a in arr.items():
             b = a.tobytes(); h[k] = [at, len(b)]; at += len(b); blob.append(b)
         head['parts'][name] = h

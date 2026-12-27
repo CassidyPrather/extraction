@@ -43,7 +43,10 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope
             c = rgb(BARK[form]) * (.80 + .36 * noise(V * (5, 1.6, 5) + seed))[..., None]; foot = np.exp(-np.maximum(V[..., 1], 0) / .45)[..., None]
             if form == 'birch': c = c * np.where(noise(V * (2.2, 11, 2.2) + seed) > .70, .30, 1)[..., None]
             return c * (1 - .42 * foot) + rgb('#5f6638') * .22 * foot * (noise(V * 6 + seed) > .5)[..., None]
-        m.grid(bole, (5, 9, 13, 18)[detail], len(hs) - 1, bark, DEAD, solid=bool(detail)); m.tags.append(('shades', len(m.P) - 1, len(m.P)))
+        m.grid(bole, (5, 9, 13, 18)[detail], len(hs) - 1, bark, DEAD, solid=bool(detail))
+        U, H_ = np.meshgrid(np.linspace(0, 1, (5, 9, 13, 18)[detail] + 1), hs, indexing='ij'); q = lambda A: [A[:-1, :-1], A[1:, :-1], A[1:, 1:], A[:-1, 1:]]; q_ = lambda A: (lambda a: np.concatenate([np.stack([a[0], a[1], a[2]], 1), np.stack([a[0], a[2], a[3]], 1)]))([x.reshape(-1) for x in q(A)])
+        m.S[-1] = q_(H_) * s + rng.integers(0, 40); m.G[-1] = np.clip(q_(U - .5) * 6.28318 * thick * 1.15 * s, -4.5, 4.5) * .1          # bark runs up a tree, however wide its roots
+        m.tags.append(('shades', len(m.P) - 1, len(m.P)))
         # a limb to every bough, up and out, bending as it goes
         for (c, w, frm) in B:
             if (detail == 0 and w[0] < .9) or form == 'poplar' and detail < 2: continue

@@ -1179,6 +1179,13 @@ def one(n):
 if __name__ == '__main__':
     only = sys.argv[2:] or list(PARTS)
     with Pool(4) as pool: res = dict(pool.map(one, only, chunksize=1))
+    from thin import fewer                                    # the engine makes none of its own for a thing with bones, and the hands are always there
+    for n in {'glove', 'arm'} & set(res):
+        d = res[n]; I, P = d['i'].reshape(-1).astype(np.uint32), d['p'].astype(np.float32).copy(); A = np.concatenate([d['n'], d['c'], d['sky'][:, None], d['bounce'][:, None]], 1).astype(np.float32).copy(); W = np.array([.0010] * 3 + [.0035] * 3 + [.002] * 2); lods = []
+        for e in (.00012, .0003, .0007, .0016, .004, .010):
+            i = fewer(lods[-1][1].astype(np.uint32) if lods else I, P, A, W, e)
+            if len(i) < .8 * (len(lods[-1][1]) if lods else len(I)): lods.append((e * 2, i))
+        d['lods'] = lods; print(n, len(I) // 3, [(e, len(i) // 3) for e, i in lods])
     q = np.arange(90) + .5; a, y = q * math.pi * (3 - math.sqrt(5)), 1 - 2 * q / 90; r = np.sqrt(1 - y * y); D = np.stack([r * np.cos(a), y, r * np.sin(a)], 1)          # the outermost points each way: what a thing rolls and rests on
     hard = lambda n: res[n]['p'][res[n]['p'][:, 1] > -.67]; hulls = {n: np.unique(hard(n)[(hard(n) @ D.T).argmax(0)].round(4), axis=0).tolist() for n in SOLID if n in res}          # not the weed under the buoy
     write(sys.argv[1], res, dict(glove=sculpted.binds(), hulls=hulls)); print(len(res), 'parts', sum(len(d['i']) for d in res.values()), 'tris')

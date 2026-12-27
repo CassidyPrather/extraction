@@ -107,8 +107,8 @@ def build(m):
     def tubeform(z0, z1, off, wr=0.0):
         def f(u, v): z = z0 + (z1 - z0) * v; a = u * 6.28318; k = 1 + wr * np.sin(a * 5 + 2 * np.sin(a) + v * 2) * np.sin(v * 3.1416); return np.stack([np.cos(a) * (rx(z) + off) * k, np.sin(a) * (ry(z) + off) * k, z], -1)
         return f
-    m.grid(tubeform(.046, .112, .0016, .022), 48, 14, lambda V: rgb(PATCH) * (.86 + .3 * fbm(V.reshape(-1, 3) * 50, 2)).reshape(*V.shape[:-1], 1), CLOTH, True, solid=False)
-    m.grid(tubeform(.060, .112, -.0008, .022), 48, 5, '#5a3820', CLOTH, True, solid=False)
+    once(m, tubeform(.046, .112, .0016, .022), 48, 14, lambda V: rgb(PATCH) * (.86 + .3 * fbm(V.reshape(-1, 3) * 50, 2)).reshape(*V.shape[:-1], 1), CLOTH)
+    once(m, tubeform(.060, .112, -.0008, .022), 48, 5, '#5a3820', CLOTH, inward=True)
     rim = lambda z, o: tubeform(z, z + 1e-6, o)(np.linspace(0, 1, 61), np.zeros(61)); m.tube(rim(.112, .0004), .0024, '#6d4022', CLOTH, 8, solid=False); m.tube(rim(.0465, .0010), .0016, '#6d4022', CLOTH, 7, solid=False)
     out = lambda q: (lambda g: g / np.linalg.norm(g, axis=1, keepdims=True))(q * (1, .6, 0))
     for z in (.1062, .1034): stitches(m, rim(z, .0019), THREAD, lift=out)
@@ -133,10 +133,21 @@ def wool(u, z, r, deep, o=0.0):
     for k, (n, turn, ph, w) in enumerate(((118, .9, 0, 1), (83, -1.2, 2.1, .8), (171, .5, 4.0, .45))):          # each a roll that is there on one side and gone on the other
         s = np.sin(z * n + turn * np.sin(a + ph) + .6 * np.sin(2 * a - ph)); h = h + w * (1 - np.abs(s)) ** 1.6 * np.clip(.5 + .75 * np.sin(a * (1 + k % 2) + ph + z * 23), 0, 1)
     h = h * deep(z) + .0009 * np.sin(a * 3 + z * 40) + o; x, y = r(z); return np.stack([np.cos(a) * (x + h), np.sin(a) * (y + h), z + 0 * a], -1)
+def once(m, *a, inward=False, **o):
+    """A grid seen from one side alone: from outside the arm, or from within it."""
+    j = len(m.P); m.grid(*a, solid=False, **o)
+    for i in range(j, len(m.P)):
+        p = m.P[i]; mid = p.reshape(-1, 3).mean(0) * (1, 1, 0); r = (p - mid) * (1, 1, 0)
+        if ((r * m.N[i]).sum() < 0) != inward:
+            for l in 'PNCSG':
+                q = getattr(m, l)[i]
+                if getattr(q, 'ndim', 0) > 1 and q.shape[1] == 3: getattr(m, l)[i] = q[:, ::-1] * (-1 if l == 'N' else 1)
+
+
 def knit(m, f, nu, nv, c='#3d5a6b'):
     """One even colour, darker down between the rolls and rubbed on top of them, and a seam along the underside."""
     U, V = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij'); P = f(U, V); R = np.hypot(P[..., 0] - P[:-1, :, 0].mean(0), P[..., 1] - P[:-1, :, 1].mean(0)); wide = lambda A, n: sum(np.roll(A, k, 1) for k in range(-n, n + 1)) / (2 * n + 1); D = np.clip((R - wide(R, 4)) / .0016, -1, 1); D[:, :4] = 0; D[:, -4:] = 0
-    m.grid(f, nu, nv, lambda W: rgb(c) * (1 + .30 * (D if W.shape[:2] == D.shape else D.T))[..., None], CLOTH, True, lambda u, v: 1 + u, solid=False)
+    once(m, f, nu, nv, lambda W: rgb(c) * (1 + .30 * (D if W.shape[:2] == D.shape else D.T))[..., None], CLOTH, sway=lambda u, v: 1 + u)
     v = np.linspace(0, 1, nv * 3); s = f(v * 0 + .30, v, .0004); m.tube(s, .0011, '#2f4757', CLOTH, 6, solid=False)
 
 def arm(m):
