@@ -3,8 +3,10 @@ class_name Main extends Node3D
 const HORNS := {0.0: 1, 400.0: 1, 540.0: 2}
 const TIDE := [[0, 0.0], [75, -17.5], [120, -21.5], [170, -25.0], [200, -27.4], [420, -27.4], [450, -25.0], [540, -21.5], [640, -17.5], [720, 0.0]]
 const LATE := [[0, 0.05], [75, 0.20], [420, 0.75], [720, 1.0]]
-const BEATS := [["L", "M", "O", "P", "K"], ["B", "D", "F", "H"], ["J2", "R", "J", "E"]]
-const DOORS := ["Z", "Z", "X"]
+# Where the Herons go, a set for each day in turn, and by which road each comes in. Never past the boat as you land.
+const BEATS := [[["L", "M", "O", "P", "K"], ["B", "D", "F", "H"], ["J2", "R", "J", "E"]], [["S", "T", "R", "J2"], ["M", "N", "G", "K"], ["A", "C", "I", "F"]], [["E", "F", "C", "A"], ["O", "M", "Y", "Q"], ["T", "V", "S", "R"]]]
+const DOORS := [["Z", "Z", "X"], ["X", "Z", "Z"], ["Z", "Z", "X"]]
+const SAVE := "user://save.json"
 const BED := Vector3(-1.6, 1.3, -91.3)
 static var it: Main
 
@@ -15,12 +17,13 @@ var letters := Letters.new()
 var life: Life
 var herons: Array[Heron] = []
 var gun: Revolver
-var lantern: Item
+var lantern: Lantern
 var lamp: OmniLight3D
 var loose: Array[Item] = []            # rounds a Heron dropped
 var clock := -1.0                      # seconds since the first horn; < 0 before
 var wait := -1.0                       # the boat has arrived: the horn is coming
 var pace := 1.0
+var haste := 0.0                       # how much faster, for hands on the rope
 var day := 1
 var started := false
 var health := 3
@@ -34,6 +37,7 @@ var level := 0
 var saving := true
 var stats := {hurt = 0, swept = 0, hauled = 0}
 var sleepy := 0.0
+var pulse := 0.0
 signal woke
 
 var eye_was := Vector3.INF
@@ -43,40 +47,65 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args(); var xr := XRServer.find_interface("OpenXR")
 	vr = xr != null and xr.is_initialized() and not "--desk" in args
 	add_child(Sound.new()); world = World.new(); add_child(world); add_child(Fx.new())
+	if vr: xr.connect("session_visible", away.bind(true)); xr.connect("session_focussed", away.bind(false))
 	if vr: get_viewport().use_xr = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.physics_ticks_per_second = 90
 	rig = Rig.new(vr); add_child(rig); boat = Boat.new(); add_child(boat); life = Life.new(); add_child(life); add_child(letters)
+	rig.busy = true
 	boat.arrived.connect(func() -> void: if clock < 0.0 and wait < 0.0: wait = 3.0)
 	boat.grounded.connect(func() -> void: life.strand(); Sound.at("descent", boat.global_position, -8, 1, 30))
 	await get_tree().physics_frame; await get_tree().physics_frame
-	var s := {}; if saving and FileAccess.file_exists("user://save.json"): var r: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://save.json")); if r is Dictionary: s = r
-	day = int(s.get("day", 1)); letters.start(s.get("back", [])); rig.ammo = int(s.get("ammo", 18))
-	gun = Revolver.create(); add_child(gun); rig.holster_it(gun)
-	lantern = Item.make("lantern", 0.7); lantern.title = "lantern"; lantern.soft = "tin"; lantern.reach = 0.2; add_child(lantern); World.thing("flame", lantern); World.thing("lantern_glass", lantern); lantern.hold = Transform3D(Basis.IDENTITY, Vector3(-0.005, 0.0, -0.02))
-	lamp = OmniLight3D.new(); lamp.omni_range = 9.0; lamp.light_color = Color(1.0, 0.70, 0.38); lamp.light_energy = 1.6; lamp.omni_attenuation = 1.3; lamp.position.y = -0.28; lantern.add_child(lamp)
-	if not vr: add_hint()
+	var s := recall(); day = int(s.day); letters.start(s.back)
+	gun = Revolver.create(); add_child(gun); rig.holster_it(gun); rig.ammo = maxi(int(s.ammo) - gun.live(), 0)
+	lantern = Lantern.create(); add_child(lantern); lamp = lantern.lamp
+	if vr: await rig.donned()
+	else: add_hint()
 	started = true; morning()
 
 ## ---- the day ----
 func morning() -> void:
-	clock = -1.0; wait = -1.0; health = 3; swim = 0.0; blown.clear(); life.alarm = false; life.falling = false; sleepy = 0.0
+	clock = -1.0; wait = -1.0; health = 3; swim = 0.0; blown.clear(); life.alarm = false; life.falling = false; life.rising = false; sleepy = 0.0; haste = 0.0; rig.lids = 0.0
 	for h in herons: for i in h.creel: letters.put_back(i)
 	for h in herons: h.queue_free()
 	herons.clear()
-	for i in loose: if is_instance_valid(i): i.queue_free()
+	for i in loose: if is_instance_valid(i): rig.forget(i); i.queue_free()
 	loose.clear()
-	for k in letters.finds: var f: Item = letters.finds[k]; if f.where != "shelf" and f.where != "bag": letters.put_back(f)
+	for f: Item in letters.finds.values():
+		if f.where == "shelf": continue
+		if f.where == "bag" or letters.back.has(f.part) or brought(f.global_position): letters.shelve(f)      # somebody has tidied up
+		else: letters.put_back(f)
+	var news := letters.post()                                # the first new thing on the board, if there is one
 	world.set_evening(0.05); world.set_wet(-60.0); world.set_water(World.FULL); boat.s = 0.0; boat.speed = 0.0; boat.aground = false; boat.place(); hook_lantern()
 	if gun.where != "holster": rig.holster_it(gun)
 	rig.ammo = maxi(rig.ammo, 12)
-	rig.place(BED, PI); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
+	var to := letters.board[0].global_position - BED; rig.place(BED, atan2(-to.x, -to.z)); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
+	await get_tree().create_timer(1.7).timeout                 # the board is what you wake to; it stirs, the more so with something new on it
+	for i in (3 if news else 1): Sound.at("paper", (news if news else letters.board[0]).slot.origin, -2 if news else -6, 1, 4); await get_tree().create_timer(0.45).timeout
+
+## Is it home, or in the boat? Then it stays.
+func brought(p: Vector3) -> bool: var q := boat.global_transform.affine_inverse() * p; return p.z < -62.0 and p.y > -0.5 or absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > -0.1 and q.y < 1.5
 
 func save() -> void:
 	if not saving: return
-	var f := FileAccess.open("user://save.json", FileAccess.WRITE); f.store_string(JSON.stringify({day = day, back = letters.back, ammo = rig.ammo + gun.live()}))
+	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE); if f == null: push_warning("can't write to " + OS.get_user_data_dir()); return
+	f.store_string(JSON.stringify({day = day, back = letters.back, ammo = rig.ammo + gun.live()})); var ok := f.get_error() == OK; f.close()
+	if ok: DirAccess.rename_absolute(SAVE + ".new", SAVE)          # all of it or none of it
+
+## What was saved, as far as it makes sense. One that doesn't is kept to one side, and never stops the game.
+func recall() -> Dictionary:
+	var s := {day = 1.0, back = [], ammo = 24.0}; if not saving or not FileAccess.file_exists(SAVE): return s
+	var j := JSON.new(); var r: Dictionary = j.data if j.parse(FileAccess.get_file_as_string(SAVE)) == OK and j.data is Dictionary else {}; var bad := false
+	for k in s:
+		if typeof(r.get(k)) == typeof(s[k]): s[k] = r[k]
+		else: bad = true
+	var known := Letters.ALL.map(func(a: Dictionary) -> String: return a.part); var back: Array[String] = []
+	for k: Variant in s.back: if k is String and k in known and k not in back: back.append(k)
+	s.back = back; s.day = clampf(s.day, 1.0, 1e6); s.ammo = clampf(s.ammo, 0.0, 999.0)
+	if bad: DirAccess.copy_absolute(SAVE, SAVE + ".bad")
+	return s
 
 func sleep(lost := false) -> void:
 	if rig.busy: return
-	rig.busy = true; for h in rig.hands: if h.item: rig.let_go(h)
+	rig.busy = true; for h in rig.hands: rig.let_go(h)
 	await rig.fade(1.0, 1.6).finished
 	if lost: for i in rig.bag.duplicate(): letters.put_back(i)
 	day += 1; await get_tree().create_timer(0.8).timeout; morning()
@@ -88,12 +117,17 @@ func swept() -> void:
 func hurt(by: Heron) -> void:
 	if rig.busy: return
 	health -= 1; heal = 0.0; stats.hurt += 1; rig.tired = 1.0; Sound.at("hurt", rig.head(), 2); for h in rig.hands: h.buzz(1.0, 0.25)
-	rig.velocity += (rig.global_position - by.global_position).normalized() * 5.0
+	if not vr: rig.velocity += (rig.global_position - by.global_position).normalized() * 5.0          # in a headset the dark after a blow says it
 	var i: Item = null
-	for h in rig.hands: if h.item is Letters.Find: i = h.item; h.item = null
-	if i == null and rig.bag.size(): i = rig.bag[-1]
-	if i: rig.forget(i); i.hand = null; i.where = "creel"; i.freeze = true; i.reparent(by.body); i.position = Vector3(0, 0.55, 0.55); i.scale = Vector3.ONE; i.visible = true; by.creel.append(i); Sound.at("tin", rig.head(), 0)
+	for j in rig.bag: if j is Letters.Find: i = j
+	for h in rig.hands: if h.item is Letters.Find: i = h.item
+	if i: by.steal(i)
 	if health <= 0: sleep(true)
+
+## The dashboard is up, or the headset is off: the evening waits, and nobody drops anything because their hands went away.
+func away(gone: bool) -> void:
+	if gone: for h in rig.hands: h.keep = h.item != null
+	get_tree().paused = gone and started
 
 func ending() -> void:
 	await get_tree().create_timer(3.0).timeout; life.boats_out()
@@ -108,19 +142,25 @@ func noise(p: Vector3, r: float) -> void:
 	life.startle(p, r)
 	for h in herons: h.hear(p, r)
 func at_shelf() -> bool: return rig.head().distance_to(letters.slot(2)) < 2.6
+## What a hand can hold that isn't a thing: the quilt, the rope of the church bell.
+func tug_at(h: Hand) -> String:
+	var p := h.holder.global_position; var b := life.bell.position
+	if absf(p.x + 3.2) < 0.65 and absf(p.z + 91.6) < 1.15 and p.y > 1.2 and p.y < 2.05: return "quilt"
+	return "bell" if Vector2(p.x - b.x - 0.70, p.z - b.z - 0.62).length() < 0.2 and p.y < b.y and p.y > b.y - 3.9 else ""
+func late() -> bool: return clock >= 200.0                # the lake has been down: there is an evening to sleep off
 func at_bed() -> bool: return Vector2(rig.global_position.x + 3.2, rig.global_position.z + 91.6).length() < 1.7 and rig.global_position.y > 0.6
 func shelve(h: Hand, i: Item) -> bool:
-	if i is Letters.Letter: h.item = null; letters.hang(i); Sound.at("paper", i.global_position, -8); return true
+	if i is Letters.Letter: h.item = null; letters.hang(i); Sound.at("paper", i.global_position, -8); h.buzz(0.2, 0.03); return true
 	if i == lantern: h.item = null; hook_lantern() if boat.aboard else belt_lantern(); return true
 	if i is Letters.Find:
 		var near := false
 		for k in 5: near = near or i.global_position.distance_to(letters.slot(k) + Vector3.UP * 0.12) < 0.5
-		if near or (not vr and at_shelf()): letters.shelve(i); save(); return true
+		if near or (not vr and at_shelf()): letters.shelve(i); h.buzz(0.5, 0.06); save(); return true
 	return false
 func hook_lantern() -> void:
 	rig.forget(lantern); if lantern.hand: lantern.hand.item = null
-	lantern.taken(null); lantern.where = ""; lantern.reparent(boat.visual, false); lantern.transform = Transform3D(Basis.IDENTITY, boat.hook)
-func belt_lantern() -> void: lantern.taken(null); lantern.where = ""; lantern.reparent(rig.belt, false); lantern.transform = Transform3D(Basis.IDENTITY, Vector3(-0.17, 0.02, -0.16)); Sound.at("tin", lantern.global_position, -12)
+	lantern.taken(null); lantern.where = ""; lantern.visible = true; lantern.reparent(boat.visual, false); lantern.transform = Transform3D(Basis.IDENTITY, boat.hook)
+func belt_lantern() -> void: lantern.taken(null); lantern.where = "belt"; lantern.reparent(rig.belt, false); lantern.transform = Transform3D(Basis.IDENTITY, Vector3(-0.17, 0.02, -0.16)); Sound.at("tin", lantern.global_position, -12)
 func lantern_to_hand() -> void:
 	var h := rig.hands[1]
 	if h.item == lantern: shelve(h, lantern)
@@ -141,11 +181,13 @@ func _physics_process(d: float) -> void:
 	if not started: return
 	if wait >= 0.0: wait -= d; if wait < 0.0: clock = 0.0
 	if clock >= 0.0:
-		var was := clock; clock += d * pace; if was < 0.001: was = -1.0
+		var was := clock; clock += d * (pace + haste); if was < 0.001: was = -1.0
 		for t in HORNS: if was < t and clock >= t: horn(HORNS[t])
-		var y0 := world.water; var y := along(TIDE, clock); world.set_water(y); world.set_evening(along(LATE, clock)); life.falling = y < y0 - 1e-5; life.alarm = clock < 200.0 or clock > 400.0 and clock < 722.0
+		var y0 := world.water; var y := along(TIDE, clock); world.set_water(y); world.set_evening(along(LATE, clock)); life.falling = y < y0 - 1e-5; life.rising = y > y0 + 1e-5; life.surfaced(y0, y); life.alarm = clock < 200.0 or clock > 400.0 and clock < 722.0
 		if y0 >= -0.6 and y < -0.6 or y0 < -0.6 and y >= -0.6: life.toll()
-		for i in mini(3, 1 + day): if was < 88.0 + i * 22.0 and clock >= 88.0 + i * 22.0: var h := Heron.new(BEATS[i]); add_child(h); h.start(DOORS[i]); herons.append(h)
+		if y0 >= -3.2 and y < -3.2: life.toll(0.8)               # the last of it runs out of the belfry
+		var set_ := (day - 1) % BEATS.size()
+		for i in mini(3, 1 + day): if was < 88.0 + i * 22.0 and clock >= 88.0 + i * 22.0: var h := Heron.new(BEATS[set_][i]); add_child(h); h.start(DOORS[set_][i]); herons.append(h)
 		if was < 560.0 and clock >= 560.0: for h in herons: if h.state != Heron.DOWN: h.path = Heron.route(Heron.nearest(h.global_position), "Z"); h.enter(Heron.LEAVE)
 		for h in herons.duplicate():
 			if world.water > h.global_position.y + 6.5:
@@ -154,11 +196,15 @@ func _physics_process(d: float) -> void:
 	lake(d)
 	heal += d; if health < 3 and heal > 45.0: heal = 0.0; health += 1
 	rig.lens = 0.0; for h in herons: rig.lens = maxf(rig.lens, h.alarm)
-	# to bed: a hand on the blanket, held there
-	var bed := false
-	if vr: for h in rig.hands: bed = bed or (h.gripped and h.item == null and Vector2(h.global_position.x + 3.2, h.global_position.z + 91.6).length() < 1.1 and h.global_position.y < 2.4)
-	sleepy = sleepy + d if bed and at_bed() else 0.0
-	if sleepy > 1.0: sleepy = 0.0; sleep()
+	pulse -= d * lerpf(0.9, 2.8, rig.lens)                   # your own heart, in both hands
+	if pulse < 0.0 and rig.lens > 0.08: pulse = 1.0; for h in rig.hands: h.buzz(0.08 + 0.35 * rig.lens, 0.06)
+	# to bed: a hand that took hold of the quilt, and keeps hold while your eyes close
+	var bed := false; for h in rig.hands: bed = bed or h.tug == "quilt" and tug_at(h) == "quilt"
+	if rig.busy: return
+	sleepy = sleepy + d if bed and late() else maxf(sleepy - d * 3.0, 0.0)
+	rig.lids = maxf(smoothstep(0.0, 2.2, sleepy) * 0.9, smoothstep(2.0, 9.0, swim) * 0.85); Sound.muffle(smoothstep(0.0, 2.0, swim))
+	if sleepy > 2.2: sleepy = 0.0; sleep()
+	letters.far()
 	for i: Item in loose.duplicate(): if is_instance_valid(i) and i.where == "hand": rig.ammo += 6; i.hand.item = null; loose.erase(i); i.queue_free(); Sound.at("round", rig.head(), -4)
 	if lantern.where == "" and lantern.get_parent() == self: belt_lantern()
 
@@ -167,13 +213,13 @@ func lake(d: float) -> void:
 	if rig.busy or boat.aboard: swim = 0.0; return
 	var deep := world.water - rig.global_position.y
 	swim = swim + d if deep > 1.05 else maxf(swim - d, 0.0)
-	if swim > 0.3 and rig.global_position.distance_to(boat.global_position) < 4.6 and (boat.s >= 1.0 or boat.s <= 0.0): haul()
+	if swim > 0.3 and rig.global_position.distance_to(boat.global_position) < 4.6 and boat.floats(): haul()
 	elif swim > 9.0:
-		if clock < 0.0 or clock > 730: rig.place(world.ground(Vector3(0, 2, -84)), PI); swim = 0.0
+		if clock < 0.0 or clock > 730: swim = 0.0; boat.s = 0.0; boat.speed = 0.0; rig.place(Vector3(0, 1.3, -86), PI); rig.dark = 1.0; rig.fade(0.0, 1.5)      # washed up at home, and the boat with you
 		else: swept()
 	if clock >= 722.0 and not boat.aboard and rig.global_position.z > -50.0 and swim <= 0.0:       # dry, on top of the tower
 		sleep()
-func haul() -> void: stats.hauled += 1; swim = 0.0; Sound.at("splash", rig.global_position, 0); rig.place(boat.global_transform * Vector3(0, 0.45, 0.3), rig.flat_yaw)
+func haul() -> void: stats.hauled += 1; swim = 0.0; Sound.at("splash", rig.global_position, 0); rig.place(boat.global_transform * Vector3(0, 0.45, 0.3), rig.facing()); rig.dark = 1.0; rig.fade(0.0, 0.8)
 
 ## ---- desk help, and keeping up with a headset ----
 func add_hint() -> void:
@@ -189,12 +235,14 @@ func _process(d: float) -> void:
 	if not vr:
 		var mv := Vector2(Input.get_axis("ui_left", "ui_right"), 0) if false else Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
 		if DisplayServer.get_name() != "headless" and rig.aim_at == Vector3.INF and not "--bot" in OS.get_cmdline_user_args():
-			rig.move_in = mv; rig.run_in = Input.is_physical_key_pressed(KEY_SHIFT); boat.pull_in = (1.0 if Input.is_physical_key_pressed(KEY_SPACE) else 0.0) * (1.0 if clock < 0.0 else -1.0)
-			if at_bed() and Input.is_physical_key_pressed(KEY_B): sleep()
+			rig.move_in = mv; rig.run_in = Input.is_physical_key_pressed(KEY_SHIFT); boat.pull_in = (1.0 if Input.is_physical_key_pressed(KEY_SPACE) else 0.0) * (1.0 if clock < 0.0 and rig.cam.global_basis.z.z < 0.3 else -1.0)      # out, unless you look back at the jetty
+			if at_bed() and late() and Input.is_physical_key_pressed(KEY_B): sleep()
 		var i := rig.pointed(); var held := rig.hands[0].item
-		hint.text = "Space  pull the rope" if boat.aboard and boat.can_go() and (boat.s < 1.0 if clock < 0.0 else boat.s > 0.0) else "E  " + i.title if i and i.title != "" and held == null else "E  put on the shelf" if held is Letters.Find and at_shelf() or rig.bag.size() and at_shelf() else "B  sleep" if at_bed() else ""
+		hint.text = "Space  pull the rope" if boat.aboard and boat.can_go() and (boat.s < 1.0 if clock < 0.0 else boat.s > 0.0) else "Space  haul on the rope, to have the water back sooner" if boat.can_haul() else "E  " + i.title if i and i.title != "" and held == null else "E  put on the shelf" if held is Letters.Find and at_shelf() or rig.bag.size() and at_shelf() else "B  sleep" if at_bed() and late() else ""
 	if vr:
-		var hz := (XRServer.primary_interface as OpenXRInterface).display_refresh_rate          # walking judders if the world steps at another rate than the headset
+		var x := XRServer.primary_interface as OpenXRInterface; var hz := x.display_refresh_rate if x else 0.0; var fps := Engine.get_frames_per_second()
+		if hz <= 40.0 and fps > 66.0: for r: float in [72.0, 75.0, 80.0, 90.0, 120.0, 144.0]: if absf(r - fps) < 2.0: hz = r          # it won't say: go by what we see
+		# walking judders if the world steps at another rate than the headset
 		if hz > 40.0 and Engine.physics_ticks_per_second != roundi(hz): Engine.physics_ticks_per_second = roundi(hz)
 		slow = lerpf(slow, RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()), 0.02)
 		if Engine.get_process_frames() % 180 == 179: quality(level + 1 if slow > 870.0 / Engine.physics_ticks_per_second else level - 1 if slow < 480.0 / Engine.physics_ticks_per_second else level)

@@ -1,5 +1,5 @@
 shader_type spatial;
-// Lamplight hanging in damp air: a cone that thins with distance and at its edge.
+// Lamplight hanging in damp air: a cone that thins with distance and at its edge. It starts clear of the beak, or it would hang a veil over the bird.
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 global uniform sampler2D g_noise : repeat_enable, filter_linear_mipmap; global uniform float g_out;
 uniform float floor_y = 0.0; uniform vec3 tint = vec3(0.3, 0.2, 0.1);
@@ -10,5 +10,5 @@ void fragment() {
 	float rim = pow(abs(dot(normalize(wn), v)), 1.6);
 	float n = texture(g_noise, wp.xz * 0.05 + vec2(TIME * 0.01, wp.y * 0.06)).r;
 	float near = smoothstep(0.2, 2.5, distance(eye, wp));
-	ALBEDO = tint * g_out * rim * pow(1.0 - k, 2.2) * (0.55 + 0.9 * n) * near * smoothstep(0.0, 3.0, wp.y - floor_y); ALPHA = 1.0;
+	ALBEDO = tint * g_out * rim * smoothstep(0.07, 0.24, k) * pow(1.0 - k, 1.6) * vec3(1.0, 0.90, 0.72) * (0.55 + 0.9 * n) * near * smoothstep(0.0, 3.0, wp.y - floor_y); ALPHA = 1.0;
 }

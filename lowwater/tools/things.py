@@ -532,7 +532,7 @@ def h_body(m):                 # origin at the hips' centre
     rng = np.random.default_rng(8)
     def S(a, t, o=0.0):                                       # the hull: a round it from the right side up, t 0 front to 1 tail, o off the skin
         z = 2 * t - 1; q = np.sqrt(np.clip(1 - z * z, 0, 1)); w, h = .62 * (1 - .55 * t * t), .5 - .22 * t; return np.stack([np.cos(a) * (q * w + o), np.sin(a) * (q * h + o) + .14 * t * t + .05, z * 1.25 + .15], -1)
-    j = len(m.P); m.grid(lambda u, v: S(u * 6.28318, .004 + v * .992), 28, 16, '#8c9396', METAL, solid=False); pr.point_out(m, (0, .08, .15))
+    j = len(m.P); m.grid(lambda u, v: S(u * 6.28318, .004 + v * .992), 28, 16, lambda V: np.where(V[..., 1:2] < .02, rgb('#273142'), rgb('#8c9396')), METAL, solid=False); pr.point_out(m, (0, .08, .15))
     def plate(a0, a1, t0, t1, c, o0=.006, o1=.030, tip=.35, nu=5, nv=4, th=True):       # one lapped plate, its back edge round and standing proud
         def f(u, v): e = 1 - tip * (2 * np.abs(u - .5)) ** 2.4; return S(a0 + (a1 - a0) * u, t0 + (t1 - t0) * v * e, o0 + (o1 - o0) * v)
         k = len(m.P); m.grid(f, nu, nv, c, METAL, True, solid=False)
@@ -607,22 +607,24 @@ def h_eye_dead(m):
     for i in range(9): a = i * .7; m.tris([[(.24 * math.cos(a), .02 + .24 * math.sin(a), -.41), (.24 * math.cos(a + .4), .02 + .24 * math.sin(a + .4), -.41), (.13 * math.cos(a + .25), .02 + .13 * math.sin(a + .25), -.43)]], [[(0, 0, -1)] * 3], '#8fa3a8', GLASS)
 @part
 def h_thigh(m):                # 2.0 long, along -y
-    drum(m, .15, .17, IRON2, BRASS); lattice(m, -.10, -1.86, .105, .060, 7); m.tube([(0, -.08, 0), (0, -1.88, 0)], [.036, .028], IRON, METAL, 8)
+    drum(m, .15, .17, IRON2, BRASS); lattice(m, -.10, -1.86, .105, .060, 7); m.tube([(0, -.08, 0), (0, -.60, 0), (0, -1.88, 0)], [.052, .060, .036], '#2a3036', METAL, 10)
     for y, w in ((-.14, .122), (-.98, .098), (-1.84, .078)): m.box((w * 2, .05, w * 2), IRON2, METAL, .008, pos=(0, y, 0), solid=False)
     ram(m, (0, -.22, .15), (0, -1.70, .10), .042)
     m.box((.16, .30, .012), ENAM, METAL, .004, pos=(0, -.44, -.112), solid=False); m.box((.10, .05, .014), RED, METAL, .003, pos=(0, -.38, -.114), solid=False)           # a number plate, painted out
     sweep(m, [(.11, -.12, .02), (.15, -.5, .03), (.12, -1.2, .02), (.10, -1.90, .02)], .014, RED, CLOTH, 6)
+    m.warp(lambda p: p * (1.40, 1, 1.40))                        # stout enough to read against the sky from across the square
 @part
 def h_shin(m):                 # 3.3 long, along -y; the knee is what to shoot
     m.ball(.165, RED, METAL, (0, 0, 0), 1, 22, 14); drum(m, .105, .20, BRASS, RED, 5)
     m.lathe([(.169, -.012), (.176, 0), (.169, .012)], IRON2, METAL, 22, solid=False)
-    lattice(m, -.12, -1.42, .082, .040, 6, r=.011); m.tube([(0, -.10, 0), (0, -1.5, 0)], [.045, .032], IRON, METAL, 8)
+    lattice(m, -.12, -1.42, .082, .040, 6, r=.011); m.tube([(0, -.10, 0), (0, -.55, 0), (0, -1.5, 0)], [.050, .062, .036], '#2a3036', METAL, 10)
     m.lathe([(0, -3.3), (.052, -3.29), (.056, -3.05), (.040, -2.9), (.036, -2.0), (.046, -1.50), (.060, -1.46), (.060, -1.38), (.03, -1.34)], IRON2, METAL, 14)
     m.lathe([(.058, -3.06), (.0425, -2.90), (.0385, -2.55), (.0375, -2.42)], MUD, STONE, 14, solid=False)                      # how deep the silt was
     ram(m, (0, -.16, .13), (0, -1.40, .055), .032)
     for y in (-1.70, -2.05, -2.30): m.lathe([(.040, y - .025), (.050, y - .022), (.050, y + .022), (.040, y + .025)], ENAM if y != -2.05 else RED, METAL, 14, solid=False)
     sweep(m, [(.09, -.10, 0), (.10, -.7, 0), (.06, -1.5, 0), (.052, -2.4, 0), (.06, -3.15, 0)], .010, '#2a2f33', CLOTH, 5)
     for i, (y, a) in enumerate(((-2.36, .4), (-2.42, 2.2), (-1.52, 4.0), (-2.40, 5.1))): x, z = .045 * math.cos(a), .045 * math.sin(a); m.tube([(x, y, z), (x * 1.7, y - .13, z * 1.7), (x * 1.5, y - .34, z * 1.5)], [.013, .010, .002], WEEDC, CLOTH, 4, solid=False)
+    m.warp(lambda p: p * np.stack([np.interp(-p[:, 1], [.2, .5, 1.5, 3.3], [1.30, 1.45, 1.55, 1.75])] * 3, 1) ** (1, 0, 1))
 @part
 def h_foot(m):                 # three long toes, origin at the ankle, 0.18 up
     drum(m, .070, .085, IRON2, BRASS, 5); m.lathe([(0, -.10), (.075, -.10), (.10, -.06), (.085, -.02), (.05, .02)], IRON, METAL, 18)
@@ -635,6 +637,7 @@ def h_foot(m):                 # three long toes, origin at the ankle, 0.18 up
                 with m.at(q, pitch=90): m.lathe([(0, -w * .72), (h * .62, -w * .72), (h * .62, w * .72), (0, w * .72)], BRASS, METAL, 12, solid=False)
             m.tube([(.59, -.140, 0), (.66, -.142, 0), (.735, -.172, 0)], [.026, .021, .003], '#c9c2b0', METAL, 8, solid=False)          # a worn claw
             m.box((.11, .022, .078), '#2a2f33', CLOTH, .008, pos=(.455, -.163, 0), solid=False); bar(m, (.07, .02, 0), (.40, -.055, 0), .009, '#aab4b8', 6)
+    m.warp(lambda p: p * (1.38, 1, 1.38))
 
 
 # ---- small life ----

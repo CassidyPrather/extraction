@@ -23,7 +23,7 @@ vec3 fields(vec3 c, vec2 p, float soft) {
 	vec2 q = vec2(p.x * 0.93 + p.y * 0.37, p.y * 0.93 - p.x * 0.37) / vec2(44.0, 30.0); q.y -= 6.0;
 	float row = floor(q.y); q.x += fract(row * 0.618); vec2 f = fract(q); float id = fract(floor(q.x) * 0.381 + row * 0.729);
 	vec3 t = id < 0.3 ? vec3(0.80, 0.95, 0.62) : id < 0.55 ? vec3(1.32, 1.08, 0.66) : id < 0.75 ? vec3(1.05, 1.08, 0.82) : id < 0.9 ? vec3(0.72, 0.80, 0.60) : vec3(1.18, 0.86, 0.62);
-	if (p.y < 0.0) t = mix(t, vec3(0.60, 0.80, 0.58), 0.80);                    // nobody ploughs our side
+	if (p.y < 0.0) t = mix(t, vec3(0.86, 0.84, 0.66), 0.80);                    // nobody ploughs our side
 	float furrow = p.y > 0.0 && id > 0.3 && id < 0.9 ? sin(f.y * 190.0) * 0.07 * (1.0 - soft) : 0.0;
 	float e = min(min(f.x, 1.0 - f.x) * 44.0, min(f.y, 1.0 - f.y) * 30.0);
 	return c * mix(vec3(0.62, 0.66, 0.5), t * (1.0 + furrow), smoothstep(0.6, 2.6, e));
@@ -84,8 +84,19 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 	float lawn = smoothstep(0.5, 1.6, wp.y + broad.g); peb *= 1.0 - lawn;                   // above the lake: turf
 	vec4 t1 = texture(g_noise, p * vec2(9.0, 2.6) + a.rg * 0.5), t2 = texture(g_noise, vec2(p.x + p.y, p.y - p.x) * vec2(2.2, 7.6) + a.gb * 0.5);
 	nn = normalize(n + vec3(a.r - 0.5 + (b.r - 0.5) * 0.7, 0.0, a.g - 0.5 + (rip - 0.5) * 0.9) * 0.55 + vec3(pb.r - 0.5, 0.0, pb.g - 0.5) * peb);
-	c *= 0.62 + 0.50 * broad.r + 0.30 * (fine.b - 0.5) + 0.40 * (a.b - 0.5) + 0.35 * (b.g - 0.5) + 0.25 * (rip - 0.5);
-	c = mix(c, c * (0.62 + 1.5 * (max(t1.b, t2.b) - 0.35)) * mix(vec3(0.86, 1.05, 0.8), vec3(1.18, 1.05, 0.78), a.g), lawn * 0.8); nn = normalize(nn + vec3(t1.r - 0.5, 0.0, t2.r - 0.5) * 0.5 * lawn);
+	// under the lake: mud in two tones and beds of weed, each with an edge, as in the streets. Above it: turf, bracken, bleached grass
+	vec4 far = texture(g_noise, p * 0.041 + 0.3), mid = texture(g_noise, p * 0.17 + 0.2); float px = fwidth(p.x) + fwidth(p.y), e = 0.012 + min(px * 0.04, 0.10);
+	vec3 bed = mix(vec3(0.300, 0.250, 0.175), vec3(0.385, 0.325, 0.230), smoothstep(0.49 - e, 0.49 + e, far.g * 0.70 + mid.r * 0.24 + fine.b * 0.06)) * (0.94 + 0.22 * (rip - 0.5) + 0.16 * (a.b - 0.5));
+	float grown = smoothstep(0.560 - e, 0.560 + e, far.a * 0.52 + far.r * 0.26 + mid.r * 0.17 + a.g * 0.05 + (0.9 - n.y) * 0.4); vec3 green = mix(vec3(0.150, 0.165, 0.075), vec3(0.215, 0.220, 0.100), smoothstep(0.50 - e, 0.50 + e, mid.r)) * (0.90 + 0.30 * (b.g - 0.5));
+	if (wp.x > 43.0 && wp.x < 210.0 && n.y > 0.72) {          // two streets of the town went on as cart tracks: ruts, and what grew between them
+		float wind = (sin(wp.x * 0.061) * 5.0 + sin(wp.x * 0.027 + 1.0) * 9.0) * smoothstep(44.0, 120.0, wp.x), off = min(abs(wp.z - 22.5 - wind), abs(wp.z + 41.0 + wind * 0.7)) + (fine.g - 0.5) * 0.5, there = smoothstep(210.0, 120.0, wp.x) * smoothstep(0.25, 0.45, mid.r);
+		grown *= 1.0 - there * smoothstep(2.1, 1.7, off); grown = max(grown, there * smoothstep(0.42 + e * 8.0, 0.42 - e * 8.0, off)); bed = mix(bed, vec3(0.47, 0.41, 0.31), there * smoothstep(0.42 + e * 9.0, 0.42 - e * 9.0, abs(off - 0.95)) * 0.8);
+	}
+	bed = mix(bed, green, grown); nn = normalize(nn + vec3(a.b - 0.5, 0.0, b.b - 0.5) * 0.5 * grown);
+	float t0 = smoothstep(0.53 - e, 0.53 + e, far.g * 0.6 + mid.b * 0.28 + a.r * 0.12), t2_ = smoothstep(0.62 - e, 0.62 + e, far.r * 0.64 + mid.g * 0.24 + a.g * 0.12);
+	vec3 turf = c * mix(mix(vec3(0.96, 0.94, 0.80), vec3(0.72, 0.77, 0.66), t0), vec3(1.18, 0.86, 0.56), t2_) * (0.86 + 0.28 * broad.r);
+	turf *= (0.70 + 1.1 * (max(t1.b, t2.b) - 0.35)); nn = normalize(nn + vec3(t1.r - 0.5, 0.0, t2.r - 0.5) * 0.5 * lawn);
+	float beach = exp(-(wp.y - 0.1) * (wp.y - 0.1) * 1.6); c = mix(mix(bed, c * (0.80 + 0.40 * fine.b), 0.75 * beach), turf, lawn);
 	return mix(c, mix(vec3(0.30, 0.27, 0.23), vec3(0.62, 0.56, 0.46), fract(pb.a * 13.0)), peb * 0.75);
 }
 

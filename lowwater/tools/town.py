@@ -41,7 +41,8 @@ def height(x, z):
     south = RIVER - .2 + np.maximum(0, z - 66) * 0.185 + n * 5
     wild = np.where(z > 62, np.maximum(wild, south) * smooth(62, 72, z) + river * (1 - smooth(62, 72, z)), wild)
     far = smooth(-90, -130, z)
-    wild = wild + far * 9 + smooth(222, 320, z) * 16
+    crest = fbm(np.stack([x * .0075 + .8, z * 0 + 6.3, z * .0035], -1), 3); fold = np.abs(fbm(np.stack([x * .012 + z * .004, z * 0 + 11.7, z * .003], -1), 2) - .5)          # the far side: hills behind hills, with gullies running down between them
+    wild = wild + far * 9 + smooth(222, 335, z) * (4 + 62 * np.clip(crest - .30, 0, 1)) - smooth(208, 250, z) * (1 - smooth(300, 380, z)) * 5 * smooth(.09, 0, fold)
     wild = wild + (BACK - .12 - wild) * smooth(-72, -61, z) * smooth(RAMP[1] - .5, RAMP[1] + 5, x) * (1 - smooth(60, 76, x)) * (z < -59.5)          # nearly level along the top of the wall behind the upper row
     y = wild
     town = (x > RAMP[0] - 14) & (x < EAST + 0.5) & (z > -62) & (z < 50.5)
@@ -548,9 +549,9 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1):
 def axis(lo, hi, far0, far1, fine=None):
     a = list(np.arange(lo, hi + .01, 1.0)); s = 1.0; v = lo; out = []
     while fine is not None and v > fine: v -= 2.0; out.append(v)
-    while v > far0: s *= 1.16; v -= s; out.append(v)
+    while v > far0: s *= 1.10; v -= s; out.append(v)
     out = out[::-1] + a; s, v = 1.0, hi
-    while v < far1: s *= 1.16; v += s; out.append(v)
+    while v < far1: s *= 1.10; v += s; out.append(v)
     return np.array(out)
 
 
@@ -575,9 +576,9 @@ def ground():
         n = fbm(np.stack([x * .09, y * .1, z * .09], -1))[..., None]; n2 = fbm(np.stack([x * .4, y * .1 + 9, z * .4], -1))[..., None]
         silt = rgb('#9a8b69') * (.75 + .5 * n) ; green = rgb('#5f7a4c') * (.7 + .6 * n2)
         c = silt + (green - silt) * np.clip((n2 - .47) * 6, 0, 1) * .75
-        grass = rgb('#8f9a4a') * (.7 + .6 * n2) + rgb('#c08a4e') * np.clip((n - .5) * 3, 0, .5)
+        grass = rgb('#8c8a48') * (.8 + .4 * n2) + rgb('#c08a4e') * np.clip((n - .5) * 3, 0, .5)
         c = c + (grass - c) * smooth(.3, 1.6, y)[..., None]
-        beach = rgb('#d9c39a'); c = c + (beach - c) * (np.exp(-((y - .1) / .8) ** 2) * .8)[..., None]
+        beach = rgb('#b8a57e'); c = c + (beach - c) * (np.exp(-((y - .1) / .8) ** 2) * .7)[..., None]
         st = paved(x, z)[..., None]
         return c + (rgb('#a99a83') * (.8 + .4 * n2) - c) * st
     def kindy(P): return np.where(streets(P[..., 0], P[..., 2]).max(1) > .02, COBBLE, GROUND)
@@ -1157,9 +1158,30 @@ def farm(m):
                     if z < 76 or abs(x) > 190 or y > -1 or rng.random() < .16: continue
                     r = rng.uniform(.17, .30); h = rng.uniform(.35, .8)
                     with m.at((x, y - .1, z), yaw=rng.uniform(0, 360), pitch=rng.normal(0, 5)): m.lathe([(r * 1.9, 0), (r * 1.25, .16), (r, .34), (r * .96, h), (0, h + .02)], rgb('#6f6352') * rng.uniform(.8, 1.15), DEAD, 9, solid=False)
+    r2 = np.random.default_rng(1911)                         # and beside the town, up the slope: long walls down the hill and short ones across it
+    for xs in ((67, 97, 134, 178), (-74, -104, -142, -186)):
+        for a, b in zip(xs, xs[1:] + (None,)):
+            for z0, z1 in zip((-62, -34, -4, 24), (-34, -4, 24, 50)):
+                for p, q in (((a, z0), (a + r2.normal(0, 2), z1)), ((a, z0), (b, z0 + r2.normal(0, 2)) if b else None)):
+                    if q is None or r2.random() < .14: continue
+                    p, q = np.array(p, float), np.array(q, float); k_ = max(1, int(np.linalg.norm(q - p) / 13))
+                    for k in range(k_): drystone(m, p + (q - p) * k / k_, p + (q - p) * (k + 1.02) / k_, r2, 1.05, step=1.1 if abs(a) < 80 else 2.0)
     for x, z, w, d, yaw in ((34, 92, 9, 5.5, 14), (-46, 121, 11, 6, -20)):
         a = math.radians(yaw); g = lambda u, v: np.array([x + u * math.cos(a) + v * math.sin(a), z - u * math.sin(a) + v * math.cos(a)])
         for p, q, h in ((g(-w / 2, d / 2), g(-1.0, d / 2), 2.3), (g(1.0, d / 2), g(w / 2, d / 2), 2.0), (g(w / 2, d / 2), g(w / 2, -d / 2), 3.3), (g(w / 2, -d / 2), g(-w / 2, -d / 2), 2.4), (g(-w / 2, -d / 2), g(-w / 2, d / 2), 3.1)): drystone(m, p - norm(q - p) * .2, q + norm(q - p) * .2, rng, h, .55, .5, .08)
+
+
+def woods(m, rng, kinds, cols):
+    """The far side's trees: thick woods on the heights and down the gullies, a few left standing in the fields. Each crown is a lumpy dome; from here nobody can see a trunk."""
+    gx, gz = np.meshgrid(np.arange(-370, 340, 5.0), np.arange(212, 372, 5.0)); x, z = gx.ravel() + rng.uniform(-2.2, 2.2, gx.size), gz.ravel() + rng.uniform(-2.2, 2.2, gx.size); y = height(x, z)
+    thick = fbm(np.stack([x * .013 + 3, x * 0 + 1, z * .019], -1)) + .16 * smooth(262, 330, z) - .05
+    keep = (y > 1.6) & ((thick > .555) | (rng.random(len(x)) < .012)); x, y, z = x[keep], y[keep], z[keep]; n = len(x); k = kinds(x, z); tall = rng.random(n) < np.where(k == 3, .75, .06)
+    nu, nv = 8, 5; u, v = np.meshgrid(np.arange(nu + 1) / nu * 2 * math.pi, np.linspace(-.28, 1, nv + 1) * math.pi / 2, indexing='ij'); d = np.stack([np.cos(u) * np.cos(v), np.sin(v), np.sin(u) * np.cos(v)], -1)          # one dome, for all of them
+    s = rng.uniform(2.9, 4.6, n) * np.where(tall, .72, 1); up = s * np.where(tall, rng.uniform(2.3, 3.2, n), rng.uniform(.95, 1.35, n)); lump = 1 + .34 * (noise((d[None] * 1.9 + rng.uniform(0, 90, (n, 1, 1, 3))).reshape(-1, 3)).reshape(n, nu + 1, nv + 1) - .5); lump[:, -1] = lump[:, 0]
+    r = np.where(tall[:, None, None], (1 - .55 * np.clip(d[None, ..., 1], 0, 1)), 1) * lump; V = np.stack([x[:, None, None] + d[None, ..., 0] * r * s[:, None, None], y[:, None, None] + s[:, None, None] * .55 + d[None, ..., 1] * lump * up[:, None, None], z[:, None, None] + d[None, ..., 2] * r * s[:, None, None]], -1)
+    N = norm(d[None] * np.stack([1 / s, 1 / up, 1 / s], -1)[:, None, None]); base = np.array([rgb(cols[a][int(b)]) for a, b in zip(k, rng.integers(0, 3, n))]) * rng.uniform(.80, 1.10, n)[:, None]; C = base[:, None, None] * (.50 + .55 * np.clip(d[None, ..., 1:2] * .8 + .25 + .5 * (lump[..., None] - 1), 0, 1))
+    cut = lambda A: np.concatenate([np.stack([A[:, :-1, :-1], A[:, 1:, 1:], A[:, 1:, :-1]], 3), np.stack([A[:, :-1, :-1], A[:, :-1, 1:], A[:, 1:, 1:]], 3)]).reshape(-1, 3, 3)
+    m.tris(cut(V), cut(N), '#7f8c45', WEED, solid=False); m.C[-1] = cut(C); print('woods', n, 'trees', len(m.P[-1]))
 
 
 def shore():
@@ -1178,22 +1200,18 @@ def shore():
                 if not (-330 < x < 320 and 216 < z < 340) or rng.random() < .16 or height(x, z) < 1.4: continue
                 s = rng.uniform(.8, 1.7); m.ball(1.0, rgb(rng.choice(['#66763c', '#7a7f42', '#8f7a3a', '#5b6b3c'])) * rng.uniform(.8, 1.1), WEED, (x, float(height(x, z)) + .5 * s, z), .8, 7, 5, solid=False)
                 j = len(m.P) - 1; o = np.array((x, float(height(x, z)), z)); m.P[j] = o + (m.P[j] - o) * (s * 1.5, s, s * 1.5)
-    for i in range(2300):
-        side = rng.random()
-        if side < .42: x, z = rng.uniform(-260, 260), rng.uniform(-150, -84)
-        else: x, z = rng.uniform(-360, 330), rng.uniform(215, 345)
-        y = float(height(x, z))
-        if y < 1.2 or (abs(x) < 13 and -130 < z < -80): continue
-        if fbm(np.array([[x * .03, 1, z * .03]]))[0] < (.60 if z > 0 else .53): continue
-        far = z > 0
-        cols = [gold, olive, olive, rust][int(rng.integers(4))]
-        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7) * (1.6 if far else 1), i, cols, tall=rng.random() < .22, detail=0 if far or abs(x) > 130 else 3 if math.hypot(x, z + 97) < 36 else 2 if abs(x) < 48 and z > -128 else 1)
+    kinds = lambda x, z: np.clip(((fbm(np.stack([x * .021 + 50, x * 0, z * .026], -1)) - .30) * 10 + .7 * (rng.random(np.shape(x)) - .5)).astype(int), 0, 3)          # like grows with like
+    for i in range(1000):                                    # our side
+        x, z = rng.uniform(-260, 260), rng.uniform(-150, -84); y = float(height(x, z))
+        if y < 1.2 or (abs(x) < 13 and -130 < z < -80) or fbm(np.array([[x * .03, 1, z * .03]]))[0] < .53: continue
+        leaf_tree(m, x, y - .2, z, rng.uniform(.9, 1.7), i, [gold, olive, rust, olive][int(kinds(np.array(x), np.array(z)))], tall=rng.random() < .22, detail=0 if abs(x) > 130 else 3 if math.hypot(x, z + 97) < 36 else 2 if abs(x) < 48 and z > -128 else 1)
+    woods(m, rng, kinds, [gold, olive, rust, olive])
     m.solid = True
-    # far cottages; five of them are the people you write to
+    # far cottages, in three hamlets; five of them are the people you write to
     homes = []
     for i in range(17):
-        x = -190 + i * 25 + rng.uniform(-7, 7); z = 232 + rng.uniform(-4, 22); y = float(height(x, z))
-        with m.at((x, y + .15, z), yaw=180 + rng.uniform(-20, 20), scale=1.5): dam.cottage(m, i, rng, homes)
+        x0, k = ((-132, i), (28, i - 6), (128, i - 12))[(i > 5) + (i > 11)]; x = x0 + (k // 2) * 17 + (k % 2) * 8 + rng.uniform(-3, 3); z = 226 + (k % 2) * 15 + rng.uniform(-3, 4); y = float(height(x, z))
+        with m.at((x, y + .15, z), yaw=180 + rng.uniform(-24, 24), scale=1.5): dam.cottage(m, i, rng, homes)
     MARKS['homes'] = homes; farm(m)
     dam.build(m, rng, dial, MARKS)
     return m
