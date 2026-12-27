@@ -45,12 +45,12 @@ class Find extends Item:
 	func tick(h: Hand, d: float) -> void:
 		ring -= d; var v := h.vel - Main.it.rig.velocity - Main.it.rig.carried; var jerk := (v - v0).length() * 90.0; v0 = v0.lerp(v, 1.0 - exp(-20.0 * d))      # what your arm does, not your legs
 		if part == "bell" and ring < 0.0 and jerk > 26.0 and v.length() > 0.5:
-			ring = 0.28; Sound.at("handbell", global_position, clampf(-16.0 + v.length() * 7.0, -16, 2), 1, 9); Main.it.noise(global_position, clampf(v.length() * 9.0, 6, 28)); h.buzz(0.5, 0.04)
+			ring = 0.28; Sound.at("handbell", global_position, clampf(-22.0 + v.length() * 7.0, -20, -4), 1, 9); Main.it.noise(global_position, clampf(v.length() * 9.0, 6, 28)); h.buzz(0.5, 0.04)
 		if part == "cornet":
 			var r := Main.it.rig; var far := (global_transform * Vector3(0, 0, 0.24)).distance_to(r.cam.global_transform * Vector3(0, -0.075, -0.03)) if r.vr else 0.0
 			var press := h.trigger > 0.6 or h.use_a; var n := 1 + clampi(int((0.5 - global_basis.z.y) * 4.0), 0, 3)       # lift the bell of it for a higher note
 			if ring < 0.0 and (press and far < 0.17 or r.vr and far < 0.12 and n != note):          # at your lips it sounds by itself
-				ring = 0.55; note = n; Sound.at("cornet_%d" % n, global_position, 2, 1, 14); Main.it.noise(global_position, 70.0); h.buzz(0.6, 0.3)
+				ring = 0.55; note = n; Sound.at("cornet_%d" % n, global_position, -6, 1, 14); Main.it.noise(global_position, 70.0); h.buzz(0.6, 0.3)
 				Main.it.played(global_position)
 			if far > 0.16: note = 0
 	func desk() -> Vector3: return Vector3(-0.2, 0.16, 0.05) if part == "cornet" else Vector3(-0.06, 0.03, -0.02)
@@ -88,14 +88,14 @@ func shelve(f: Item) -> void:
 	if not back.has(f.part): back.append(f.part); lit(f.part)
 	elif not due.has(f.part): windows[f.part].visible = true
 
-func lit(part: String) -> void: due.append(part); hush = 0.0; Sound.at("wood", finds[part].global_position, -6)
+func lit(part: String) -> void: due.append(part); hush = 0.0; Sound.at("wood", finds[part].global_position, -4)
 
 ## A window waits to be seen: it lights when you turn to the lake, or after ten seconds if you don't. Several share one tune.
 func _process(d: float) -> void:
 	if due.is_empty() or Main.it.rig.busy: return
 	hush += d; var cam := Main.it.rig.cam; var n: Node3D = windows[due[-1]]
 	if hush < 1.2 or hush < 10.0 and (n.global_position - cam.global_position).normalized().dot(-cam.global_basis.z) < 0.7: return
-	Sound.at("window_%d" % back.size(), n.global_position, 10, 1, 120)
+	Sound.at("window_%d" % back.size(), n.global_position, 5, 1, 120)          # three hundred metres off
 	for k in due.size():
 		n = windows[due[k]]; n.visible = true
 		for m in n.get_children(): m.scale = Vector3.ONE * 0.01; var t := create_tween(); t.tween_interval(k * 0.9 + 0.01); t.tween_property(m, "scale", Vector3.ONE, 1.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -111,7 +111,7 @@ func post() -> Letter:
 			hang(board[i]); if board[i].text == text: continue
 			board[i].queue_free()
 		pin(text, i); if had: new = board[i]
-	if known.has("clock") and not finds.clock.has_meta("goes"): finds.clock.set_meta("goes", true); Sound.loop("tick", finds.clock, -10.0, 1.0)
+	if known.has("clock") and not finds.clock.has_meta("goes"): finds.clock.set_meta("goes", true); Sound.loop("tick", finds.clock, -4.0, 2.0)
 	return new
 
 ## The far shore, once it has its things back: a bell when it sees you go out, a tune when the light goes.
@@ -121,7 +121,7 @@ func far() -> void:
 	if known.has("cornet") and m.clock > 330.0 and m.clock < 720.0: say = "cornet"
 	if say == "" or m.blown.has("far_" + say): return
 	m.blown["far_" + say] = true; var p: Vector3 = windows[say].global_position
-	for k: String in (["handbell", "handbell", "handbell"] if say == "bell" else ["cornet_1", "cornet_2", "cornet_3", "cornet_2", "cornet_4"]): Sound.at(k, p, 8, 1, 120); await get_tree().create_timer(0.62).timeout
+	for k: String in (["handbell", "handbell", "handbell"] if say == "bell" else ["cornet_1", "cornet_2", "cornet_3", "cornet_2", "cornet_4"]): Sound.at(k, p, -5 if say == "bell" else -10, 1, 120); await get_tree().create_timer(0.62).timeout
 
 func pin(text: String, i: int) -> void:
 	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.072, 0.118, -0.05)); add_child(l)

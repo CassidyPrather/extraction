@@ -24,7 +24,7 @@ func build(p: String, m: float) -> void:
 	if p == "": return
 	mesh = World.thing(p, self); var b := mesh.mesh.get_aabb(); tri = mesh.mesh.generate_triangle_mesh()
 	var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = b.size.max(Vector3.ONE * 0.03); c.shape = s; c.position = b.get_center(); add_child(c)
-	body_entered.connect(func(_o: Node) -> void: if vel_was.length() > 0.8: Sound.at(soft, global_position, clampf(linear_to_db(vel_was.length() / 5.0), -22, 0)))
+	body_entered.connect(func(_o: Node) -> void: if vel_was.length() > 0.8: Sound.at(soft, global_position, clampf(linear_to_db(vel_was.length() / 5.0) - 4.0, -20, -4)))
 
 func _physics_process(_d: float) -> void:
 	vel_was = linear_velocity

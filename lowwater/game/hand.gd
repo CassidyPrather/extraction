@@ -113,7 +113,7 @@ func take(i: Item) -> void:
 	else: holder.add_child(i)
 	var h := i.hold; if side < 0: h = Transform3D(Basis.FLIP_X, Vector3.ZERO) * h * Transform3D(Basis.FLIP_X, Vector3.ZERO)
 	i.transform = h; i.force_update_transform(); dip = 0.52 if i is Revolver else 0.0; fit(i)
-	Sound.at("paper" if i.soft == "paper" else "catch" if i.mass < 1.0 else "metal", global_position, -6 if i.soft == "paper" else -12); buzz(0.35, 0.04)
+	var k := i.soft if i.soft in ["paper", "lantern"] else "catch" if i.mass < 1.0 else "metal"; Sound.at(k, global_position, {paper = -4, lantern = -7, catch = -2, metal = -10}[k]); buzz(0.35, 0.04)
 
 func drop(throw := true) -> Item:
 	var i := item; item = null; dip = 0.0

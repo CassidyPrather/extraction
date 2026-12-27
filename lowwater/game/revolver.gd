@@ -40,14 +40,14 @@ func breech() -> Vector3: return cyl.global_position
 
 func toggle() -> void:
 	opening = not opening
-	Sound.at("open" if opening else "close", global_position, -8); if hand: hand.buzz(0.5, 0.05)
+	Sound.at("open" if opening else "close", global_position, -4 if opening else -7); if hand: hand.buzz(0.5, 0.05)
 
 func pull() -> void:
 	if opening or open > 0.1: return
 	at = (at + 1) % 6; turn += 1.0
-	if chamber[at] != 1: Sound.at("dry", global_position, -10); if hand: hand.buzz(0.25, 0.03); return
+	if chamber[at] != 1: Sound.at("dry", global_position, -12); if hand: hand.buzz(0.25, 0.03); return
 	chamber[at] = 2; show_rounds(); shots += 1; kick = 1.0; blaze = 6.0
-	var m := muzzle(); Sound.at("shot", m.origin, 2.0, 0.92, 14.0); if hand: hand.buzz(1.0, 0.12)
+	var m := muzzle(); Sound.at("shot", m.origin, 0.0, 0.92, 14.0); if hand: hand.buzz(1.0, 0.12)
 	Fx.smoke(m.origin, -m.basis.z); Main.it.noise(m.origin, 60.0)
 	var q := PhysicsRayQueryParameters3D.create(global_position, m.origin - m.basis.z * 160.0, 1 | 4); q.collide_with_areas = true
 	if hand: q.exclude = [hand.rig.get_rid()]
@@ -55,13 +55,13 @@ func pull() -> void:
 	Fx.tracer(m.origin, h.position if h else m.origin - m.basis.z * 90.0)
 	if h:
 		if h.collider.has_meta("heron"): h.collider.get_meta("heron").shot(h.collider.get_meta("zone"), h.position)
-		elif h.collider.has_meta("bell"): Main.it.life.toll(0.6); Sound.at("hit_stone", h.position, -4, 1.6, 8); Main.it.noise(h.position, 70.0)
+		elif h.collider.has_meta("bell"): Main.it.life.toll(0.6); Sound.at("hit_metal", h.position, -4, 1.3, 8); Main.it.noise(h.position, 70.0)
 		else: Fx.puff(h.position, h.normal); Sound.at(Rig.stuff(h.collider, h.position), h.position, 0, 1, 8)
 
 func load_one() -> bool:
 	for k in 6:
 		var i := (at + 1 + k) % 6
-		if chamber[i] == 0: chamber[i] = 1; show_rounds(); Sound.at("round", global_position, -9, 1.0 + 0.03 * live()); if hand: hand.buzz(0.3, 0.03); return true
+		if chamber[i] == 0: chamber[i] = 1; show_rounds(); Sound.at("round", global_position, -8, 1.0 + 0.03 * live()); if hand: hand.buzz(0.3, 0.03); return true
 	return false
 
 func _process(d: float) -> void:
