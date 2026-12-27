@@ -9,8 +9,8 @@ var ACTS := {
 	front = {beat = ["L", "M", "N", "O"], from = "K", secs = 14, shoot = [6.0, 9.3, 12], eye = Vector3(1.5, 0.5, -11), with = true},
 	corner = {beat = ["M"], from = "Q", way = ["L", "M"], secs = 22, shoot = [10.5, 17.5, 12], watch = "L", eye = Vector3(8, 1, 6)},
 	about = {beat = ["L"], from = "M", yaw = -90, way = ["L"], secs = 8, shoot = [0.2, 6.0, 12], eye = Vector3(3, 3, 9)},
-	down_steps = {beat = ["G"], from = "M", way = ["H", "G"], secs = 34, shoot = [7.0, 14.5, 12], eye = Vector3(-9, 3.5, 1), with = true},
-	up_steps = {beat = ["M"], from = "H", way = ["M"], secs = 16, shoot = [1.2, 7.2, 12], eye = Vector3(8, 5.0, 1), with = true},
+	down_steps = {beat = ["G"], from = "M", way = ["M2", "H", "G"], secs = 34, shoot = [7.0, 14.5, 12], eye = Vector3(-9, 3.5, 1), with = true},
+	up_steps = {beat = ["M"], from = "H", way = ["M2", "M"], secs = 16, shoot = [1.2, 7.2, 12], eye = Vector3(8, 5.0, 1), with = true},
 	west_hill = {beat = ["E"], from = "J", way = ["E"], secs = 30, shoot = [6.0, 9.3, 12], eye = Vector3(-4, 0, 9), with = true},
 	stop = {beat = ["L", "M"], from = "K", secs = 11, do = [[6.0, "look"]], shoot = [5.6, 9.0, 12], eye = Vector3(9, 2, 1), with = true},
 	pick = {at = FLAT, yaw = 0, secs = 7, do = [[1.0, "pick"]], shoot = [1.0, 6.6, 12], eye = Vector3(8, 1.5, -3)},
@@ -26,7 +26,7 @@ var ACTS := {
 	eye = {at = FLAT, yaw = 0, secs = 8, do = [[1.0, "eye"]], shoot = [0.95, 6.0, 12], eye = Vector3(6, 1.5, -7)},
 	body = {at = FLAT, yaw = 0, secs = 5, do = [[1.0, "body"]], shoot = [0.95, 3.0, 12], eye = Vector3(8, 2, -4)},
 	drop = {at = FLAT, yaw = 0, secs = 8, do = [[0.6, "knee0"], [1.4, "knee1"], [2.4, "knee2"]], shoot = [2.35, 4.6, 16], eye = Vector3(8, 0.5, -5)},
-	drop_run = {beat = ["L", "M"], from = "K", secs = 11, do = [[4.0, "knee2"], [5.0, "knee0"], [6.0, "knee1"]], shoot = [5.95, 8.8, 16], eye = Vector3(8, 0.5, -3)},
+	drop_run = {beat = ["L", "M"], from = "K", secs = 11, do = [[4.0, "knee2"], [5.0, "knee0"], [6.0, "knee1"]], shoot = [5.95, 8.8, 16], eye = Vector3(8, 0.5, -3), with = true},
 	lost = {at = FLAT, yaw = 0, secs = 24, do = [[0.5, "hunt"]], shoot = [5.0, 20.0, 16], eye = Vector3(8, 1.5, -5), with = true},
 }
 var m: Main; var w: World; var h: Heron; var cam := Camera3D.new(); var film := OS.has_environment("FILM"); var dir := ""
@@ -70,6 +70,7 @@ func cue(s: String) -> void:
 			h.shot(s, h.head.global_position if s == "eye" else h.body.global_position if s == "body" else h.legs[int(s.right(1))].knee.global_position)
 
 func act(n: String, v: Dictionary) -> void:
+	if v.has("way"): v.way = v.way.filter(func(k): return Heron.NODES.has(k))
 	seed(7); h = Heron.new(v.get("beat", ["L", "M"])); add_child(h); m.herons.append(h); h.set_physics_process(false)
 	var p := Heron.spot(v.from) if v.has("from") else w.ground(v.at + Vector3(0, -14, 0)); Heron.NODES.STAGE = [p.x, p.z]; m.rig.busy = not v.has("you")
 	if v.has("way"): h.rotation.y = deg_to_rad(v.yaw) if v.has("yaw") else atan2(p.x - Heron.spot(v.way[0]).x, p.z - Heron.spot(v.way[0]).z)
@@ -78,7 +79,7 @@ func act(n: String, v: Dictionary) -> void:
 	h.start(v.from if v.has("from") else "STAGE"); if v.has("way"): h.path = v.way.duplicate()
 	if v.has("at"): h.enter(Heron.LOOK)
 	if v.get("blind", false): h.blind = true; h.lens.visible = false; h.enter(Heron.BLIND); h.path = []
-	if v.has("you"): m.rig.place((w.ground(h.global_transform * Vector3(v.you.x, 2, v.you.z)) if v.you.y < 9.0 else h.global_position) + Vector3.UP * v.you.y, 0.0)
+	if v.has("you"): m.rig.place((w.ground(h.global_transform * Vector3(v.you.x, 2, v.you.z)) if v.you.y < 9.0 else h.global_transform * Vector3(v.you.x, 0, v.you.z)) + Vector3.UP * v.you.y, 0.0)
 	else: m.rig.global_position = Vector3(0, 60, 0)
 	var tin: Item = null
 	if v.get("carry", false): tin = m.letters.finds.clock; m.rig.hands[0].take(tin)
@@ -112,6 +113,7 @@ func act(n: String, v: Dictionary) -> void:
 		if h.state != Heron.DOWN: r.few = mini(r.few, down.size())
 		if down.size() == 2:                                 # how far its weight is from over the two feet that carry it
 			var c := Vector2(h.body.global_position.x, h.body.global_position.z); r.lean += c.distance_to(Geometry2D.get_closest_point_to_segment(c, Vector2(down[0].x, down[0].z), Vector2(down[1].x, down[1].z))); on.x += 1; r.n = r.get("n", 0) + 1
+		if loud and tick % 30 == 0: print("   %.1f s: state %d at %s facing %.0f, body %.2f up, feet %s, looking at %s, %d in walls" % [now, h.state, h.global_position.snappedf(0.1), rad_to_deg(h.rotation.y), h.body.global_position.y - h.ground_y, h.legs.map(func(l): return (l.at as Vector3).snappedf(0.1)), h.gaze.snappedf(0.1), r.wall])
 		for i in 5:
 			var s := h.neck[i].global_basis.y.length(); r.neck = [minf(r.neck[0], s), maxf(r.neck[1], s)]; if i: r.bend = maxf(r.bend, rad_to_deg(h.neck[i].global_basis.y.angle_to(h.neck[i - 1].global_basis.y)))
 		var y := h.body.global_position.y - h.ground_y; if h.state != Heron.DOWN: r.bob = [minf(r.bob[0], y), maxf(r.bob[1], y)]

@@ -2,9 +2,9 @@ class_name Heron extends Node3D
 ## A tall wading machine. What its lamp touches it sees; what it can't see it may hear.
 ## Shoot out the lens and it is blind. Break its knees and it sits down for the night.
 enum {WALK, LOOK, PICK, HUNT, SEARCH, STRIKE, BLIND, DOWN, LEAVE}
-static var NODES := {A = [-30, 43], B = [-8, 41.5], C = [10, 43.5], D = [21, 43], E = [-41, 23], F = [-20, 23], G = [0, 22], H = [17, 21.5], I = [40, 23], Z = [72, 23], J = [-41, 0], K = [-27, 9], L = [-8, 8], M = [11, 10], N = [28, 9.5], O = [27.5, -9], P = [8, -9.5], Q = [-15, -9],
+static var NODES := {A = [-30, 43], B = [-8, 41.5], C = [10, 43.5], D = [21, 43], E = [-41, 23], F = [-20, 23], G = [0, 22], H = [14.25, 26], I = [40, 23], Z = [72, 23], J = [-41, 0], K = [-27, 9], L = [-8, 8], M = [11, 10], M2 = [14.25, 14.6], N = [28, 9.5], O = [27.5, -9], P = [8, -9.5], Q = [-15, -9],
 	R = [-41, -41], S = [-20, -41.5], T = [0, -41.5], V = [38, -41.5], J2 = [-41, -20], E2 = [-41, 36], Y = [-34, 1], X = [74, -41.5]}
-const LINKS := ["AB", "BC", "CD", "CH", "AE2", "E2E", "EF", "FG", "GH", "HI", "IZ", "HM", "EJ", "JY", "YK", "YQ", "KL", "LM", "MN", "NO", "OP", "PQ", "PL", "QL", "JJ2", "J2R", "RS", "ST", "TV", "VX"]
+const LINKS := ["AB", "BC", "CD", "CH", "AE2", "E2E", "EF", "FG", "GH", "HI", "IZ", "HM2", "M2M", "EJ", "JY", "YK", "YQ", "KL", "LM", "MN", "NO", "OP", "PQ", "PL", "QL", "JJ2", "J2R", "RS", "ST", "TV", "VX"]
 const HIPS := [Vector3(-0.32, -0.38, -0.40), Vector3(0.32, -0.38, -0.40), Vector3(0, -0.38, 0.62)]
 const REST := [Vector3(-1.25, 0, -1.10), Vector3(1.25, 0, -1.10), Vector3(0, 0, 1.75)]
 const L1 := 1.95
@@ -14,7 +14,7 @@ const NECK := 2.1                # five links with bellows between: an eighth sh
 const BEAK := Vector3(0, -0.22, -1.42)
 const TURN := [0.0, -TAU / 3.0, TAU / 3.0]          # which way each toe points
 const PAD := 0.62                # from a toe's hinge out to where it bears
-const BY := [Vector3(0, 0, 0.4), Vector3(0, 0, -0.4), Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.9), Vector3(0.5, 0, 0.9), Vector3(-0.5, 0, 0.9)]          # where else to try, beside a bad foothold
+const BY := [Vector3(0, 0, 0.4), Vector3(0, 0, -0.4), Vector3(0.4, 0, 0), Vector3(-0.4, 0, 0), Vector3(0, 0, 0.9), Vector3(0.5, 0, 0.9), Vector3(-0.5, 0, 0.9), Vector3(0.9, 0, 0), Vector3(-0.9, 0, 0), Vector3(1.4, 0, 0.2), Vector3(-1.4, 0, 0.2)]          # where else to try, beside a bad foothold
 
 
 static var net := {}
