@@ -1,7 +1,7 @@
 class_name Main extends Node3D
 ## One evening: out on the rope, down with the lake, back before it is.
 const HORNS := {0.0: 1, 400.0: 1, 540.0: 2}
-const TIDE := [[0, 0.0], [75, -17.5], [120, -21.5], [170, -25.0], [200, -27.4], [420, -27.4], [450, -25.0], [540, -21.5], [640, -17.5], [720, 0.0]]
+const TIDE := [[0, 0.0], [1, -0.03], [2, -0.12], [3, -0.27], [4, -0.48], [75, -17.5], [120, -21.5], [170, -25.0], [200, -27.4], [420, -27.4], [450, -25.0], [540, -21.5], [636, -17.66], [638, -17.5], [640, -17.24], [642, -16.9], [716, -0.44], [717, -0.25], [718, -0.11], [719, -0.03], [720, 0.0]]          # it sets off gently, and comes to rest
 const WET := [[0, 0.0], [75, -6.0], [110, -15.5], [213, -18.5], [338, -22.5]]          # the town dries behind the water, from the roofs down
 const LATE := [[0, 0.05], [75, 0.20], [420, 0.75], [720, 1.0]]
 # Where the Herons go, a set for each day in turn, and by which road each comes in. Never past the boat as you land.
@@ -78,7 +78,9 @@ func warm() -> void:
 	var h := Heron.new(["M"]); add_child(h); h.set_physics_process(false); h.global_position = at; h.head.global_transform = Transform3D(c.basis, at)
 	var box := Item.make("cartridge_box"); World.block(box); add_child(box); box.freeze = true; box.global_position = at; box.remove_from_group("items")
 	var g := Transform3D(c.basis, c.origin - c.basis.z * 2.0); Fx.smoke(g.origin, Vector3.UP); Fx.ring(g.origin); Fx.tracer(g.origin, at); Fx.casing(g, Vector3.ZERO)
+	life.alarm = true; life.open = 1.0; world.lake.visible = true
 	for i in 4: await get_tree().process_frame
+	life.alarm = false; life.open = 0.0
 	for m in h.find_children("*", "GeometryInstance3D", true, false) + box.find_children("*", "GeometryInstance3D", true, false):
 		if m is MeshInstance3D: kept.append(m.mesh)
 		elif m is MultiMeshInstance3D: kept.append(m.multimesh.mesh)

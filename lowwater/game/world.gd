@@ -112,7 +112,7 @@ func _ready() -> void:
 				m.visible = false
 				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)
 				var plain := reflect(r); plain.lod_bias = 0.3; plain.name = "lite_%d" % mirrored.size()
-			if (r.get_aabb().end.y > 0.1 or part == "ground") and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(r if r.get_aabb().end.y > 0.1 else coarse(r, 0.5)); seen.lod_bias = 1.0 if r.get_aabb().end.y > 6.0 and part == "civic" else 0.35; if part == "civic": seen.set_meta("civic", true)
+			if (r.get_aabb().end.y > 0.1 or part == "ground") and part in ["shore", "civic", "boathouse", "ground"]: var far_: bool = r.get_aabb().get_center().z > 0.0; var seen := reflect(coarse(r, {shore = 0.21 if far_ else 0.1, civic = 0.021, boathouse = 0.011, ground = 0.21 if r.get_aabb().end.y > 0.1 else 0.5}[part])); seen.set_instance_shader_parameter("front", 1.004)          # where the plain town stands in the same place, this is the one you see
 	for q: Array in [[93.5, 0.0, 1.0, 230.0], [-93.5, 0.0, 1.0, 230.0], [0.0, 88.5, 190.0, 1.0], [0.0, -123.5, 190.0, 1.0]]:          # past here the hills are only to look at. Nothing but you is stopped
 		var b := StaticBody3D.new(); b.collision_layer = Boat.RAIL; b.collision_mask = 0; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(q[2], 90.0, q[3]); c.shape = x; b.add_child(c); b.position = Vector3(q[0], 0, q[1]); add_child(b)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)
@@ -162,17 +162,20 @@ func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 	var open := minf(sky, 0.1) if room.size.x > 0.0 else sky; var inside := open < 0.12;          # the church has holes in its roof
 	var s := minf(lit(at), 0.05 + open * 1.5) if open < 0.3 else lit(at)
 	s = maxf(s, 0.5 * smoothstep(0.13, 0.28, open))          # a belfry has a roof, but it's no cellar
+	if absf(at.x) < 4.0 and at.y > 1.1 and at.z > -95.5 and at.z < -88.5: s = maxf(s, 0.31)          # nor has the boathouse a fourth wall
 	if s < 0.31 and room.size.x == 0.0 and open > 0.04:          # between two houses, or under an eave, there is little of the sky, but it is right overhead
 		for q: Vector3 in [Vector3.UP, Vector3(0.6, 1, 0), Vector3(-0.6, 1, 0), Vector3(0, 1, 0.6), Vector3(0, 1, -0.6)]:
 			if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + q * 30.0, 1)).is_empty(): s = 0.31; break
 	if facing != Vector3.ZERO:                             # looking out from under a roof, it is the brightness out there that counts
-		var side := facing.cross(Vector3.UP).normalized(); var rise := side.cross(facing); var space := get_world_3d().direct_space_state; var out := 0.0; var glare := 0.0
+		var side := facing.cross(Vector3.UP).normalized(); var rise := side.cross(facing); var space := get_world_3d().direct_space_state; var out := 0.0; var glare := 0.0; var sunny := 0.0; var to_sun := sun.global_basis.z
 		for q: Vector2 in [Vector2.ZERO, Vector2(-0.30, 0.04), Vector2(0.30, 0.04), Vector2(-0.14, 0.18), Vector2(0.14, 0.18), Vector2(-0.14, -0.14), Vector2(0.14, -0.14)]:       # most of the view, not one pane of a window across the room
 			var to := (facing + side * q.x + rise * q.y).normalized(); var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + to * 14.0, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
+			if inside and to_sun.y > 0.0 and not h.is_empty() and h.normal.dot(to_sun) > 0.05 and space.intersect_ray(PhysicsRayQueryParameters3D.create(h.position + h.normal * 0.05, h.position + to_sun * 60.0, 1)).is_empty(): sunny += 1.0 / 7.0
 			if far > (11.0 if inside else 6.5) or far > 1.0 and not room.has_point(h.position) and (space.intersect_ray(PhysicsRayQueryParameters3D.create(h.position + h.normal * 0.3, h.position + h.normal * 0.3 + Vector3.UP * 30.0, 1)).is_empty() or space.intersect_ray(PhysicsRayQueryParameters3D.create(at + to * far * 0.7, at + to * far * 0.7 + Vector3.UP * 30.0, 1)).is_empty()):
 				out += 1.0 / 7.0
 				for k: float in [0.35, 0.7, 1.0]: glare = maxf(glare, lit(at + to * far * k) * 0.62)
 		s = lerpf(s, maxf(s, glare), smoothstep(0.40, 0.75, out))
+		s = lerpf(s, maxf(s, 0.34), smoothstep(0.08, 0.45, sunny) * smoothstep(0.62, 0.40, evening))          # and in a room with the sun lying in it, that
 	var want := lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
 	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); var out := pow(eyes, 0.55); RenderingServer.global_shader_parameter_set("g_out", out); sun.light_energy = sun_power * out          # what's outside brightens less, or a window is a white hole
 	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * out
@@ -180,7 +183,7 @@ func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 	Main.it.lamp.light_energy = 1.6 * maxf(minf(eyes, 1.9), 1.0 + 1.2 * smoothstep(0.62, 0.95, evening))            # the lantern shouldn't dazzle eyes that are used to the dark
 
 ## One of a mesh's plainer versions, for good: the engine never picks one while you stand on it.
-func coarse(m: ArrayMesh, off: float) -> ArrayMesh:
+static func coarse(m: ArrayMesh, off: float) -> ArrayMesh:
 	var s := RenderingServer.mesh_get_surface(m.get_rid(), 0); var best := PackedByteArray()
 	for q: Dictionary in s.get("lods", []): if q.edge_length <= off: best = q.index_data
 	if best.is_empty(): return m
@@ -223,8 +226,11 @@ func set_water(y: float) -> void:
 	water = y; wet = maxf(wet, y); lake.position.y = y
 	for q in mirrored:
 		if q.get_parent() != self: continue
-		var b := q.get_aabb(); var plain := q.name.begins_with("lite")                 # full: the tower as it is. Falling: the whole town, plainly. Down: only what the river sees
-		q.visible = (y < -1.2 and b.end.y > y and (y > -19.0 or b.end.z > 47.0)) if plain else y > -1.2 if q.has_meta("civic") else b.end.y > y + 0.3 and (y > -19.0 or b.end.z > 56.0) if b.end.y < 0.1 else y > -19.0 or b.get_center().z > 70.0 or b.end.x > 200.0
+		var b := q.get_aabb(); var plain := q.name.begins_with("lite")                 # falling, the whole town, plainly, and the tower and the shore as they are. Down, only what the river sees. None of it comes or goes at a stroke
+		var there := 1.0 if b.end.z > (47.0 if plain else 56.0 if b.end.y < 0.1 else 90.0) or b.end.x > 200.0 else smoothstep(-21.45, -20.2, y)
+		if plain: there *= smoothstep(-1.2, -3.2, y)
+		q.visible = there > 0.0 and b.end.y > y + 0.3
+		if q.get_meta("there", 1.0) != there: q.set_meta("there", there); q.set_instance_shader_parameter("there", there)
 	RenderingServer.global_shader_parameter_set("g_water", y); RenderingServer.global_shader_parameter_set("g_wet", wet)
 
 func drown(eye: Vector3) -> void:       # looking along the lake you see the sky in it, not the streets below: don't draw them

@@ -230,8 +230,9 @@ def face_out(m, i=-1):
     """Point the normals of the last piece away from the y axis."""
     R, t = m.stack[-1]; q = (m.P[i] - t) @ R; q[..., 1] = 0; s = np.sign((m.N[i] @ R * q).sum(-1).mean()) or 1; m.N[i] = m.N[i] * s
 
-def drop(m):
-    """Keep the last piece to bump into and to cast a shadow, but don't draw it."""
+def drop(m, low=0.0):
+    """Keep the last piece to bump into and to cast a shadow, but don't draw it. `low`: how far under what is drawn its shadow begins, or it would fall on that too."""
+    m.P[-1] = m.P[-1] - (0, low, 0)
     m.proxy.append((len(m.P) - 1, [getattr(m, k).pop() for k in 'PNCKSG']))
 
 
@@ -489,8 +490,8 @@ def tray(m, rng, s=.62, fill=None):
 # ---- the joiner ----
 def leg(h, top=.12, r=.03, foot=True):
     """A turned leg's profile, floor up, below a square block."""
-    H = h - top
-    return [(0, 0), (r * .62, 0), (r * .80, .012), (r * .86, .035), (r * .6, .06), (r * .72, .075), (r * .72, .085), (r * .66, .10), (r * 1.02, H * .62), (r * .95, H * .78), (r * .66, H * .86), (r * .95, H * .885), (r * .95, H * .91), (r * .7, H * .93), (r * 1.1, H * .985), (r * .9, H)]
+    H = h - top; q = [(0, 0), (r * .62, 0), (r * .80, .012), (r * .86, .035), (r * .6, .06), (r * .72, .075), (r * .72, .085), (r * .66, .10), (r * 1.02, H * .62), (r * .95, H * .78), (r * .66, H * .86), (r * .95, H * .885), (r * .95, H * .91), (r * .7, H * .93), (r * 1.1, H * .985), (r * .9, H)]
+    q = np.array(q); mid = q[2:-1]; a, b = mid + (q[1:-2] - mid) * .22, mid + (q[3:] - mid) * .22; return [*map(tuple, q[:2]), *(tuple(p) for k in zip(a, b) for p in k), tuple(q[-1])]          # no chisel leaves a bead with a corner round its middle
 
 def table(m, rng, w=1.5, d=.8, h=.795, wood=None, drawer=None):
     """A kitchen table. wood: pine (its legs painted), oak, walnut, drift. drawer: shut, open, stuck (swollen, it goes in no further) or gone."""
@@ -985,7 +986,7 @@ def bench(m, rng, W=1.6):
             with m.at((-W / 2 + .13, y, z), roll=-r.uniform(3.5, 6)): plank(m, (W - .02, .082, .024), OAK, (W / 2 - .13, 0, 0), rng, .007, .15, pitch=-13, nails=n_[:1], solid=False, face=2)
         else: plank(m, (W, .082, .024), OAK, (0, y, z), rng, .007, .15, pitch=-13, nails=n_, solid=False, face=2)
     if wt: rusty(m, j0, -.30, 21, .16); stood(m, j0, r.uniform(.09, .13)); [silt(m, x0, -.19, x1, .195, r, .017, q, 9, .30, y=.446) for x0, x1, q in ((-W / 2 + .02, -W / 2 + .42, 'lb'), (W / 2 - .34, W / 2 - .02, 'rb'))]
-    m.box((W, .05, .42), WOODL, WOOD, pos=(0, .43, 0)); drop(m); m.box((W, .34, .06), WOODL, WOOD, pos=(0, .67, -.235)); drop(m)
+    m.box((W, .05, .42), WOODL, WOOD, pos=(0, .43, 0)); drop(m, .035); m.box((W, .34, .06), WOODL, WOOD, pos=(0, .67, -.235)); drop(m)
 
 
 def sawn(m, E, th, color, kind=WOOD, b=.005, solid=False):
@@ -1013,7 +1014,7 @@ def pew(m, rng, W=1.6):
     for i in range(n): plank(m, ((W - .06) / n - .0012, .44, .016), WOODL, (-(W - .06) / 2 + (i + .5) * (W - .06) / n, .68, -.215), rng, .004, .05, solid=False, pitch=-6)
     m.box((W - .03, .05, .055), WOODC, WOOD, .012, pos=(0, .915, -.24), fine=True, solid=False); m.box((W - .05, .06, .03), WOODC, WOOD, .006, pos=(0, .47, -.20), fine=True, solid=False)
     m.box((W - .05, .02, .13), WOODC, WOOD, .005, pos=(0, .72, -.295), fine=True, solid=False); m.box((W - .05, .035, .014), WOODC, WOOD, .004, pos=(0, .735, -.355), fine=True, solid=False)
-    m.box((W, .05, .44), WOODL, WOOD, pos=(0, .43, 0)); drop(m); m.box((W, .52, .06), WOODL, WOOD, pos=(0, .66, -.225)); drop(m)
+    m.box((W, .05, .44), WOODL, WOOD, pos=(0, .43, 0)); drop(m, .025); m.box((W, .52, .06), WOODL, WOOD, pos=(0, .66, -.225)); drop(m)
 
 
 def lamp_post(m, x, y, z, seed=0, lit=False):
@@ -1042,8 +1043,8 @@ def lamp_post(m, x, y, z, seed=0, lit=False):
         for i in range(n): m.ball(.013, g, METAL, tuple(at(.205, i, 3.52)), seg=6, rings=4, solid=False)
 
 
-def plank_door(m, x, y, w, h, color, ang, rng, solid=True, arch=None, z=-.33):
-    """Ledged and braced, hinged on the left of the opening, opening inwards. Outside faces +z. arch: springing, half width and rise of the opening's round head, which the boards are cut to."""
+def plank_door(m, x, y, w, h, color, ang, rng, solid=True, arch=None, z=-.33, up=1):
+    """Ledged and braced, hinged on the left of the opening, opening inwards. Outside faces +z. arch: springing, half width and rise of the opening's round head, which the boards are cut to. up=-1: it will be stood on its head, so the lock and the braces are put on the other way up."""
     with m.at((x + .02 * bool(arch), y, z), yaw=ang):          # hung at the inner face, or it couldn't swing clear of its own arch
         n = 6; bw = w / n
         for i in range(n):
@@ -1059,15 +1060,15 @@ def plank_door(m, x, y, w, h, color, ang, rng, solid=True, arch=None, z=-.33):
         for q in (.30, h * .5, top): m.box((w - .08, .12, .026), tint(color, rng, .84, .98), PAINT, .006, pos=(w / 2, q, -.030), solid=False, fine=True)
         for a, b in ((.30, h * .5), (h * .5, top)):
             dy = b - a - .10; L = math.hypot(w - .2, dy)
-            with m.at((w / 2, (a + b) / 2, -.030), roll=math.degrees(math.atan2(dy, w - .2))): m.box((L - .06, .10, .024), tint(color, rng, .84, .98), PAINT, .006, solid=False, fine=True)
+            with m.at((w / 2, (a + b) / 2, -.030), roll=up * math.degrees(math.atan2(dy, w - .2))): m.box((L - .06, .10, .024), tint(color, rng, .84, .98), PAINT, .006, solid=False, fine=True)
         for q in (.30, top):                                  # it opens inwards, so the hinges are inside, across the ledges
             with m.at((-.004, q, -.043), yaw=180): hinge(m, w * .78, .048, rng, -1, (-.05, -.012), rgb(color))
         for q in (.30, h * .5, top):                          # and outside, the heads of the nails that hold those on
             for i in range(n):
                 for e in (-.030, .030): nail(m, ((i + .5) * bw + rng.normal(0, .004) + e, q + e * .8, .017), 2, 1, .0085)
         for s in (1, -1):                                   # lock plate and ring, both sides
-            z = s * .018; m.box((.075, .15, .005), IRONB, METAL, 0, pos=(w - .10, 1.02, z), solid=False)
-            m.tube(loop(.036, 17, 'xy', (w - .10, 1.015, z + s * .014)), .0055, IRONL, METAL, 6, solid=False); m.ball(.011, IRONL, METAL, (w - .10, 1.053, z + s * .009), seg=8, rings=5, solid=False); m.box((.007, .018, .002), '#0d0e10', PLAIN, 0, pos=(w - .10, .965, z + s * .003), solid=False)
+            z = s * .018; ly = lambda q: 1.02 + q if up > 0 else h - 1.005 - q; m.box((.075, .15, .005), IRONB, METAL, 0, pos=(w - .10, ly(0), z), solid=False)
+            m.tube(loop(.036, 17, 'xy', (w - .10, ly(-.005), z + s * .014)), .0055, IRONL, METAL, 6, solid=False); m.ball(.011, IRONL, METAL, (w - .10, ly(.033), z + s * .009), seg=8, rings=5, solid=False); m.box((.007, .018, .002), '#0d0e10', PLAIN, 0, pos=(w - .10, ly(-.055), z + s * .003), solid=False)
 
 
 def log(m, a, b, r0, r1, rng, color='#8a7a68', bend=.03, solid=False, seg=14, row=.17, knots=1.6, cap=True):
@@ -1129,7 +1130,7 @@ def sinker(m, rng):
 
 def wash_pole(m, rng, h=4.75, arm=.62, no=0):
     """One end of a washing line: a pole with a braced arm and two pulleys, in a stone shoe, with somewhere to hang the peg bag."""
-    m.lathe([(.30, -.05), (.30, .16), (.26, .22), (.17, .25), (0, .25)], STN2, STONE, 7)
+    m.lathe([(.30, -.05), (.30, .16), (.26, .22), (.17, .25), (0, .25)], STN2, STONE, 22)
     j = len(m.P); pole(m, h, .092, .058, rng, bend=.045, start=.1); mid = plumb(m, j, .28, h - .33); collar(m, .30, .098); collar(m, h - .33, .068, .06); g = own(rng)
     for k in range(3):                                       # wedged upright in its shoe
         with m.at((.112 * C(k * 2.1 + .4), .262, .112 * Sn(k * 2.1 + .4)), yaw=-math.degrees(k * 2.1 + .4), roll=8): m.box((.030, .085, .070), OAK, WOOD, .005, solid=False)
@@ -1228,8 +1229,8 @@ def bollard(m, rng, h=1.0, down=3.0, rope=None):
 
 def wheel(m, r, rng, spokes=12, w=.05):
     """Lies in the xz plane, hub along y."""
-    for i in range(spokes // 2): felloe(m, r - .064, r - .005, w, (i * 2 - .5) * TAU / spokes + .006, (i * 2 + 1.5) * TAU / spokes - .006, tint(WOODC, rng), 5, WOOD)          # each carries two spokes
-    m.lathe([(r - .006, -w / 2 - .002), (r + .002, -w / 2), (r + .002, w / 2), (r - .006, w / 2 + .002)], IRONL, METAL, 32, solid=False)
+    for i in range(spokes // 2): felloe(m, r - .064, r - .005, w, (i * 2 - .5) * TAU / spokes + .006, (i * 2 + 1.5) * TAU / spokes - .006, tint(WOODC, rng), 8, WOOD)          # each carries two spokes
+    m.lathe([(r - .020, -w / 2 + .004), (r - .005, -w / 2 - .001), (r + .002, -w / 2), (r + .002, w / 2), (r - .005, w / 2 + .001), (r - .020, w / 2 - .004)], IRONL, METAL, 48, solid=False)
     turned(m, [(0, -.10), (.035, -.10), (.045, -.09), (.052, -.05), (.070, -.035), (.070, .035), (.052, .05), (.045, .09), (.035, .10), (0, .10)], WOODD, 14, solid=False)
     for y in (-.075, .075): m.lathe([(.049, y - .010), (.053, y - .008), (.053, y + .008), (.049, y + .010)], IRONB, METAL, 14, solid=False)
     for i in range(spokes):
@@ -1323,7 +1324,7 @@ def stall(m, rng, color):
         beam(m, (sx * 1.22, 2.06, -.67), (sx * 1.22, 2.42 - .2857 * .36 - .03, -.34), .035, .035); beam(m, (sx * 1.22, 1.70, .67), (sx * 1.22, 2.42 - .2857 * 1.06 - .03, .36), .035, .035)
         beam(m, (sx * 1.19, 2.08, -.70), (sx * .90, 2.36, -.70), .035, .035); beam(m, (sx * 1.19, 1.68, .70), (sx * .90, 1.96, .70), .035, .035)
     for i in range(6): plank(m, (W, .026, 1.30 / 6 - .006), WOODL, (0, .845, -.65 + (i + .5) * 1.30 / 6), rng, .007, .1, solid=False)
-    m.box((W, .05, 1.3), WOODL, WOOD, pos=(0, .835, 0)); drop(m)
+    m.box((W, .05, 1.3), WOODL, WOOD, pos=(0, .835, 0)); drop(m, .025)
     for i in range(2): plank(m, (W - .1, .115, .022), color, (0, .755 - i * .125, .665), rng, .006, .15, solid=i == 0)
     for z, y in ((-.70, 2.38), (.70, 1.98)): m.box((W, .055, .055), WOODC, WOOD, .008, pos=(0, y, z), fine=True, solid=False)
     n = 9; w = 3.0 / n; ph = rng.uniform(0, 6); torn = int(rng.integers(1, n - 1)); eyes = np.linspace(-1.44, 1.44, 13)
@@ -1490,6 +1491,10 @@ def crane(m, rng):
         with m.at(roll=90):
             m.lathe([(0, -.26), (.13, -.26), (.13, -.23), (.085, -.22), (.085, .22), (.13, .23), (.13, .26), (0, .26)], WOODC, WOOD, 16, solid=False); m.tube([(0, -.46, 0), (0, .46, 0)], .022, IRONL, METAL, 8, solid=False)
             gear(m, .25, .05, 28, (0, -.36, 0))
+        a = np.arange(14) * TAU / 14 + .295 - TAU / 14; o = (a * 0, a * 0); w = lambda r, a, x: np.stack([a * 0 + x, r * np.cos(a), r * np.sin(a)], -1); e = TAU / 14          # a ratchet on the drum's other end, and the pawl that holds the load
+        for x, s in ((-.350, 1), (-.378, -1)): T = np.concatenate([np.stack([w(0, a, x), w(.124, a, x), w(.100, a + e, x)], 1)]); m.tris(T, np.full(T.shape, (s, 0., 0.)), IRONL, METAL, solid=False)
+        for r0, a0, r1, a1, nn in ((.124, a, .100, a + e, lambda q: w(1., q, 0) - w(0, q, 0)), (.100, a, .124, a, lambda q: np.stack([q * 0, np.sin(q), -np.cos(q)], -1))): q = [w(r0, a0, -.350), w(r1, a1, -.350), w(r1, a1, -.378), w(r0, a0, -.378)]; T = np.concatenate([np.stack([q[0], q[1], q[2]], 1), np.stack([q[0], q[2], q[3]], 1)]); m.tris(T, np.repeat(np.concatenate([nn(a)] * 2)[:, None], 3, 1), IRONL, METAL, solid=False)
+        m.tube([(-.30, .186, -.10), (-.388, .186, -.10)], .012, IRONB, METAL, 8, solid=False); beam(m, (-.364, .190, -.108), (-.364, .112, .030), .020, .022, IRONL, None, .004, kind=METAL)
         a = np.linspace(0, TAU * 11, 180); m.tube(np.stack([-.19 + a / a[-1] * .38, .105 * np.cos(a), .105 * np.sin(a)], 1), .016, ROPE, LAID, 5, solid=False)
         with m.at((.36, -.02, .33), roll=90): gear(m, .085, .06, 10, (0, 0, 0))
         m.tube([(-.36, -.02, .33), (.52, -.02, .33)], .017, IRONL, METAL, 7, solid=False); rod(m, [(.52, -.02, .33), (.535, -.02, .34), (.54, .06, .42), (.54, .20, .56)], .014, IRONB, n=4); m.tube([(.54, .20, .56), (.74, .20, .56)], .022, WOODL, WOOD, 8, solid=False)
@@ -1497,14 +1502,16 @@ def crane(m, rng):
     for s in (-1, 1): m.box((.018, .44, .22), IRONB, METAL, .004, pos=sheave + (s * .06, .10, 0), solid=False); m.box((.018, .36, .16), IRONB, METAL, .004, pos=lead + (s * .06, .10, 0), solid=False)
     with m.at(lead, roll=90): m.lathe([(0, -.03), (.10, -.03), (.10, -.02), (.08, 0), (.10, .02), (.10, .03), (0, .03)], IRONL, METAL, 18, solid=False)
     with m.at(sheave, roll=90): m.lathe([(0, -.03), (.13, -.03), (.13, -.02), (.10, 0), (.13, .02), (.13, .03), (0, .03)], IRONL, METAL, 18, solid=False)
-    m.tube([(0, 1.42, .445), (0, 3.09, .515), (0, 3.155, .543), tuple(sheave + (0, .080, -.080)), tuple(sheave + (0, .115, 0)), tuple(sheave + (0, .080, .080)), tuple(sheave + (0, 0, .115))], .016, ROPE, LAID, 6, solid=False); hook = np.array([0, 3.62, sheave[2] + .115]); m.tube([tuple(sheave + (0, 0, .115)), tuple(hook + (0, .16, 0))], .016, ROPE, LAID, 6, solid=False)
+    m.tube([(0, 1.42, .445), (0, 3.09, .515), (0, 3.155, .543), tuple(sheave + (0, .080, -.080)), tuple(sheave + (0, .115, 0)), tuple(sheave + (0, .080, .080)), tuple(sheave + (0, 0, .115))], .016, ROPE, LAID, 6, solid=False); hook = np.array([0, 3.62, sheave[2] + .045]); q = np.linspace(0, math.pi, 13)          # down, round the wheel in the block, and back up to an eye under the jib: so the winch lifts half the load
+    m.tube([tuple(sheave + (0, 0, .115)), *[tuple(hook + (0, .05 - .070 * math.sin(k), .070 * math.cos(k))) for k in q], tuple(sheave + (0, -.185, -.028))], .016, ROPE, LAID, 6, solid=False); m.tube(loop(.026, 13, 'yz', tuple(sheave + (0, -.200, -.028))), .009, IRONB, METAL, 6, solid=False)
+    for s in (-1, 1): m.box((.014, .11, .045), IRONB, METAL, .003, pos=sheave + (s * .058, -.165, -.028), solid=False)
+    m.tube([tuple(sheave + (-.068, -.200, -.028)), tuple(sheave + (.068, -.200, -.028))], .010, IRONB, METAL, 8, solid=False)
     with m.at(hook):
         for s in (-1, 1): m.box((.014, .24, .12), IRONB, METAL, .004, pos=(s * .045, .06, 0), solid=False)
         with m.at((0, .05, 0), roll=90): m.lathe([(0, -.03), (.075, -.03), (.06, 0), (.075, .03), (0, .03)], IRONL, METAL, 14, solid=False)
         m.tube([(-.062, .05, 0), (.062, .05, 0)], .015, IRONL, METAL, 9, solid=False); m.box((.10, .034, .07), IRONB, METAL, .006, pos=(0, .160, 0), fine=True, solid=False); m.box((.10, .040, .07), IRONB, METAL, .006, pos=(0, -.050, 0), fine=True, solid=False)          # axle, crosshead and the yoke the hook turns in
         for s in (-1, 1):
             for y in (.160, -.050, .05): nail(m, (s * .052, y, 0), 0, s, .011 if y != .05 else .019)
-        m.tube(loop(.024, 13, 'xy', (0, .192, 0)), .008, IRONB, METAL, 6, solid=False)
         rod(m, [(0, -.06, 0), (0, -.13, 0), (0, -.17, .05), (0, -.24, .045), (0, -.265, -.01), (0, -.23, -.06)], [*[.016] * 12, *[.018] * 8, *[.014] * 10, .006][:31], IRONB, seg=8, n=6)
     top = hook + (0, -.255, 0); cr = np.array([0, 2.42, hook[2]])                     # a crate, slung
     for sx in (-1, 1):
@@ -2475,8 +2482,8 @@ def millstones(m, rng):
     m.lathe([(1.10, .575), (1.195, .575)][::-1], '#6f6450', STONE, 48, solid=False, flip=False)                                       # the lake's silt, where the meal went
     for y0, y1 in ((.085, .135), (.455, .505)): m.lathe([(1.235, y0), (1.246, y0 + .003), (1.246, y1 - .003), (1.235, y1)], IRONB, METAL, 68, solid=False)
     # the runner
-    m.lathe([(0, .58), (1.07, .58), (1.07, .895), (.24, .895), (.24, .60)], tint(STN, rng, .60, .64), STONE, 40, solid=True)         # the plaster it's set in
-    for r0, r1, k in ((.235, .60, 7), (.606, 1.085, 13)):
+    m.lathe([(0, .58), (1.07, .58), (1.07, .895), (.34, .895), (.34, .60)], tint(STN, rng, .60, .64), STONE, 40, solid=True)         # the plaster it's set in
+    for r0, r1, k in ((.335, .60, 7), (.606, 1.085, 13)):
         off = rng.uniform(0, 6)
         for i in range(k):
             a0, a1 = off + (i + rng.uniform(-.10, .10)) * TAU / k, off + (i + 1 + rng.uniform(-.0, .0)) * TAU / k; g = .0065; c = tint(STN, rng, .84, 1.12) * (1, rng.uniform(.95, 1.0), rng.uniform(.86, 1.0)); w = rng.uniform(0, 40)
@@ -2493,7 +2500,7 @@ def millstones(m, rng):
         for a in (.4, 3.5):                                  # where the hoop was closed, hot
             with m.at(yaw=math.degrees(a)): m.box((.14, y1 - y0 - .006, .010), IRONL, METAL, .003, pos=(0, (y0 + y1) / 2, 1.101), solid=False, fine=True); [m.ball(.009, IRONB, METAL, (x, (y0 + y1) / 2, 1.107), .6, 7, 4, solid=False) for x in (-.045, .045)]
     for q in (0, 90):                                       # the rynd that carries it, across the eye
-        with m.at(yaw=q + 20): m.box((.50, .030, .055), IRONL, METAL, .006, pos=(0, .870, 0), solid=False, fine=True)
+        with m.at(yaw=q + 20): m.box((.72, .030, .055), IRONL, METAL, .006, pos=(0, .870, 0), solid=False, fine=True)
     m.lathe([(.130, .84), (.175, .84), (.175, .925), (.130, .935)], IRONB, METAL, 20, solid=False)
     with m.at(yaw=38):                                      # the meal spout
         for x in (-.105, .105): beam(m, (x, .545, 1.20), (x, .335, 1.60), .020, .13, WOODC, rng)
@@ -2506,7 +2513,7 @@ def hopper(m, rng, horse=False):
             beam(m, (-1.42, .985, s * .54), (1.38, .985, s * .54), .09, .09, OAK, rng)
             for x in (-1.36, 1.32): beam(m, (x, 0, s * .54), (x, .940, s * .54), .09, .09, OAK, rng)
         for x in (-1.36,): beam(m, (x, .30, -.54), (x, .30, .54), .05, .09, OAK, rng)
-        with m.at((-.69, 1.030, 0), yaw=90): hopper(m, rng)
+        with m.at((-.76, 1.030, 0), yaw=90): hopper(m, rng)
         return
     j0 = len(m.P); g = own(rng); fr = OAK; bd = PINE
     for sx in (-1, 1):
@@ -2746,7 +2753,7 @@ def treebench(m, rng, r=1.75, n=8):
             for i in range(4):
                 z = r + i * .118; plank(m, (2 * z * t - .008, .032, .108), WOODL, (0, .455 - .004 * i, z), rng, .006, .12, solid=False)
             for i in range(3): z = r - .10 - i * .035; plank(m, (2 * z * t - .008, .085, .024), WOODL, (0, .60 + i * .125, z), rng, .005, .1, solid=False)
-            m.box((2 * r * t, .05, .48), WOODL, WOOD, pos=(0, .45, r + .18)); drop(m)
+            m.box((2 * r * t, .05, .48), WOODL, WOOD, pos=(0, .45, r + .18)); drop(m, .040)
         with m.at(yaw=(k + .5) * 360 / n):
             q = 1 / math.cos(math.pi / n); a, b = (r - .06) * q, (r + .42) * q
             rod(m, [(0, 0, b), (0, .16, b - .06), (0, .36, b - .02), (0, .425, b - .08), (0, .425, a + .04), (0, .62, a - .09), (0, .90, a - .17)], .019, IRONB, n=4); rod(m, [(0, 0, a), (0, .20, a + .07), (0, .42, a + .02)], .019, IRONB, n=4); rod(m, [(0, .16, b - .06), (0, .26, (a + b) / 2), (0, .13, a + .05)], .012, IRONB, n=4)

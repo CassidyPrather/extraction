@@ -55,7 +55,7 @@ func _ready() -> void:
 	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; corks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; get_parent().add_child(corks)
 	for i in 9: var to := lines if i < 7 else stays; to.append(World.thing("line", get_parent()))
 	mooring = World.thing("line", get_parent())
-	World.it.reflect(load("res://build/things.boat.0.res"), visual); pools = World.it.dip([visual.get_child(0)])
+	World.it.reflect(World.coarse(load("res://build/things.boat.0.res"), 0.011), visual); pools = World.it.dip([visual.get_child(0)])
 	lap = Sound.loop("hull", self, -14.0, 3.0); place()
 
 static func flat(c: Color) -> StandardMaterial3D:
@@ -145,7 +145,7 @@ func swing() -> void:
 	plank.rotation.x = tilt
 	for i in 2:                                            # the stays it hangs from
 		var x := 0.36 * (i * 2 - 1); var a := visual.global_transform * Vector3(x * 1.25, 1.72, 2.42); var b := plank.global_transform * Vector3(x, 0.03, 2.45)
-		stays[i].visible = plank_a < 0.6; span(stays[i], a, b)
+		span(stays[i], a, b)
 	plank_col.transform = Transform3D(Basis(Vector3.RIGHT, tilt), Vector3(0, 0.80, 2.82)) * Transform3D(Basis.IDENTITY, Vector3(0, -0.02, 1.3))
 
 func plank_down() -> float:

@@ -172,11 +172,14 @@ func hang(l: Letter) -> void:
 
 ## Their windows: a warm square or two on the far shore, its glow, and the lake's copy of it.
 func window(a: Dictionary) -> void:
-	var h: Array = World.it.marks.homes[a.home]; var n := Node3D.new(); add_child(n); n.position = Vector3(h[0], h[1], h[2]); n.visible = false; windows[a.part] = n
-	var to := Vector3(0, 2, -70) - n.position; n.rotation.y = atan2(to.x, to.z)
+	var homes: Array = World.it.marks.homes; var v := func(i: int) -> Vector3: return Vector3(homes[i][0], homes[i][1], homes[i][2])
+	var here: Vector3 = v.call(a.home); var next: Vector3 = v.call(int(a.home) ^ 1); var n := Node3D.new(); add_child(n); n.position = here; n.visible = false; windows[a.part] = n
+	var out := (next - here).cross(Vector3.UP).normalized(); if out.z > 0.0: out = -out          # along the front of the house, and out of it, towards the lake
+	n.basis = Basis(Vector3.UP.cross(out), Vector3.UP, out); var over := n.to_local(next).x
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var k := int(a.home) / 2; var warm := Color(1.0, 0.62 + 0.05 * (k % 4), 0.24 + 0.05 * (k % 3))          # nobody's lamp is quite like next door's
-	for r: Rect2 in [Rect2(-1.0, -1.3, 1.5 + 0.3 * (k % 3), 2.4), Rect2(3.9, -0.9, 1.3, 1.7), Rect2(1.9, -2.2, 0.8, 3.0)].slice(0, 1 + k % 3):
-		for q in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]: st.set_color(warm); st.set_normal(Vector3.BACK); st.set_uv(Vector2.ONE); st.set_uv2(Vector2(8, 0)); st.add_vertex(Vector3(r.position.x + r.size.x * q.x, r.position.y + r.size.y * q.y, 0.8))
-	var mesh := st.commit(); var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = World.it.paint; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); World.it.reflect(mesh, n)
-	n.add_child(Life.halo(Color(1.0, 0.60, 0.22), 24.0, 0.8))
+	var lit_: Array[Rect2] = [Rect2(-0.54, -0.66, 1.08, 1.33), Rect2(over - 0.54, -0.66, 1.08, 1.33), Rect2(over * 0.5 - 0.56, -2.14, 1.12, 2.46)]          # one window, or both, or the door as well, standing open
+	for r in lit_.slice(0, 1 + k % 3):
+		for q in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]: st.set_color(warm); st.set_normal(Vector3.BACK); st.set_uv(Vector2.ONE); st.set_uv2(Vector2(8, 0)); st.add_vertex(Vector3(r.position.x + r.size.x * q.x, r.position.y + r.size.y * q.y, 0.10))
+	var mesh := st.commit(); var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = World.it.paint; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); World.it.reflect(mesh, n).set_instance_shader_parameter("front", 1.02)
+	var glow := Life.halo(Color(1.0, 0.60, 0.22), 24.0, 0.8); glow.position.z = 1.6; n.add_child(glow)

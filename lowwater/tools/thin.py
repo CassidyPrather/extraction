@@ -14,7 +14,7 @@ import meshoptimizer as mo
 from meshoptimizer import simplifier
 
 TILE, WEED = 4, 6
-LEAVES = [1, 1, 1, .85, .6, .42, .28, .15, .06]             # leaves can't be merged: a tree further off has fewer
+LEAVES = [1, 1, 1, .85, .6, .42, .28, .15, .06]             # leaves can't be merged: a tree further off has fewer. But across the lake a tree is one lump, and all of them stay
 STEPS = [.0022, .008, .02, .045, .1, .22, .5, 1.1, 2.5]
 OPT = mo.SIMPLIFY_ERROR_ABSOLUTE
 
@@ -125,7 +125,9 @@ def thin(job):
     spot = np.unique(np.round(P * 1e4).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1); S = spot[I]; n = S.max() + 1
     l = connected_components(coo_matrix((np.ones(len(S) * 2), (np.r_[S[:, 0], S[:, 1]], np.r_[S[:, 1], S[:, 2]])), (n, n)), directed=False)[1]; m = l.max() + 1; lo, hi = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo, l[spot], P); np.maximum.at(hi, l[spot], P); l = l[S[:, 0]]
     whole = np.ptp(np.stack([lo, hi]), 0)[:, [0, 2]].max(1)[l] < 9.; mid = np.where(whole[:, None], ((lo + hi) / 2)[l], P[I[:, 0]])
-    t = np.floor(mid[:, [0, 2]] / cell).astype(int); _, own = np.unique(t, axis=0, return_inverse=True); own = own.reshape(-1); out = {}
+    t = np.floor(mid[:, [0, 2]] / cell).astype(int)
+    if far: near = mid[:, 2] < 0; t[near] = np.floor(mid[near][:, [0, 2]] / 54.).astype(int) + 1000          # the home shore in smaller blocks: you stand on it, and only half of it is ever in front of you
+    _, own = np.unique(t, axis=0, return_inverse=True); own = own.reshape(-1); out = {}
     a, b_ = np.full(n, 1 << 30), np.full(n, -1); np.minimum.at(a, S.reshape(-1), np.repeat(own, 3)); np.maximum.at(b_, S.reshape(-1), np.repeat(own, 3)); cut = ((a < b_)[spot]).astype(np.uint8)
     seen = np.concatenate([N, np.sqrt(np.clip(C, 0, 4)), np.sqrt(np.clip(U, 0, 4)), W], 1).astype(np.float32)         # as the eye takes it
     for q in range(own.max() + 1):
@@ -139,7 +141,7 @@ def thin(job):
             if (fine == 3).any(): drawn = fewer(T[fine == 3].reshape(-1).copy(), p, a, w(.0004, .05, .0003), .0004, held=held)
         lods, more = [], {}; ink = drawn; i = np.r_[i, drawn]
         if len(i) > 900:
-            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; body = (kind != WEED) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
+            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; over = far and p[:, 2].mean() > 150; body = ((kind != WEED) | over) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over), kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
             for e, part_ in list(zip(STEPS, LEAVES))[true_ > .001:3 if small else 4 if part.startswith('cast') else None]:          # what stops the sun may not be a hand out, or it comes in at the corners of rooms
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
@@ -148,7 +150,7 @@ def thin(job):
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02), held=held)]          # tiles get plainer but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
-                if len(j) < last * .8 and len(j): lods.append((e * .96, j)); last = len(j)
+                if len(j) < last * (.95 if part.startswith('cast') else .8) and len(j): lods.append((e * .96, j)); last = len(j)
             i = i_
         q_ = np.array(list(more), int).reshape(-1, 3); pp, aa = p[np.r_[np.arange(len(p)), q_[:, 0]]], np.r_[a, np.c_[a[q_[:, 2], :3], a[q_[:, 1], 3:]].astype(np.float32)]; every = [i] + [j for _, j in lods]
         if part not in ('ground', 'meadow') and not far and not part.startswith(('cast', 'lite')): every, pp, aa = true_colours([(j, e) for j, e in zip(every, [true_] + [e for e, _ in lods])], pp, aa, p, np.unique(I[own == q], return_inverse=True)[1].reshape(-1, 3), a)

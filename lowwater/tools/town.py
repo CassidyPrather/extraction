@@ -205,6 +205,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         dx = min(xs, key=lambda q: abs(q - door * L))
                     for f in range(n):
                         for q in xs:
+                            if inside == 'blue' and side == 3 and f == 1: q = L - q          # clear of the flue
                             if f == 0 and q == dx:
                                 ops.append((q - .58, 0, q + .58, 2.3, .4)); doors.append((q - L / 2, off)); continue
                             if side in (1, 3) and rng.random() < .35: continue
@@ -303,8 +304,11 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 cz = D * .16
                 if inside == 'bakery': cx, cz = FLUE          # over its oven
                 if inside == 'blue': cz = -cz                 # and over its stove
-                with m.at((cx, rise + .11 - abs(cz) * math.tan(pitch), cz), yaw=0 if cz > 0 else 180): pr.chimney(m, wall, STN, math.tan(pitch), rng); MARKS.setdefault('perches', []).append([*map(float, m.point((0, 1.807, .27)))])
-                if inside and inside != 'bakery':                               # and what holds it: brick stepped out of the wall
+                cold = inside in ('apothecary', 'mill')          # the stair is where a hearth would be, so there is none
+                if cold: pr.chimney(Mesh(), wall, STN, math.tan(pitch), rng)
+                else:
+                  with m.at((cx, rise + .11 - abs(cz) * math.tan(pitch), cz), yaw=0 if cz > 0 else 180): pr.chimney(m, wall, STN, math.tan(pitch), rng); MARKS.setdefault('perches', []).append([*map(float, m.point((0, 1.807, .27)))])
+                if inside and inside != 'bakery' and not cold:                               # and what holds it: brick stepped out of the wall
                     with m.at((s_ * (L / 2 - T), rise + .11 - D * .16 * math.tan(pitch) - 1.0, cz)):
                         for k in range(6):
                             out = .70 - k * .115; n_ = max(1, round(out / .23))
@@ -370,8 +374,8 @@ def rooms(m, w, d, n, sh, kind, rng):
         if kind == 'bakery': m.box((1.72, .20, .12), WOODD, WOOD, .012, pos=(FLUE[0] + .15, sh - .067, -2.15), solid=False, fine=True)          # no timber in a flue: a short one goes across in front of it, from joist to joist
         # into the wall; in the mill one stands aside for the shaft
         m.box((w - .5, .34, .20), WOODD, WOOD, .014, pos=(0, sh - .12, gz - .02), solid=False, fine=True)          # it carries half the floor from wall to wall
-        st, run = 13, .24; h_ = (sh + .05) / (st + 1); top, bot = gz, gz + .1 + st * run * .92; x0 = iw - 1.04
-        for i in range(st): pr.plank(m, (1.065, .040, run + .045), WOODL, (iw - .4775, .01 + (i + 1) * h_, gz + .1 + (st - i - .5) * run * .92), rng, .007, .1, solid=False); m.box((1.065, h_ - .008, .030), WOODC, WOOD, 0, pos=(iw - .4775, .01 + (i + .5) * h_, gz + .1 + (st - i) * run * .92 - .03), solid=False)
+        st, run = 14, .223; r14 = np.random.default_rng(14); h_ = (sh + .05) / (st + 1); top, bot = gz, gz + .1 + st * run * .92; x0 = iw - 1.04
+        for i in range(st): pr.plank(m, (1.065, .040, run + .045), WOODL, (iw - .4775, .01 + (i + 1) * h_, gz + .1 + (st - i - .5) * run * .92), rng if i < 13 else r14, .007, .1, solid=False); m.box((1.065, h_ - .008, .030), WOODC, WOOD, 0, pos=(iw - .4775, .01 + (i + .5) * h_, gz + .1 + (st - i) * run * .92 - .03), solid=False)
         for x, e in ((x0 + .02, .05), (iw + .02, .062)): pr.beam(m, (x, -.10, bot + .02), (x, sh - .21, top + .10), e, .30, WOODC, rng)          # strings carry the treads, one of them against the wall
         m.col.append(np.array([[m.point(q) for q in t] for t in (((iw - 1.02, sh + .08, top), (iw, sh + .08, top), (iw, 0, bot)), ((iw - 1.02, sh + .08, top), (iw, 0, bot), (iw - 1.02, 0, bot)))]))
         def newel(x, y, z, h=1.08):
@@ -443,6 +447,8 @@ def rooms(m, w, d, n, sh, kind, rng):
         for z, k in ((at - .53, 'buckle'), (at + .25, 'blue')):
             with m.at((-iw + .05, 1.47, z), yaw=90): pr.satchel(m, rng, look=k)
         f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
+        m.box((1.10, .012, 1.15), pr.IRONB, METAL, .003, pos=(-iw + .60, .037, 1.58), solid=False)
+        with m.at((-iw + .45, .043, 1.58), yaw=90), m.tag('stove'): furniture(m, 'stove', np.random.default_rng(31), back=.47)          # under its chimney
         with m.at((0, sh + .08, 0)):                         # the teacher lived over the shop
             f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .5, -idp + .67, y=.002); stand(m, 'chair', .5, .002, -idp + 1.36, 176, rng); sit('candle', .95, .8035, -idp + .5); sit('globe', .0, .8035, -idp + .5, 40)
             for j in range(4):
@@ -622,7 +628,7 @@ def ground():
         x = X[np.round(u * (len(X) - 1)).astype(int)]; z = Z[np.round(v * (len(Z) - 1)).astype(int)]
         y = height(x, z)
         k = (np.abs(x) < 60) & (z < 52) & (z > -60)
-        return np.stack([x, y + np.where(k, (fbm(np.stack([x, x * 0, z], -1) * .5) - .5) * .07 * smooth(8, 13, np.hypot(x - 2, z - 1)) * smooth(0, 2, np.abs(z - 15)), 0), z], -1)
+        return np.stack([x, y + np.where(k, (fbm(np.stack([x, x * 0, z], -1) * .5) - .5) * .07 * smooth(8, 13, np.hypot(x - 2, z - 1)) * smooth(0, 2, np.abs(z - 15)) * (1 - (np.abs(x - 14.2) < 3.5) * (1 - np.minimum(smooth(1, 3, np.abs(z + 24)), smooth(1, 3, np.abs(z - 35))))), 0), z], -1)          # and level where there are stairs
     def col(V):
         x, y, z = V[..., 0], V[..., 1], V[..., 2]
         n = fbm(np.stack([x * .09, y * .1, z * .09], -1))[..., None]; n2 = fbm(np.stack([x * .4, y * .1 + 9, z * .4], -1))[..., None]
@@ -739,7 +745,7 @@ def paved(x, z):
 def leaves(m, cx, hw, y, h, z, color, ang, rng):
     """A pair of doors meeting at cx, hung at z and opening inwards. The right one is the left one stood on its head."""
     pr.plank_door(m, cx - hw, y, hw - .006, h, color, ang, rng, z=z)
-    with m.at((cx + hw, y + h + .015, 0), roll=180): pr.plank_door(m, 0, 0, hw - .006, h, color, ang, rng, z=z)
+    with m.at((cx + hw, y + h + .015, 0), roll=180): pr.plank_door(m, 0, 0, hw - .006, h, color, ang, rng, z=z, up=-1)
 
 
 def boarded(m, cx, hw, y, rise, z, color, rng, n=8, kind=WOOD, seg=3):
@@ -902,7 +908,7 @@ def tower(m, x, z, rng):
             with m.at((0, 0, 0), yaw=side * 90):
                 with m.at((-W / 2, 0, W / 2)):
                     ho = [(W / 2 - .85, 0, W / 2 + .85, 3.0, .85)] if side == 0 else []
-                    ho += [(W / 2 - .3, y + 1.6, W / 2 + .3, y + 3.1, .3) for y in ((4.2,) if side in (0, 3) else (8.4, 12.4) if side == 1 else (4.2, 8.4, 12.4))]          # none where the church stands against it
+                    ho += [(W / 2 - .3, y + 1.6, W / 2 + .3, y + 3.1, .3) for y in ((3.5,) if side == 0 else (4.2,) if side == 3 else (9.4, 13.8) if side == 1 else (4.2, 8.4, 12.4))]          # none where the church stands against it, nor where the stair goes by
                     m.wall(W, 17.2, ho, .55, CREAM, CHALK, PLASTER, PLASTER)
                     bel = [(.95, .5, 2.3, 3.4, .66), (2.9, .5, 4.25, 3.4, .66)]
                     with m.at((0, 17.6, 0)): m.wall(W, 4.2, bel, .5, CREAM, CHALK, PLASTER, PLASTER)
@@ -1011,12 +1017,15 @@ def nave(m, x, z, rng):
                     m.box((L, .13, .30), STN, STONE, .03, pos=(L / 2, 6.02, .05), solid=False); m.box((L, .10, .18), STN, STONE, .025, pos=(L / 2, 5.91, .03), solid=False)
         with m.at((0, 0, 0), yaw=90):
             with m.at((-D / 2, 0, L / 2)):
-                m.wall(D, H, [(D / 2 - 1, 0, D / 2 + 1, 3.4, 1.0)], .5, CREAM, CHALK, inset=.5)
+                m.wall(D, H, [(D / 2 - 1, 0, D / 2 + 1, 3.4, 1.0), (D / 2 - .6, 4.7, D / 2 + .6, 5.9, .6)], .5, CREAM, CHALK, inset=.5)
                 for sd, an in ((1, 101), (-1, -84)):
                     with m.at((D / 2 - sd * .99, 0, -.46), yaw=an): church.door_leaf(m, .97, 2.4, .97, rng, '#3f6470', sd)
                 pr.arch(m, D / 2, 2.4, 1., 1., 11, .32, -.09, .17, STN, CHALK, rng)
                 for s in (-1, 1): m.box((.31, 2.4, .26), STN, STONE, .03, pos=(D / 2 + s * 1.145, 1.2, .04), solid=False)
-                with m.at((D / 2, 5.3, -.012), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)], STN, STONE, 20, solid=False); m.lathe([(.6, .03), (0, .03)], '#26363c', GLASS, 20, solid=False)
+                with m.at((D / 2, 5.3, -.012), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)][1:], STN, STONE, 32, solid=False)
+                with m.at((D / 2, 5.3, -.488), pitch=-90): m.lathe([(.60, 0), (.60, .06), (.85, .08), (.88, 0)], STN, STONE, 32, solid=False)          # the same inside
+                with m.at((D / 2, 5.3, 0), pitch=90): m.lathe([(.60, .02), (.60, -.52)], CHALK, PLASTER, 32, solid=False, flip=False)
+                with m.at((D / 2, 5.3, -.25)): church.rose(m, .60, np.random.default_rng(53))
         rise = D / 2 * math.tan(math.radians(34))
         m.tris([[(L / 2, H, -D / 2), (L / 2, H, D / 2), (L / 2, H + rise, 0)]], [[(1, 0, 0)] * 3], CREAM, PLASTER); m.tris([[(L / 2 - .5, H, D / 2), (L / 2 - .5, H, -D / 2), (L / 2 - .5, H + rise, 0)]], [[(-1, 0, 0)] * 3], CHALK, PLASTER)
         # the south slope has fallen in: light falls on the pews
@@ -1065,6 +1074,9 @@ def civic():
     m = Mesh(); rng = np.random.default_rng(11)
     tower(m, -9.6, -17.2, rng)
     nave(m, 1.2, -17.6, rng)
+    m.box((.47, 7.9, 5.0), CREAM, PLASTER, .02, pos=(-6.775, SQUARE + 3.95, -17.2))          # built up between the two, and roofed like the church: nobody could have got in there to plaster it
+    for s in (-1, 1):
+        with m.at((-6.775, SQUARE + 8.80, -17.6 + s * 1.38), pitch=34 * s): m.box((.47, .14, 3.36), STN, STONE, .02, solid=False)
     return m
 
 
@@ -1096,7 +1108,7 @@ def walls():
         for s in (-1, 1):
             with m.at((-L / 2, -3.6, s * 2.6)):
                 with m.at((0, 0, 0) if s > 0 else (L, 0, 0), yaw=0 if s > 0 else 180): m.wall(L, 4.4, [(1.5, 0, 9.6, 3.3, 3.1), (12.4, 0, 20.5, 3.3, 3.1)], .6, STN, STN2, ASHLAR, STONE)
-        for c in (-5.45, 5.45): m.grid(lambda u, v: np.stack([c + 4.06 * np.cos(math.pi * u), -3.4 + 3.11 * np.sin(math.pi * u), (v - .5) * 4.2], -1), 28, 6, STN2, ASHLAR, two_sided=True, solid=False)          # the vaults
+        for c in (-5.45, 5.45): m.grid(lambda u, v: np.stack([c + 4.06 * np.cos(math.pi * u), -3.4 + 3.11 * np.sin(math.pi * u), (v - .5) * 4.2], -1), 28, 6, STN2, ASHLAR, two_sided=True, solid=False, sway=lambda u, v: 10 + 3.62 * math.pi * u)          # the vaults, whose courses follow the curve
         m.box((L, .40, 5.2), STN2, STONE, .05, pos=(0, -.08, 0)); m.box((1.6, 3.4, 5.2), STN2, STONE, .05, pos=(0, -2, 0))
         m.box((.9, 5.0, 5.9), STN2, ASHLAR, .04, pos=(-L / 2 + .3, -2.41, 0))          # what the far end stands on
         for i in range(15):
@@ -1224,11 +1236,12 @@ def street():
         with m.at((x0, 0, 19.7), yaw=90):
             for z in (0, L): stand(m, 'wash_pole', 0, LOWER, z, 0, rng, no=no + (z > 0))
             y = LOWER + 4.75 - .33 - .095; q = np.linspace(0, 1, 25); sag = lambda t: .62 * np.sin(t * np.pi)
-            for s in (-1, 1): m.tube(np.stack([np.full(25, s * .25), y - sag(q), L * q], 1), .006, '#8a7a5c', CLOTH, 5, solid=False)
+            turn = np.linspace(-math.pi / 2, math.pi / 2, 9); ends = lambda s, z, e: np.stack([np.full(9, s * .25), y + .034 * np.sin(turn) * e, z + .034 * np.cos(turn) * e], 1)
+            for s in (-1, 1): m.tube(np.concatenate([np.stack([np.full(25, s * .25), y - .034 - sag(q), L * q], 1)[1:-1], ends(s, L, 1), np.stack([np.full(25, s * .25), y + .034 - .93 * sag(q[::-1]), L * q[::-1]], 1)[1:-1], ends(s, 0, -1)]), .006, '#8a7a5c', CLOTH, 5, solid=False)
             t = .14; kinds = list(rng.permutation(['sheet', 'shirt', 'trousers', 'socks', 'shirt', 'sheet'])); cols = list(rng.permutation([CHALK, ROSE, SKY, MUST, CREAM, '#8fa0a8']))
             while kinds and t < .84:
                 k, c = kinds.pop(), cols.pop(); w = {'sheet': rng.uniform(.8, 1.15), 'shirt': .5, 'trousers': .42, 'socks': .28}[k]; t += w / 2 / L
-                with m.at((.25, y - float(sag(np.array(t))), L * t), yaw=90, roll=0):
+                with m.at((.25, y - .034 - float(sag(np.array(t))), L * t), yaw=90, roll=0):
                     slope = math.degrees(math.atan(.62 * math.pi * math.cos(t * math.pi) / L))
                     with m.at(roll=slope): pr.garment(m, k, c, rng, w)
                 t += w / 2 / L + rng.uniform(.04, .09)
@@ -1449,7 +1462,7 @@ def boathouse():
                     e = .03 * ((i == 0) - (i == n - 1))          # the last ones end inside the other wall, out of the daylight
                     if a - y > .05: m.box((L / n - abs(e), a - y, .06), np.asarray(rgb(color)) * rng.uniform(.82, 1.12), WOOD, .012, pos=(x + e / 2, (a + y) / 2, -.03), solid=True)
                     y = b
-        side = [(1.2, .95, 2.9, 2.25), (4.1, .95, 5.8, 2.25)]
+        side = [(1.3125, .95, 2.844, 2.25), (4.156, .95, 5.6875, 2.25)]          # between one board and another
         for yw, off, L, holes in ((180, D / 2, W, []), (90, W / 2, D, side), (-90, W / 2, D, side)):
             with m.at((0, 0, 0), yaw=yw):
                 with m.at((-L / 2, 0, off)):
@@ -1713,7 +1726,12 @@ def walled(p, n, k): return (np.floor(k + .5) == PLASTER) & (np.abs(n[:, 1]) < .
 
 def bake(job):
     name, m, rays, gl = job; sc = lit(load_glow(gl))
-    if name[:4] in ('lite', 'cast'): return name, {name: finish(m, sc, 6.0, 12)}
+    if name[:4] in ('lite', 'cast'):
+        d = finish(m, sc, 6.0, 12)
+        if name[:4] == 'lite':                                # so few corners, and most of them buried in the street or in the next wall: they take the light of the middles of their faces
+            T = d['i']; c = d['p'][T].mean(1); n = norm(d['n'][T].mean(1)); a = np.linalg.norm(np.cross(d['p'][T[:, 1]] - d['p'][T[:, 0]], d['p'][T[:, 2]] - d['p'][T[:, 0]]), axis=1) + 1e-6; mid = sc.bake(c + n * .01, n, 24)
+            for k, g in zip(('sky', 'bounce'), mid): w = np.repeat(a, 3); d[k] = np.maximum(d[k], np.bincount(T.reshape(-1), np.repeat(g, 3) * w, len(d['p'])) / np.maximum(np.bincount(T.reshape(-1), w, len(d['p'])), 1e-9)).astype(np.float32)
+        return name, {name: d}
     lim = (lambda q: np.where((q[..., 0] > 235) & (np.abs(q[..., 2] - 58) < 40) & (q[..., 1] > 6), 2.6, np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40]))) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5
     # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels
     k = np.array([3 if q[0] in (WEED, GLOW) or name in ('ground', 'shore', 'meadow') else int(np.searchsorted(SMALL, np.linalg.norm(np.ptp(p.reshape(-1, 3), 0)))) for p, q in zip(m.P, m.K)]); out = {}

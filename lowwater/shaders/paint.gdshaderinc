@@ -111,6 +111,11 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 }
 
 // Timber: q = metres along and across the grain. Returns a tint, how open the grain is there, and a crack.
+vec2 cut_end(vec2 q) {                              // a sawn end shows the rings of the tree it came from, round a heart that is hardly ever in the board
+	if (q.x < 900.0) return q;
+	float id = floor((q.x - 1000.0) * 0.5); vec2 l = vec2(q.x - 1001.0 - id * 2.0, q.y) - vec2((fract(id * 0.618) - 0.5) * 0.14, 0.02 + 0.10 * fract(id * 0.382));
+	return vec2(atan(l.x, -l.y) * 0.03 + id * 0.37, length(l) * 1.6);
+}
 vec3 grain(vec2 q, float px) {
 	vec4 slow = texture(g_noise, vec2(q.x * 0.13, q.y * 0.9)), mid = texture(g_noise, vec2(q.x * 0.55, q.y * 5.0 + slow.r * 0.4)), fib = texture(g_noise, vec2(q.x * 1.7, q.y * 23.0));
 	float ring = q.y * 21.0 + slow.r * 8.5 + slow.g * 2.0;                              // growth rings, cut lengthways
@@ -145,18 +150,19 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 		tint = 0.93 + 0.10 * (broad.r - 0.5) + 0.035 * smoothstep(0.52, 0.55, broad.b * 0.75 + fine.g * 0.25) - 0.05 * smoothstep(0.60, 0.63, broad.a * 0.7 + fine.r * 0.3);
 	} else if (k == 2) tint = 0.74 + 0.30 * broad.g + 0.36 * (fine.r - 0.5) + 0.12;
 	else if (k == 3 || k == 13) {
-		vec2 q = vec2(kind.y, (kind.x - float(k)) * 10.0); vec3 g = grain(q, max(fwidth(q.x), fwidth(q.y)));
+		vec2 q = cut_end(vec2(kind.y, (kind.x - float(k)) * 10.0)); vec3 g = grain(q, max(fwidth(q.x), fwidth(q.y)));
 		tint = g.x * (1.0 - 0.6 * g.z); o.rough = 0.78;
 		if (k == 13) {                                   // paint: brush marks, then flaking off along the grain
 float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still paints the boathouse
 			// it goes where rain sits, where boots reach and where the lake has been at it: a few big places, each with a rim of primer. The rest is whole
-			float worn = broad.r * 0.46 + fine.r * 0.30 + texture(g_noise, vec2(q.x * 0.42, q.y * 1.5)).r * 0.20 + (0.5 - g.y) * 0.03 + 0.045 * up - kept, e = 0.003 + min(fwidth(worn), 0.03);
+			vec4 patch_ = texture(g_noise, q * 0.11), spot = texture(g_noise, q * 0.63);          // each board flakes by itself: a bare place stops at the joint
+			float worn = patch_.r * 0.46 + spot.r * 0.30 + texture(g_noise, vec2(q.x * 0.42, q.y * 1.5)).r * 0.20 + (0.5 - g.y) * 0.03 + 0.045 * up - kept, e = 0.003 + min(fwidth(worn), 0.03);
 			float off = smoothstep(0.545 - e, 0.545 + e, worn), prime = smoothstep(0.527 - e, 0.527 + e, worn), lip = smoothstep(0.012 + e, 0.0, worn - 0.545) * off;
-			vec3 coat = c * (0.95 + 0.20 * (g.x - 0.74)) * (0.88 + 0.24 * broad.g); c = mix(mix(coat, c * 0.30 + vec3(0.33, 0.29, 0.235), prime), vec3(0.225, 0.175, 0.125) * g.x * (1.0 - 0.45 * lip), off); tint = 1.0 - 0.5 * g.z * off; o.rough = mix(0.55, 0.85, off);
+			vec3 coat = c * (0.95 + 0.20 * (g.x - 0.74)) * (0.88 + 0.24 * patch_.g); c = mix(mix(coat, c * 0.30 + vec3(0.33, 0.29, 0.235), prime), vec3(0.225, 0.175, 0.125) * g.x * (1.0 - 0.45 * lip), off); tint = 1.0 - 0.5 * g.z * off; o.rough = mix(0.55, 0.85, off);
 		}
 	}
 	else if (k == 14) {                              // timber years in the lake: silver outside, split along the grain, its fibres standing up
-		vec2 q = vec2(kind.y, (kind.x - 14.0) * 10.0); vec4 w = texture(g_drift, q / vec2(2.4, 0.6));
+		vec2 q = cut_end(vec2(kind.y, (kind.x - 14.0) * 10.0)); vec4 w = texture(g_drift, q / vec2(2.4, 0.6));
 		vec3 px = dFdx(wp), py = dFdy(wp); vec2 qx = dFdx(q), qy = dFdy(q); float det = sign(qx.x * qy.y - qy.x * qx.y);          // which way the grain runs on this facet
 		vec3 al = (px * qy.y - py * qx.y) * det, ac = (py * qx.x - px * qy.x) * det; al -= n * dot(al, n); ac -= n * dot(ac, n);
 		vec3 cut = al / max(length(al), 1e-9) * (w.r - 0.5) * 2.0 + ac / max(length(ac), 1e-9) * (w.g - 0.5) * 3.1; o.normal = normalize(n + cut * inversesqrt(1.0 + dot(cut, cut) * 1.6));          // never so steep that the far side of a crack catches a lamp
@@ -198,12 +204,12 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		c = mix(c, green, moss * 0.88); c = mix(c, mix(bed, green, grown), mud);
 		o.normal = normalize(mix(mix(o.normal, normalize(n + swell), moss * 0.6), normalize(n + swell * (0.35 + 1.2 * grown) + vec3(md.r - 0.5, 0.0, md.g - 0.5) * 1.1 * smoothstep(0.35, 0.8, dry) * (1.0 - 0.7 * far)), mud));
 	} else if (k == 12) {
-		bool side = abs(n.x) > abs(n.z); vec2 q = abs(n.y) > 0.7 ? wp.xz : vec2(side ? wp.z : wp.x, -wp.y);
-		if (kind.y > 0.5) q = q * vec2(2.3, 2.7) + (fine.rg - 0.5) * 0.10;                    // a field wall: whatever stones there were
-		vec4 st = texture(g_ashlar, q * 0.25, 0.4); vec2 t = (st.rg - 0.5) * (kind.y > 0.5 ? 0.8 : 1.5);
-		o.normal = normalize(n + (abs(n.y) > 0.7 ? vec3(t.x, 0.0, t.y) : vec3(side ? 0.0 : t.x, -t.y, side ? t.x : 0.0)));
+		bool side = abs(n.x) > abs(n.z); vec2 q = abs(n.y) > 0.7 ? wp.xz : vec2(side ? wp.z : wp.x, -wp.y); bool vault = kind.y > 5.0, field = kind.y > 0.5 && !vault; if (vault) q = vec2(wp.x, kind.y);
+		if (field) q = q * vec2(2.3, 2.7) + (fine.rg - 0.5) * 0.10;                    // a field wall: whatever stones there were
+		vec4 st = texture(g_ashlar, q * 0.25, 0.4); vec2 t = (st.rg - 0.5) * (field ? 0.8 : 1.5);
+		o.normal = normalize(n + (vault ? vec3(t.x, 0.0, 0.0) + cross(n, vec3(1.0, 0.0, 0.0)) * t.y : abs(n.y) > 0.7 ? vec3(t.x, 0.0, t.y) : vec3(side ? 0.0 : t.x, -t.y, side ? t.x : 0.0)));
 		tint = (0.36 + 0.78 * smoothstep(0.1, 0.85, st.b)) * (0.72 + 0.36 * st.a + 0.22 * broad.r); c *= mix(vec3(0.93, 0.97, 1.05), vec3(1.10, 1.0, 0.86), fract(st.a * 5.3));
-		if (kind.y > 0.5) { float lump = texture(g_noise, wp.xz * 0.43 + wp.y * 0.6).g * 0.6 + broad.g * 0.4; c *= mix(vec3(0.42, 0.47, 0.53), vec3(1.02, 0.99, 0.92), smoothstep(0.34, 0.66, lump)); }          // greyer than a house, and still patchy from across the valley
+		if (field) { float lump = texture(g_noise, wp.xz * 0.43 + wp.y * 0.6).g * 0.6 + broad.g * 0.4; c *= mix(vec3(0.42, 0.47, 0.53), vec3(1.02, 0.99, 0.92), smoothstep(0.34, 0.66, lump)); }          // greyer than a house, and still patchy from across the valley
 		if (kind.y < 0.5 && n.z > 0.8 && min(min(abs(wp.z - 36.1), abs(wp.z + 22.9)), abs(wp.z + 58.9)) < 0.16) {          // below every spout, what has seeped round it: lime down the middle, black damp either side
 			float foot = wp.z > 0.0 ? -25.0 : wp.z > -40.0 ? -17.5 : -10.5, v = foot + 0.86 - wp.y, u = abs(fract((wp.x + 33.5) / 4.6 + 0.5) - 0.5) * 4.6 + (texture(g_noise, vec2(wp.x * 1.7, wp.y * 0.35)).r - 0.5) * 0.16, w = 0.07 + 0.13 * v;
 			float on_ = smoothstep(-0.02, 0.06, v); c = mix(c, c * vec3(0.36, 0.40, 0.33), on_ * smoothstep(w * 2.6, w * 1.1, u) * 0.75); c = mix(c, vec3(0.60, 0.57, 0.47) * (0.8 + 0.4 * fine.r), on_ * smoothstep(w, w * 0.35, u + (fine.g - 0.5) * 0.10) * smoothstep(1.0, 0.25, v) * 0.75);
@@ -268,10 +274,11 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.42 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
 	vec3 v = normalize(eye - wp);
 	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0);
-	vec3 r = reflect(-v, o.normal); float down = smoothstep(0.30, -0.25, r.y); r.y = abs(r.y);
+	vec3 r = reflect(-v, o.normal); float down = smoothstep(0.30, -0.25, r.y); r.y = k == 7 && lake ? max(r.y, 0.0) : abs(r.y);
 	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
 	float gleam = k == 7 ? smoothstep(2.0, 3.2, c.g / max(c.b, 0.004)) * smoothstep(2.6, 2.1, c.r / max(c.g, 0.004)) : 0.0;                  // brass and gilt: bare, not enamelled
 	shine = mix(shine, (0.62 + 0.45 * fr) * (1.0 - 0.80 * down), gleam); e *= 1.0 - 0.35 * gleam;
+	if (k == 7 && lake) shine *= 1.0 - 0.65 * down * (1.0 - gleam);          // below eye level it has the ground in it
 	if (shine > 0.004) e += sky_with(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0, 0.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * (1.0 - 0.30 * puddle) * smoothstep(0.05, 0.55, sk);
 	if (k == 7 && !lake) {                              // bare metal in the hand shows you the sky more than itself
 		vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.02);

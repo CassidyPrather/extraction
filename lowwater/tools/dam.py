@@ -53,13 +53,13 @@ def house(m, L, tall, rng, dial, marks, up):
     for x in (-3.0, 3.0):
         with m.at((x, TOP, 3.0), pitch=tilt):
             m.box((3.2, 3.2, .20), '#0b0a09', PLAIN, 0, pos=(0, -33.9 + up, .06), **o)
-            m.box((.30, 40 - up, .30), '#5a4034', METAL, 0, pos=(0, -20.5 + up / 2, .55), **o)
+            m.box((.30, 26.1 - up, .30), '#5a4034', METAL, 0, pos=(0, -13.55 + up / 2, .55), **o)          # as far as the gate's head, and no further
             for sx in (-1, 1): m.box((.34, 46, .36), PIER, STONE, .05, pos=(sx * 1.75, -23, .10), **o)
             for k in range(11):
-                if k * 3.4 < 26 - up: m.box((1.3, .34, .62), '#4b4f52', METAL, .04, pos=(0, -2.4 - k * 3.4, .34), **o)
+                if k * 3.4 < 22 - up: m.box((1.3, .34, .62), '#4b4f52', METAL, .04, pos=(0, -2.4 - k * 3.4, .34), **o)
             m.box((3.2, 6.4, .5), '#6b4a38', METAL, .05, pos=(0, -32 + up + ajar, .32), **o)
             for k in range(5): m.box((3.4, .32, .3), '#4b3a30', METAL, .03, pos=(0, -34.6 + up + ajar + k * 1.3, .66), **o)
-            m.box((4.6, 1.0, 1.0), TRIM, STONE, .1, pos=(0, -28.2 + up, .3), **o)
+            m.box((4.6, 1.0, 1.0), TRIM, STONE, .1, pos=(0, -25.4 + up, .3), **o)          # clear of the gate when it's up
     with m.at((0, y, 1.2 - D / 2 + 2.4)):
         for yw, w, off, n in ((0, W, D / 2, 3), (90, D, W / 2, 2), (-90, D, W / 2, 2), (180, W, D / 2, 0)):
             with m.at((0, 0, 0), yaw=yw), m.at((-w / 2, 0, off)):

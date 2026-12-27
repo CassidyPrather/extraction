@@ -77,7 +77,8 @@ def buoy(m):                   # riveted in two halves, with a rubbing band; scr
     def coat(V):
         y = V[..., 1]; a = np.arctan2(V[..., 2], V[..., 0]); n = fbm(np.stack([np.cos(a) * 3, y * 6, np.sin(a) * 3], -1), 4); c = np.where(((y > -.10) & (y < .035) | (y > .115) & (y < .150))[..., None], rgb(CREAM), rgb(RED)); c = c * (.82 + .34 * noise(np.stack([a * 0 + np.cos(a) * 2, y * 2, np.sin(a) * 2], -1)))[..., None]
         chip = np.clip((n - .585) * 16, 0, 1); c = mix_(c, rgb('#5c3a28'), chip); run = np.clip(noise(np.stack([a * 9, y * .8, a * 0], -1)) - .66, 0, 1) * 2 * (y > -.3) * (y < .1); c = mix_(c, rgb('#7a4a2c'), run); green = np.clip((-.24 - y + (n - .5) * .5) * 5, 0, 1); return mix_(c, rgb('#3e4a2c'), green * .85)
-    at = lambda v, k: np.interp(v * (len(prof) - 1), np.arange(len(prof)), prof[:, k]); m.grid(lambda u, v: np.stack([at(v, 0) * np.cos(-u * 6.28318), at(v, 1), at(v, 0) * np.sin(-u * 6.28318)], -1), 72, 84, coat, METAL, solid=False)
+    at = lambda v, k: np.interp(v * (len(prof) - 1), np.arange(len(prof)), prof[:, k]); rows = np.sort(np.r_[np.linspace(0, 1, 113), np.interp([-.101, -.099, .034, .036, .114, .116, .149, .151], prof[:, 1], np.linspace(0, 1, len(prof)))]); row = lambda v: rows[np.round(v * 120).astype(int)]          # a ring of points either side of each edge of the bands
+    m.grid(lambda u, v: np.stack([at(row(v), 0) * np.cos(-u * 6.28318), at(row(v), 1), at(row(v), 0) * np.sin(-u * 6.28318)], -1), 110, 120, coat, METAL, solid=False)
     m.lathe([(0, -.52), (.3, -.42), (.48, -.1), (.5, .1), (.3, .45), (.1, .62), (.09, .8), (0, .82)], RED, METAL, 12); pr.drop(m)
     m.lathe([(.494, .050), (.522, .054), (.530, .066), (.530, .092), (.522, .104), (.490, .108)], IRON, METAL, 48, solid=False)
     for k in range(20): a = k * math.pi / 10; m.ball(.0125, IRON, METAL, (.531 * math.cos(a), .079, .531 * math.sin(a)), .9, 8, 5, solid=False)
@@ -355,8 +356,8 @@ def churchbell(m):             # hangs from the origin and turns about x
             m.ball(1.0, G, METAL, (0, 0, 0), 1, 10, 6); j = len(m.P) - 1; c = m.point((0, 0, 0)); Rt = m.stack[-1][0]; m.P[j] = c + ((m.P[j] - c) @ Rt * (.040, .013, .008)) @ Rt.T
             t = [(-.034, 0, .004), (-.056, .015, .004), (-.056, -.015, .004)]; m.tris([t], [[(0, 0, 1)] * 3], G, METAL)
     y = np.linspace(0, 2 * math.pi, 49)                       # the wheel the rope runs round
-    m.tube(np.stack([np.full(49, .70), .06 + .62 * np.cos(y), .62 * np.sin(y)], 1), .030, WOODC, WOOD, 9)
-    for k in range(6): a = k * math.pi / 3; m.tube([(.70, .06, 0), (.70, .06 + .61 * math.cos(a), .61 * math.sin(a))], .022, WOODC, WOOD, 7)
+    m.tube(np.stack([np.full(49, .70), .62 * np.cos(y), .62 * np.sin(y)], 1), .030, WOODC, WOOD, 9)
+    for k in range(6): a = k * math.pi / 3; m.tube([(.70, 0, 0), (.70, .61 * math.cos(a), .61 * math.sin(a))], .022, WOODC, WOOD, 7)
 @part
 def clapper(m):
     m.tube([(0, 0, 0), (0, -.45, 0), (0, -.80, 0)], [.020, .017, .026], '#45403a', METAL, 10); m.ball(.088, '#57504a', METAL, (0, -.855, 0), 1.05, 20, 14); m.tube([(0, -.93, 0), (0, -1.02, 0)], .028, '#45403a', METAL, 10)
@@ -366,12 +367,13 @@ def clock(m):                  # mantel clock
     base = lambda w, h, d, y, c: m.box((w, h, d), c, WOOD, min(h * .32, .006), pos=(0, y, 0), fine=True)
     base(.262, .016, .122, -.1270, W2); base(.246, .014, .110, -.1120, W1); base(.232, .010, .100, -.1000, W2)
     with m.at(yaw=-90): cut(m, arch(.1010, -.0960, .0350, .0790), .0860, .0030, W1, WOOD); cut(m, arch(.1080, .0300, .0340, .0830)[2:], .0920, .0030, W2, WOOD)
+    base(.2230, .0050, .0960, .0290, W2); base(.2180, .0040, .0935, .0250, W1)          # the hood sits on a moulding
     for s in (-1, 1):                                         # pillars, feet, handles
         with m.at((s * .0920, -.0950, .0440)): m.box((.0250, .0125, .0220), W2, WOOD, .0016, pos=(0, .1238, 0), fine=True); pr.turned(m, [(.0100, 0), (.0100, .004), (.0078, .008), (.0062, .012), (.0072, .050), (.0062, .100), (.0080, .106), (.0100, .110), (.0100, .118), (0, .118)], W2, 20); m.lathe([(.0080, .012), (.0090, .013), (.0090, .016), (.0078, .017)], BRASS, METAL, 20); m.lathe([(.0072, .098), (.0088, .099), (.0088, .102), (.0074, .103)], BRASS, METAL, 20)
         for z in (-.045, .045):
             with m.at((s * .112, -.1350, z)): m.lathe([(0, -.0130), (.0060, -.0125), (.0105, -.0080), (.0115, -.0020), (.0090, .0020), (.0110, .0040), (.0110, .0060), (0, .0060)], BRASS, METAL, 22)
         with m.at((s * .1010, .0050, 0), roll=-90 * s): m.lathe([(.0130, 0), (.0110, .0030), (.0050, .0050), (0, .0060)], BRASS, METAL, 20)
-        sweep(m, [(s * .1040, .0060, -.0120), (s * .1100, -.0060, -.0135), (s * .1120, -.0200, 0), (s * .1100, -.0060, .0135), (s * .1040, .0060, .0120)], .0018, BRASS, seg=8)
+        sweep(m, pr.curve([(s * .1040, .0060, -.0120), (s * .1100, -.0060, -.0145), (s * .1120, -.0200, 0), (s * .1100, -.0060, .0145), (s * .1040, .0060, .0120)], 6), .0018, BRASS, seg=10)
     with m.at((0, .1160, 0)): m.lathe([(.0150, 0), (.0160, .004), (.0080, .008), (.0060, .014), (.0110, .020), (.0125, .027), (.0090, .034), (.0030, .040), (0, .044)], BRASS, METAL, 26)
     with m.at((0, .0230, .0462), pitch=90):
         m.lathe([(.0600, .0010), (.0600, .0045), (.0625, .0050), (.0660, .0085), (.0705, .0090), (.0730, .0060), (.0735, 0)], BRASS, METAL, 60); m.lathe([(.0602, .0021), (.0560, .0022), (0, .0023)], '#ece1c4', PLAIN, 60); m.lathe([(.0250, .0025), (.0240, .0029), (.0232, .0025)], BRASS, METAL, 40)
@@ -760,6 +762,15 @@ def paperboat(m):              # a floating lantern, for the last night
             ink = [[(-.036, .078), (.036, .078), (.026, .064)], [(-.036, .078), (.026, .064), (-.026, .064)], [(-.002, .084), (-.002, .140), (-.030, .084)], [(.003, .084), (.026, .084), (.003, .128)], [(-.044, .054), (.044, .054), (.044, .0510)], [(-.044, .054), (.044, .0510), (-.044, .0510)]]       # a boat, brushed on
             m.tris([[(x, y, a + (b - a) * (y - .024) / (H - .024) + .0006) for x, y in t] for t in ink], [[(0, 0, 1)] * 3] * 6, rgb('#8a4a24') * .55, GLOW, 0.0, False)
             m.tube([(a, .016, a), (b, H + .012, b)], .0042, WOODC, WOOD, 6, solid=False); m.tube([(-b - .008, H, b), (b + .008, H, b)], .0034, WOODC, WOOD, 6, solid=False); m.tube([(-a, .026, a), (a, .026, a)], .0034, WOODC, WOOD, 6, solid=False)
+
+
+@part
+def paperboat_far(m):          # the same from thirty metres
+    m.box((.21, .026, .19), WOODL, WOOD, 0, pos=(0, .008, 0), solid=False); H, a, b = .205, .076, .061
+    for k in range(4):
+        with m.at(yaw=k * 90):
+            m.grid(lambda u, v: np.stack([(u - .5) * 2 * (a + (b - a) * v), .024 + v * (H - .024), a + (b - a) * v], -1), 4, 4, lambda V: rgb('#ffb867') * (1.02 * np.exp(-(((V[..., 1] - .085) / .085) ** 2 + (V[..., 0] / .075) ** 2)) + .16)[..., None], GLOW, True, solid=False)
+            m.tube([(a, .016, a), (b, H + .012, b)], .0042, WOODC, WOOD, 3, solid=False)
 
 
 def one(n):

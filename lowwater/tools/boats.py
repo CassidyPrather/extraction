@@ -51,6 +51,12 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
         P = at(U[:-2], np.full(42, .775), side, -TH); A, Q = outward(P, side); bar(P, A, Q, -.044, .002, -.022, .022, pr.tint(WOODC, rng), .006)      # what the seats rest on
     P = np.stack([0 * U, lines(U)[1], U * L / 2], -1); d = norm(np.gradient(P, axis=0)); bar(P, (1, 0, 0), norm(np.cross(d, (1, 0, 0))), -.026, .026, -.040, .034, bottom, .008)
     _, k, h = lines(np.array(1.0)); m.box((.072, h - k + .17, .115), trim, WOOD, .014, pos=(0, (h + k) / 2 + .045, L / 2 + .012), solid=False, fine=True)          # the stem
+    if L < 5.5:                                               # somewhere to pull an oar against: two pins in a block, a forearm behind the middle seat
+        for side in (-1, 1):
+            z = L * .06 - .30; p = at(np.array(z * 2 / L), np.array(1.0), side); r = at(np.array(z * 2 / L + .02), np.array(1.0), side) - p
+            with m.at(tuple(p + (-side * .008, .044, 0)), yaw=math.degrees(math.atan2(r[0], r[2]))):
+                m.box((.046, .034, .30), trim, WOOD, .008, solid=False, fine=True)
+                for e in (-.05, .05): m.lathe([(.011, -.02), (.012, .10), (.009, .115), (0, .118)], WOODC, WOOD, 9, solid=False); m.P[-1] = m.P[-1] + m.stack[-1][0] @ np.array([0, 0, e])
     q = np.linspace(-1, 1, 33)
     for z in np.arange(-L / 2 + .06, L / 2 - .32, .345):      # ribs, bent in one piece from gunwale to gunwale
         s = np.full(33, z * 2 / L); P = at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), -TH - .011); o = at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), 1.0) - at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), 0.0); bar(P, norm(o), (0, 0, 1), -.018, .012, -.023, .023, pr.tint(WOODD, rng, .70, .92), .006)

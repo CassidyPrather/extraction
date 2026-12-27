@@ -6,7 +6,9 @@ drowned town is yours. See [GOALS.md](GOALS.md) for what this is trying to be.
 ## Play
 
 Built with Godot 4.7.2. In a headset it stays dark until you have it on. It starts in a headset if SteamVR (or any OpenXR
-runtime) is running, and at a desk if not. Add `-- --desk` to force the desk.
+runtime) is running, and at a desk if not. Add `-- --desk` to force the desk. In a headset, `-- --smooth-turn` turns you smoothly
+instead of in steps, and `-- --swap-sticks` walks with the right stick and turns with the left. The revolver stays on the
+right hip and the bag on the left, whichever hand you use.
 
 | | Headset | Desk |
 | - | - | - |
@@ -32,7 +34,7 @@ runtime) is running, and at a desk if not. Add `-- --desk` to force the desk.
     godot --headless --path . -s tools/pack.gd
     godot --headless --path . --export-release Windows export/LowWater.exe
 
-Everything in `build/` is made by those scripts, in about three minutes.
+Everything in `build/` is made by those scripts, in about fifteen minutes on four cores.
 
 The words of the letters are in `game/letters.gd`. After changing any, run `python3 hand.py` in `tools/` and then
 `godot --headless --path . -s tools/pack.gd -- ink`; until you do, that letter is shown typed. `python3 hand.py look.png`

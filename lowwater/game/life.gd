@@ -24,7 +24,7 @@ static func halo(c: Color, size: float, k := 0.6) -> MeshInstance3D:
 		for y in 64: for x in 64: var r := clampf(1.0 - Vector2(x - 31.5, y - 31.5).length() / 31.5, 0, 1); img.set_pixel(x, y, Color(1, 1, 1, r * r * (0.35 + 0.65 * r * r)))
 		glow_tex = ImageTexture.create_from_image(img)
 	var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * size; m.mesh = q; var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; s.billboard_keep_scale = true; s.albedo_texture = glow_tex; s.albedo_color = Color(c.r, c.g, c.b, k); s.disable_fog = true; World.glows[s] = k; m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return m
+	s.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; s.billboard_keep_scale = true; s.albedo_texture = glow_tex; s.albedo_color = Color(c.r, c.g, c.b, k); s.disable_fog = true; World.glows[s] = k; m.material_override = s; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.tree_exiting.connect(func() -> void: World.glows.erase(s)); m.tree_entered.connect(func() -> void: World.glows[s] = k); return m
 
 var bell: Node3D; var clapper: Node3D; var swing := 0.0; var swing_t := 0.0
 func toll(hard := 1.0) -> void:                              # the bell in the tower: the lake rings it, or you do
@@ -32,7 +32,7 @@ func toll(hard := 1.0) -> void:                              # the bell in the t
 	swing = maxf(swing, 0.55 * hard)
 
 ## The rope lies in the wheel's rim, 62 cm out: it comes down as the bell turns, and the bell turns as it comes down.
-const WHEEL := Vector3(0.70, 0.03, 0.62)
+const WHEEL := Vector3(0.70, 0.0, 0.62)
 var grip: MeshInstance3D; var fall: MeshInstance3D
 func rope(d: float) -> void:
 	var drawn := 0.0
@@ -151,7 +151,7 @@ func strand() -> void:                                # the lake has just left: 
 
 func boats_out() -> void:
 	for i in 70:
-		var b := Node3D.new(); add_child(b); World.thing("paperboat", b); b.scale = Vector3.ONE * 1.8; b.add_child(halo(Color(1.0, 0.6, 0.25), 1.6, 0.5)); boats.append([b, Vector3(randf_range(-60, 60), 0, 60 + randf_range(0, 145)), randf() * TAU, -54.0 + 12.0 * sin(i * 2.4)])          # and where along the shore it comes to rest
+		var b := Node3D.new(); add_child(b); var near := World.thing("paperboat", b); near.visibility_range_end = 30.0; var plain := World.thing("paperboat_far", b); plain.visibility_range_begin = 30.0; b.scale = Vector3.ONE * 1.8; b.add_child(halo(Color(1.0, 0.6, 0.25), 1.6, 0.5)); boats.append([b, Vector3(randf_range(-60, 60), 0, 60 + randf_range(0, 145)), randf() * TAU, -54.0 + 12.0 * sin(i * 2.4)])          # and where along the shore it comes to rest
 
 func _process(d: float) -> void:
 	rope(d)
@@ -164,7 +164,7 @@ func _process(d: float) -> void:
 		if not f.n.visible: continue
 		f.t -= d; if f.t < -0.45: f.t = randf_range(1.0, 7.0); f.y += randf_range(-1, 1); Sound.at("flop", f.at, -4, 1, 3)
 		var k: float = clampf(-f.t / 0.45, 0, 1); f.n.position = f.at + Vector3.UP * sin(k * PI) * 0.16; f.n.basis = Basis(Vector3.UP, f.y + sin(k * 14.0) * 0.5) * Basis(Vector3.BACK, PI / 2)
-		if w.water > f.at.y: f.n.visible = false
+		if rising and w.water > f.at.y: f.n.visible = false          # not while it falls: they lie there before it has quite gone
 	flies.visible = e > 0.55
 	if flies.visible:
 		for i in 90:

@@ -84,10 +84,25 @@ def glazing(m, c, y0, w, spring, r, rng, keep=.80, what=0):
         for x, h in ((-.46, .95), (-.38, .72), (.40, .86)): lead([(x, .05), (x + .05, h)], .008, False); shape(disc(x + .06, h + .06, .025, .09, 8), '#8a5a34', .004)
 
 
+def rose(m, r, rng):
+    """A round window of leaded glass, z = 0 in the middle of the wall: the sun, its rays, and water all round."""
+    at = lambda q, a: (q * math.cos(a), q * math.sin(a)); m.tube(pr.loop(r - .012, 33, 'xy'), .028, STN, STONE, 8, solid=False)
+    for a, b in (((-r, 0, -.014), (r, 0, -.014)), ((0, -r, -.014), (0, r, -.014))): m.tube([a, b], .012, IRONB, METAL, 6, solid=False)
+    rings = ((0, .16, 1, ['#e8852e']), (.16, .37, 12, ['#efe0b2', '#e2b45c', '#f0d9a0', '#e8cf86']), (.37, r - .03, 12, ['#2f7d92', '#3f9a94', '#2d5f8a']))
+    for q0, q1, n, cols in rings:
+        m.tube(pr.loop(q1, 33, 'xy'), .010, '#3b3a38', METAL, 5, solid=False)
+        for i in range(n):
+            a0, a1 = (i + (q0 > .2) * .5) * TAU / n, (i + 1 + (q0 > .2) * .5) * TAU / n; t = np.linspace(a0, a1, 25 if n == 1 else 4)
+            if n > 1: m.tube([(*at(q0, a0), 0), (*at(q1, a0), 0)], .008, '#3b3a38', METAL, 5, solid=False)
+            if n > 1 and rng.random() < .14: continue
+            P = [at(q1, a) for a in t] + [at(q0, a) for a in t[::-1]] * (n > 1); c = np.asarray(rgb(cols[i % len(cols)])) * rng.uniform(.86, 1.10)
+            for s in (1, -1): q = [(x, y, .0015 * s) for x, y in (P if s > 0 else P[::-1])]; m.tris([[q[0], q[k], q[k + 1]] for k in range(1, len(q) - 1)], [[(0, 0, s)] * 3] * (len(q) - 2), c, WEED, solid=False)
+
+
 def truss(m, D, H, rise, rng):
     """King post, struts and a tie on stone corbels."""
     b = lambda p, q, w, h: pr.beam(m, p, q, w, h, WOODD, rng, .012)
-    b((0, H + .10, -D / 2), (0, H + .10, D / 2), .20, .26); b((0, H + .2, 0), (0, H + rise - .12, 0), .18, .18)
+    b((0, H + .10, .42 - D / 2), (0, H + .10, D / 2 - .42), .20, .26); b((0, H + .2, 0), (0, H + rise - .12, 0), .18, .18)
     for s in (-1, 1):
         b((0, H - .12, s * D / 2), (0, H + rise - .18, 0), .18, .22); b((0, H + .45, s * .06), (0, H + rise * .54, s * D * .23), .12, .14)
         b((0, H - 1.15, s * (D / 2 - .56)), (0, H + .02, s * (D / 2 - 1.55)), .15, .15)                              # a brace down to the corbel
@@ -147,7 +162,7 @@ def reredos(m, rng):
 
 
 def pulpit(m, rng):
-    """Six panelled sides on a stem, with four steps up the back."""
+    """Six panelled sides on a stem, with five steps up the back."""
     m.lathe([(.36, 0), (.36, .10), (.20, .18), (.13, .34), (.13, .78), (.24, .94), (.50, 1.06), (.50, 1.10), (0, 1.10)], WOODC, WOOD, 12, solid=False)
     r = .62
     for i in range(6):
@@ -157,8 +172,7 @@ def pulpit(m, rng):
         a = math.radians(i * 60 + 120)
         with m.at((r * math.sin(a), 1.10, r * math.cos(a))): m.lathe([(.05, -.03), (.05, .05), (.032, .10), (.036, .5), (.030, .86), (.05, .92), (.05, 1.02), (0, 1.03)], WOODC, WOOD, 9, solid=False)
     m.lathe([(0, 1.115), (.60, 1.115)], WOODC, WOOD, 6, solid=False); m.box((1.1, 1.0, 1.1), WOODC, WOOD, pos=(0, 1.55, 0)); pr.drop(m); m.lathe([(.4, 0), (.4, 1.1), (0, 1.1)], WOODC, WOOD, 8); pr.drop(m)
-    for k in range(4):
-        m.box((.28, .05, .62), WOODL, WOOD, .012, pos=(-.74 - (3 - k) * .26, .26 + k * .27, 0), fine=True)
+    for k in range(5): m.box((.28, .05, .62), WOODL, WOOD, .012, pos=(-.74 - (4 - k) * .185, .161 + k * .186, 0), fine=True)
     for s in (-1, 1): pr.beam(m, (-1.72, 0, s * .28), (-.52, 1.24, s * .28), .05, .16, WOODC, rng); m.tube([(-1.62, 1.02, s * .31), (-.60, 2.02, s * .31)], .022, WOODC, WOOD, 7, solid=False); [m.tube([(-1.62 + q * 1.02, .14 + q * 1.04, s * .31), (-1.62 + q * 1.02, 1.02 + q, s * .31)], .012, IRONB, METAL, 6, solid=False) for q in (0, .33, .67)]
 
 
@@ -253,14 +267,17 @@ def clock_works(m, y):
             for r, w, k, at in parts:
                 if k: pr.gear(m, r, w, k, (0, at, 0))
                 else: m.lathe([(0, at - w / 2), (r + .012, at - w / 2), (r + .012, at - w / 2 + .012), (r, at - w / 2 + .014), (r, at + w / 2 - .014), (r + .012, at + w / 2 - .012), (r + .012, at + w / 2), (0, at + w / 2)], '#6f4b2c', WOOD, 22, solid=False)
-    axle(-.24, .42, ((.085, .30, 0, -.06), (.20, .022, 44, .15))); axle(.45, .42, ((.085, .30, 0, -.10), (.17, .022, 38, .15)))
-    axle(.02, .42, ((.055, .030, 12, .15), (.13, .018, 30, -.22))); axle(.20, .56, ((.045, .022, 10, -.22), (.11, .016, 28, .19)))
+    axle(-.24, .42, ((.085, .30, 0, -.06), (.20, .022, 44, .15))); axle(.45, .42, ((.085, .30, 0, -.10), (.17, .022, 38, .15)))          # the hours, and the strike, which a fan keeps from running away
+    axle(.55, .625, ((.055, .030, 12, .15),)); [m.box(q, pr.BRASS, METAL, 0, pos=(.55, y + .625, -.05), solid=False) for q in ((.24, .010, .11), (.010, .24, .11))]
+    for x, z0, z1, n in ((-.24, .02, -.06, 4), (.45, .035, -.10, 9)): t = np.linspace(0, 2 * math.pi * n, 15 * n + 1); m.tube(np.stack([x - .092 * np.cos(t), y + .42 + .092 * np.sin(t), z1 + (z0 - z1) * t / t[-1]], 1), .007, '#8d7a58', LAID, 5, solid=False)          # what line is still wound on: one had nearly run out
+    axle(.02, .42, ((.055, .030, 12, .15), (.168, .018, 30, -.245))); axle(.20, .56, ((.056, .022, 10, -.245), (.138, .016, 28, .19)))
     # what makes it a clock and not a weight falling: the last wheel, thirty hooked teeth, let go one at a time by the pallets on the pendulum
-    axle(.33, .69, ((.030, .022, 8, .19),))
+    axle(.33, .69, ((.040, .022, 8, .19),))
     with m.at((.33, y + .69, -.36), pitch=90):
         m.lathe([(.080, -.006), (.092, -.006), (.092, .006), (.080, .006), (.080, -.006)], pr.BRASS, METAL, 30, solid=False); [m.box((.165, .008, .012), pr.BRASS, METAL, 0, pos=(0, 0, 0), solid=False) if k == 0 else [h_ := m.at(yaw=90), h_.__enter__(), m.box((.165, .008, .012), pr.BRASS, METAL, 0, solid=False), h_.__exit__(None, None, None)] for k in range(2)]
         q = np.arange(30) * 2 * math.pi / 30; e = lambda r, a, h: np.stack([r * np.cos(a), a * 0 + h, r * np.sin(a)], -1); m.tris(np.concatenate([np.stack([e(.091, q, .005), e(.091, q + .11, .005), e(.110, q + .13, .005)], 1), np.stack([e(.091, q, -.005), e(.110, q + .13, -.005), e(.091, q + .11, -.005)], 1)]), np.repeat(np.repeat([[(0., 1., 0.)], [(0., -1., 0.)]], 30, 0), 3, 1), pr.BRASS, METAL, solid=False)
-    m.tube([(.24, y + .795, -.36), (.27, y + .825, -.36), (.33, y + .835, -.36), (.39, y + .825, -.36), (.42, y + .795, -.36)], .007, pr.IRONL, METAL, 6, solid=False); m.box((.04, .10, .05), I, METAL, .005, pos=(.33, y + .85, -.35), solid=False, fine=True); m.box((.045, .20, .035), I, METAL, .006, pos=(.33, y + .79, -.325), solid=False, fine=True)
+    m.tube([(.253, y + .775, -.36), (.27, y + .825, -.36), (.33, y + .835, -.36), (.39, y + .825, -.36), (.407, y + .775, -.36)], .007, pr.IRONL, METAL, 6, solid=False); m.box((.04, .05, .10), I, METAL, .005, pos=(.33, y + .875, -.385), solid=False, fine=True); m.tube([(.33, y + .835, -.36), (.33, y + .80, -.386), (.33, y + .57, -.388), (.33, y + .56, -.412)], .005, pr.IRONL, METAL, 6, solid=False);          # what the pendulum hangs from, and the crutch that carries the beat to it
+    m.box((.04, .10, .05), I, METAL, .005, pos=(.33, y + .85, -.35), solid=False, fine=True); m.box((.045, .20, .035), I, METAL, .006, pos=(.33, y + .79, -.325), solid=False, fine=True)
     m.box((.30, .014, .09), '#120e0b', WOOD, 0, pos=(.33, y - .004, -.41), solid=False); m.box((.022, 1.52, .010), '#8a6a45', WOOD, .002, pos=(.33, y + .10, -.41), solid=False, fine=True)          # it hangs through a slot in the floor
     with m.at((.33, y - .62, -.41), pitch=90): m.lathe([(0, -.045), (.06, -.040), (.120, -.018), (.140, 0), (.120, .018), (.06, .040), (0, .045)], pr.IRONB, METAL, 30, solid=False)
     m.tube([(.33, y - .80, -.41), (.33, y - .66, -.41)], .006, pr.BRASS, METAL, 6, solid=False)
@@ -283,12 +300,12 @@ def clock_rods(m, y, wall):
 
 def clock_weights(m, y, rng):
     """What drove the clock: two iron weights on lines from pulleys under the belfry floor at y. One had run nearly down."""
-    for x, z, low, h, r in ((-.42, .10, 2.35, .92, .135), (.36, -.22, 10.4, .66, .115)):
-        with m.at((x, 0, z), yaw=float(rng.uniform(-20, 20))):
-            m.box((.30, .06, .16), pr.IRONB, METAL, .008, pos=(0, y - .03, 0), solid=False)
+    for x, z, low, h, r in ((-.42, -.06, 2.35, .92, .135), (.267, -.10, 10.4, .66, .115)):
+        with m.at((x, 0, z), yaw=float(rng.uniform(-20, 20)) * .2):
+            m.box((.30, .06, .16), pr.IRONB, METAL, .008, pos=(0, y - .03, 0), solid=False); m.box((.050, .014, .060), '#120e0b', WOOD, 0, pos=(.098, y + .196, 0), solid=False)          # and a hole in the floor, up to the drum
             for s in (-1, 1): m.box((.05, .26, .012), pr.IRONB, METAL, .003, pos=(0, y - .17, s * .045), solid=False)
             with m.at((0, y - .24, 0), pitch=90): m.lathe([(0, -.022), (.105, -.022), (.110, -.018), (.094, -.006), (.094, .006), (.110, .018), (.105, .022), (0, .022)], '#6f4b2c', METAL, 22, solid=False); m.lathe([(0, -.06), (.016, -.06), (.016, .06), (0, .06)], pr.IRONB, METAL, 8, solid=False)
-            m.tube([(-.098, low + h + .10, 0), (-.098, (low + y) / 2 + .003, .004), (-.098, y - .24, 0)], .007, '#8d7a58', LAID, 6, solid=False); m.tube([(.098, y - .24, 0), (.098, y + .02, 0)], .007, '#8d7a58', LAID, 6, solid=False); m.tube([(.098 * math.cos(a), y - .24 + .098 * math.sin(a), 0) for a in np.linspace(math.pi, 0, 11)], .007, '#8d7a58', LAID, 6, solid=False)
+            m.tube([(-.098, low + h + .10, 0), (-.098, (low + y) / 2 + .003, .004), (-.098, y - .24, 0)], .007, '#8d7a58', LAID, 6, solid=False); m.tube([(.098, y - .24, 0), (.098, y + .62, 0)], .007, '#8d7a58', LAID, 6, solid=False); m.tube([(.098 * math.cos(a), y - .24 + .098 * math.sin(a), 0) for a in np.linspace(math.pi, 0, 11)], .007, '#8d7a58', LAID, 6, solid=False)
             with m.at((-.098, low, 0)):
                 m.lathe([(0, 0), (r - .02, 0), (r, .015), (r, .05), (r - .008, .06), (r - .008, h - .10), (r, h - .09), (r, h - .05), (r - .03, h - .02), (.03, h), (0, h)], "#43413d", METAL, 24, solid=False); m.tube(pr.loop(.036, 15, 'xy', (0, h + .036, 0)), .010, pr.IRONB, METAL, 7, solid=False)
                 m.tube([(0, h + .075, 0), (.012, h + .10, .008), (0, h + .13, .012), (-.012, h + .115, 0), (0, h + .10, -.010)], .008, '#8d7a58', LAID, 6, solid=False)

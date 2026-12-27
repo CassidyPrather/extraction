@@ -132,7 +132,9 @@ class Mesh:
                 sway = P[..., ax] - mid[ax]; sway[end] = ((P[end] - mid) * np.cross(e, side[end])[:, None]).sum(2)
                 if kind == WOOD: c = np.broadcast_to(c, P.shape) * np.where(end, .74, 1)[:, None, None]
             else: sway, G = (np.broadcast_to(np.asarray(g, float), P.shape[:2]) for g in grain)
+            rings = grain is None and kind != PAINT; cuts = np.clip(sway[end], -.95, .95) + 1001 + 2 * (n % 200) if rings else 0          # over a thousand: the shader draws rings, for this board's own tree
             sway = sway + (n * .61803 % 1) * 40; G = np.clip(G, -4.5, 4.5) * .1
+            if rings: sway[end] = cuts
         N = norm(N @ R.T)
         P = P @ R.T + t
         self.P.append(P); self.N.append(N)
@@ -227,7 +229,10 @@ class Mesh:
                 nq = [r * n[0] + np.array([0, n[1], 0]) for _, r, n in q]
                 P += [[pq[0], pq[1], pq[2]], [pq[0], pq[2], pq[3]]]
                 N += [[nq[0], nq[1], nq[2]], [nq[0], nq[2], nq[3]]]; A += [[a[s], a[s], a[s + 1]], [a[s], a[s + 1], a[s + 1]]]
-        self.tris(P, N, color, kind, 0, solid, (np.array(P)[..., 1], np.array(A) * prof[:, 0].max()) if kind in GRAINED else None)
+        g = None
+        if kind in GRAINED:
+            P = np.array(P); g = P[..., 1].copy(), np.array(A) * prof[:, 0].max(); flat = np.repeat(np.abs(sn[:, 1]) > .8, 2 * seg); g[0][flat], g[1][flat] = P[flat][..., 0], P[flat][..., 2]          # across a flat face it runs straight, not out from the middle
+        self.tris(P, N, color, kind, 0, solid, g)
 
     def tube(self, pts, r, color, kind=PLAIN, seg=8, solid=None, flat=1.0, sway=0.0):
         """Sweep a circle along points. `r` may be one radius or one a point."""
