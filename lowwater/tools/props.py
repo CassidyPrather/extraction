@@ -278,8 +278,8 @@ def ears(Q):
     return out + [tuple(Q)] if len(Q) == 3 else out
 
 
-def fallen(m, wall, rng, a=.5, b=.3):
-    """Where plaster has come away: a swollen, broken lip, a ledge of the rough coat that was under it, then bare brick. Cracks run on into the wall. In the xy plane, facing +z."""
+def fallen(m, wall, rng, a=.5, b=.3, rubble=False):
+    """Where plaster has come away: a swollen, broken lip, a ledge of the rough coat that was under it, then bare brick, or rubble stone. Cracks run on into the wall. In the xy plane, facing +z."""
     first = len(m.P)
     n = 46; t = np.arange(n) * TAU / n + rng.normal(0, .025, n); wall = rgb(wall) if isinstance(wall, str) else np.asarray(wall); wave = lambda k, s: s * np.sin(t * k + rng.uniform(0, TAU))
     f = 1 + wave(2, .15) + wave(3, .13) + wave(5, .09) + wave(9, .05) + rng.normal(0, .035, n)
@@ -293,12 +293,12 @@ def fallen(m, wall, rng, a=.5, b=.3):
     band(E, .036, O, -.006, lip, z, wall, PLASTER); band(E, .024, E, .036, -face(E), -face(E), wall * .86, PLASTER)
     band(F, .027, E, .024, z, z, coat, STONE); band(F, .012, F, .027, -face(F), -face(F), coat * .8, STONE)
     m.tris(np.stack([on(F * 0, .012), on(F, .012), on(roll(F), .012)], 1), z[:, None].repeat(3, 1), '#8d7e6a', STONE, solid=False)          # mortar
-    H, L = .083, .245
+    H, L = (.175, .33) if rubble else (.083, .245); tones = ("#c2b091", "#a3967f", "#b59f7c", "#93866f") if rubble else ('#a8634a', '#b06a4c', '#98553f', '#b57a58')
     for i in range(int(np.floor(F[:, 1].min() / H)), int(np.ceil(F[:, 1].max() / H))):
         for j in range(int(np.floor(F[:, 0].min() / L)) - 1, int(np.ceil(F[:, 0].max() / L)) + 1):
             x = (j + (i % 2) * .5) * L; Q = within(F, x + .005, i * H + .003, x + L - .005, (i + 1) * H - .009)
             if len(Q) < 3 or rng.random() < .05 or np.ptp(np.array(Q), 0).min() < .012: continue
-            c, y = tint(rng.choice(['#a8634a', '#b06a4c', '#98553f', '#b57a58']), rng, .82, 1.1), .012 + rng.uniform(.004, .011); T = ears(Q); m.tris([[(*p, y) for p in q] for q in T], np.tile((0., 0., 1.), (len(T), 3, 1)), c, STONE, solid=False)
+            c, y = tint(rng.choice(tones), rng, .82, 1.1), .012 + rng.uniform(.004, .011); T = ears(Q); m.tris([[(*p, y) for p in q] for q in T], np.tile((0., 0., 1.), (len(T), 3, 1)), c, STONE, solid=False)
             P, N = [], []
             for p, q in zip(Q, Q[1:] + Q[:1]): P += [[(*p, y), (*p, .012), (*q, .012)], [(*p, y), (*q, .012), (*q, y)]]; N += [[norm(np.array([q[1] - p[1], p[0] - q[0], 0.]))] * 3] * 2
             m.tris(P, N, c * .85, STONE, solid=False)
@@ -1769,7 +1769,7 @@ def sack(m, rng, c='#a59779', s=1.0, lying=False):
 
 def loaf(m, rng, L=.26, long=False):
     """A country loaf proved in a basket, so flour in rings; or a long one. Slashed before it went in, and burst along the cuts: a pale swollen crumb and a dark lip."""
-    r = own(rng); a, b, h = (.215, .038, .056) if long else (L / 2, L / 2 * r.uniform(.80, .94), L * r.uniform(.40, .46)); ph = r.uniform(0, 40, 3); dark, gold, pale = (np.asarray(rgb(q)) * k for q, k in (('#54361f', r.uniform(.8, 1.15)), ('#8a5c35', r.uniform(.85, 1.1)), ('#dcc090', 1)))
+    r = own(rng); a, b, h = (.215, .038, .056) if long else (L / 2, L / 2 * r.uniform(.80, .94), L * r.uniform(.40, .46)); ph = r.uniform(0, 40, 3); dark, gold, pale = (np.asarray(rgb(q)) * k for q, k in (('#7d5230', r.uniform(.8, 1.15)), ('#b27c48', r.uniform(.85, 1.1)), ('#dcc090', 1)))
     fl_ = ((.24, .33), (.45, .54), (.64, .72), (.81, .865)); rho = np.r_[0, sorted([.12, *[q + e for a_, b_ in fl_ for q, e in ((a_, -.012), (a_, .012), (b_, -.010), (b_, .010))], .93, .972, 1.0])]; n, K = 38, len(rho); lump = lambda x, z: 1 + .06 * (noise(np.stack([x * 21, x * 0, z * 21], -1) + ph) - .5)
     Y = lambda x, z: .012 + (h - .012) * np.clip(1 - np.clip(np.hypot(x / a, z / b), 0, 1) ** (3.2 if long else 2.3), 0, 1) ** .56 * lump(x, z)
     def f(u, v):

@@ -229,7 +229,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         with m.at((px, py, 0)): pr.fallen(m, wall, rng, a, b)
                         if len(got) == 2: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
-        m.box((w + .06, 3.4, d + .06), STN2, STONE, .02, pos=(0, -1.68, 0))      # footings, for where the ground falls away
+        m.box((w + .06, 3.4, d + .06), STN2, STONE, .02, pos=(0, -1.71, 0))      # footings, clear of the dark under the floorboards, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
         for f in range(n + (0 if inside else 1)):

@@ -38,9 +38,14 @@ void fragment() {
 	vec4 c = COLOR; c.a = sqrt(clamp(light.b * (0.5 + 0.5 * n.y), 0.0, 1.0)) * 0.5 * UV.x;
 	vec3 grit = op * mix(1.0, 11.0, close); vec3 m = normalize(on);
 	int k = int(UV2.x + 0.5);
-	if (close > 0.5 && k == 11) { vec4 a = tri(g_noise, op * 24.0, m); n = normalize(n + (a.rgb - a.gbr) * 0.34); }            // leather and cloth have a tooth
-	Paint p = paint_at(wp, n, grit, m, eye, c, vec2(UV.x * max(light.r, inside * 0.3 / max(g_eyes * g_eyes, 1.0)), UV.y * light.r + UV.x * light.g), k == 15 ? vec2(UV2.x, lay.x + UV2.y * lay.y) : UV2, false);
-	ALBEDO = p.albedo; float far = smoothstep(7.0, 32.0, distance(eye, wp));      // struts a pixel wide would only twinkle
+	float knit = 0.0;
+	if (k == 11 && UV2.y > 0.5) {                            // a jersey: UV2.y counts the ribs round it, and the wool lies in a V on each
+		float r = (UV2.y - 1.0) * 88.0, w = 1.0 - smoothstep(0.35, 0.9, fwidth(r)), x = fract(r) - 0.5, row = op.z * 290.0 - abs(x) * 1.6, up = 1.0 - smoothstep(0.35, 0.9, fwidth(op.z * 290.0));
+		vec3 about = normalize(mat3(MODEL_MATRIX) * cross(vec3(0.0, 0.0, 1.0), m) + 1e-5), along = normalize(mat3(MODEL_MATRIX) * vec3(0.0, 0.0, 1.0));
+		n = normalize(n + about * sin(x * 6.2832) * 0.34 * w + along * cos(row * 6.2832) * 0.13 * up * w); knit = w * (0.5 - 0.5 * cos(x * 6.2832) + 0.22 * up * sin(row * 6.2832));          // pale on the rib, dark between
+	} else if (close > 0.5 && k == 11) { vec4 a = tri(g_noise, op * 24.0, m); n = normalize(n + (a.rgb - a.gbr) * 0.34); }            // leather and cloth have a tooth
+	Paint p = paint_at(wp, n, grit, m, eye, c, vec2(UV.x * max(light.r, inside * 0.3 / max(g_eyes * g_eyes, 1.0)), UV.y * light.r + UV.x * light.g), k == 15 ? vec2(UV2.x, lay.x + UV2.y * lay.y) : knit != 0.0 ? vec2(11.0, 0.0) : UV2, false);
+	ALBEDO = p.albedo * (1.0 - 0.26 * knit); float far = smoothstep(7.0, 32.0, distance(eye, wp));      // struts a pixel wide would only twinkle
 	ROUGHNESS = mix(settle(p.rough, p.normal), 0.9, far); SPECULAR = mix(0.4, 0.12, far); METALLIC = k == 7 ? 0.75 * close : 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
 	EMISSION = p.emit + glow.rgb * glow.a;

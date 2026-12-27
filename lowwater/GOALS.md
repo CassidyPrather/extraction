@@ -94,7 +94,8 @@ trees, multiplayer, anomalies, procedural anything the player would notice.
    budget is under 4 million triangles and 900 draw calls a view at the
    headset's own sharpness, counting shadows and reflections, until a headset says otherwise. If a frame takes
    too long the game drops street reflections, then resolution, by itself.
-5. **It's small.** Under 8,000 lines of code. These goals stay on two pages.
+5. **It's small.** The game itself is under 3,000 lines; the modelling, painting and tests may grow with the town
+   (about 10,500 lines in all by December). These goals stay on two pages.
 
 ## Rules for the work
 

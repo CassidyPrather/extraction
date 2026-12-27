@@ -292,10 +292,10 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
                 m.box((1.55, .10, .16), STN, STONE, .025, pos=(x, 1.65, .05), solid=False)
                 for k in (-1, 1): m.box((.15, 2.95, .06), STN, STONE, .02, pos=(x + k * .685, 3.16, .012), solid=False)
                 pr.arch(m, x, 4.6, .6, .6, 9, .16, -.02, .045, STN, CHALK, rng, .014)
-    for k in range(7):                                                                                  # plaster gone, bricks showing
+    for k in range(7):                                                                                  # plaster gone, the stones showing
         s, x, y = rng.choice([-1, 1]), rng.uniform(-L / 2 + 1, L / 2 - 1), rng.uniform(1.5, H - .8)
-        if min(abs(abs(x) - abs(w - L / 2)) for w in wins) < 1.1: continue
-        with m.at((x, y, s * (D / 2 - T)), yaw=180 if s > 0 else 0): pr.fallen(m, CHALK, rng, rng.uniform(.35, .7), rng.uniform(.22, .40))
+        if min(abs(abs(x) - abs(w - L / 2)) for w in wins) < 1.75: continue
+        with m.at((x, y, s * (D / 2 - T)), yaw=180 if s > 0 else 0): pr.fallen(m, CHALK, rng, rng.uniform(.55, .95), rng.uniform(.35, .60), True)
     with m.at((-L / 2 + .372, -.25, 0), yaw=90, scale=1.45): reredos(m, rng)
     with m.at((-L / 2 + 3.6, .04, -3.0), yaw=12): pulpit(m, rng)
     with m.at((0, H + .02, 0)): vessel(m, rng, hull)

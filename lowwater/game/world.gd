@@ -8,7 +8,7 @@ const LOW := -27.4
 var marks: Dictionary
 var things: Dictionary                # what tools/things.py says about the models: how the glove hangs on its bones
 var air: Image; var eyes := 1.0     # baked light in the air, and how far your eyes have opened
-const EYES := 8.0
+const EYES := 13.0
 static var glows := {}                            # plain materials that shine, and how bright each is by day
 var marks_y := -17.5              # where the boat comes to rest
 # street height -> what its pools can see
@@ -65,6 +65,7 @@ func _ready() -> void:
 		for k: String in ["school", "bakery", "blue", "apothecary", "mill"]:
 			var o: Array = marks.rooms[k]
 			if absf(o[0] - l[0]) + absf(o[2] - l[1]) < 0.1: var turned := absf(fmod(l[5], 180.0)) > 45.0; room.append(Vector4(l[0], l[1], (l[4] if turned else l[3]) / 2.0 - 0.35, (l[3] if turned else l[4]) / 2.0 - 0.35)); tall.append(Vector3(l[2] - 0.1, l[2] + (8.7 if k == "mill" else 6.5), 0))
+	for i in room.size(): if i != 1: indoors.append(AABB(Vector3(room[i].x - room[i].z, tall[i].x, room[i].y - room[i].w), Vector3(room[i].z * 2.0, tall[i].y - tall[i].x, room[i].w * 2.0)))          # not the tower: that goes up into the belfry
 	for r in room:
 		var e := Vector4()
 		for a in 2:
@@ -125,7 +126,7 @@ func lit(at: Vector3) -> float:
 	return s
 
 # How much of the sky can be seen from here, 0 to 1. The baked air is too coarse to ask: beside a wall it mixes in the far side.
-var sky := 1.0
+var sky := 1.0; var indoors: Array[AABB] = []
 func sky_seen(at: Vector3, turn: int) -> float:
 	var space := get_world_3d().direct_space_state; var n := 0
 	for i in 24:
@@ -137,13 +138,16 @@ func sky_seen(at: Vector3, turn: int) -> float:
 func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 	if dt <= 0.0: sky = 0.0; for k in 5: sky += sky_seen(at, k) / 5.0
 	else: sky = lerpf(sky, sky_seen(at, Engine.get_process_frames()), 1.0 - exp(-dt * 9.0))          # a few looks a frame, evened out over the next ones
-	var open := sky; var inside := open < 0.12; var s := minf(lit(at), 0.05 + open * 1.5) if open < 0.3 else lit(at)
+	var room := AABB()
+	for r in indoors: if r.has_point(at): room = r
+	var open := minf(sky, 0.1) if room.size.x > 0.0 else sky; var inside := open < 0.12;          # the church has holes in its roof
+	var s := minf(lit(at), 0.05 + open * 1.5) if open < 0.3 else lit(at)
 	s = maxf(s, 0.5 * smoothstep(0.13, 0.28, open))          # a belfry has a roof, but it's no cellar
 	if facing != Vector3.ZERO:                             # looking out from under a roof, it is the brightness out there that counts
 		var side := facing.cross(Vector3.UP).normalized(); var rise := side.cross(facing); var space := get_world_3d().direct_space_state; var out := 0.0; var glare := 0.0
 		for q: Vector2 in [Vector2.ZERO, Vector2(-0.30, 0.04), Vector2(0.30, 0.04), Vector2(-0.14, 0.18), Vector2(0.14, 0.18), Vector2(-0.14, -0.14), Vector2(0.14, -0.14)]:       # most of the view, not one pane of a window across the room
 			var to := (facing + side * q.x + rise * q.y).normalized(); var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + to * 14.0, 1)); var far := 14.0 if h.is_empty() else at.distance_to(h.position) - 2.4       # light leaks through walls in the baked air, so keep clear of them
-			if far > (11.0 if inside else 6.5) or far > 1.0 and space.intersect_ray(PhysicsRayQueryParameters3D.create(h.position + h.normal * 0.3, h.position + h.normal * 0.3 + Vector3.UP * 30.0, 1)).is_empty():
+			if far > (11.0 if inside else 6.5) or far > 1.0 and not room.has_point(h.position) and space.intersect_ray(PhysicsRayQueryParameters3D.create(h.position + h.normal * 0.3, h.position + h.normal * 0.3 + Vector3.UP * 30.0, 1)).is_empty():
 				out += 1.0 / 7.0
 				for k: float in [0.35, 0.7, 1.0]: glare = maxf(glare, lit(at + to * far * k) * 0.62)
 		s = lerpf(s, maxf(s, glare), smoothstep(0.40, 0.75, out))
