@@ -130,8 +130,8 @@ def hank(m, pts, rng, n, length=(.5, 1.6), width=.045, color=WEEDC):
     if P: m.tris(np.concatenate(P), np.concatenate(N), np.concatenate(C), WEED, np.concatenate(S), False)
 
 
-def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=False):
-    """Ribbons of waterweed. sway = how far along the blade."""
+def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=False, on=None):
+    """Ribbons of waterweed. sway = how far along the blade. on: how high the ground is where each one stands."""
     if hang: return hank(m, pts, rng, n, length, width, color)
     pts = np.asarray(pts, float)
     P, N, S, C = [], [], [], []
@@ -139,6 +139,7 @@ def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=Fals
     for b in range(n):
         if b % 14 == 0: root, big = pts[rng.integers(len(pts))], rng.uniform(.5, 1.15)
         p = root + rng.normal(0, 0.13, 3) * (1, 0.0, 1)
+        if on: p[1] = on(p)
         L = rng.uniform(*length) * big; a = rng.uniform(0, 6.28); w = width * rng.uniform(0.6, 1.4)
         side = np.array([math.cos(a), 0, math.sin(a)]); lean = np.array([-math.sin(a), 0, math.cos(a)]) * rng.uniform(-0.5, 0.5)
         tint = (rgb(color) * (1 - (t := rng.random() * 0.8)) + rgb(WEEDL) * t) * rng.uniform(0.7, 1.2)
@@ -173,7 +174,7 @@ def skirt(m, L, T, doors, dado, line, up, side):
         if b - a < .05: continue
         for y0, y1, c in ((.02, .86, dado), (.86, .885, line), (.91, .92, line)): m.quad((b, y0, z), (a, y0, z), (a, y1, z), (b, y1, z), c, PLASTER, (0, 0, -1), solid=False)
         m.box((b - a, .13, .022), WOODC, WOOD, .006, pos=((a + b) / 2, .095, -T - .010), solid=False, fine=True)
-    if up and side == 2: m.box((L - 2 * e, .12, .022), WOODC, WOOD, .006, pos=(L / 2, up + .14, -T - .010), solid=False, fine=True)
+    if up and side == 2: m.box((L - 2 * e, .15, .022), WOODC, WOOD, .006, pos=(L / 2, up + .125, -T - .010), solid=False, fine=True)
 
 
 def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, door=0.5, inside=None,
@@ -306,9 +307,9 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             sx = (door - .5) * w + 1.5
             with m.at((sx, 2.75, d / 2)):
                 with m.at((0, .10, 0), yaw=-90, scale=1.2): sign(m)
-        eave = [(q, H - .05, d / 2 + .42) for q in np.linspace(-w / 2, w / 2, 12)]
+        a_, b_ = (w, d) if ridge == 'x' else (d, w); eave = [(s * q, H - .24, s * (b_ / 2 + .535)) if ridge == 'x' else (s * (b_ / 2 + .535), H - .24, -s * q) for s in (1, -1) for q in np.linspace(-a_ / 2, a_ / 2, 12)]          # from under the lowest tiles
         weeds(m, eave, rng, 36, (.3, 1.3), .03, hang=True)
-        weeds(m, [(q, .05, d / 2 + .25) for q in np.linspace(-w / 2, w / 2, 20)] + [(w / 2 + .2, .05, q) for q in np.linspace(-d / 2, d / 2, 20)], rng, 60, (.25, .9))
+        weeds(m, [(q, .05, d / 2 + .25) for q in np.linspace(-w / 2, w / 2, 20)] + [(w / 2 + .2, .05, q) for q in np.linspace(-d / 2, d / 2, 20)], rng, 60, (.25, .9), on=lambda p: p[1] - .03 + float(lies(*(w_ := m.point(p))[[0, 2]])) - w_[1])
     lean = rng.normal(0, .012, 2)
     def bend(p):
         q = p.copy(); hh = p[:, 1] - base
@@ -604,7 +605,7 @@ def ground():
     # weed beds and stones on the silt
     p = np.stack([rng.uniform(-75, 75, 5200), np.zeros(5200), rng.uniform(-80, 82, 5200)], 1)
     keep = (paved(p[:, 0], p[:, 2]) < .1) & (fbm(p * .11 + 4) > .5); p = p[keep]; p[:, 1] = height(p[:, 0], p[:, 2]); indoors = lambda q: np.any([(np.abs(q[:, 0] - x) < u + .2) & (np.abs(q[:, 2] - z) < v + .2) for x, z, u, v in HALLS], 0); p = p[~indoors(p)]
-    weeds(m, p[p[:, 1] < -1], rng, 9000, (.3, 1.1), .035)
+    foot = lambda p: float(lies(p[0], p[2])) - .03; weeds(m, p[p[:, 1] < -1], rng, 9000, (.3, 1.1), .035, on=foot)
     # and where the current left it in the town: along walls, in corners, over the drifts
     q = []
     for zc, w in ((-22.4, .8), (15.4, .8), (18.6, .8), (34.6, .8), (37.4, .8), (49.4, .8), (-10.6, 1.0), (-46.6, .8), (-37.4, .8), (27.2, .8)):
@@ -613,7 +614,7 @@ def ground():
     a = rng.uniform((-36, 0, -22), (43, 0, 50), (900, 3)); q.append(a[(paved(a[:, 0], a[:, 2]) < .35)])
     q = np.concatenate(q); q = q[(np.abs(q[:, 0] - 14.2) > 3)]; q = q[~indoors(q)]          # and none up through anybody's floor
     q[:, 1] = height(q[:, 0], q[:, 2]) - .03
-    weeds(m, q, rng, 9500, (.25, 1.0), .034)
+    weeds(m, q, rng, 9500, (.25, 1.0), .034, on=foot)
     tracks(m, np.random.default_rng(12))
     for i in range(170):
         x, z = rng.uniform(-110, 110), rng.uniform(-100, 110)

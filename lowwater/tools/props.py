@@ -2466,7 +2466,7 @@ def hopper(m, rng):
         m.box((.22, .012, .52), bd, WOOD, 0, solid=False); [m.box((.014, .075, .52), bd, WOOD, .003, pos=(s * .108, .032, 0), solid=False) for s in (-1, 1)]; m.box((.22, .075, .014), bd, WOOD, .003, pos=(0, .032, -.255), solid=False)
     for s in (-1, 1): m.tube([(s * .115, .350, .30), (s * .118, .62, .42), (s * .118, 1.02, .452)], .0045, ROPE, LAID, 5, solid=False); m.tube([(s * .115, .420, -.13), (s * .20, .60, -.30), (s * .22, 1.02, -.452)], .0045, ROPE, LAID, 5, solid=False)
     with m.at((0, 0, 0)):                                      # painted on the side it was filled from
-        j = len(m.P); u = .50; M = P(u, .0028); up = np.array([0, .72, a - b]) / np.hypot(.72, a - b)
+        j = len(m.P); u = .70; M = (0, *P(u, .0028)[1:]); up = np.array([0, .72, a - b]) / np.hypot(.72, a - b)
         with m.at(M, pitch=math.degrees(math.atan2(a - b, .72))): lettered(m, 'BARLEY', 0, -.035, .070, lambda V: mix('#3a5f73', bd, .35 * noise(V * 60)[..., None]), 0, .16)
     silt_ = lambda x, z: .735 + .020 * fbm(np.stack([x * 7, 0 * x, z * 7], -1) + 3, 3) - .022 * np.exp(-((x - .05) ** 2 + (z + .04) ** 2) / .012)          # no grain now: what the lake left, dished where it drained
     m.grid(lambda u, v: np.stack([(u - .5) * .545, silt_((u - .5) * .545, (.5 - v) * .545), (.5 - v) * .545], -1), 14, 14, lambda V: rgb('#8f836a') * (.62 + .60 * fbm(V * 12, 3))[..., None], PLAIN, solid=False)
