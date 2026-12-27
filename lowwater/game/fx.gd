@@ -6,6 +6,7 @@ var soft: StandardMaterial3D
 var quad := QuadMesh.new()
 var flat := PlaneMesh.new()
 var hoop: StandardMaterial3D
+var line: StandardMaterial3D
 
 func _init() -> void: it = self; name = "Fx"
 func _ready() -> void:
@@ -52,13 +53,14 @@ static func spark(p: Vector3, n: Vector3) -> void:
 static func tracer(a: Vector3, b: Vector3) -> void:
 	if it == null: return
 	var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.006; c.bottom_radius = 0.006; c.height = 1.0; c.radial_segments = 5; m.mesh = c
-	var s := StandardMaterial3D.new(); s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; s.albedo_color = Color(1, 0.85, 0.55, 0.5); s.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.material_override = s
+	if it.line == null: it.line = StandardMaterial3D.new(); it.line.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; it.line.albedo_color = Color(1, 0.85, 0.55, 0.5); it.line.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA          # one is kept, or its shader is made again at every shot
+	var s: StandardMaterial3D = it.line.duplicate(); m.material_override = s
 	it.add_child(m); var d := b - a; m.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1, d.length(), 1)), (a + b) * 0.5)
 	var t := it.create_tween(); t.tween_property(s, "albedo_color:a", 0.0, 0.12); t.tween_callback(m.queue_free)
 
 static func casing(g: Transform3D, v: Vector3) -> void:
 	if it == null: return
-	var m := World.thing("casing", it); m.global_transform = g; it.bits.append([m, v, 9.8, 0.0, 1.4, 0.0, -1.0]); var wet := World.it.water > World.it.ground(g.origin).y + 0.02 and not Main.it.boat.aboard; Sound.after(randf_range(0.55, 0.8), "dip" if wet else "casing", g.origin - Vector3.UP, -14 if wet else -6, 1.8 if wet else 1.0)          # when it lands
+	var m := World.thing("casing", it); m.global_transform = g; it.bits.append([m, v, 9.8, 0.0, 1.4, 0.0, -1.0]); var y := World.it.ground(g.origin).y; var wet := World.it.water > y + 0.02 and not Main.it.boat.holds(g.origin); it.bits[-1].append(-99.0 if wet else y + 0.006); it.bits[-1][4] = 1.4 if wet or Main.it.boat.aboard and absf(Main.it.boat.speed) > 0.05 else 9.0; Sound.after(randf_range(0.55, 0.8), "dip" if wet else "casing", g.origin - Vector3.UP, -14 if wet else -6, 1.8 if wet else 1.0)          # when it lands
 
 func _process(d: float) -> void:
 	for i in range(bits.size() - 1, -1, -1):
@@ -66,4 +68,5 @@ func _process(d: float) -> void:
 		if b[3] > b[4]: m.queue_free(); bits.remove_at(i); continue
 		b[1].y -= b[2] * d; m.position += b[1] * d
 		if b[6] >= 0.0: m.scale += Vector3.ONE * d * b[5] * 0.12; (m.material_override as StandardMaterial3D).albedo_color.a = b[6] * (1.0 - b[3] / b[4]); b[1] *= 1.0 - d * 1.5
-		else: m.rotate_x(d * 14.0)
+		elif b.size() > 7 and m.position.y < b[7]: m.position.y = b[7]; b[1] = Vector3(b[1].x * 0.4, -b[1].y * 0.3, b[1].z * 0.4); if b[1].y < 0.4: b[1] = Vector3.ZERO; b[2] = 0.0; m.rotation = Vector3(0, m.rotation.y, 0); b[7] = -INF          # it rings, hops, and lies there
+		elif b[1] != Vector3.ZERO: m.rotate_x(d * 14.0)

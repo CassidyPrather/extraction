@@ -52,8 +52,9 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args(); var xr := XRServer.find_interface("OpenXR")
 	vr = xr != null and xr.is_initialized() and not "--desk" in args
 	add_child(Sound.new()); world = World.new(); add_child(world); add_child(Fx.new())
-	if vr: xr.connect("session_visible", func() -> void: veiled = true; away(true)); xr.connect("session_focussed", func() -> void: veiled = false; away(off)); xr.connect("user_presence_changed", worn)
+	if vr: xr.connect("session_visible", func() -> void: veiled = true; away(true)); xr.connect("session_focussed", func() -> void: veiled = false; away(off or dozed)); xr.connect("user_presence_changed", worn); for q in ["instance_exiting", "session_loss_pending"]: xr.connect(q, get_tree().quit)          # closed from the dashboard, or SteamVR itself has gone
 	if vr: get_viewport().use_xr = true; RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); Engine.physics_ticks_per_second = 90
+	if vr: var w := Timer.new(); w.process_mode = Node.PROCESS_MODE_ALWAYS; w.wait_time = 0.5; w.autostart = true; w.timeout.connect(watch); add_child(w)
 	rig = Rig.new(vr); add_child(rig); boat = Boat.new(); add_child(boat); life = Life.new(); add_child(life); add_child(letters)
 	rig.busy = true
 	boat.arrived.connect(func() -> void: if clock < 0.0 and wait < 0.0: wait = 3.0)
@@ -63,9 +64,24 @@ func _ready() -> void:
 	gun = Revolver.create(); add_child(gun); rig.holster_it(gun); for i in 6: gun.chamber[i] = 1 if i < int(s.gun) else 0
 	gun.show_rounds(); rig.ammo = int(s.ammo) - gun.live()
 	lantern = Lantern.create(); add_child(lantern); lamp = lantern.lamp; for q in lantern.get_children(): if q.name == "flame": world.reflect(q.mesh, q)          # brightest of all in the water
+	await warm()
 	if vr: await rig.donned()
 	else: add_hint()
 	started = true; morning()
+
+## Everything that would first be seen in the middle of an evening is seen now, in the dark, so that nothing has to be fetched or compiled then.
+var kept := []
+func warm() -> void:
+	var c := rig.cam.global_transform; var at := c.origin - c.basis.z * 6.0
+	var h := Heron.new(["M"]); add_child(h); h.set_physics_process(false); h.global_position = at; h.head.global_transform = Transform3D(c.basis, at)
+	var box := Item.make("cartridge_box"); World.block(box); add_child(box); box.freeze = true; box.global_position = at; box.remove_from_group("items")
+	var g := Transform3D(c.basis, c.origin - c.basis.z * 2.0); Fx.smoke(g.origin, Vector3.UP); Fx.ring(g.origin); Fx.tracer(g.origin, at); Fx.casing(g, Vector3.ZERO)
+	for i in 4: await get_tree().process_frame
+	for m in h.find_children("*", "GeometryInstance3D", true, false) + box.find_children("*", "GeometryInstance3D", true, false):
+		if m is MeshInstance3D: kept.append(m.mesh)
+		elif m is MultiMeshInstance3D: kept.append(m.multimesh.mesh)
+		if m.material_override is ShaderMaterial: kept.append(m.material_override.shader)
+	h.queue_free(); box.queue_free(); await get_tree().process_frame
 
 ## ---- the day ----
 func morning() -> void:
@@ -140,11 +156,20 @@ func hurt(by: Heron) -> void:
 
 ## The dashboard is up, or the headset is off: the evening waits, and nobody drops anything because their hands went away.
 func worn(on: bool) -> void:
-	if on or rig.was_on: rig.was_on = true; off = not on; away(off or veiled)
+	if on or rig.was_on: rig.was_on = true; off = not on; away(off or veiled or dozed)
+
+## Not every headset can tell that it's been taken off. No living head is this still for ten seconds.
+var dozed := false; var still := 0; var head_was := Transform3D.IDENTITY
+func watch() -> void:
+	if not started: return
+	var stirs := rig.stirred(head_was); head_was = rig.cam.transform; still = 0 if stirs and not dozed else still + (-1 if stirs else 1)
+	if dozed and stirs and still < 18: dozed = false; still = 0; away(off or veiled)
+	elif not dozed and still >= 20: dozed = true; away(true)
+	still = mini(still, 20)
 func away(gone: bool) -> void:
 	for h in rig.hands:
 		if gone: h.keep = h.item != null
-		else: h.last = Transform3D.IDENTITY; h.hist.clear(); h.was_at = Vector3.INF          # it was put down and picked up, it didn't swing
+		else: boat.slack = 0.35; h.last = Transform3D.IDENTITY; h.hist.clear(); h.was_at = Vector3.INF          # it was put down and picked up, it didn't swing
 	if not gone and unseen and clock < 0.0 and rig.global_position.distance_to(BED) < 0.5: unseen = false; rig.place(BED, atan2(BED.x - letters.board[0].global_position.x, BED.z - letters.board[0].global_position.z))          # so you do wake facing the board
 	elif not gone and started and Vector2(rig.head().x - rig.global_position.x, rig.head().z - rig.global_position.z).length() > 0.6: rig.recentre()          # put on again somewhere else in the room
 	get_tree().paused = gone and started
@@ -237,7 +262,7 @@ func _physics_process(d: float) -> void:
 func lake(d: float) -> void:
 	if rig.busy or boat.aboard: swim = 0.0; return
 	var deep := world.water - rig.global_position.y
-	swim = swim + d if deep > 1.05 else maxf(swim - d, 0.0)
+	swim = swim + d if deep > rig.draught() - 0.1 else maxf(swim - d, 0.0)
 	if swim > 0.3 and rig.global_position.distance_to(boat.global_position) < 4.6 and boat.floats(): haul()
 	elif swim > 9.0:
 		if clock < 0.0 or clock > 730: swim = 0.0; wait = -1.0; boat.go_home(); rig.place(Vector3(0, 1.3, -86), PI); rig.dark = 1.0; rig.fade(0.0, 1.5); save()      # washed up at home, and the boat with you

@@ -236,7 +236,7 @@ func headset() -> void:
 		hold(i, r.origin.global_transform * Vector3(0.25 - 0.5 * i, 1.1, -0.35)); squeeze(i, 0.0, 0.0)
 	r.place(Main.BED, PI); r.set_process(true); r.set_physics_process(true); await settle(0.5)
 func hold(i: int, at: Vector3) -> void:                # the palm there
-	var t := Transform3D(Basis.IDENTITY, m.rig.origin.global_transform.affine_inverse() * at - m.rig.hands[i].holder.position); for p in ["aim", "grip"]: tr[i].set_pose(p, t, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
+	var t := Transform3D(Basis.IDENTITY, m.rig.origin.global_transform.affine_inverse() * at); for p in ["aim", "grip"]: tr[i].set_pose(p, t, Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
 func squeeze(i: int, curl: float, force: float) -> void: tr[i].set_input("grip", curl); tr[i].set_input("grip_force", force)
 func lean(to: Vector3, far: float) -> float:           # how much the view ever moves that the head didn't
 	var worst := 0.0; var r := m.rig; var n := int(far / 0.01)
@@ -299,6 +299,34 @@ func t_dock() -> void:                                 # the boat comes in by it
 	for v: Array in [[3.0, 0.0], [3.0, 0.3], [0.0, 0.3], [2.2, -0.6]]:          # let go of up against yourself, too: nothing hangs in the air
 		b.s = 0.9; b.speed = -v[0]; b.place(); r.place(b.global_transform * Vector3(0, 0.45, 0.3), PI); await settle(0.1); r.hands[0].take(cat); r.hands[0].drop(); cat.linear_velocity = Vector3.ZERO; cat.global_position = b.global_transform * Vector3(0, 1.2, v[1]); await settle(2.0 + 0.04 * v[0])
 		var q := b.global_transform.affine_inverse() * cat.global_position; ok(q.y > 0.2 and q.y < 0.7 and absf(q.x) < 1.0, "let go of at %.1f m/s, he lands on the boards: %s, %s" % [v[0], q.snappedf(0.01), "at rest" if cat.freeze else "loose"])
+
+func t_hands() -> void:                                # what you let go of, what you shoot, and what you fall into
+	var r := m.rig; var L := m.letters; var h := r.hands[0]; var w := m.world; await headset(); w.set_water(World.LOW); m.clock = -5.0; r.place(w.ground(Vector3(6, -14, 12)), 0.0); await settle(0.4); seed(4)
+	var fl := w.ground(r.global_position + Vector3(0.2, 0.5, -0.5)); var lost := 0; r.set_process(false)
+	for k: String in L.finds:                          # put down with the palm too low, any way a wrist goes
+		for n in 6: h.take(L.finds[k]); var b := Basis.from_euler(Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1.2, 1.2))); h.global_transform = Transform3D(b, fl + Vector3.UP * randf_range(0.02, 0.08) - b * h.holder.position); h.force_update_transform(); h.drop(false); await settle(0.5); lost += int(L.finds[k].global_position.y < fl.y - 0.3)
+	ok(lost == 0, "nothing goes through the floor when it's put down: %d did" % lost)
+	r.place(w.ground(Vector3(28.0, -16.5, 7.4)), -PI / 2); await settle(0.3); var f: Item = L.finds.tin; h.take(f); h.global_transform = Transform3D(Basis.IDENTITY, Vector3(33.1, -16.3, 7.4) - h.holder.position); h.force_update_transform(); h.drop(false); await settle(0.5)
+	ok(f.global_position.x < 32.85, "nor through a wall: %s" % f.global_position.snappedf(0.1)); r.set_process(true)
+	w.set_water(-12.0); f.global_position = Vector3(12, -11.5, 5); await settle(4.0); ok(absf(f.global_position.y + 12.0) < 0.1, "a tin floats"); w.set_water(World.LOW)
+	r.place(w.ground(Vector3(6, -14, 12)), 0.0); await settle(0.2); var g := m.gun; h.take(g); hold(0, r.head() + Vector3(0.05, -0.15, -0.5)); squeeze(0, 1, 0.3); await settle(0.2); var a := g.muzzle(); f.freeze = true; f.global_position = a.origin - a.basis.z * 6.0 - f.global_basis * f.mid; f.force_update_transform(); await settle(0.05); g.chamber = PackedInt32Array([1, 1, 1, 1, 1, 1]); a = g.muzzle(); var was := f.global_position; g.pull(); await settle(0.3)
+	ok(f.global_position.distance_to(was) > 0.1, "a tin six metres down the barrel is hit"); squeeze(0, 0, 0); await settle(0.1)
+	var hen := Heron.new(["M"]); m.add_child(hen); hen.start("M"); m.herons.append(hen); await settle(1.0); hen.set_physics_process(false); var leg: Vector3 = hen.legs[2].at
+	r.place(w.ground(leg + Vector3(0, 1, 2)), 0.0); await settle(0.2); tr[1].set_input("primary", Vector2(0, 1)); var least := 9.0
+	for k in 150: await get_tree().physics_frame; least = minf(least, Vector2(r.global_position.x - leg.x, r.global_position.z - leg.z).length())
+	tr[1].set_input("primary", Vector2.ZERO); ok(least > 0.25 and least < 1.0, "you walk round a leg, not through it: %.2f" % least); m.herons.erase(hen); hen.queue_free()
+	w.set_water(0.0); m.clock = -5.0; r.place(Vector3(3.5, 2.5, -72), 0.0); var worst := 0.0; var v := 0.0
+	for k in 120: v = r.velocity.y; await get_tree().physics_frame; worst = maxf(worst, r.velocity.y - v)
+	await settle(2.5); ok(worst < 2.0 and r.head().y > w.water + 0.05, "the lake takes you in, it isn't a floor: %.1f m/s at once, eyes %.2f over it" % [worst, r.head().y - w.water])
+	# the room centred anew, a head put into a wall, a headset laid on the table
+	w.set_water(World.LOW); r.place(w.ground(Vector3(6, -14, 12)), 0.0); await settle(0.3); var at := r.head(); r.cam.position += Vector3(1.6, 0, 0.5); await settle(0.1); ok(Vector2(r.head().x - at.x, r.head().z - at.z).length() < 0.05, "the room centred anew leaves you where you were")
+	var z := 0.0; var face := 99.0          # a piece of wall, not a window
+	for k in 24: var a_ := Vector3(29.0, w.ground(Vector3(29, -16, 4.0 + k * 0.3)).y + 1.65, 4.0 + k * 0.3); var hit := m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a_, a_ + Vector3.RIGHT * 6.0, 1)); if hit and hit.position.x < face - 0.02: face = hit.position.x; z = a_.z
+	r.place(w.ground(Vector3(face - 0.5, -16.5, z)), -PI / 2); await settle(0.3); for k in 62: r.cam.global_position.x += 0.01; await get_tree().physics_frame
+	ok(r.dim > 0.9, "a head in a wall sees nothing: %.2f dark" % r.dim); r.place(w.ground(Vector3(6, -14, 12)), 0.0); await settle(0.2)
+	for k in 24: m.watch()
+	ok(m.get_tree().paused, "a headset laid down stops the evening"); for k in 4: r.cam.position.x += 0.01; m.watch()
+	ok(not m.get_tree().paused, "and taken up again, goes on with it")
 
 func t_real() -> void:                                 # things that have to be as they are in the world
 	var r := m.rig; var g := m.gun; var w := m.world

@@ -60,6 +60,7 @@ def height(x, z):
     e = smooth(EAST + 0.5, EAST + 16, x)
     y = np.where((x >= EAST + 0.5) & (z > -59.5) & (z < 50.5), t + (wild - t) * e, y)
     road = QUAY + .07 - 1.3 * np.maximum(0, 67.9 - z) - .8 * np.maximum(0, np.abs(x + 41) - 3.1)          # the bank the bridge comes down on, till the hill takes the road over
+    y = y + np.where(z < 46.3, .15 * smooth(43.6, 45.8, z) * (1 - smooth(2.5, 3.5, np.abs(x + 41))), 0)          # and the quay comes up to the bridge
     return np.where((z > 62) & (z < 84), np.maximum(y, road), y)
 
 
@@ -220,11 +221,14 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8), room=L / (k + 1) / 2)
                     if dx is not None:
                         q0 = dx - .58
-                        for sx in (-1, 1): m.box((.21, 2.1, .22), STN, STONE, pos=(dx + sx * .675, 1.02, 0), solid=False)          # a centimetre into the opening, like the arch, so the plaster behind never shows
-                        pr.arch(m, dx, 1.9, .58, .4, 7, .235, -.12, .12, STN, CHALK, rng)
+                        for sx in (-1, 1): m.box((.21, 2.1, .22 if inside else .42), STN, STONE, pos=(dx + sx * .675, 1.02, 0 if inside else -.10), solid=False)          # a centimetre into the opening, like the arch, so the plaster behind never shows
+                        pr.arch(m, dx, 1.9, .58, .4, 7, .235, -.12 if inside else -.30, .12, STN, CHALK, rng)
                         m.box((1.5, .14, .5), STN2, STONE, pos=(dx, .0, .2))
                         out = m.point((dx, 0, .75)); drop = base - float(lies(out[0], out[2])) - .07          # steps, where the street lies lower
                         for i in range(1, 1 + max(0, math.ceil((drop - .06) / .17))): m.box((1.5 + .24 * i, .17, .5 + .28 * i), STN2 if i % 2 else STN, STONE, .02, pos=(dx, .07 - .17 * i - .085 + .015, .2 + .14 * i))
+                        n_ = max(0, math.ceil((drop - .06) / .17)); foot = -.07 - .17 * n_ + .015; hw_, zo = .75 + .12 * n_, .45 + .28 * n_          # the lowest is bedded on the street, however the street slopes
+                        low = min(float(lies(*m.point((dx + s_ * hw_, 0, z_))[[0, 2]])) for s_ in (-1, 0, 1) for z_ in (.1, zo)) - base - .06
+                        if low < foot: m.box((2 * hw_, foot - low + .03, .5 + .28 * n_), STN2, STONE, .02, pos=(dx, (foot + .03 + low) / 2, .2 + .14 * n_))
                         plank_door(m, q0, 0.05, 1.12, 2.24, door_color or shut, 72 if inside else 0, rng, solid=not inside, arch=(1.9 - .05, .58, .4))
                     # plinth, string courses
                     segs = [(0, L)] if dx is None else [(0, dx - .78), (dx + .78, L)]
@@ -308,12 +312,13 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                             m.box((out - .012, .082, .54), '#8d7e6a', STONE, 0, pos=(-s_ * (out - .012) / 2, -.04 - k * .08, 0), solid=False)
         if balcony:
             with m.at((bal, sh - .02, d / 2)):
-                m.box((2.6, .14, 1.0), STN, STONE, pos=(0, 0, .5))
+                B = 1.15 if seed == 23 else 1.25          # the next window's shutters have to open past it
+                m.box((2 * B + .1, .14, 1.0), STN, STONE, pos=(0, 0, .5))
                 for q in (-1, 1):
-                    m.box((.16, .3, .6), STN2, STONE, pos=(q * .95, -.2, .3), solid=False)
-                for i in range(15): m.tube([(-1.22 + i * .174, .06, .94), (-1.22 + i * .174, .95, .94)], .014, '#3a4147', METAL, 5, solid=False)
-                for q in (-1.25, 1.25): [m.tube([(q, .06, .10 + i * .168), (q, .95, .10 + i * .168)], .014, '#3a4147', METAL, 5, solid=False) for i in range(5)]
-                m.tube([(-1.25, .97, 0), (-1.25, .97, .95), (1.25, .97, .95), (1.25, .97, 0)], .028, '#3a4147', METAL, 6, solid=False)
+                    m.box((.16, .3, .6), STN2, STONE, pos=(q * (B - .3), -.2, .3), solid=False)
+                for i in range(15): m.tube([((-1 + i / 7) * (B - .03), .06, .94), ((-1 + i / 7) * (B - .03), .95, .94)], .014, '#3a4147', METAL, 5, solid=False)
+                for q in (-B, B): [m.tube([(q, .06, .10 + i * .168), (q, .95, .10 + i * .168)], .014, '#3a4147', METAL, 5, solid=False) for i in range(5)]
+                m.tube([(-B, .97, 0), (-B, .97, .95), (B, .97, .95), (B, .97, 0)], .028, '#3a4147', METAL, 6, solid=False)
                 m.box((2.5, .9, .03), '#3a4147', METAL, pos=(0, .5, 5000), solid=False) if False else None
         if sign:
             sx = (door - .5) * w + 1.5
@@ -655,7 +660,9 @@ def ground():
         x, z = rng.uniform(-110, 110), rng.uniform(-100, 110)
         if paved(x, z) > .05 or (-60 < x < 46 and -60 < z < 50): continue
         s = rng.uniform(.3, 1.6) * (1.6 if rng.random() < .1 else 1)
-        i0 = len(m.P); rock(m, x, float(lies(x, z)) - s * rng.uniform(.08, .30), z, s, i)
+        i0 = len(m.P); sunk = s * rng.uniform(.08, .30)
+        if abs(x + 41) < 2.5 + s and 50 < z < 100: continue          # nobody left one on the road
+        rock(m, x, float(lies(x, z)) - sunk, z, s, i)
         if s > .6: m.tags.append(('shades', i0, len(m.P)))
     return m
 
@@ -728,6 +735,21 @@ def paved(x, z):
     return (1 - drift) * streets(x, z)
 
 
+def leaves(m, cx, hw, y, h, z, color, ang, rng):
+    """A pair of doors meeting at cx, hung at z and opening inwards. The right one is the left one stood on its head."""
+    pr.plank_door(m, cx - hw, y, hw - .006, h, color, ang, rng, z=z)
+    with m.at((cx + hw, y + h + .015, 0), roll=180): pr.plank_door(m, 0, 0, hw - .006, h, color, ang, rng, z=z)
+
+
+def boarded(m, cx, hw, y, rise, z, color, rng, n=8, kind=WOOD, seg=3):
+    """The round head of an arch, filled with upright boards."""
+    e = lambda x: y + rise * math.sqrt(max(0., 1 - ((x - cx) / hw) ** 2)) + .01
+    for i in range(n):
+        q = np.linspace(cx - hw + 2 * hw * i / n + .003, cx - hw + 2 * hw * (i + 1) / n - .003, seg + 1); c = pr.tint(color, rng, .78, 1.08)
+        for a, b in zip(q, q[1:]): m.quad((a, y, z), (b, y, z), (b, e(b), z), (a, e(a), z), c, kind, (0, 0, 1))
+    m.quad((cx - hw, y, z - .03), (cx + hw, y, z - .03), (cx + hw, y + rise, z - .03), (cx - hw, y + rise, z - .03), DARK, WOOD, (0, 0, 1), solid=False)
+
+
 def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, proud=.07):
     """A battered stone wall along x facing +z, blocks and all."""
     H = hi - lo
@@ -742,12 +764,11 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
             for o in holes:
                 c = (o[0] + o[2]) / 2
                 m.quad((o[0], 0, -1.1), (o[2], 0, -1.1), (o[2], o[3], -1.1), (o[0], o[3], -1.1), '#4a443c', STONE, (0, 0, 1))
-                if rng.random() < .65:                       # store doors, some of them left open
-                    dc = rng.choice(['#5d8790', '#7f9a72', '#b5735a', '#b9a57a'])
-                    for i in range(8):
-                        if i > 3 and rng.random() < .25: continue
-                        m.box((.29, o[3] - rng.uniform(0, .25), .06), np.asarray(rgb(dc)) * rng.uniform(.75, 1.1), WOOD, .012, pos=(o[0] + .16 + i * .305, o[3] / 2 - .1, -.62), solid=False)
-                    for y in (.55, 1.75): m.box((2.4, .16, .05), WOODD, WOOD, .01, pos=(c, y, -.56), solid=False)
+                r3 = np.random.default_rng(int(abs(a) * 10 + o[0] * 100)); hw_, sp = (o[2] - o[0]) / 2, o[3] - 1.1
+                if r3.random() < .7:                         # a store: two square leaves, and the round of the arch boarded in above them, or they'd never open
+                    dc = rng.choice(['#5d8790', '#7f9a72', '#b5735a', '#b9a57a']); leaves(m, c, hw_, .02, sp - .10, -.36, dc, 0, r3)
+                    m.box((2 * hw_, .17, .16), WOODD, WOOD, .014, pos=(c, sp + .01, -.36), solid=False); boarded(m, c, hw_, sp, 1.1, -.36, dc, r3)
+                else: m.quad((o[0], 0, -.34), (o[2], 0, -.34), (o[2], o[3], -.34), (o[0], o[3], -.34), STN2, ASHLAR, (0, 0, 1))          # walled up, before anybody's time
                 pr.arch(m, c, o[3] - 1.1, (o[2] - o[0]) / 2, 1.1, 11, .33, -.13, .17, STN, CHALK, rng, .028)
             ledge = [(q, H - .02, .06) for q in np.linspace(.3, L - .3, 9)] if parapet else []
             for t, f, stones in courses(np.random.default_rng(3)):          # here and there one of the wall's own stones stands out from it
@@ -887,6 +908,11 @@ def tower(m, x, z, rng):
                     for (y, h, o) in ((17.2, .4, .28), (21.8, .45, .36), (4.3, .18, .1), (9.0, .18, .1)):
                         m.box((W + 2 * o, h, .58 + o), STN, STONE, .06, pos=(W / 2, y + h / 2, (o - .58) / 2), solid=False)
                     m.box((W + .2, 1.0, .3), STN2, STONE, .06, pos=(W / 2, .5, .02), solid=False) if side else [m.box((W / 2 - .9, 1.0, .3), STN2, STONE, .06, pos=(q, .5, .02), solid=False) for q in ((W / 2 - .9) / 2, W - (W / 2 - .9) / 2)]
+                    if side == 0:                             # cut stone round the door; the stair crosses behind its round head, so the head is filled, and the leaves stand under it, folded back on the wall
+                        r3 = np.random.default_rng(96); c_ = W / 2; pr.arch(m, c_, 2.15, .85, .85, 9, .27, -.10, .15, STN, CHALK, r3)
+                        for s in (-1, 1):
+                            for i in range(5): m.box((.27 if i % 2 else .38, .425, .30), pr.tint(STN, r3, .9, 1.06), STONE, .02, pos=(c_ + s * (.838 + (.135 if i % 2 else .19)), .43 * i + .215, 0), solid=False)
+                        m.box((2.1, .16, .74), STN2, STONE, .02, pos=(c_, -.02, -.20)); m.box((1.74, .20, .56), STN, STONE, .02, pos=(c_, 2.10, -.27)); boarded(m, c_, .85, 2.19, .81, -.12, STN2, r3, 1, STONE, 14); m.quad((c_ + .84, 2.19, -.22), (c_ - .84, 2.19, -.22), (c_ - .84, 2.98, -.22), (c_ + .84, 2.98, -.22), STN2, STONE, (0, 0, -1), solid=False); leaves(m, c_, .85, .07, 1.90, -.60, '#4f6f78', 176, r3)
                     for bx in (.95, 2.9):
                         pr.arch(m, bx + .675, 17.6 + 2.74, .675, .66, 9, .25, -.07, .13, STN, CHALK, rng)
                     m.box((.3, 3.1, .3), STN, STONE, .05, pos=(2.6, 17.6 + 1.9, .02), solid=False)
@@ -921,7 +947,7 @@ def tower(m, x, z, rng):
         for s in (-1, 1):                                          # the frame the bell hangs in
             m.box((.26, .30, 4.5), WOODD, WOOD, .025, pos=(s * 1.10, 21.24, 0), solid=False, fine=True); m.box((.30, .16, .34), WOODC, WOOD, .02, pos=(s * 1.10, 21.42, 0), solid=False, fine=True); m.box((.22, .10, .20), pr.IRONB, METAL, .012, pos=(s * 1.06, 21.50, 0), solid=False, fine=True)
         for t in (-1, 1): m.box((2.0, .20, .20), WOODD, WOOD, .02, pos=(0, 21.24, t * 1.55), solid=False, fine=True)
-        m.tube([(.70, 21.48, .62), (.70, 19.6, .63), (.68, fy + .9, .64), (.70, fy + .02, .62)], .013, '#a08a62', LAID, 7, solid=False); mark(m, 'rooms', 'bell', (0, 21.45, 0))
+        mark(m, 'rooms', 'bell', (0, 21.45, 0))          # its rope is a thing of its own: game/life.gd
         # a stone stair winds up the inside: 4 flights a storey
         n = 96
         for i in range(n):
@@ -1115,12 +1141,12 @@ def houses(which):
         ],
         west=[
             dict(x=-51.5, z=-44, base=float(hill(-44)) + .3, w=9, d=8, n=2, yaw=90, wall=CHALK, shut=GREEN, seed=40, door=.5),
-            dict(x=-51.5, z=-33.5, base=float(hill(-33.5)) + .2, w=8.4, d=8, n=2, yaw=90, wall=ROSE, shut=BLUE, seed=41, door=.6, ridge='z'),
+            dict(x=-51.5, z=-33.5, base=float(hill(-33.5)) + .5, w=8.4, d=8, n=2, yaw=90, wall=ROSE, shut=BLUE, seed=41, door=.6, ridge='z'),
             dict(x=-51.5, z=-11.6, base=float(hill(-11.6)) + .2, w=8.6, d=8, n=2, yaw=90, wall=SAGE, shut=CHALK, seed=43, door=.5, balcony=True),
             dict(x=-51.5, z=0, base=float(hill(0)) + .2, w=9.4, d=8, n=3, yaw=90, wall=CREAM, shut=GREEN, seed=44, door=.4, roof=TERRA2),
             dict(x=-51.5, z=11.4, base=float(hill(11.4)) + .2, w=8.4, d=8, n=2, yaw=90, wall=SKY, shut=MUST, seed=45, door=.5, ridge='z'),
             dict(x=-51.5, z=22.4, base=float(hill(22.4)) + .2, w=9, d=8, n=2, yaw=90, wall=ROSE, shut=GREEN, seed=46, door=.5),
-            dict(x=-51.5, z=33.4, base=float(hill(33.4)) + .2, w=8.6, d=8, n=2, yaw=90, wall=OCHRE, shut=BLUE, seed=47, door=.6, holes=[(.4, .5, .22, 1)]),
+            dict(x=-51.5, z=33.4, base=float(hill(33.4)) + .5, w=8.6, d=8, n=2, yaw=90, wall=OCHRE, shut=BLUE, seed=47, door=.6, holes=[(.4, .5, .22, 1)]),
         ],
         quay=[dict(x=31, z=43.4, base=K, w=9, d=8, n=3, yaw=-90, wall=CREAM, shut=GREEN, seed=50, door=.5, inside='mill', roof=TERRA2)],
     )[which]
@@ -1274,17 +1300,20 @@ def drystone(m, A, B, rng, high=.95, thick=.62, step=1.25, gone=.16, cope=False)
 def farm(m):
     """What the lake took besides the town: the fields went on down to the river, with walls round them, an orchard, and two barns."""
     rng = np.random.default_rng(1907); at = lambda a, b: np.array([a * .93 - b * .37, b * .93 + a * .37]); rows = lambda v: (v * .618) % 1          # in step with fields() in the shader
+    ends, posts = [], []
     def wall_(p, q):
         if p[1] < 90 and (p[0] + 41) * (q[0] + 41) < 0 and abs(q[0] - p[0]) > 8:          # a gateway where the road over the bridge goes through
             e = (q - p) / abs(q[0] - p[0]); c = p + e * abs(p[0] + 41)
             for a, b in ((p, c - e * 1.9), (c + e * 1.9, q)): wall_(a, b)
-            for s in (-1, 1):
+            for s in (-1, 1):                         # a post only where there's a wall for it to end
                 g = c + e * s * 1.75
+                if not any(np.hypot(*(w - g)) < 1.2 for w in ends) or any(np.hypot(*(w - g)) < 1.5 for w in posts): continue
+                posts.append(g)
                 with m.at((g[0], float(height(*g)) - .3, g[1]), yaw=20): m.box((.34, 1.95, .34), STN, STONE, .04, pos=(0, .97, 0)); m.box((.42, .10, .42), STN2, STONE, .03, pos=(0, 1.98, 0), solid=False)
             return
         for k in range(k_ := max(1, int(np.linalg.norm(q - p) / 11))):
             u, v = p + (q - p) * k / k_, p + (q - p) * (k + 1.02) / k_; c = (u + v) / 2; y = float(height(*c))
-            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05: drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2, cope=bool(c[1] < 108 and abs(c[0]) < 80))
+            if 73 < min(u[1], v[1]) and -200 < c[0] < 215 and y < -.5 and rng.random() > .05: ends.extend((u, v)); drystone(m, u, v, rng, 1.0 if c[1] < 130 else 1.25, step=.62 if c[1] < 105 else 1.1 if c[1] < 135 else 2.2, cope=bool(c[1] < 108 and abs(c[0]) < 80))
     for v in range(-5, 3):
         for u in range(-6, 9):
             wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u + 1 - rows(v)) * 44, (v + 6) * 30)); wall_(at((u - rows(v)) * 44, (v + 6) * 30), at((u - rows(v)) * 44, (v + 7) * 30))
@@ -1427,6 +1456,7 @@ def boathouse():
                     for o in holes:
                         for a, b, c, d in ((o[0] - .06, o[1], .12, o[3] - o[1]), (o[2] + .06, o[1], .12, o[3] - o[1])): m.box((c, d + .2, .14), CHALK, WOOD, .015, pos=(a, b + d / 2, -.02), solid=False)
                         for y in (o[1] - .05, o[3] + .05): m.box((o[2] - o[0] + .3, .12, .16), CHALK, WOOD, .015, pos=((o[0] + o[2]) / 2, y, 0), solid=False)
+                        MARKS.setdefault('glazed', []).append([list(map(float, m.point(p))) for p in ((o[0], o[1], -.03), (o[2], o[1], -.03), (o[2], o[3], -.03), (o[0], o[3], -.03))])
                         m.box((.05, o[3] - o[1], .05), CHALK, WOOD, .01, pos=((o[0] + o[2]) / 2, (o[1] + o[3]) / 2, -.03), solid=False); m.box((o[2] - o[0], .05, .05), CHALK, WOOD, .01, pos=((o[0] + o[2]) / 2, (o[1] + o[3]) / 2, -.03), solid=False)
         for sx in (-1, 1):
             for sz in (-1, 1):                               # the post is outside; what shows in the room is a piece of its own, or daylight runs along it into the corner
@@ -1456,18 +1486,20 @@ def boathouse():
         with m.at((-W / 2 + 1.32, .012, -3.12)): pr.bucket(m, rng)
         with m.at((-W / 2 + .7, .012, -2.62), yaw=90): furniture(m, 'stove', rng, back=.70, wall=.06)
         iron = lambda: pr.tint(pr.IRONB, rp, .85, 1.1)
+        UP_ = 1.05                                            # clear of the ridge, or it wouldn't draw
         with m.at((-W / 2, 2.142, -2.92)):                    # the flue outside: a plate, a tee with a soot cap, a stack stood clear of the eave
             m.box((.022, .34, .34), iron(), METAL, .004, pos=(-.030, 0, 0), solid=False, fine=True); [m.ball(.012, pr.IRONL, METAL, (-.042, y, z), .7, 7, 4, solid=False) for y in (-.14, .14) for z in (-.14, .14)]
             m.tube([(-.10, 0, 0), (-.88, 0, 0)], .0725, iron(), METAL, 14, solid=False); m.tube([(-.72, 0, 0), (-.76, 0, 0)], .078, pr.IRONL, METAL, 14, solid=False)
             with m.at((-.88, 0, 0)):
-                m.lathe([(0, -.200), (.082, -.200), (.082, -.150), (.074, -.150), (.074, .12), (.080, .125), (.080, .150), (.073, .155), (.073, .66), (.079, .665), (.079, .70), (.072, .705), (.072, 1.42), (.062, 1.42), (.062, 1.30), (0, 1.30)], iron(), METAL, 18, solid=False, crease=30)
-                for k in range(4): q = (k + .5) * math.pi / 2; m.tube([(.071 * math.cos(q), 1.36, .071 * math.sin(q)), (.095 * math.cos(q), 1.50, .095 * math.sin(q))], .007, pr.IRONL, METAL, 6, solid=False)
-                m.lathe([(0, 1.485), (.155, 1.485), (.160, 1.497), (.012, 1.600), (.010, 1.62), (0, 1.625)], iron(), METAL, 20, solid=False)
-                for y in (.40, .585): m.lathe([(.075, y), (.081, y), (.081, y + .03), (.075, y + .03)], pr.IRONL, METAL, 16, solid=False)
+                m.lathe([(0, -.200), (.082, -.200), (.082, -.150), (.074, -.150), (.074, .12), (.080, .125), (.080, .150), (.073, .155), (.073, .66), (.079, .665), (.079, .70), (.072, .705), (.072, 1.16), (.078, 1.165), (.078, 1.20), (.072, 1.205), (.072, 1.42 + UP_), (.062, 1.42 + UP_), (.062, 1.30 + UP_), (0, UP_ + 1.30)], iron(), METAL, 18, solid=False, crease=30)
+                for k in range(4): q = (k + .5) * math.pi / 2; m.tube([(.071 * math.cos(q), 1.36 + UP_, .071 * math.sin(q)), (.095 * math.cos(q), 1.50 + UP_, .095 * math.sin(q))], .007, pr.IRONL, METAL, 6, solid=False)
+                m.lathe([(q, y + UP_) for q, y in ((0, 1.485), (.155, 1.485), (.160, 1.497), (.012, 1.600), (.010, 1.62), (0, 1.625))], iron(), METAL, 20, solid=False)
+                for y in (.40, .585, 1.80): m.lathe([(.075, y), (.081, y), (.081, y + .03), (.075, y + .03)], pr.IRONL, METAL, 16, solid=False)
+            for sg in (-1, 1): e_ = .75; m.tube([(e_, H - .20 + rise * (e_ + .55) / (W / 2 + .55) - 2.142, sg * .62), (-.80, 1.815, sg * .076), (-.90, 1.815, sg * .076)], .0095, pr.IRONB, METAL, 6, solid=False)          # held to the roof, up where the wind has it
             for y in (.415, ): [m.tube([(-.02, y - .02, sg * .20), (-.80, y, sg * .076), (-.90, y, sg * .076)], .0095, pr.IRONB, METAL, 6, solid=False) for sg in (-1, 1)]; [m.box((.014, .10, .05), pr.IRONB, METAL, .003, pos=(-.020, y - .02, sg * .20), solid=False, fine=True) for sg in (-1, 1)]
         with m.at((-W / 2 + .75, 0, .4), yaw=0): furniture(m, 'bed', rng)
         with m.at((-W / 2 + .5, 0, 2.6)): furniture(m, 'barrel', rng)
-        with m.at((-.92, 1.62, -D / 2 + .06)):            # letter board, first thing you see
+        with m.at((-.92, 1.36, -D / 2 + .06)):            # letter board, first thing you see: low enough to reach from a chair
             m.box((1.5, 1.0, .05), '#b48c5e', CLOTH, .01)
             k = 5200; c = np.column_stack([rng.uniform(-.735, .735, k), rng.uniform(-.485, .485, k), .0256 + np.arange(k) * 1e-7]); a = rng.uniform(0, 2 * math.pi, k)          # cork
             q = [c + np.column_stack([np.cos(a + b), np.sin(a + b), a * 0]) * rng.uniform(.0014, .0046, (k, 1)) for b in (0, 1.7, 3.0, 4.6)]

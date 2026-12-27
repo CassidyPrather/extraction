@@ -84,6 +84,11 @@ func _ready() -> void:
 	for i in tall.size(): tall[i].z = g.lo[1] + (ceilf((tall[i].x + 0.2 - g.lo[1]) / g.step[1] - 0.5) + 0.5) * g.step[1]
 	held.set_shader_parameter("room", room); held.set_shader_parameter("room_y", tall); held.set_shader_parameter("room_at", ends)
 	it = self
+	var pane := ShaderMaterial.new(); pane.shader = load("res://shaders/pane.gdshader")
+	for q: Array in marks.get("glazed", []):               # the boathouse has glass you can see out through
+		var a: Array[Vector3] = []; for p: Array in q: a.append(Vector3(p[0], p[1], p[2]))
+		var g_ := MeshInstance3D.new(); var f := QuadMesh.new(); f.size = Vector2(a[0].distance_to(a[1]), a[0].distance_to(a[3])); g_.mesh = f; g_.material_override = pane; g_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g_.visibility_range_end = 60.0; add_child(g_)
+		var x_ := a[0].direction_to(a[1]); var y_ := a[0].direction_to(a[3]); g_.transform = Transform3D(Basis(x_, y_, x_.cross(y_)), (a[0] + a[2]) * 0.5)
 	mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); mirror.render_priority = 2; mirror.set_shader_parameter("depth_only", false)
 	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = 1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
 	var both := StandardMaterial3D.new(); both.cull_mode = BaseMaterial3D.CULL_DISABLED; both.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -101,7 +106,7 @@ func _ready() -> void:
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
 			if part == "shore": m.lod_bias = 0.75          # never closer than the river
 			if part.begins_with("cast"):          # the town as plain shapes, seen by the sun alone. Both sides stop light, or it comes in behind a wall
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.2; m.material_override = both; m.layers = PLAIN
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.17; m.material_override = both; m.layers = PLAIN
 			if part == "shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.layers = TOWN; m.material_override = both          # as plain, but all of it, for the lantern
 			if part.begins_with("lite"):          # the light version of the town: what the pools see
 				m.visible = false

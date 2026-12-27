@@ -395,8 +395,7 @@ def shutter(m, sx, w, h, c, rng):
         for i in range(n):
             if rng.random() < .035: continue
             y = a + i * d; sh = rng.uniform(.90, 1.08); e = rng.normal(0, .003); k = -(.02 + 8 * abs(e)) * (1 if e > 0 else 0) if abs(e) > .0062 else 0          # the odd one has dropped at one end
-            quad((y - .008, .015 + e), (y + d + .004, -.010), (.40, .92), sh, k); quad((y - .008, .015 + e), (y - .008, .007 + e), (-1, 0), sh * .8, k)
-        quad((a, -.0115), (b, -.0115), (0, 1), .45); quad((a, -.0125), (b, -.0125), (0, -1), .95)              # boarded behind: no daylight between the slats
+            quad((y - .008, -.013 - e), (y + d + .004, .013), (-.40, .92), sh, k); quad((y - .008, -.013 - e), (y + d + .004, .013), (.40, -.92), sh * .97, k)          # they shed the rain when it's shut, so they slope up and out at you when it's open
     m.tris(P, N, np.array(K), PAINT, 0.0, False, [np.array(U), np.array(V)])
     for y in (.05, h - .042):
         with m.at((0, y, .021)): hinge(m, min(.30, w * .62), .034, rng, sx, (-.004, -.075), c, .032 if y < .1 else .24)
@@ -1043,9 +1042,9 @@ def lamp_post(m, x, y, z, seed=0, lit=False):
         for i in range(n): m.ball(.013, g, METAL, tuple(at(.205, i, 3.52)), seg=6, rings=4, solid=False)
 
 
-def plank_door(m, x, y, w, h, color, ang, rng, solid=True, arch=None):
+def plank_door(m, x, y, w, h, color, ang, rng, solid=True, arch=None, z=-.33):
     """Ledged and braced, hinged on the left of the opening, opening inwards. Outside faces +z. arch: springing, half width and rise of the opening's round head, which the boards are cut to."""
-    with m.at((x + .02, y, -.33 if ang else -.18), yaw=ang):          # hung at the inner face, or it couldn't swing clear of its own arch
+    with m.at((x + .02 * bool(arch), y, z), yaw=ang):          # hung at the inner face, or it couldn't swing clear of its own arch
         n = 6; bw = w / n
         for i in range(n):
             b = h - .03 - .012 * rng.random(); c = tint(color, rng, .9, 1.06); a0, a1 = i * bw + .0025, (i + 1) * bw - .0025
@@ -1143,6 +1142,10 @@ def wash_pole(m, rng, h=4.75, arm=.62, no=0):
             for q in (-1, 1): m.box((.004, .10, .018), IRONB, METAL, 0, pos=(q * .017, -.012, 0), solid=False)
             nail(m, (0, .06, .09), 2, 1, .008, IRONB); nail(m, (0, .06, -.09), 2, -1, .008, IRONB)
     m.tube([(0, y, -.09), (0, y, .09)], .010, IRONB, METAL, 7, solid=False)
+    with m.at(mid(h - .12)):                                 # a block near the top: the arm rides on two rings, and the halyard lets it down to be hung with washing
+        nail(m, (.060, h - .10, 0), 0, 1, .010, IRONB); m.tube([(.055, h - .10, 0), (.120, h - .10, 0), (.125, h - .125, 0)], .006, IRONB, METAL, 6, solid=False); m.box((.030, .085, .034), OAK, WOOD, .008, pos=(.125, h - .165, 0), solid=False, fine=True)
+    collar(m, y - .30, .074, .05); a, b = np.asarray(mid(h - .17)), np.asarray(mid(1.21))
+    m.tube([a + (.145, h - .175, 0), a * .5 + b * .5 + (.135, (h + 1.2) / 2, .008), b + (.100, 1.36, .02)], .005, ROPE, LAID, 5, solid=False); m.tube([a + (.106, h - .175, 0), (.100, y + .03, 0)], .005, ROPE, LAID, 5, solid=False); m.tube(loop(.012, 9, 'xy', (.100, y + .022, 0)), .004, IRONB, METAL, 5, solid=False)
     with m.at(mid(1.21)): rod(m, [(.055, 1.30, .02), (.11, 1.33, .02), (.13, 1.38, .02)], .008, IRONB, n=3); rod(m, [(.055, 1.12, .02), (.11, 1.09, .02), (.13, 1.04, .02)], .008, IRONB, n=3)          # cleat, with the slack wound on
     with m.at(mid(1.21)):
         for i in range(5): m.tube(loop(1, 13, 'yz', (0, 0, 0)) * (0, .15 + .004 * i, .012 + .003 * i) + (.095 + .004 * (i % 2), 1.21, .02), .005, ROPE, LAID, 5, solid=False)

@@ -390,8 +390,7 @@ def gate(m, W, D, rng, tiles=True):
     for s in (1, -1):
         a, b, c, d = (-hw * s, y0, s * e), (hw * s, y0, s * e), (hw * s, y0 + rh, 0), (-hw * s, y0 + rh, 0); m.tiles(a, b, c, d, TERRA2, rng, .30, .42); m.quad(a, b, c, d, '#5a3226', WOOD); m.quad(*(np.array(x) - (0, .03, 0) for x in (b, a, d, c)), '#5a3226', WOOD, (0, -.85, -.52 * s), solid=False)
         m.tris([[(s * (hw - .08), y0, e - .1), (s * (hw - .08), y0, -e + .1), (s * (hw - .08), y0 + rh - .06, 0)][::s]], [[(s, 0, 0)] * 3], '#c98a72', PLASTER)
-    for i in range(int(hw * 2 / .34)):
-        with m.at((-hw + (i + .5) * .34, y0 + rh - .02, 0), yaw=90, pitch=90): m.lathe([(.13, -.19), (.145, .19)], tint(TERRA2, rng, .85, 1.1), STONE, 8, arc=360, solid=False)
+    m.barrels((-hw - .04, y0 + rh + .02, 0), (hw + .04, y0 + rh + .02, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), TERRA2, rng, .15, .38, (-14, 194))
     for z, s in ((D / 2 + .012, 1), (-D / 2 - .012, -1)):                                              # a carved fish on the keystone's shoulders
         with m.at((0, sp + R + .10, z + s * .07), yaw=0 if s > 0 else 180):
             m.grid(lambda u, v: np.stack([(u - .5) * .30, .055 * np.sin(np.clip(u * 1.18, 0, 1) * math.pi) ** .8 * (v * 2 - 1) + .045 * (v * 2 - 1) * np.clip((u - .84) * 6, 0, 1), .028 * np.sin(v * math.pi) * np.sin(np.clip(u * 1.1, 0.02, .98) * math.pi) + .003], -1), 14, 8, STN2, STONE, solid=False)

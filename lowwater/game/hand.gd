@@ -121,7 +121,7 @@ func drop(throw := true) -> Item:
 	var i := item; item = null; dip = 0.0
 	if i == null: return null
 	i.reparent(rig.get_parent(), true); i.dropped()
-	if throw: i.linear_velocity = vel - rig.carried; i.angular_velocity = spin * 0.6
+	i.clear(rig.head()); i.linear_velocity = vel if throw else rig.carried; if throw: i.angular_velocity = spin * 0.6
 	return i
 
 func buzz(amp: float, sec: float) -> void:

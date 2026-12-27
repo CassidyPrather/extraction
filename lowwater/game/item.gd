@@ -13,6 +13,8 @@ var mesh: MeshInstance3D
 var tri: TriangleMesh
 var home := Transform3D.IDENTITY    # where it was, for putting back
 var vel_was := Vector3.ZERO
+var mid := Vector3.ZERO; var half := 0.1; var pts := PackedVector3Array()          # its middle, and the points it can rest on
+const FLOATS := ["tin", "clock"]          # a shut box, a case of thin wood
 var above := false                    # the water, just now
 var extras: Array[MeshInstance3D] = []
 
@@ -20,16 +22,42 @@ static func make(p: String, m := 0.4) -> Item:
 	var i := Item.new(); i.build(p, m); return i
 
 func build(p: String, m: float) -> void:
-	part = p; name = p; mass = m; add_to_group("items"); collision_layer = 2; collision_mask = 1; contact_monitor = true; max_contacts_reported = 1
+	part = p; name = p; mass = m; add_to_group("items"); collision_layer = 2; collision_mask = 1 | 2; contact_monitor = true; max_contacts_reported = 4
 	continuous_cd = true; linear_damp = 0.4; angular_damp = 1.5; can_sleep = true
 	if p == "": return
 	mesh = World.thing(p, self); var b := mesh.mesh.get_aabb(); tri = mesh.mesh.generate_triangle_mesh()
-	var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = b.size.max(Vector3.ONE * 0.03); c.shape = s; c.position = b.get_center(); add_child(c)
+	var c := CollisionShape3D.new(); mid = b.get_center(); half = b.size.y * 0.5; c.shape = hull(p); add_child(c)
+	if c.shape == null: var s := BoxShape3D.new(); s.size = b.size.max(Vector3.ONE * 0.03); c.shape = s; c.position = mid; for k in 8: pts.append(b.get_endpoint(k))
+	else: pts = (c.shape as ConvexPolygonShape3D).points
 	body_entered.connect(func(_o: Node) -> void: if vel_was.length() > 0.8: Sound.at(soft, global_position, clampf(linear_to_db(vel_was.length() / 5.0) - 4.0, -20, -4) - (14.0 if global_position.y < World.it.water - 0.1 and not Main.it.boat.aboard else 0.0)))
 
 func _physics_process(_d: float) -> void:
 	vel_was = linear_velocity; var over := global_position.y - World.it.water; var fell := over < 0.0 and above; above = over > 0.05 or above and over >= 0.0
 	if fell and where == "" and not freeze and vel_was.y < -0.8: Sound.at("dip" if mass < 2.0 else "splash", global_position, clampf(linear_to_db(-vel_was.y / 5.0), -14, 0), 1.0, 5); Fx.splash(global_position, clampf(mass, 0.3, 1.2))
+
+	var k := 0.0 if freeze or Main.it.boat.holds(global_position) else clampf(0.5 - (to_global(mid).y - World.it.water) / (2.0 * half), 0.0, 1.0)          # how much of it is under
+	if k > 0.0 or gravity_scale < 1.0:
+		var light := part in FLOATS; gravity_scale = 1.0 - k * (1.7 if light else 0.2); linear_damp = 0.4 + k * (3.0 if light else 4.5); angular_damp = 1.5 + 3.0 * k; if light and k > 0.0: sleeping = false
+
+static func hull(p: String) -> ConvexPolygonShape3D:
+	if not World.it.things.hulls.has(p): return null
+	var s := ConvexPolygonShape3D.new(); var o := PackedVector3Array(); for q: Array in World.it.things.hulls[p]: o.append(Vector3(q[0], q[1], q[2]))
+	s.points = o; return s
+
+## Your hand can go into a table; what it lets go of can't. It starts from where it would have been stopped, clear of everything.
+func clear(eye: Vector3) -> void:
+	var space := get_world_3d().direct_space_state; var cast := func(a: Vector3, b: Vector3) -> Dictionary: return space.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
+	var at := to_global(mid); var hit: Dictionary = cast.call(eye, at)
+	if hit:                                                # behind something? Not if you reached over it
+		var over := Vector3(at.x, maxf(eye.y, at.y + 0.3), at.z); if cast.call(eye, over).is_empty(): hit = cast.call(over, at)
+	if hit:
+		var out := 0.0; for q in pts: out = maxf(out, -hit.normal.dot(global_basis * (q - mid)))
+		global_position += hit.position + hit.normal * (out + 0.004) - at
+	for n in 6:
+		at = to_global(mid); var push := Vector3.ZERO; var most := 0.002
+		for q in pts: var to := to_global(q); var h: Dictionary = cast.call(at, to); if h: var deep: float = (h.position - to).dot(h.normal); if deep > most: most = deep; push = h.normal * (deep + 0.003)
+		if push == Vector3.ZERO: break
+		global_position += push
 
 func glow(k: float, c := Color(1.0, 0.72, 0.35)) -> void:
 	for m in find_children("*", "MeshInstance3D", true, false): m.set_instance_shader_parameter("glow", Color(c.r, c.g, c.b, k))
@@ -37,7 +65,7 @@ func glow(k: float, c := Color(1.0, 0.72, 0.35)) -> void:
 func inside(k: float) -> void:
 	for m in find_children("*", "MeshInstance3D", true, false): m.set_instance_shader_parameter("inside", k)
 
-func taken(h: Hand) -> void: hand = h; where = "hand"; freeze = true; inside(1.0)
-func dropped() -> void: hand = null; where = ""; freeze = false; inside(0.0)
+func taken(h: Hand) -> void: hand = h; where = "hand"; freeze = true; collision_layer = 0; inside(1.0)
+func dropped() -> void: hand = null; where = ""; freeze = false; collision_layer = 2; inside(0.0)
 func tick(_h: Hand, _d: float) -> void: pass
 func can_bag() -> bool: return not heavy and part not in ["lantern", "cartridge_box"]

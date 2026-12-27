@@ -28,10 +28,21 @@ static func halo(c: Color, size: float, k := 0.6) -> MeshInstance3D:
 
 var bell: Node3D; var clapper: Node3D; var swing := 0.0; var swing_t := 0.0
 func toll(hard := 1.0) -> void:                              # the bell in the tower: the lake rings it, or you do
-	if swing < 0.12: swing_t = 0.0
+	if swing < 0.12: swing_t = asin(clampf(bell.rotation.x / (0.55 * hard), -1.0, 1.0)) / 2.5          # it goes on from where you've drawn it to
 	swing = maxf(swing, 0.55 * hard)
 
+## The rope lies in the wheel's rim, 62 cm out: it comes down as the bell turns, and the bell turns as it comes down.
+const WHEEL := Vector3(0.70, 0.03, 0.62)
+var grip: MeshInstance3D; var fall: MeshInstance3D
+func rope(d: float) -> void:
+	var drawn := 0.0
+	for h in Main.it.rig.hands: if h.tug == "bell" and not h.rung: drawn = clampf(h.pulled - h.global_position.y, 0.0, 0.24)
+	if swing <= 0.0: bell.rotation.x = lerpf(bell.rotation.x, drawn / WHEEL.z, 1.0 - exp(-14.0 * d)); clapper.rotation.x = -bell.rotation.x * 0.7
+	var by := get_viewport().get_camera_3d().global_position.distance_to(bell.position) < 40.0; grip.visible = by; fall.visible = by
+	if by: grip.position = bell.position + Vector3(WHEEL.x, -2.40 - bell.rotation.x * WHEEL.z, WHEEL.z); Boat.span(fall, bell.position + WHEEL, grip.position + Vector3.UP * 0.39)
+
 func hang_bell() -> void:
+	grip = World.thing("sally", self); fall = World.thing("line", self); fall.scale = Vector3.ONE
 	var at: Array = World.it.marks.rooms.bell; bell = Node3D.new(); add_child(bell); bell.position = Vector3(at[0], at[1], at[2]); clapper = Node3D.new(); clapper.position.y = -0.21
 	World.thing("churchbell", bell); bell.add_child(clapper); World.thing("clapper", clapper)
 	var b := StaticBody3D.new(); b.set_meta("bell", true); var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = 0.48; s.height = 0.95; c.shape = s; c.position.y = -0.62; b.add_child(c); bell.add_child(b)
@@ -140,9 +151,10 @@ func strand() -> void:                                # the lake has just left: 
 
 func boats_out() -> void:
 	for i in 70:
-		var b := Node3D.new(); add_child(b); World.thing("paperboat", b); b.scale = Vector3.ONE * 1.8; b.add_child(halo(Color(1.0, 0.6, 0.25), 1.6, 0.5)); boats.append([b, Vector3(randf_range(-60, 60), 0, 60 + randf_range(0, 145)), randf() * TAU])
+		var b := Node3D.new(); add_child(b); World.thing("paperboat", b); b.scale = Vector3.ONE * 1.8; b.add_child(halo(Color(1.0, 0.6, 0.25), 1.6, 0.5)); boats.append([b, Vector3(randf_range(-60, 60), 0, 60 + randf_range(0, 145)), randf() * TAU, -54.0 + 12.0 * sin(i * 2.4)])          # and where along the shore it comes to rest
 
 func _process(d: float) -> void:
+	rope(d)
 	if swing > 0.0:
 		var stroke := floori(swing_t * 2.5 / PI - 0.5); swing_t += d; swing = maxf(swing - d * (0.02 + swing * 0.22), 0.0); bell.rotation.x = sin(swing_t * 2.5) * swing; clapper.rotation.x = -bell.rotation.x * 0.7 + sin(swing_t * 2.5 - 0.9) * swing * 1.36
 		if floori(swing_t * 2.5 / PI - 0.5) > stroke and swing > 0.12: Sound.at("churchbell", bell.global_position, -4.0 + 1.5 * linear_to_db(swing / 0.55), 1, 40)          # it speaks at the end of each swing, where the clapper catches it up
@@ -160,8 +172,9 @@ func _process(d: float) -> void:
 			if p.y < w.water + 0.3: k = 0.0
 			flies.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, p)); flies.multimesh.set_instance_color(i, Color(k, k, k, 1))
 	for b in boats:
-		b[1] += Vector3(sin(b[2]) * 0.1, 0, -0.55) * d; b[2] += d * 0.2; if absf(b[1].x + 9.6) < 3.6 and b[1].z > -21.0 and b[1].z < 6.0: b[1].x = move_toward(b[1].x, -9.6 + 3.7 * signf(b[1].x + 9.6 + 0.001), d * 0.5)          # round the tower
-		b[0].position = Vector3(b[1].x, w.water + 0.02 + sin(t + b[2] * 3.0) * 0.02, maxf(b[1].z, -54.0 + 12.0 * sin(b[2] * 7.0))); b[0].rotation.y = b[2]
+		b[1] += Vector3(sin(b[2]) * 0.1, 0, -0.55 * smoothstep(0.0, 2.0, b[1].z - b[3])) * d; b[2] += d * 0.2; var by: Vector3 = b[1] - Main.it.boat.global_position; if absf(by.z) < 5.0 and absf(by.x) < 1.6: b[1].x += (1.7 * signf(by.x + 0.001) - by.x) * minf(d * 2.5, 1.0)          # and the bow wave puts them aside
+		if absf(b[1].x + 9.6) < 3.6 and b[1].z > -21.0 and b[1].z < 6.0: b[1].x = move_toward(b[1].x, -9.6 + 3.7 * signf(b[1].x + 9.6 + 0.001), d * 0.5)          # round the tower
+		b[0].position = Vector3(b[1].x, w.water + 0.02 + sin(t + b[2] * 3.0) * 0.02, b[1].z); b[0].rotation.y = b[2]
 	alarms.visible = alarm
 	if alarm: for i in alarms.get_child_count(): (alarms.get_child(i) as MeshInstance3D).scale = Vector3.ONE * (0.4 + 0.7 * pow(maxf(sin(t * 2.6 + i * 0.7), 0.0), 2.0))
 	open = move_toward(open, 1.0 if falling else 0.0, d * 0.25)

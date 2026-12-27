@@ -41,6 +41,7 @@ var blink := 3.0
 var dead_lens: MeshInstance3D
 var dark_lens: MeshInstance3D
 var legs := []                   # {thigh, shin, foot, at, from, to, k, knee, load, bend and fit: how its toes are and should be}
+var hull: StaticBody3D; var throat: StaticBody3D
 var lamp := SpotLight3D.new()
 var beam: MeshInstance3D
 var beam_mat: ShaderMaterial
@@ -127,9 +128,9 @@ func _ready() -> void:
 	jaw_a = World.thing("h_beak", head, Vector3(0, -0.28, -0.30)); jaw_b = World.thing("h_beak", head, Vector3(0, -0.32, -0.30)); jaw_b.scale.y = -1.0
 	for i in 3:
 		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, turn = Basis.IDENTITY, was = Basis.IDENTITY, knee = null, hurt = false, buck = 0.0, load = 1.0, bend = [0.0, 0.0, 0.0], fit = [0.0, 0.0, 0.0], miss = 0.0, tries = 9, top = 0.0, tall = 0.75, spot = Vector3.ZERO, now = Basis.IDENTITY, old = [0.0, 0.0, 0.0], base = 0.0, high = 0.0, fold = 1.0, up = Vector3.UP, blob = blot()}
-		l.knee = zone("knee%d" % i, 0.34); legs.append(l)
+		l.knee = zone("knee%d" % i, 0.34); l.bar = tubes("leg", 2, 0.12, L1); (l.bar.get_child(1).shape as CapsuleShape3D).height = L2; legs.append(l)
 	toes = many("h_toe", 9)
-	zone("eye", 0.36, head, Vector3(0, 0.02, -0.38)); zone("body", 0.75, body)
+	zone("eye", 0.36, head, Vector3(0, 0.02, -0.38)); zone("body", 0.75, body); hull = tubes("body", 1, 0.48, 2.9, body); hull.get_child(0).transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.05, 0.35)); throat = tubes("neck", 5, 0.12, NECK / 5.0)
 	lamp.spot_range = 34.0; lamp.spot_angle = 17.0; lamp.spot_attenuation = 0.7; lamp.light_color = Color(1.0, 0.80, 0.48); lamp.position = Vector3(0, 0.02, -0.5); lamp.shadow_enabled = true; lamp.shadow_blur = 1.5; head.add_child(lamp)
 	beam = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.24; c.bottom_radius = 7.2; c.height = 24.0; c.radial_segments = 28; c.rings = 6; c.cap_top = false; c.cap_bottom = false; beam.mesh = c
 	beam_mat = ShaderMaterial.new(); beam_mat.shader = load("res://shaders/beam.gdshader"); beam.material_override = beam_mat; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -149,6 +150,18 @@ func many(part: String, n: int) -> MultiMeshInstance3D:
 func zone(k: String, r: float, up: Node = self, at := Vector3.ZERO) -> StaticBody3D:
 	var b := StaticBody3D.new(); b.collision_layer = 4; b.collision_mask = 0; var c := CollisionShape3D.new(); var s := SphereShape3D.new(); s.radius = r; c.shape = s; b.add_child(c); b.position = at
 	b.set_meta("heron", self); b.set_meta("zone", k); up.add_child(b); return b
+
+## What of it a bullet meets, and, where it stands still, you.
+func tubes(k: String, n: int, r: float, h: float, up: Node = self) -> StaticBody3D:
+	var b := StaticBody3D.new(); b.collision_layer = 4; b.collision_mask = 0; b.set_meta("heron", self); b.set_meta("zone", k); b.top_level = up == self
+	for i in n: var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = r; s.height = h; c.shape = s; b.add_child(c)
+	up.add_child(b); return b
+static func along(b: StaticBody3D, i: int, a: Vector3, c: Vector3) -> void:
+	var y := (c - a).normalized(); var x := y.cross(Vector3.RIGHT if absf(y.x) < 0.7 else Vector3.BACK).normalized(); (b.get_child(i) as Node3D).transform = Transform3D(Basis(x, y, x.cross(y)), (a + c) * 0.5)
+func firm(b: StaticBody3D, on: bool) -> void:          # it never shoves you: it turns solid once you're clear of it
+	if on == (b.collision_layer > 4): return
+	if on: for c: CollisionShape3D in b.get_children(): var g := c.global_transform; var s := c.shape as CapsuleShape3D; var p := Main.it.rig.global_position; var l := s.height * 0.5; for q in Geometry3D.get_closest_points_between_segments(p, Main.it.rig.head(), g * Vector3(0, -l, 0), g * Vector3(0, l, 0)).slice(1): if q.distance_to(Vector3(p.x, clampf(q.y, p.y, p.y + 1.8), p.z)) < s.radius + 0.42: return
+	b.collision_layer = 4 | (Boat.RAIL if on else 0)
 
 func start(k: String) -> void:
 	var p := spot(k); global_position = p; ground_y = p.y
@@ -212,7 +225,7 @@ func rock(p: Vector3, hard: float) -> void:
 func shot(z: String, p: Vector3) -> void:
 	Fx.spark(p, (Main.it.rig.head() - p).normalized())
 	if state == DOWN: Sound.at("hit_metal", p, 0, 1, 8); return
-	if z == "eye" and not blind:
+	if z == "eye" and not blind and (Main.it.rig.head() - head.global_position).normalized().dot(-head.global_basis.z) > 0.0:          # not through the back of its skull
 		blind = true; lens.visible = false; dead_lens.visible = true; Sound.at("glass", p, 2, 0.8, 12); enter(BLIND); rock(p, 1.2); hold_v += (p - Main.it.rig.head()).normalized() * 6.0 + Vector3.UP * 3.0
 	elif z.begins_with("knee"):
 		var l: Dictionary = legs[int(z.right(1))]
@@ -248,7 +261,7 @@ func look_for(d: float) -> void:
 		alarm = move_toward(alarm, 0, d); if state == HUNT and Main.it.boat.aboard: enter(SEARCH)
 		return
 	var rig := Main.it.rig; var eye := lamp.global_position; var f := -lamp.global_basis.z
-	for p in [rig.head(), rig.global_position + Vector3.UP * 0.9]:
+	for p in [rig.head(), rig.global_position + Vector3.UP * minf(0.9, (rig.head().y - rig.global_position.y) * 0.55)]:          # crouch, and all of you is behind the wall
 		var v: Vector3 = p - eye; var l := v.length()
 		if l > 30.0 or f.angle_to(v) > deg_to_rad(16.0): continue
 		var q := PhysicsRayQueryParameters3D.create(eye, p, 1); if get_world_3d().direct_space_state.intersect_ray(q).is_empty(): sees = true; last_seen = rig.global_position; alarm += d * lerpf(1.7, 0.55, l / 30.0) * (1.3 if state in [HUNT, SEARCH] else 1.0); break
@@ -525,7 +538,7 @@ func carry(d: float) -> void:
 		if state == DOWN: var f: float = [0.95, -0.80, 0.75][i] * smoothstep(0.1, 1.2, t) * l.fold; out = out * cos(f) + pin * sin(f); pin = dir.cross(out)
 		var x := (L1 * L1 - L2 * L2 + dist * dist) / (2.0 * dist); var kn := hip + dir * x + out * sqrt(maxf(L1 * L1 - x * x, 0.0))
 		if state == DOWN and l.fold > 0.0 and t < 6.0 and kn.y < World.it.ground(kn).y + 0.24: l.fold = maxf(l.fold - d * 2.5, 0.0)          # as flat as the ground lets it
-		limb(l.thigh, hip, kn, L1, -1.0, pin); limb(l.shin, kn, ank, L2, -1.0, pin); l.foot.global_transform = Transform3D(l.turn, ank); l.knee.global_position = kn
+		limb(l.thigh, hip, kn, L1, -1.0, pin); limb(l.shin, kn, ank, L2, -1.0, pin); l.foot.global_transform = Transform3D(l.turn, ank); l.knee.global_position = kn; along(l.bar, 0, hip, kn); along(l.bar, 1, kn, ank); firm(l.bar, l.k >= 1.0)
 		for j in 3: var b: Basis = l.turn * Basis(Vector3.UP, TURN[j]); toes.multimesh.set_instance_transform(i * 3 + j, Transform3D(b * Basis(Vector3.RIGHT, l.bend[j]), ank + b * Vector3(0, -0.055, -0.069)))
 		var s := 1.0 - smoothstep(0.0, 0.5, l.high); l.blob.visible = s > 0.02; if s > 0.02: l.blob.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, l.up)).scaled(Vector3.ONE * s), Vector3(l.at.x, l.base + 0.035, l.at.z))
 		var seat := hip.direction_to(body.global_transform * Vector3(0, -0.38, 0.05)); var px := pin.normalized(); var pz := (seat - px * seat.dot(px)).normalized(); yokes.multimesh.set_instance_transform(i, Transform3D(Basis(px, pz.cross(px), pz), hip))
@@ -549,7 +562,8 @@ func crane() -> void:
 	for n in 3:
 		p[5] = z; for i in [4, 3, 2, 1]: p[i] = p[i + 1] + (p[i] - p[i + 1]).normalized() * long / 5.0; if state == DOWN: p[i].y = maxf(p[i].y, peck.y + 0.16)
 		p[0] = a; for i in 5: p[i + 1] = p[i] + (p[i + 1] - p[i]).normalized() * long / 5.0
-	p[5] = z; for i in 5: limb(neck[i], p[i], p[i + 1], NECK / 5.0, 1.0, body.global_basis.x.lerp(head.global_basis.x, i / 4.0))
+	p[5] = z; for i in 5: limb(neck[i], p[i], p[i + 1], NECK / 5.0, 1.0, body.global_basis.x.lerp(head.global_basis.x, i / 4.0)); along(throat, i, p[i], p[i + 1])
+	firm(hull, state == DOWN and t > 2.5); firm(throat, state == DOWN and t > 2.5)
 
 ## The dark under a foot that is down.
 func blot() -> MeshInstance3D:

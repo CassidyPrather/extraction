@@ -58,6 +58,7 @@ func pack(name: String) -> void:
 	out.store_string(JSON.stringify(head.meta)); out.close()
 	for part in head.parts:
 		var h: Dictionary = head.parts[part]
+		if int(h.i[1]) == 0 and not h.has("col"): continue          # so far off that nothing was left of it
 		var get_f := func(k: String) -> PackedFloat32Array:
 			f.seek(base + int(h[k][0])); return f.get_buffer(int(h[k][1])).to_float32_array()
 		if not h.has("n"):                                    # shape alone, for shadows

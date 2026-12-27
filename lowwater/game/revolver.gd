@@ -48,17 +48,23 @@ func pull() -> void:
 	at = (at + 1) % 6; turn += 1.0
 	if chamber[at] != 1: Sound.at("dry", global_position, -12); if hand: hand.buzz(0.25, 0.03); return
 	chamber[at] = 2; show_rounds(); shots += 1; kick = 1.0; blaze = 6.0
-	var m := muzzle(); Sound.at("shot", m.origin, 0.0, 0.92, 14.0); if hand: hand.buzz(1.0, 0.12)
-	Fx.smoke(m.origin, -m.basis.z); Main.it.noise(m.origin, 60.0)
-	var q := PhysicsRayQueryParameters3D.create(global_position, m.origin - m.basis.z * 160.0, 1 | 4); q.collide_with_areas = true
+	var m := muzzle(); var sunk := m.origin.y < World.it.water - 0.03 and not Main.it.boat.holds(m.origin)
+	if sunk: Sound.at("thud", m.origin, 0, 0.7, 6); Sound.at("dip", m.origin, 0, 0.5, 6)
+	else: Sound.at("shot", m.origin, 0.0, 0.92, 14.0); Fx.smoke(m.origin, -m.basis.z)
+	if hand: hand.buzz(1.0, 0.12)
+	if sunk: for i in 12: Fx.mote(m.origin - m.basis.z * randf() * 0.9, Vector3(randf_range(-0.2, 0.2), randf_range(0.3, 0.9), randf_range(-0.2, 0.2)), randf_range(0.02, 0.05), Color(0.8, 0.9, 1.0, 0.5), randf_range(0.5, 1.1), 0.0, 1.5)          # a yard of bubbles, and that is all
+	Main.it.noise(m.origin, 20.0 if sunk else 60.0)
+	var q := PhysicsRayQueryParameters3D.create(m.origin + m.basis.z * 0.25, m.origin - m.basis.z * (1.2 if sunk else 160.0), 1 | 2 | 4)          # from over the palm, along the bore
 	if hand: q.exclude = [hand.rig.get_rid()]
 	var h := get_world_3d().direct_space_state.intersect_ray(q)
-	Fx.tracer(m.origin, h.position if h else m.origin - m.basis.z * 90.0)
+	Fx.tracer(m.origin, h.position if h else m.origin - m.basis.z * (1.2 if sunk else 90.0))
 	var lake := World.it.water; var to: Vector3 = h.position if h else m.origin - m.basis.z * 160.0
 	if m.origin.y > lake and to.y < lake and not Main.it.boat.aboard or m.origin.y > lake + 0.05 and to.y < lake - 0.6:          # into the lake, and that's the end of it
 		var q_ := m.origin.lerp(to, (m.origin.y - lake) / (m.origin.y - to.y)); Fx.splash(q_, 0.6); Sound.at("dip", q_, 0, 1.2, 8)
 	elif h:
 		if h.collider.has_meta("heron"): h.collider.get_meta("heron").shot(h.collider.get_meta("zone"), h.position)
+		elif h.collider is Item:
+			var i := h.collider as Item; i.freeze = false; i.still = 0.0; i.apply_impulse(-m.basis.z * minf(2.4, i.mass * 3.0), h.position - i.global_position); Sound.at("hit_metal" if i.soft in ["metal", "tin"] else i.soft, h.position, 0, 1.2, 8); Fx.spark(h.position, h.normal)
 		elif h.collider.has_meta("bell"): Main.it.life.toll(0.6); Sound.at("churchbell", Main.it.life.bell.global_position, -8, 1, 40); Sound.at("hit_metal", h.position, -4, 1.3, 8); Main.it.noise(h.position, 70.0)
 		else: Fx.puff(h.position, h.normal); Sound.at(Rig.stuff(h.collider, h.position), h.position, 0, 1, 8)
 

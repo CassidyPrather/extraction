@@ -21,11 +21,12 @@ var rail := AnimatableBody3D.new()
 var delta := Vector3.ZERO
 var length := A.distance_to(B)
 var by_hand := false             # tests
-var pull := [0.0, 0.0]; var at_z := [0.0, 0.0]; var had := [false, false]
+var pull := [0.0, 0.0]; var at_z := [0.0, 0.0]; var had := [false, false]; var slack := 0.0          # just turned round: your hands came with you, they didn't pull
 var pull_in := 0.0              # desk and bots
 var corks: MultiMeshInstance3D
 var lines: Array[MeshInstance3D] = []
 var buoy: MeshInstance3D
+var load_ := []                 # what was in it a moment ago
 var pools := []                  # itself, in the pools round where it stands
 var stays: Array[MeshInstance3D] = []
 var lap: AudioStreamPlayer3D
@@ -48,7 +49,7 @@ func _ready() -> void:
 	box(Vector3(1.0, 0.1, 1.75), Transform3D(Basis(Vector3.RIGHT, -0.335), Vector3(0, 0.50, 2.02)))      # up the stern steps
 	plank = Node3D.new(); visual.add_child(plank); plank.position = Vector3(0, 0.80, 2.82); World.thing("plank", plank)
 	plank_col = CollisionShape3D.new(); var ps := BoxShape3D.new(); ps.size = Vector3(1.0, 0.08, 2.7); plank_col.shape = ps; add_child(plank_col)
-	buoy = World.thing("buoy", get_parent()); World.it.reflect(buoy.mesh, buoy)
+	buoy = World.thing("buoy", get_parent()); var bb := StaticBody3D.new(); var bc := CollisionShape3D.new(); bc.shape = Item.hull("buoy"); bb.add_child(bc); bb.set_meta("iron", true); buoy.add_child(bb); World.it.reflect(buoy.mesh, buoy)
 	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; corks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; get_parent().add_child(corks)
 	for i in 9: var to := lines if i < 7 else stays; to.append(World.thing("line", get_parent()))
@@ -83,7 +84,7 @@ func _physics_process(d: float) -> void:
 	for i in 2:                                            # measured in the boat, so its own speed never counts
 		var h: Hand = rig.hands[i]; var z := (global_transform.affine_inverse() * h.global_position).z
 		if h.rope and (not aboard or h.holder.global_position.distance_to(line_at(z)) > 0.7): h.rope = false          # you can't take it home with you
-		pull[i] = lerpf(pull[i], (z - at_z[i]) / d if h.rope and had[i] else 0.0, 1.0 - exp(-25.0 * d)); at_z[i] = z; had[i] = h.rope
+		pull[i] = lerpf(pull[i], (z - at_z[i]) / d if h.rope and had[i] and slack <= 0.0 else 0.0, 1.0 - exp(-25.0 * d)); at_z[i] = z; had[i] = h.rope
 		if h.rope:
 			held = true; h.snap = line_at(z); felt[i] += absf(pull[i]) * d
 			if felt[i] > 0.07: felt[i] = 0.0; h.buzz(0.14, 0.01)          # its strands go through the hand
@@ -101,15 +102,20 @@ func _physics_process(d: float) -> void:
 		tug = randf_range(0.8, 1.05); if pull_in != 0.0: Sound.at("rope", line_at(0), -14)
 		if randf() < 0.3: Sound.at("strain", line_at(-1.0), -6)
 	if not can_go() or Main.it.wait >= 0.0: speed = 0.0          # and once it has come to the buoy it stays for the horn
+	var left_ := (1.0 - s if speed > 0.0 else s) * length; speed = signf(speed) * minf(absf(speed), 0.14 + sqrt(2.4 * left_))          # it comes in gently, however hard you pull
 	var s0 := s; s = clampf(s + speed * d / length, 0.0, 1.0)
 	if s in [0.0, 1.0]:
-		if absf(speed) > 0.15 and s != s0: Sound.at("wood", global_position, 0)
+		if absf(speed) > 0.1 and s != s0: Sound.at("wood", global_position, 0)
 		speed = 0.0
 	drift += d; place()
 	left = aground and (left or not aboard); if lap: lap.volume_db = move_toward(lap.volume_db, -14.0 if floats() else -80.0, d * 20.0)
-	delta = global_position - was; rig.carried = delta / d if aboard else Vector3.ZERO
-	if aboard and delta != Vector3.ZERO: rig.global_position += delta
-	for i: Item in cargo():
+	delta = global_position - was; var riding := aboard or absf(p.x) < 0.6 and p.z >= 3.0 and p.z < 5.6 and absf(p.y - plank.position.y - sin(-plank.rotation.x) * (p.z - 2.82)) < 0.3; riding = riding and delta.length() < 0.5; slack -= d; rig.carried = delta / d if riding else Vector3.ZERO          # on the plank too
+	if riding and delta != Vector3.ZERO: rig.global_position += delta
+	var with := cargo()                                    # what falls into the boat takes its speed; what goes over the side keeps it
+	for i: Item in with: if not i.freeze and not i in load_ and delta.length() < 0.5: i.linear_velocity -= delta / d
+	for i in load_: if is_instance_valid(i) and i.where == "" and not i.freeze and not i in with and delta.length() < 0.5: i.linear_velocity += delta / d
+	load_ = with
+	for i: Item in with:
 		i.global_position += delta
 		i.still = i.still + d if not i.freeze and absf(i.linear_velocity.y) < 0.05 and self in i.get_colliding_bodies() and minf(i.linear_velocity.length(), (i.linear_velocity - delta / d).length()) < 1.5 else 0.0
 		if i.still > 0.15: i.still = 0.0; i.freeze = true          # and once put down, it stays put: the moving boards would drag it
@@ -127,7 +133,8 @@ func _physics_process(d: float) -> void:
 
 ## Loose things in the boat: they come along.
 func cargo() -> Array:
-	return get_tree().get_nodes_in_group("items").filter(func(i: Item) -> bool: var q := global_transform.affine_inverse() * i.global_position; return i.where == "" and i.get_parent() == get_parent() and absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5)
+	return get_tree().get_nodes_in_group("items").filter(func(i: Item) -> bool: return i.where == "" and i.get_parent() == get_parent() and holds(i.global_position))
+func holds(at: Vector3) -> bool: var q := global_transform.affine_inverse() * at; return absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5
 func go_home() -> void:
 	var with := cargo(); var was := global_position; s = 0.0; speed = 0.0; place(); for i: Item in with: i.global_position += global_position - was
 

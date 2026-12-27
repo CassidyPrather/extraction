@@ -19,6 +19,7 @@ var rounds: MultiMesh               # what shows of them in it
 var holstered: Item = null
 var bag: Array[Item] = []
 var ammo := 18
+var dry := true
 var carried := Vector3.ZERO            # how fast the thing under your feet is going
 var belt_yaw := 0.0
 var turned := false
@@ -54,6 +55,7 @@ func _ready() -> void:
 	for s2 in [1.0, -1.0]:
 		var h := Hand.new(s2); h.rig = self; hands.append(h); add_child(h)
 		if not vr: World.thing("arm", h.vis).set_instance_shader_parameter("inside", 1.0)      # out of the picture, not cut off in it
+		h.visible = not vr                             # till its controller has been seen
 		if vr:
 			for pose in ["aim", "grip"]:
 				var x := XRController3D.new(); x.tracker = "right_hand" if s2 > 0 else "left_hand"; x.pose = pose; origin.add_child(x)
@@ -80,11 +82,12 @@ func donned(limit := INF) -> bool:
 	var was := cam.transform; var good := 0; var t := 0.0
 	while t < limit:
 		var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.25, false).timeout; t += maxf(0.25, (Time.get_ticks_msec() - t0) * 0.001)
-		var o := cam.transform; var stirs := o.origin.distance_to(was.origin) > 0.0012 or o.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion()) > 0.004; was = o
+		var o := cam.transform; var stirs := stirred(was); was = o
 		good = good + 1 if stirs and o.basis.y.y > 0.75 and (tracked() or t > 45.0) else maxi(good - 1, 0)
 		if good >= 5: return true
 		for c in ctrl: if c.is_button_pressed("ax_button") or c.is_button_pressed("by_button") or c.get_float("trigger") > 0.6: return true
 	return false
+func stirred(was: Transform3D) -> bool: return cam.transform.origin.distance_to(was.origin) > 0.0012 or cam.transform.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion()) > 0.004
 func facing() -> float: var f := flat_dir(cam.global_basis); return atan2(-f.x, -f.z)
 func tracked() -> bool:
 	if not vr: return true
@@ -101,10 +104,11 @@ func place(p: Vector3, yaw: float) -> void:
 	if vr:
 		var f := flat_dir(cam.global_basis); origin.rotate_y(wrapf(yaw - atan2(-f.x, -f.z), -PI, PI)); recentre()
 	belt_yaw = yaw
-	for h in hands: h.last = Transform3D.IDENTITY; h.hist.clear(); h.was_at = Vector3.INF
 
 func recentre() -> void:
-	var o := cam.global_position - global_position; origin.global_position -= Vector3(o.x, 0, o.z)
+	var o := cam.global_position - global_position; origin.global_position -= Vector3(o.x, 0, o.z); cam_was = cam.position
+	for h in hands: h.last = Transform3D.IDENTITY; h.hist.clear(); h.was_at = Vector3.INF
+var cam_was := Vector3.INF
 
 func _physics_process(d: float) -> void:
 	if busy: return
@@ -112,12 +116,14 @@ func _physics_process(d: float) -> void:
 		follow()
 	var mv := move_in; var run := run_in
 	if vr:
-		var l := ctrl[1].get_vector2("primary"); mv = l if l.length() > 0.15 else Vector2.ZERO
-		if ctrl[1].is_button_pressed("primary_click"): running = true
+		var l := stick(1); mv = l if l.length() > 0.15 else Vector2.ZERO
+		if ctrl[0 if swap else 1].is_button_pressed("primary_click"): running = true
 		elif l.length() < 0.3: running = false
 		run = running
-		var r := ctrl[0].get_vector2("primary").x
-		if absf(r) > 0.6 and not turned: turned = true; turn(-signf(r) * PI / 6)
+		var r := stick(0).x
+		if smooth:
+			if absf(r) > 0.15: turn(-signf(r) * (absf(r) - 0.15) * 2.0 * d)
+		elif absf(r) > 0.6 and not turned: turned = true; turn(-signf(r) * PI / 6)
 		elif absf(r) < 0.35: turned = false
 	var f := flat_dir(cam.global_basis if vr else Basis(Vector3.UP, flat_yaw)); var side := f.cross(Vector3.UP)
 	var sp := RUN if run else WALK
@@ -125,22 +131,27 @@ func _physics_process(d: float) -> void:
 	depth = World.it.water - global_position.y; sp *= clampf(1.15 - depth * 0.55, 0.35, 1.0)
 	var go := (side * mv.x + f * mv.y).limit_length(1.0) * sp
 	velocity.x = lerpf(velocity.x, go.x, 1.0 - exp(-14.0 * d)); velocity.z = lerpf(velocity.z, go.z, 1.0 - exp(-14.0 * d))
-	velocity.y = 0.0 if is_on_floor() else velocity.y - 9.8 * d
-	if depth > 1.15 and Main.it.boat.aboard == false: velocity.y = clampf((depth - 1.15) * 2.0, -1.0, 1.4)     # afloat
-	var from := global_position; var stood := is_on_floor(); var fell := -velocity.y; move_and_slide(); if fell > 2.6 and is_on_floor(): Sound.at("land", global_position, clampf(fell * 1.6 - 13.0, -9, 0)); if depth > 0.3: Sound.at("splash", global_position, -8)
+	var deep := clampf(depth / draught(), 0.0, 1.0) if not Main.it.boat.aboard else 0.0          # the water takes your weight, and your speed
+	velocity.y = 0.0 if is_on_floor() else (velocity.y - 9.8 * (1.0 - deep) * d) * exp(-2.5 * deep * d)
+	if deep > 0.0 and dry and velocity.y < -2.2: Sound.at("splash", global_position, clampf(-velocity.y * 1.2 - 12.0, -9, 0)); Fx.splash(Vector3(global_position.x, World.it.water, global_position.z), clampf(-velocity.y * 0.3, 1.0, 2.6))
+	dry = deep <= 0.0
+	if deep >= 1.0: velocity.y = lerpf(velocity.y, clampf((depth - draught()) * 2.0, -1.0, 1.4), 1.0 - exp(-4.0 * d))     # afloat
+	var from := global_position; var stood := is_on_floor(); var fell := -velocity.y; move_and_slide(); if fell > 2.6 and is_on_floor(): Sound.at("land", global_position, clampf(fell * 1.6 - 13.0, -9, 0))
 	if stood and go.length() > 0.3: step_up(from, go, d)
 	lag = lerpf(lag, 0.0, 1.0 - exp(-11.0 * d)); origin.position.y = -lag
 	var went := Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	if is_on_floor() and went > 0.002:
 		steps += went
 		if steps > (1.40 if run else 1.0): steps = 0.0; footstep(run)
-	elif depth > 1.0 and not Main.it.boat.aboard:              # a stroke, each metre or so
+	elif depth > draught() - 0.15 and not Main.it.boat.aboard:              # a stroke, each metre or so
 		steps += went; if steps > 1.2: steps = 0.0; Sound.at("swim", head() + f * 0.5 - Vector3.UP * 0.2, -11)
 	if global_position.y < -45.0: place(World.it.ground(Vector3(2, -10, -4)), 0)
 
 ## The body goes where the head has gone, if it can. Where it can't, the view never jumps: you may lean out over a rail
 ## as far as you like, and a head in a wall sees less and less.
 func follow() -> void:
+	if cam_was != Vector3.INF and cam.position.distance_to(cam_was) > 0.4: Main.it.boat.slack = 0.35; recentre()          # nobody steps that far in a tick: the room was centred anew, or the headset lost its place
+	cam_was = cam.position
 	var o := cam.global_position - global_position; o.y = 0; var was := global_position
 	if o.length() > 0.002:
 		var hit := move_and_collide(o)
@@ -148,6 +159,10 @@ func follow() -> void:
 		if hit and o.length() > 0.15 and is_on_floor(): step_up(was, o, 1.0)
 	var got := global_position - was; got.y = 0; origin.global_position -= got; var out := (o - got).length()
 	dim = smoothstep(1.0, 1.5, out) if Main.it.boat.aboard else smoothstep(0.30, 0.65, out) * 0.95
+	if (o - got).length() > 0.04:                          # and inside something solid it's dark at once, or you'd see through it: the way in and the way back meet the same face
+		var eye := cam.global_position; var neck := Vector3(global_position.x, eye.y, global_position.z); var space := get_world_3d().direct_space_state
+		var a := space.intersect_ray(PhysicsRayQueryParameters3D.create(neck, eye, 1)); var b := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, neck, 1)) if a else {}
+		if a and b and a.position.distance_to(b.position) < 0.01: dim = maxf(dim, smoothstep(0.0, 0.08, eye.distance_to(a.position)) * 0.97)
 
 # A kerb, a sill, the side of the gangplank: anything up to a stair's height is stepped onto, not bumped into.
 func step_up(from: Vector3, go: Vector3, d: float) -> void:
@@ -158,7 +173,17 @@ func step_up(from: Vector3, go: Vector3, d: float) -> void:
 	var rise := at.origin.y + hit.get_travel().y - global_position.y; if rise < 0.03 or hit.get_normal().y < 0.7: return
 	global_position = at.origin + hit.get_travel() + Vector3.UP * 0.005; lag += rise
 
+## How far down you float: to the chin, whoever you are, sitting or standing.
+func draught() -> float: return maxf(head().y - global_position.y - 0.14, 0.45)
+
+## 1 walks, 0 turns. A controller that has gone to sleep isn't pushing anything.
+var swap := "--swap-sticks" in OS.get_cmdline_user_args(); var smooth := "--smooth-turn" in OS.get_cmdline_user_args()
+func stick(i: int) -> Vector2:
+	var c := ctrl[1 - i if swap else i]; var t := XRServer.get_tracker(c.tracker) as XRControllerTracker
+	return Vector2.ZERO if t == null or t.profile == "/interaction_profiles/none" else c.get_vector2("primary")
+
 func turn(a: float) -> void:
+	Main.it.boat.slack = 0.35
 	var p := cam.global_position; origin.global_transform = Transform3D(Basis(Vector3.UP, a), Vector3.ZERO) * origin.global_transform
 	origin.global_position += Vector3(p.x - cam.global_position.x, 0, p.z - cam.global_position.z); belt_yaw = wrapf(belt_yaw + a, -PI, PI)
 	var r := Basis(Vector3.UP, a); var t := Transform3D(r, p - r * p)          # the hands were carried round, they didn't swing
@@ -200,7 +225,8 @@ func _process(d: float) -> void:
 	if vr:
 		for i in 2:
 			var g := grips[i].global_transform; var r := ctrl[i].global_basis.orthonormalized()
-			hands[i].global_transform = Transform3D(r, g.origin); hands[i].grip = ctrl[i].get_float("grip"); hands[i].force = ctrl[i].get_float("grip_force"); hands[i].trigger = ctrl[i].get_float("trigger")
+			hands[i].global_transform = Transform3D(r, g.origin - r * hands[i].holder.position); hands[i].visible = hands[i].visible or grips[i].get_has_tracking_data();          # what you hold is where the handle is
+			hands[i].grip = ctrl[i].get_float("grip"); hands[i].force = ctrl[i].get_float("grip_force"); hands[i].trigger = ctrl[i].get_float("trigger")
 			a[i] = ctrl[i].is_button_pressed("ax_button"); b[i] = ctrl[i].is_button_pressed("by_button")
 	else: flat_hands(d)
 	for i in 2:
@@ -214,7 +240,7 @@ func _process(d: float) -> void:
 	if absf(off) > 0.6: belt_yaw = wrapf(belt_yaw + (off - signf(off) * 0.6), -PI, PI)
 	if Vector2(velocity.x, velocity.z).length() > 0.5: belt_yaw = lerp_angle(belt_yaw, yaw, 1.0 - exp(-4.0 * d))
 	belt.global_transform = Transform3D(Basis(Vector3.UP, belt_yaw), Vector3(head().x, global_position.y + clampf(y * 0.56, 0.4, 1.1), head().z) + f * -0.02)
-	blinker = move_toward(blinker, 0.4 * clampf(ctrl[1].get_vector2("primary").length(), 0, 1) if vr else 0.0, d * 1.6)       # a little less at the sides while the stick moves you
+	blinker = move_toward(blinker, 0.4 * clampf(stick(1).length() + (absf(stick(0).x) if smooth else 0.0), 0, 1) if vr else 0.0, d * 1.6)       # a little less at the sides while the stick moves you
 	var hot := false; var filling := false
 	for h in hands: hot = hot or h.global_position.distance_to(grip_of(holster)) < 0.22; filling = filling or ammo > 0 and (near_pouch(h) if h.item == null else h.item is Revolver and (h.item as Revolver).opening and (h.item as Revolver).breech().distance_to(pouch.global_position) < 0.24)
 	var bagging := near_bag(hands[0]) or near_bag(hands[1])

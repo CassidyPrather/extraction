@@ -25,6 +25,7 @@ def sweep(m, pts, r, c, k=METAL, seg=10, **q):
         X = np.vstack(out + [X[-2]]); pts, r = X[:, :3], np.maximum(X[:, 3], 1e-4)
     m.tube(pts, r, c, k, max(seg, 14) if len(pts) > 2 else seg, **q)
 FINE = {'gun_frame', 'gun_barrel', 'glove', 'satchel', 'tin', 'clock', 'clock_hour', 'clock_minute', 'belt', 'cartridge_box', 'cartridge_head', 'casing', 'gun_cylinder', 'gun_hammer', 'gun_trigger', 'cornet', 'bell', 'cartridge', 'lantern', 'flame', 'holster', 'ironcat', *(f'letter{i}' for i in range(6))}      # seen from 30 cm
+SOLID = ['tin', 'bell', 'clock', 'cornet', 'ironcat', 'gun_frame', 'lantern', 'cartridge_box', 'buoy']
 def ring(r, n=25, plane='xz', c=(0, 0, 0), a0=0, a1=360):
     a = np.radians(np.linspace(a0, a1, n)); z = a * 0
     P = dict(xz=(r * np.cos(a), z, r * np.sin(a)), xy=(r * np.cos(a), r * np.sin(a), z), yz=(z, r * np.cos(a), r * np.sin(a)))[plane]
@@ -725,6 +726,13 @@ def fish(m):                   # a perch
         m.ball(.0072, '#d9a63a', METAL, (s * .0098, .0080, -.0850), 1, 14, 9, solid=False); m.ball(.0043, '#0c0d0f', METAL, (s * .0140, .0082, -.0855), 1, 12, 7, solid=False); m.ball(.0012, '#f4f1e6', PLAIN, (s * .0176, .0104, -.0868), 1, 6, 4, solid=False)
 
 @part
+def sally(m):                  # where you take hold of the bell rope: a grip of wool, and a tail with a knot in it
+    y = np.linspace(-.92, .40, 23); m.tube([(.010 * math.sin(q * 5), q, .008 * math.cos(q * 4)) for q in y], .013, '#a98f62', pr.LAID, 12, solid=False)
+    for i in range(9):
+        a = -.27 + i * .06; e = .8 + .2 * math.sin((i + .5) / 9 * math.pi); w = lambda q: (.010 * math.sin(q * 5), q, .008 * math.cos(q * 4))
+        m.tube([w(a - .002), w(a + .008), w(a + .030), w(a + .052), w(a + .062)], [.018 * e, .027 * e, .030 * e, .027 * e, .018 * e], ['#a8433a', '#efe2c4', '#3f6f86'][i % 3], CLOTH, 16, solid=False)
+    m.ball(.030, '#a08a62', pr.LAID, (.0, -.86, 0), 1.2, 14, 9)
+@part
 def line(m): m.tube([(0, y, 0) for y in np.linspace(-.5, .5, 9)], .016, '#a98f62', pr.LAID, 14, solid=False)          # a metre of rope; game/boat.gd stretches it, and says how many turns that makes
 
 @part
@@ -766,4 +774,6 @@ def one(n):
 if __name__ == '__main__':
     only = sys.argv[2:] or list(PARTS)
     with Pool(4) as pool: res = dict(pool.map(one, only, chunksize=1))
-    write(sys.argv[1], res, dict(glove=sculpted.binds())); print(len(res), 'parts', sum(len(d['i']) for d in res.values()), 'tris')
+    q = np.arange(90) + .5; a, y = q * math.pi * (3 - math.sqrt(5)), 1 - 2 * q / 90; r = np.sqrt(1 - y * y); D = np.stack([r * np.cos(a), y, r * np.sin(a)], 1)          # the outermost points each way: what a thing rolls and rests on
+    hulls = {n: np.unique(res[n]['p'][(res[n]['p'] @ D.T).argmax(0)].round(4), axis=0).tolist() for n in SOLID if n in res}
+    write(sys.argv[1], res, dict(glove=sculpted.binds(), hulls=hulls)); print(len(res), 'parts', sum(len(d['i']) for d in res.values()), 'tris')
