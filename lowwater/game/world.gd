@@ -171,6 +171,7 @@ func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 	var want := lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
 	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); var out := pow(eyes, 0.55); RenderingServer.global_shader_parameter_set("g_out", out); sun.light_energy = sun_power * out          # what's outside brightens less, or a window is a white hole
 	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * out
+	var flame := Main.it.lamp.global_position if Main.it.lamp.is_inside_tree() else Vector3.ZERO; RenderingServer.global_shader_parameter_set("g_flame", Vector4(flame.x, flame.y, flame.z, float(Main.it.lamp.visible)))
 	Main.it.lamp.light_energy = 1.6 * maxf(minf(eyes, 1.9), 1.0 + 1.2 * smoothstep(0.62, 0.95, evening))            # the lantern shouldn't dazzle eyes that are used to the dark
 
 func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:

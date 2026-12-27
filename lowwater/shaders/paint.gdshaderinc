@@ -11,6 +11,7 @@ global uniform sampler2D g_mud : repeat_enable, filter_linear_mipmap_anisotropic
 global uniform sampler2D g_ashlar : repeat_enable, filter_linear_mipmap_anisotropic;
 
 global uniform vec4 g_boat;
+global uniform vec4 g_flame;                              // your lantern, and whether it burns
 
 // Inside the ferry's hull: the lake stays out of it. Same curve as hull() in tools/town.py.
 bool in_boat(vec3 p) {

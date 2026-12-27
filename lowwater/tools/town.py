@@ -789,7 +789,7 @@ def fittings(m, x0, x1, z, lo, hi, rng, gaps=()):
     for x in np.arange(x0 + 4.4, x1 - 1, 9.2):
         if not free(x, 1.2): continue
         with m.at((x, hi - 1.25, z + .012), roll=rng.normal(0, 5)):          # an S of wrought iron, a square washer and the nut
-            a = np.linspace(-.5, 1.0, 12) * math.pi; top = np.column_stack([.135 * np.cos(a), .15 + .135 * np.sin(a)])[::-1]; s = np.vstack([top, -top[::-1]]); s = np.column_stack([s, np.full(len(s), .020)])
+            a = np.linspace(-.5, 1.0, 12) * math.pi; top = np.column_stack([-.135 * np.cos(a), .15 + .135 * np.sin(a)])[::-1]; s = np.vstack([top, -top[::-1]]); s = np.column_stack([s, np.full(len(s), .020)])
             m.tube([tuple(q) for q in s], [.020] + [.030] * (len(s) - 2) + [.020], '#4a3a30', METAL, 7, solid=False)
             m.box((.13, .13, .030), '#43352c', METAL, .006, pos=(0, 0, .045), solid=False, fine=True); m.box((.066, .066, .044), '#51402f', METAL, .010, pos=(0, 0, .078), solid=False, fine=True)
 
