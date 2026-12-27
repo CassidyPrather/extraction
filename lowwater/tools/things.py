@@ -620,17 +620,18 @@ def h_shin(m):                 # 3.3 long, along -y; the knee is what to shoot
     for i, (y, a) in enumerate(((-2.36, .4), (-2.42, 2.2), (-1.52, 4.0), (-2.40, 5.1))): x, z = .045 * math.cos(a), .045 * math.sin(a); m.tube([(x, y, z), (x * 1.7, y - .13, z * 1.7), (x * 1.5, y - .34, z * 1.5)], [.013, .010, .002], WEEDC, CLOTH, 4, solid=False)
     m.warp(lambda p: p * np.stack([np.interp(-p[:, 1], [.2, .5, 1.5, 3.3], [1.30, 1.45, 1.55, 1.75])] * 3, 1) ** (1, 0, 1))
 @part
-def h_foot(m):                 # three long toes, origin at the ankle, 0.18 up
-    drum(m, .070, .085, IRON2, BRASS, 5); m.lathe([(0, -.10), (.075, -.10), (.10, -.06), (.085, -.02), (.05, .02)], IRON, METAL, 18)
-    for a in (-90, 30, 150):
-        with m.at(yaw=-a):                                    # along +x
-            P = [np.array(q) for q in ((.05, -.055, 0), (.24, -.015, 0), (.44, -.105, 0), (.585, -.140, 0))]
-            for i, (w, h) in enumerate(((.062, .056), (.052, .046), (.044, .036))):
-                p, q = P[i], P[i + 1]; d = q - p; L = np.linalg.norm(d)
-                with m.at((p + q) / 2, roll=math.degrees(math.atan2(d[1], d[0]))): m.box((L - .01, h, w), IRON2 if i % 2 else IRON, METAL, .010, solid=False, fine=True); m.box((L * .7, .012, w * .55), ENAM if i == 0 else BRASS if i == 1 else IRON2, METAL, .003, pos=(0, h / 2 + .003, 0), solid=False)
-                with m.at(q, pitch=90): m.lathe([(0, -w * .72), (h * .62, -w * .72), (h * .62, w * .72), (0, w * .72)], BRASS, METAL, 12, solid=False)
-            m.tube([(.59, -.140, 0), (.66, -.142, 0), (.735, -.172, 0)], [.026, .021, .003], '#c9c2b0', METAL, 8, solid=False)          # a worn claw
-            m.box((.11, .022, .078), '#2a2f33', CLOTH, .008, pos=(.455, -.163, 0), solid=False); bar(m, (.07, .02, 0), (.40, -.055, 0), .009, '#aab4b8', 6)
+def h_foot(m):                 # the ankle, 0.17 up; the toes are hinged in it
+    drum(m, .070, .085, IRON2, BRASS, 5); m.lathe([(0, -.10), (.075, -.10), (.10, -.06), (.085, -.02), (.05, .02)], IRON, METAL, 18); m.warp(lambda p: p * (1.38, 1, 1.38))
+@part
+def h_toe(m):                  # one of three on a foot, along -z, origin at its hinge
+    with m.at((0, .055, .05), yaw=90):                        # along +x
+        P = [np.array(q) for q in ((.05, -.055, 0), (.24, -.015, 0), (.44, -.105, 0), (.585, -.140, 0))]
+        for i, (w, h) in enumerate(((.062, .056), (.052, .046), (.044, .036))):
+            p, q = P[i], P[i + 1]; d = q - p; L = np.linalg.norm(d)
+            with m.at((p + q) / 2, roll=math.degrees(math.atan2(d[1], d[0]))): m.box((L - .01, h, w), IRON2 if i % 2 else IRON, METAL, .010, solid=False, fine=True); m.box((L * .7, .012, w * .55), ENAM if i == 0 else BRASS if i == 1 else IRON2, METAL, .003, pos=(0, h / 2 + .003, 0), solid=False)
+            with m.at(q, pitch=90): m.lathe([(0, -w * .72), (h * .62, -w * .72), (h * .62, w * .72), (0, w * .72)], BRASS, METAL, 12, solid=False)
+        m.tube([(.59, -.140, 0), (.66, -.142, 0), (.735, -.172, 0)], [.026, .021, .003], '#c9c2b0', METAL, 8, solid=False)          # a worn claw
+        m.box((.11, .022, .078), '#2a2f33', CLOTH, .008, pos=(.455, -.163, 0), solid=False); bar(m, (.07, .02, 0), (.40, -.055, 0), .009, '#aab4b8', 6)
     m.warp(lambda p: p * (1.38, 1, 1.38))
 
 
