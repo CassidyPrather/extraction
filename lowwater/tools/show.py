@@ -50,6 +50,11 @@ SHOW.update(chimney=(lambda m, r: m.at((0, .6, 0)).__enter__() and (p.chimney(m,
 SHOW.update({f'{k}_{w}': (wetly(lambda m, r, k=k, w=w: p.KINDS[k](m, r, wood=w)), d) for k, d, ws in (('table', 2.4, ('pine', 'oak', 'walnut', 'drift')), ('chair', 1.8, ('pine', 'oak', 'walnut', 'blue'))) for w in ws})
 SHOW.update(torn=(wetly(lambda m, r: p.chair(m, r, 'oak', 'torn')), 1.5), drawer=(wetly(lambda m, r: p.table(m, r, wood='pine', drawer='open')), 2.0), gone=(wetly(lambda m, r: p.table(m, r, wood='walnut', drawer='gone')), 2.0))
 SHOW.update(crate=(wetly(lambda m, r: p.crate(m, r, lid=True)), 1.7), open=(wetly(lambda m, r: p.crate(m, r, lid=False, fill='jars')), 1.4), packing=(wetly(lambda m, r: p.crate(m, r, lid=False, fill='plates')), 1.4))
+def row(*fs, dx=.12): return lambda m, r: [m.at(((i - (len(fs) - 1) / 2) * dx, 0, 0)).__enter__() and (f(m, r), m.stack.pop()) for i, f in enumerate(fs)]
+SHOW.update({f'shelf_{g}': (wetly(lambda m, r, g=g: p.shelf(m, r, .9, goods=g)), 2.5) for g in ('books', 'jars', 'balsam', 'drugs', 'bakery')})
+SHOW.update(vials=(row(lambda m, r: p.balsam(m, r), lambda m, r: p.albarello(m, r, 1, 2), lambda m, r: p.drug(m, r, 1, 2)), .5), crocks=(row(lambda m, r: p.crock(m, r), lambda m, r: p.proving(m, r), lambda m, r: p.tinplate(m, r), dx=.27), 1.0))
+SHOW.update(oven=(wetly(p.oven), 4.0), mouth=(wetly(lambda m, r: m.at((0, -.55, -.7)).__enter__() and (p.oven(m, r), low(m, 1, 1.35), m.stack.pop())), 1.9), rack=(wetly(p.bread_rack), 2.6), peel=(lambda m, r: m.at((0, 1.4, 0)).__enter__() and (p.peel(m, r), m.stack.pop()), 2.0), loaves=(lambda m, r: [m.at((-.36 + i * .30, 0, .1 * (i % 2))).__enter__() and (p.loaf(m, r, long=i == 3), m.stack.pop()) for i in range(4)], .95))
+SHOW.update(dresser=(wetly(p.dresser), 2.6), dresser2=(wetly(lambda m, r: p.dresser(m, r, 1.1)), 2.6), counter=(wetly(p.counter), 3.2), bed=(p.bed, 3.0), bed_wet=(wetly(lambda m, r: p.bed(m, r, 'green', 1)), 3.0), bed_oak=(wetly(lambda m, r: p.bed(m, r, 'oak', 2)), 3.0))
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):

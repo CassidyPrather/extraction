@@ -60,17 +60,17 @@ def stood(m, j, h=.09, by=.62, color='#5d5443'):
         y = local(m, i)[..., 1].mean(1); c = m.C[i]; lo, line = (y < a)[:, None, None], ((y >= a) & (y < a + .010))[:, None, None]
         m.C[i] = np.where(lo, c * (1 - by) + rgb(color) * by * (.7 + .6 * noise(m.P[i] * 31)[..., None]), np.where(line, c * .62 + rgb('#b9ad90') * .38, c))
 
-def silt(m, x0, z0, x1, z1, rng, h=.020, against='lb', n=10, cut=.42, c=MUD):
-    """What the lake left: a drift, deepest against its walls (l, r, b, f), thinning to a ragged edge; or with none, a crust with its edges gone."""
+def silt(m, x0, z0, x1, z1, rng, h=.020, against='lb', n=10, cut=.42, c=MUD, y=0.0):
+    """What the lake left on a board at y = 0: a drift, deepest against its walls (l, r, b, f), thinning to a ragged edge; or with none, a crust with its edges gone."""
     s = rng.uniform(0, 40, 3); W, D_ = x1 - x0, z1 - z0; L = min(W, D_)
     def H(x, z):
-        d = dict(l=x - x0, r=x1 - x, b=z - z0, f=z1 - z); a = sum(np.exp(-(d[k] / (L * .42)) ** 1.5) for k in against) / len(against) ** .7 if against else 1.05 - 1.5 * np.hypot((x - x0) / W - .5, (z - z0) / D_ - .5) ** 1.5
+        d = dict(l=x - x0, r=x1 - x, b=z - z0, f=z1 - z); a = sum(np.exp(-np.abs(d[k] / (L * .42)) ** 1.5) for k in against) / len(against) ** .7 if against else 1.05 - 1.5 * np.hypot((x - x0) / W - .5, (z - z0) / D_ - .5) ** 1.5
         a = a + (.46 if against else 1.5) * (fbm(np.stack([x * 3.4 / L, x * 0, z * 3.4 / L], -1) + s, 2) - .5) - cut
         for k in 'lrbf':
             if k not in against: a = a - .9 * np.exp(-(d[k] / (L * .10)) ** 2)
         return h * np.where(a > 0, 1 - np.exp(-a * 2.6), np.maximum(a * 3, -.3))
-    m.grid(lambda u, v: (lambda x, z: np.stack([x, H(x, z), z], -1))(x0 + W * v, z0 + D_ * u), n, n, lambda V: rgb(c) * (.55 + .55 * np.clip(V[..., 1] / (h * .5), 0, 1) + .24 * (noise(V * 60 + s) - .5))[..., None], PLAIN, solid=False)
-    k = local(m, -1)[..., 1].max(1) > 2e-4
+    m.grid(lambda u, v: (lambda x, z: np.stack([x, y + H(x, z), z], -1))(x0 + W * v, z0 + D_ * u), n, n, lambda V: rgb(c) * (.55 + .55 * np.clip((V[..., 1] - y) / (h * .5), 0, 1) + .24 * (noise(V * 60 + s) - .5))[..., None], PLAIN, solid=False)
+    k = local(m, -1)[..., 1].max(1) > y + 2e-4
     for l in 'PNCKSG': getattr(m, l)[-1] = getattr(m, l)[-1][k]
 
 def rust(m, x, y, z, L, w, rng, on=WOODL, c=RUST):
@@ -507,17 +507,18 @@ def slab(u, v, L, h, t, y, z, bow, arch):
     return np.stack([-s * L / 2, y + cy * h / 2 + np.where(cy > 0, arch * (1 - s * s), 0), z + cx * t / 2 - bow * (1 - s * s)], -1)
 
 
-def bed(m, rng):
-    W, L = 1.0, 2.02
+def bed(m, rng, wood=None, quilt=None):
+    """A turned bedstead, ticking, a sheet with a hollow in it and a patchwork thrown back. wood: walnut, oak, pine, green. quilt: 0 to 3."""
+    r = own(rng); wt = wet(m); j0 = len(m.P); wood = wood or r.choice(['walnut', 'oak', 'pine', 'green']); quilt = int(r.integers(4)) if quilt is None else quilt; pc, bc = dict(walnut=(WALNUT, '#5e4030'), oak=(OAK, '#b98249'), pine=('#b98f5e', PINE), green=('#5f7f6a', '#6f907a'))[wood]
     for z, top in ((-1.02, 1.02), (1.02, .66)):
         for s in (-1, 1):
             with m.at((s * .50, 0, z)):
-                turned(m, [(0, 0), (.026, 0), (.036, .03), (.030, .07), (.038, .10), (.038, .12)], WOODC, 12); m.box((.076, .30, .076), WOODC, WOOD, .008, pos=(0, .27, 0), fine=True)
-                turned(m, [(.036, .42), (.024, .45), (.036, .48), (.030, .54), (.024, top - .14), (.034, top - .12), (.034, top - .10), (.020, top - .085), (.036, top - .045), (.034, top - .02), (.018, top), (.010, top + .008), (0, top + .01)], WOODC, 12)
+                turned(m, [(0, 0), (.026, 0), (.036, .03), (.030, .07), (.038, .10), (.038, .12)], pc, 12); m.box((.076, .30, .076), pc, WOOD, .008, pos=(0, .27, 0), fine=True)
+                turned(m, [(.036, .42), (.024, .45), (.036, .48), (.030, .54), (.024, top - .14), (.034, top - .12), (.034, top - .10), (.020, top - .085), (.036, top - .045), (.034, top - .02), (.018, top), (.010, top + .008), (0, top + .01)], pc, 12)
         n = 6; bh = top - .16
-        for i in range(n): plank(m, (.92 / n - .004, bh - .42 + .045 * (1 - ((i + .5) / n * 2 - 1) ** 2), .018), WOODL, (-.46 + (i + .5) * .92 / n, .42 + (bh - .42) / 2, z), rng, .005, .1)
-        m.grid(lambda u, v, z=z: slab(u, v, .95, .07, .036, bh - .005, z, 0, .05), 12, 8, WOODC, WOOD, solid=False); m.N[-1] = -m.N[-1]; m.box((.94, .07, .034), WOODC, WOOD, .008, pos=(0, .40, z), fine=True)
-    for s in (-1, 1): plank(m, (.03, .15, 1.98), WOODC, (s * .485, .32, 0), rng, .008, .05)
+        for i in range(n): plank(m, (.92 / n - .004, bh - .42 + .045 * (1 - ((i + .5) / n * 2 - 1) ** 2), .018), bc, (-.46 + (i + .5) * .92 / n, .42 + (bh - .42) / 2, z), r, .005, .1)
+        m.grid(lambda u, v, z=z: slab(u, v, .95, .07, .036, bh - .005, z, 0, .05), 12, 8, pc, WOOD, solid=False); m.N[-1] = -m.N[-1]; m.box((.94, .07, .034), pc, WOOD, .008, pos=(0, .40, z), fine=True)
+    for s in (-1, 1): plank(m, (.03, .15, 1.98), pc, (s * .485, .32, 0), r, .008, .05)
     # mattress: striped ticking with corded edges, and a sheet over it, dipped where someone slept
     def rim(t, a, c, r):                                    # once round a rounded rectangle, t from 0 to 1
         sx, sz = a - r, c - r; q = np.array([2 * sz, r * math.pi / 2, 2 * sx, r * math.pi / 2] * 2); e = np.cumsum(q); d = (t % 1) * e[-1]; k = int(np.searchsorted(e, d, 'right')); k = min(k, 7); d -= e[k] - q[k]
@@ -532,7 +533,8 @@ def bed(m, rng):
     def sheet(u, v):
         x, z = (u - .5) * .97, (v - .5) * 1.98; q = 1 - .045 * np.abs(u * 2 - 1) ** 6 * np.abs(v * 2 - 1) ** 6; x, z = x * q, z * (1 + (q - 1) * .5); e = np.maximum(np.abs(x) / .485, np.abs(z) / .995); w = np.clip((e - .86) / .14, 0, 1)
         return np.stack([x, .606 + .012 * (1 - e) - dip(x, z) - .028 * w ** 2 + .004 * noise(np.stack([x * 9 + z * 4, z * 5, x * 0], -1)), z], -1)
-    m.grid(sheet, 22, 34, '#ebe5d8', CLOTH, solid=False); point_out(m, (0, 0, 0)); m.box((.95, .16, 1.96), '#e2d8c0', CLOTH, pos=(0, .51, 0)); drop(m)
+    tide = lambda c: lambda V: rgb(c) * (1 - wt * (.10 + .34 * np.exp(-((fbm(V * (3.1, 0, 3.1) + 5, 2) - .52) / .035) ** 2) + .16 * (fbm(V * (3.1, 0, 3.1) + 5, 2) > .52)))[..., None] * (1, 1 - .03 * wt, 1 - .10 * wt)          # rings where it dried
+    m.grid(sheet, 22, 34, tide('#ebe5d8'), CLOTH, solid=False); point_out(m, (0, 0, 0)); m.box((.95, .16, 1.96), '#e2d8c0', CLOTH, pos=(0, .51, 0)); drop(m)
     # a pillow: thin at the hems, corners out, creased towards them, hollowed by a head
     def pillow(up):
         def f(u, v):
@@ -541,13 +543,14 @@ def bed(m, rng):
             y = r ** .52 * (.075 if up else -.035) + (fold - .034 * np.exp(-((a - .1) / .42) ** 2 - ((b + .05) / .5) ** 2) if up else 0)
             return np.stack([x, .655 + y, -.735 + z], -1)
         return f
-    for up in (True, False): m.grid(pillow(up), 26, 18, '#f0ece2', CLOTH, solid=False); point_out(m, (0, .655, -.735))
+    for up in (True, False): m.grid(pillow(up), 26, 18, tide('#f0ece2'), CLOTH, solid=False); point_out(m, (0, .655, -.735))
     e = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]; pts = []
     for (a0, b0), (a1, b1) in zip(e, e[1:]):
         for t in np.linspace(0, 1, 6)[:-1]: a, b = a0 + (a1 - a0) * t, b0 + (b1 - b0) * t; pts.append((a * .345 * (1 - .055 * (1 - b * b)), .655, -.735 + b * .215 * (1 - .085 * (1 - a * a))))
     m.tube(pts + pts[:1], .0042, '#d9d2c2', CLOTH, 5, solid=False)
     # a quilt, thrown back a little and hanging over the sides
-    cols = [rgb(c) for c in ('#77506b', '#a9606a', '#d8c39a', '#5d7a86', '#8a5a4a')]; z0 = -.33
+    if wt: stood(m, j0, r.uniform(.07, .11))
+    cols = [mix(c, '#8d8368', .26 * wt) for c in (('#77506b', '#a9606a', '#d8c39a', '#5d7a86', '#8a5a4a'), ('#37597a', '#d9ceb2', '#7f9fb2', '#a8433a', '#e4dac0'), ('#5f7a52', '#d9b65a', '#c9743f', '#e2d5b0', '#7a8f6a'), ('#9a3f38', '#e0d3b4', '#c98a4a', '#6d3f3a', '#d9b7a0'))[quilt]]; z0 = -.33
     def cloth(u, v, turn=0):
         x = (u - .5) * 1.34; w = v * 1.30 if not turn else -.21 + v * .21; z = z0 + np.abs(w); over = np.clip(np.abs(x) - .47, 0, 9); f = .017 * np.sin(z * 17 + np.sign(x) * 2) * np.clip(over / .1, 0, 1)
         y = .638 - .028 * np.exp(-(x / .285) ** 2 - (z / .59) ** 2) + .010 * noise(np.stack([x * 6, z * 6, x * 0], -1)) - over * .97 - .055 * np.clip(-(np.abs(x) - .47) / .47, -1, 0) * 0
@@ -556,7 +559,7 @@ def bed(m, rng):
         return np.stack([np.sign(x) * np.minimum(np.abs(x), .50 + over * .10) + np.sign(x) * (f + turn * .016 * np.clip(over / .03, 0, 1) * (1 - np.exp(-np.abs(w) / .008))), y - .02 * (np.abs(x) > .44) * np.clip((np.abs(x) - .44) / .03, 0, 1), z + .012 * np.sin(x * 9) * np.clip(1 - np.abs(w) / .25, 0, 1)], -1)
     def patch(V):                                           # patchwork, by the square
         n0, n1 = V.shape[:2]; a, b = np.meshgrid(np.arange(n0), np.arange(n1), indexing='ij'); i, j = a // 4, b // 4; a, b = a % 4, b % 4; how = (i * 5 + j * 3 + i * j) % 6; C_ = np.stack(cols); one, two = C_[(i * 7 + j * 3 + (i * j) % 3) % 5], C_[(i * 7 + j * 3 + (i * j) % 3 + 2) % 5]
-        alt = np.select([how == 1, how == 2, how == 3, how == 4], [(a + b) % 2 == 0, a % 2 == 0, (np.minimum(a, 3 - a) == 0) | (np.minimum(b, 3 - b) == 0), (a + b >= 4) | ((a + b == 3) & (a > b))], False); return np.where(alt[..., None], one * .35 + two * .65, one) * rng.uniform(.93, 1.05, (n0, n1, 1))
+        alt = np.select([how == 1, how == 2, how == 3, how == 4], [(a + b) % 2 == 0, a % 2 == 0, (np.minimum(a, 3 - a) == 0) | (np.minimum(b, 3 - b) == 0), (a + b >= 4) | ((a + b == 3) & (a > b))], False); return np.where(alt[..., None], one * .35 + two * .65, one) * r.uniform(.93, 1.05, (n0, n1, 1))
     m.grid(cloth, 32, 32, patch, CLOTH, True, solid=False, flat=True)
     m.grid(lambda u, v: cloth(u, v ** .6, 1), 32, 9, '#cfc3a8', CLOTH, True, solid=False); point_out(m, (0, .2, .2))              # turned down at the top, its lining showing
 
@@ -564,9 +567,9 @@ def point_out(m, c, i=-1):
     R, t = m.stack[-1]; q = m.P[i] - m.point(c); m.N[i] = m.N[i] * np.sign((m.N[i] * q).sum(-1, keepdims=True) + 1e-9)
 
 
-def book(m, rng, h, t, d=.15):
+def book(m, rng, h, t, d=.15, c=None):
     """Spine towards +z, standing on y = 0, from x = 0 to t."""
-    c = tint(rng.choice(['#6d3f3a', '#34503f', '#a57f3c', '#3d566b', '#8c7a58', '#59384f', '#2f3a40', '#a05a42']), rng, .8, 1.15)
+    c = tint(rng.choice(['#6d3f3a', '#34503f', '#a57f3c', '#3d566b', '#8c7a58', '#59384f', '#2f3a40', '#a05a42']), rng, .8, 1.15) if c is None else tint(c, rng, .93, 1.07)
     m.box((t - .006, h - .010, d - .008), '#dccfae', PLAIN, 0, pos=(t / 2, h / 2, -.004), solid=False)
     for x in (.0015, t - .0015): m.box((.003, h, d), c, CLOTH, 0, pos=(x, h / 2, 0), solid=False)
     a = np.linspace(0, math.pi, 6); p = np.stack([t / 2 - t / 2 * np.cos(a), a * 0, d / 2 + .007 * np.sin(a)], 1)
@@ -575,6 +578,102 @@ def book(m, rng, h, t, d=.15):
         m.tris([[q[0], q[1], q[2]], [q[0], q[2], q[3]]], [[n[0], n[1], n[2]], [n[0], n[2], n[3]]], c, CLOTH, solid=False)
     if t > .018:
         for y in (.18, .78): m.box((t * .96, .004, .003), BRASS, METAL, 0, pos=(t / 2, h * y, d / 2 + .0055), solid=False)
+def wrap(m, r, y=0.0, a=0.0):
+    """Bend the last piece, made flat in the xy plane, round a jar of radius r, its middle at angle a from +z."""
+    R, t = m.stack[-1]; s = R[:, 0] @ R[:, 0]; q = (m.P[-1] - t) @ R / s; g = q[..., 0] / r + a; m.P[-1] = np.stack([(r + q[..., 2]) * np.sin(g), q[..., 1] + y, (r + q[..., 2]) * np.cos(g)], -1) @ R.T + t; m.N[-1] = norm(np.stack([np.sin(g), g * 0, np.cos(g)], -1) @ R.T)
+def band_(m, r, y0, y1, half, c, z=.0006, n=6, kind=PLAIN): m.grid(lambda u, v: np.stack([(r + z) * np.sin((u - .5) * 2 * half), y0 + (y1 - y0) * v, (r + z) * np.cos((u - .5) * 2 * half)], -1), n, 1, c, kind, solid=False)          # a label
+
+def balsam(m, rng, s=1.0, look=2):
+    """Elder Balsam: green glass, a cork, and the label from the wall. look: 2 close to, 1 in a rank, 0 behind the others."""
+    with m.at(scale=s):
+        g = tint('#2f6148', rng, .85, 1.2); seg = (6, 10, 18)[look]; r = .031
+        m.lathe([(.029, 0), (.031, .003), (.031, .098), (.025, .115), (.0115, .126), (.0105, .150), (.0140, .152), (.0140, .160), (.0090, .160)] if look else [(.031, 0), (.031, .10), (.011, .127), (.012, .160), (0, .160)], g, GLASS, seg, solid=False)
+        m.lathe([(.0095, .160), (.0105, .171), (0, .172)], '#b08a5a', PLAIN, 6 if look < 2 else 12, solid=False)
+        if not look: return
+        k = 6 if look < 2 else 12; [band_(m, r, y0, y1, 1.15, c, z, k) for y0, y1, c, z in ((.022, .082, tint('#ecdcb4', rng, .86, 1.03), .0006), (.0235, .0265, '#9c3b2a', .0010), (.0775, .0805, '#9c3b2a', .0010))]
+        if look == 1: band_(m, r, .060, .071, .767, '#9c3b2a', .0010, 4); band_(m, r, .034, .052, .22, '#2f5a43', .0010, 2); return
+        for x, w, y0, y1 in ((0, .0021, .030, .044), (0, .0052, .0375, .0405)): m.quad((x - w, y0, .0011), (x + w, y0, .0011), (x + w, y1, .0011), (x - w, y1, .0011), '#2f5a43', PLAIN, solid=False); wrap(m, r)
+        for x, y in ((.011, .034), (.0145, .038), (.016, .033), (-.011, .034), (-.0145, .038), (-.016, .033)): m.tris([[(x, y, .0011), (x + .002 * C(a), y + .002 * Sn(a), .0011), (x + .002 * C(a + 1.05), y + .002 * Sn(a + 1.05), .0011)] for a in np.arange(6) * TAU / 6], np.tile((0., 0., 1.), (6, 3, 1)), '#3a2440', PLAIN, solid=False); wrap(m, r)
+        ink = lambda V: np.ones(V.shape) * rgb('#9c3b2a'); lettered(m, 'ELDER', 0, .0640, .0100, ink, .0011); wrap(m, r); lettered(m, 'BALSAM', 0, .0505, .0100, ink, .0011); wrap(m, r)
+
+def albarello(m, rng, s=1.0, look=1, tone=0):
+    """A chemist's pottery jar, waisted so you can get your fingers round it: white glaze, blue bands, its name on a scroll."""
+    with m.at(scale=s):
+        seg = (6, 11, 22)[look]; c = tint(('#ece6d6', '#e3dcc6')[tone % 2], rng, .92, 1.02); b = '#35597c'
+        m.lathe([(0, .002), (.036, 0), (.040, .005), (.040, .012), (.0345, .021), (.0330, .060), (.0345, .098), (.040, .107), (.040, .113), (.031, .118), (.031, .124)] if look else [(.037, 0), (.0345, .098), (.040, .110), (.031, .124)], c, METAL, seg, solid=False, crease=50)
+        m.lathe([(.0345, .123), (.0350, .129), (.030, .134), (.012, .139), (0, .139)], '#c9b27c' if tone < 2 else c, PLAIN, seg, solid=False)
+        if not look: return
+        m.lathe([(.0072, .1385), (.0095, .146), (0, .150)], '#a88a55' if tone < 2 else b, PLAIN, 6 * look, solid=False)
+        for y in (.0085, .1100): m.lathe([(.0406, y - .0014), (.0406, y + .0014)], b, METAL, seg, solid=False)
+        band_(m, .0332, .046, .076, 1.05, '#f3ecd6', .0012, 6); [band_(m, .0332, y, y + .0016, 1.05, b, .0016, 6) for y in (.0445, .0760)]; band_(m, .0332, .057, .066, .70, '#3a3230', .0017, 4)
+        for a in (-1, 1): m.tris([[(a * .035, .044, .0012), (a * .044, .040, .0004), (a * .040, .061, .0008)], [(a * .044, .040, .0004), (a * .046, .078, .0004), (a * .040, .061, .0008)], [(a * .035, .078, .0012), (a * .040, .061, .0008), (a * .046, .078, .0004)]], np.tile((0., 0., 1.), (3, 3, 1)), b, METAL, solid=False); wrap(m, .0334)
+
+def drug(m, rng, s=1.0, look=1, c='#6b4423'):
+    """Brown glass with a ground stopper and a square paper label."""
+    with m.at(scale=s):
+        seg = (6, 10, 18)[look]; g = tint(c, rng, .8, 1.15)
+        m.lathe([(0, .002), (.033, 0), (.036, .004), (.036, .085), (.031, .099), (.016, .108), (.0145, .120), (.019, .122), (.019, .126), (.012, .126)] if look else [(.036, 0), (.036, .087), (.016, .108), (.018, .126)], g, GLASS, seg, solid=False)
+        m.lathe([(.013, .125), (.010, .131), (.018, .138), (.016, .146), (0, .149)], g * 1.25, GLASS, seg - 2, solid=False)
+        if look: band_(m, .036, .024, .072, .80, tint('#e9dfc2', rng, .85, 1.03), .0006, 4 * look); band_(m, .036, .050, .061, .60 if look > 1 else .4, '#3a3230', .0010, 2 if look < 2 else 6); band_(m, .036, .034, .0365, .4, '#a8433a', .0010, 2 * look)
+
+def rank(m, rng, fn, x0, x1, y, z, pitch, s=1.0, gap=None, back=True, **k):
+    """Shoulder to shoulder along a shelf, one missing and the ring it stood in left in the silt."""
+    n = int((x1 - x0) / pitch); a = x0 + (x1 - x0 - (n - 1) * pitch) / 2
+    for i in range(n):
+        x = a + i * pitch
+        if i != gap:
+            with m.at((x + rng.normal(0, .0015), y, z + rng.normal(0, .003)), yaw=rng.normal(0, 7)): fn(m, rng, s, 1, **k)
+        elif gap is not None:                                  # nothing under where it was
+            r = .034 * s; q = rng.uniform(.45, 1.1, 21); q[-1] = q[0]
+            m.grid(lambda u, v: (lambda t, w: np.stack([x + (r + w) * np.cos(t), y + .0035 * (1 - v ** 2) - .001, z + (r + w) * np.sin(t)], -1))(-u * TAU, v * pitch * .75 * np.interp(u, np.linspace(0, 1, 21), q)), 20, 3, lambda V: rgb(MUD) * (.75 + .35 * noise(V * 90))[..., None], PLAIN, solid=False)
+        if back and i % 1 == 0 and rng.random() < .86:
+            with m.at((x + pitch * .5 * (i < n - 1), y, z - .066 * s - .004), yaw=rng.uniform(0, 360)): fn(m, rng, s, 0, **k)
+
+def toppled(m, rng, fn, x0, x1, y, zf, zb, s=1.0, n=7, bed=True, **k):
+    """What the bottom shelf came to: some down, some leaning, all of it in the silt."""
+    for i in range(n):
+        x = x0 + (i + .5) * (x1 - x0) / n; down = rng.random() < .72; sg = rng.choice([-1, 1])
+        with m.at((x, y + (.034 * s if down else -.004), rng.uniform(zb + .07, zf - .05)), yaw=rng.uniform(-50, 50) if (x1 - x0) / n > .19 * s else 90 * sg + rng.uniform(-38, 38)):
+            with m.at(roll=sg * (87 + rng.normal(0, 3)) if down else sg * rng.uniform(4, 16), pos=(sg * .07 * s * down, 0, 0)):
+                with m.at(yaw=rng.uniform(-60, 60)): fn(m, rng, s, 1, **k)
+    w = (x1 - x0) / 2
+    for i in range(2 * bed): silt(m, x0 + i * w, zb, x0 + (i + 1) * w, zf, rng, .036, 'b' + 'lr'[i], 11, .20, y=y)
+
+def crock(m, rng, h=.26, name='FLOUR', c='#ad9a7c'):
+    """Salt-glazed stoneware with a wooden lid: grey-buff, brown at the foot, its name in cobalt."""
+    r = h * .42; seg = 20; b = '#2c4a78'
+    m.lathe([(0, 0), (r * .88, 0), (r * .93, .006), (r * .99, h * .22), (r, h * .60), (r * .96, h * .80), (r * .86, h * .90), (r * .84, h * .93), (r * .92, h * .95), (r * .93, h * .985), (r * .88, h), (r * .80, h * .99)], c, METAL, seg, solid=False, crease=50); q = local(m, -1)[..., 1:2] / h; m.C[-1] = m.C[-1] * (1 - .42 * np.exp(-(q / .10) ** 2)) * (.90 + .20 * noise(m.P[-1] * 40)[..., None])
+    for y in (.745, .775): m.lathe([(r * (1.004 - .2 * (y - .6 + e)), h * (y + e)) for e in (-.007, .007)], b, METAL, seg, solid=False)
+    H = min(h * .20, r * 1.55 / max(len(name), 2)); lettered(m, name, 0, h * .40, H, lambda V: np.ones(V.shape) * rgb(b) * (.8 + .5 * noise(V * 60))[..., None], .0012, thick=1.15); wrap(m, r)
+    for s in (-1, 1): rod(m, [(s * r * .95, h * .70, -r * .30), (s * (r + h * .055), h * .715, -r * .20), (s * (r + h * .055), h * .715, r * .20), (s * r * .95, h * .70, r * .30)], h * .028, tint(c, rng, .85, .95), seg=7, n=3)          # ears to lift it by
+    with m.at((0, h * .99, 0), roll=rng.normal(0, 1.2)): m.lathe([(r * .95, 0), (r * .97, .004), (r * .97, .013), (r * .93, .017), (0, .017)], PINE, WOOD, seg, solid=False); m.box((r * 1.1, .018, .026), OAK, WOOD, .004, pos=(0, .024, 0), solid=False, fine=True)
+
+def tinplate(m, rng, L=.28, W=.12, h=.075, j=.6):
+    """A bread tin: folded tinplate, wider at the top, a wire rolled into its rim, black with baking."""
+    k = len(m.P); t = .92; o = [(L / 2 * a, W / 2 * b) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; c = '#4b4c4a'
+    for s, d in ((1, 0), (-1, .0015)):
+        for i in range(4): a, b = np.array(o[i]), np.array(o[(i + 1) % 4]); e = lambda p, y: (p[0] * (t if y < .01 else 1) - math.copysign(d, p[0]), y + d * (y < .01), p[1] * (t if y < .01 else 1) - math.copysign(d, p[1])); n = np.array([a[0] + b[0], 0, a[1] + b[1]]) * s; m.quad(e(a, 0), e(b, 0), e(b, h), e(a, h), c if s > 0 else '#3a3b3a', METAL, norm(n), solid=False)
+        m.quad(*[(p[0] * t, d, p[1] * t) for p in o], '#3a3b3a', METAL, (0, float(-s), 0), solid=False)
+    m.tube([(p[0], h, p[1]) for p in o + o[:2]], .0028, IRONL, METAL, 5, solid=False); rusty(m, k, j, 30)
+
+def proving(m, rng, r=.115, h=.075, inside=True):
+    """A basket dough proves in: one long cane wound up in rings, flour in every groove."""
+    c = np.asarray(rgb('#cdb07a')) * rng.uniform(.9, 1.06); K = 6; seg = 20; y = lambda k: .004 + h * k / K; R = lambda k: r * (.66 + .34 * (k / K) ** .7)
+    pr_ = lambda s: [p for k in range(K) for p in ((R(k) + s * .001, y(k)), (R(k + .5) + s * .0065, y(k + .5)))] + [(R(K) + s * .001, y(K))]
+    for s, d in ((1, 1.), (-1, .92))[:1 + inside]:
+        m.lathe(pr_(s), c * d, CLOTH, seg, solid=False, crease=20, flip=s < 0); q = local(m, -1); f = np.abs(((q[..., 1] - .004) / h * K) % 1 - .5) * 2; a = m.C[-1] * (1 - .45 * f ** 2)[..., None]; w = (np.clip(noise(q * 38) * 1.7 - .35, 0, 1) * (.30 + .6 * (f > .5)) * (s < 0 or .4))[..., None]; m.C[-1] = a * (1 - w) + rgb('#efe8d8') * w
+    if inside: m.lathe([(R(0), .006), (0, .006)], c * .8, CLOTH, seg, solid=False, flip=False)
+
+def carcass(m, rng, W, H, D, side, board, back, ys):
+    """A bookcase: two sides, boards let into them, a boarded back, a cornice and a cut foot."""
+    for s in (-1, 1): plank(m, (.032, H - .03, D), side, (s * (W / 2 - .016), H / 2 - .015, 0), rng, .005, 0)
+    for i in range(8): plank(m, (W / 8 - .003, H - .06, .012), back, (-W / 2 + (i + .5) * W / 8, H / 2 + .02, -D / 2 + .004), rng, .003, 0, solid=False)
+    m.box((W, H, .03), WOODD, WOOD, pos=(0, H / 2, -D / 2)); drop(m)
+    m.box((W - .03, H - .05, .004), '#2a2019', WOOD, 0, pos=(0, H / 2, -D / 2 - .005), solid=False)          # behind the boards, or the wall shines through between them
+    for y in ys: plank(m, (W - .064, .024, D - .02), board, (0, y - .012, .004), rng, .005, 0); m.box((W - .064, .022, .010), side, WOOD, 0, pos=(0, y - .012, D / 2 - .003), solid=False)
+    plank(m, (W, .024, D), side, (0, H - .03, 0), rng, .005, 0)
+    for k, (h, o) in enumerate(((.022, .012), (.018, .026), (.02, .040))): m.box((W + o * 2, h, D + o), side, WOOD, .005, pos=(0, H - .02 + k * .019, o * .5), fine=True, solid=False)      # cornice, flat at the back to stand against a wall
+    foot = lambda u, v: np.stack([(u - .5) * (W - .06), .10 * v + (1 - v) * (.022 + .055 * np.sin(np.clip((u - .12) / .76, 0, 1) * math.pi) ** .7), u * 0 + D / 2 - .006], -1); m.grid(foot, 24, 1, side, WOOD, True, solid=False)
 
 def jar(m, rng, big=1.0):
     k = int(rng.integers(3)); c = rng.choice(['#c7cdb4', '#b9d0cf', '#d9c08c', '#86a7a0', '#b98a5a']); s = big * rng.uniform(.85, 1.15)
@@ -585,63 +684,124 @@ def jar(m, rng, big=1.0):
         elif k == 1: m.lathe([(0, 0), (.030, 0), (.034, .006), (.034, .11), (.028, .13), (.012, .145), (.012, .17), (.016, .172), (.016, .18), (.012, .181)], rng.choice(['#50745c', '#6b4a2c', '#4b6f86']), GLASS, 12, solid=False); turned(m, [(.010, .178), (.012, .19), (0, .192)], '#a88159', 8, solid=False)
         else: m.lathe([(0, 0), (.042, 0), (.058, .03), (.062, .07), (.052, .11), (.036, .125), (.042, .14), (.036, .14), (.031, .125), (.046, .108), (.054, .07), (.050, .034), (.034, .012), (0, .010)], rng.choice(['#b9694a', '#c9bfa4', '#6f8f98']), PLAIN, 16, solid=False); m.lathe([(.0625, .062), (.0625, .068)], CREAM, PLAIN, 16, solid=False)
 
-def shelf(m, rng, books=.6, W=1.4, H=2.0, D=.30):
-    for s in (-1, 1): plank(m, (.032, H - .03, D), WOODC, (s * (W / 2 - .016), H / 2 - .015, 0), rng, .005, 0)
-    for i in range(8): plank(m, (W / 8 - .003, H - .06, .012), WOODD, (-W / 2 + (i + .5) * W / 8, H / 2 + .02, -D / 2 + .004), rng, .003, 0, solid=False)
-    m.box((W, H, .03), WOODD, WOOD, pos=(0, H / 2, -D / 2)); drop(m)
-    m.box((W - .03, H - .05, .004), '#2a2019', WOOD, 0, pos=(0, H / 2, -D / 2 - .005), solid=False)          # behind the boards, or the wall shines through between them
-    ys = (.12, .59, 1.06, 1.53)
-    for y in ys: plank(m, (W - .064, .024, D - .02), WOODL, (0, y - .012, .004), rng, .005, 0); m.box((W - .064, .02, .008), WOODC, WOOD, 0, pos=(0, y - .012, D / 2 - .002), solid=False)
-    plank(m, (W, .024, D), WOODC, (0, H - .03, 0), rng, .005, 0)
-    for k, (h, o) in enumerate(((.022, .012), (.018, .026), (.02, .040))): m.box((W + o * 2, h, D + o * 2), WOODC, WOOD, .005, pos=(0, H - .02 + k * .019, o * .5), fine=True, solid=False)      # cornice
-    m.grid(lambda u, v: np.stack([(u - .5) * (W - .06), .10 * v + (1 - v) * (.022 + .055 * np.sin(np.clip((u - .12) / .76, 0, 1) * math.pi) ** .7), u * 0 + D / 2 - .006], -1), 24, 1, WOODC, WOOD, True, solid=False)          # shaped foot
+def shelf(m, rng, books=.6, W=1.4, H=2.0, D=.30, goods=None):
+    """goods: books, jars, balsam, drugs or bakery; left out, books where there are many and a chemist's stock where there are few."""
+    r = own(rng); wt = wet(m); goods = goods or ('books' if books > .3 else r.choice(['jars', 'balsam', 'drugs'])); ys = (.12, .59, 1.06, 1.53); j0 = len(m.P); e = W / 2 - .04; zf, zb = D / 2 - .012, -D / 2 + .012
+    carcass(m, r, W, H, D, *dict(books=(WALNUT, '#5e4030', '#3b281d'), bakery=(PINE, PINE, '#9a7a50')).get(goods, ('#55705f', OAK, '#3c4a40')), ys)
+    if wt: stood(m, j0, r.uniform(.10, .115))
+    gap = lambda n: int(r.integers(n // 4, 3 * n // 4))
+    if goods == 'jars': rank(m, r, albarello, -e, e, 1.53, .055, .083, .98, None if not wt else gap(15)); rank(m, r, albarello, -e, e, 1.06, .050, .106, 1.26, gap(12) if wt else None, tone=1); rank(m, r, drug, -e, e, .59, .050, .100, 1.28, None, c='#3f5f7f')
+    elif goods == 'balsam': rank(m, r, balsam, -e, e, 1.53, .060, .0675, 1.0, None); rank(m, r, balsam, -e, e, 1.06, .060, .0675, 1.0, gap(19) if wt else None); rank(m, r, balsam, -e, .10, .59, .060, .0675, 1.0, None); rank(m, r, albarello, .14, e, .59, .045, .112, 1.32, None, back=False, tone=2)
+    elif goods == 'drugs': rank(m, r, drug, -e, e, 1.53, .062, .078, .98, gap(16) if wt else None); rank(m, r, drug, -e, e, 1.06, .058, .096, 1.22, None, c='#2f5a4a'); rank(m, r, albarello, -e, e, .59, .045, .125, 1.50, gap(10) if wt else None, back=False)
+    elif goods == 'bakery':
+        x = -e + .005
+        for h, n in ((.300, 'FLOUR'), (.262, 'RYE'), (.226, 'BARLEY'), (.192, 'SALT'), (.160, 'YEAST')):
+            with m.at((x + h * .475, .59, .015), yaw=r.normal(0, 5)): crock(m, r, h, n)
+            x += h * .95 + .012
+        for i in range(5):                                     # tins, one in another
+            with m.at((-.44 + r.normal(0, .004), 1.062 + i * .017, .02), yaw=r.normal(0, 1.6)): tinplate(m, r, .32, .135, .085, -.05 + .25 * wt)
+        for i in range(3):
+            with m.at((-.02 + r.normal(0, .004), 1.062 + i * .015, .02), yaw=r.normal(0, 2)): tinplate(m, r, .24, .115, .075, -.05 + .25 * wt)
+        with m.at((.235, 1.062 + .062, -.03), roll=8, yaw=90, pitch=0):
+            with m.at(roll=90 - 10): tinplate(m, r, .24, .115, .075, .3)
+        for x in (.36, .52):
+            with m.at((x, 1.06, .02)): tin(m, r)
+        for i in range(5):
+            with m.at((-.46 + r.normal(0, .004), 1.532 + i * .026, .015), roll=r.normal(0, 1.5), pitch=r.normal(0, 1.5), yaw=r.uniform(0, 360)): proving(m, r, .128, inside=i == 4)
+        for i in range(3):
+            with m.at((-.17 + r.normal(0, .004), 1.532 + i * .024, .015), roll=r.normal(0, 1.5), yaw=r.uniform(0, 360)): proving(m, r, .110, .065, inside=i == 2)
+        with m.at((.12, 1.53 + .121, -.02), pitch=70, yaw=6): proving(m, r, .128)
+        for i in range(6): m.box((.26 - .008 * (i % 2), .020, .19 - .006 * (i % 3)), tint(r.choice(['#e9e0cc', '#dcd2bb', '#e4d9c0']), r, .94, 1.03), CLOTH, .008, pos=(.42 + r.normal(0, .003), 1.541 + i * .0195, .01 + r.normal(0, .003)), solid=False, fine=True)          # flour cloths, folded
+        toppled(m, r, drug, .02, e, .12, zf, zb, 1.2, 3, bed=False) if wt else None
+        with m.at((-.38, .12, .0), yaw=14, roll=0): crock(m, r, .30, 'OATS')
+        if wt: silt(m, -e, zb, .06, zf, r, .05, 'bl', 13, .16, y=.12); silt(m, .06, zb, e, zf, r, .036, 'br', 11, .20, y=.12)
+    if goods in ('jars', 'balsam', 'drugs'): toppled(m, r, dict(jars=albarello, balsam=balsam, drugs=drug)[goods], -e, e, .12, zf, zb, 1.2, 7) if wt else rank(m, r, dict(jars=drug, balsam=albarello, drugs=drug)[goods], -e, e, .12, .05, .11, 1.4)
+    if goods != 'books': return
     for y in ys:
-        x = -W / 2 + .05; end = W / 2 - .05
-        while x < end - .06:
-            if rng.random() < books:                       # a run of books, the last one leaning
-                k = int(rng.integers(3, 9))
+        low = wt and y < .2; x = -W / 2 + .036; end = W / 2 - .036
+        if low:                                              # they drank, burst their covers and went over like cards
+            a = 3.
+            while x < end - .16:
+                h, t = r.uniform(.18, .25), r.uniform(.030, .060)
+                with m.at((x + h * math.sin(math.radians(a)), y + t * .0, D / 2 - .10 - r.uniform(0, .03)), roll=a, yaw=r.normal(0, 3)): book(m, r, h, t, c=r.choice(['#5b4a3c', '#4d5148', '#6b5a44', '#54423f']))
+                x += t / max(.35, C(math.radians(a))) + .002; a = min(a + r.uniform(2, 12), 63)
+            w = W / 2 - .034; [silt(m, -w + i * w, zb, i * w, zf, r, .045, 'b' + 'lr'[i], 12, .24, y=y) for i in (0, 1)]; continue
+        while x < end - .05:
+            if r.random() < books + .15:                      # a run of books, the last one leaning; now and then a set
+                k = int(r.integers(4, 10)); set_ = (r.uniform(.21, .27), r.uniform(.026, .036), r.choice(['#6d3f3a', '#34503f', '#3d566b', '#8a6a34'])) if r.random() < .3 else None
                 for j in range(k):
-                    h, t = rng.uniform(.17, .27), rng.uniform(.016, .042)
-                    if x + t > end - .05: break
-                    with m.at((x, y, D / 2 - .10 - rng.uniform(0, .02))): book(m, rng, h, t)
+                    h, t = (set_[0], set_[1]) if set_ else (r.uniform(.17, .28), r.uniform(.016, .042))
+                    if x + t > end: break
+                    with m.at((x, y, D / 2 - .10 - (r.uniform(0, .02) if not set_ else .004))): book(m, r, h, t, c=set_ and set_[2])
                     x += t + .001
-                if x < end - .12 and rng.random() < .8:
-                    h, t = rng.uniform(.18, .25), .024; a = rng.uniform(9, 17)
-                    with m.at((x + h * math.sin(math.radians(a)) + .001, y, D / 2 - .10), roll=a): book(m, rng, h, t)
+                h, t = r.uniform(.18, .25), .024; a = r.uniform(9, 17)
+                if x < end - .09 and r.random() < .75:
+                    with m.at((x + h * math.sin(math.radians(a)) + .001, y, D / 2 - .10), roll=a): book(m, r, h, t)
                     x += h * math.sin(math.radians(a)) + t + .01
-                x += rng.uniform(.01, .14)
-            else:
-                for j in range(int(rng.integers(1, 4))):
-                    if x > end - .13: break
-                    with m.at((x + .06, y, rng.uniform(-.03, .05))): jar(m, rng)
-                    x += rng.uniform(.125, .16)
-                x += rng.uniform(0, .07)
+                x += r.uniform(.004, .07)
+            elif x < end - .27 and r.random() < .6:            # some put down flat
+                w = r.uniform(.21, .25); q = 0
+                for j in range(int(r.integers(2, 5))):
+                    t = r.uniform(.022, .042)
+                    with m.at((x + w / 2, y + q, D / 2 - .10), yaw=r.normal(0, 4)): bookflat(m, r, w - j * .008, t)
+                    q += t + .001
+                x += w + .012
+            elif x < end - .13:
+                with m.at((x + .06, y, .03)): jar(m, r)
+                x += .135
+            else: break
 
 
-def panel(m, w, h, color, pos, rng, yaw=0, frame=.06, th=.02):
-    """Frame and fielded panel, facing +z."""
+def panel(m, w, h, color, pos, rng, yaw=0, frame=.06, th=.02, back=None):
+    """Frame and fielded panel, facing +z. back: a colour, if you can get behind it."""
     with m.at(pos, yaw=yaw):
         for s in (-1, 1): plank(m, (frame, h, th), color, (s * (w / 2 - frame / 2), 0, th / 2), rng, .004, 0, solid=False); plank(m, (w - 2 * frame, frame, th), color, (0, s * (h / 2 - frame / 2), th / 2), rng, .004, 0, solid=False)
         iw, ih = w - 2 * frame, h - 2 * frame; o, i, z0, z1 = (iw / 2, ih / 2), (iw / 2 - .035, ih / 2 - .035), .003, .013; c = tint(color, rng)
         P = lambda q, z: [(-q[0], -q[1], z), (q[0], -q[1], z), (q[0], q[1], z), (-q[0], q[1], z)]; a, b = P(o, z0), P(i, z1)
         for k in range(4): m.quad(a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k], c, WOOD, solid=False)
         m.quad(*b, c, WOOD, (0, 0, 1), solid=False)
+        if back is not None: m.quad(*P((iw / 2 + .004, ih / 2 + .004), .001)[::-1], back, WOOD, (0, 0, -1), solid=False)
 
-def counter(m, rng, color=GREEN, W=2.6, D=.55, H=.945):
-    n = 4; bw = D * 1.24 / n
-    for i in range(n): plank(m, (W + .16, .034, bw - .002), WOODL, (0, H + .0, -D * .62 + (i + .5) * bw), rng, .007, .05, solid=False)
+def posy(m, x, y, z, s, rng, red='#b5523f'):
+    """What a country painter puts on a door panel: a jug of tulips, in five colours and one go. About s tall."""
+    def blob(cx, cy, a, b, ang, c, dz, n=8, tip=0.): t = np.arange(n + 1) * TAU / n; px, py = a * np.cos(t) * (1 - tip * (np.sin(t) > .5)), b * np.sin(t); q = math.radians(ang); X, Yy = x + s * (cx + px * C(q) - py * Sn(q)), y + s * (cy + px * Sn(q) + py * C(q)); o = (x + s * cx, y + s * cy, z + dz); m.tris([[o, (X[i], Yy[i], z + dz), (X[i + 1], Yy[i + 1], z + dz)] for i in range(n)], np.tile((0., 0., 1.), (n, 3, 1)), tint(c, rng, .9, 1.08), PLAIN, solid=False)
+    leafc, cream, blue = '#4d6b45', '#e8dcb8', '#4a6c88'
+    for q, cx, cy in ((0, 0, .20), (28, .13, .10), (-28, -.13, .10)): blob(cx, cy, .011, .20, -q, leafc, .0004)
+    for cx, cy, q in ((.10, -.02, -52), (-.10, -.02, 52), (.06, .16, -30), (-.06, .16, 30), (.22, .03, -80), (-.22, .03, 80)): blob(cx, cy, .030, .105, q, leafc, .0007)
+    blob(0, -.30, .125, .135, 0, cream, .0010, 12); m.quad(*[(x + s * a, y + s * b, z + .0010) for a, b in ((-.075, -.20), (.075, -.20), (.095, -.115), (-.095, -.115))], cream, PLAIN, (0, 0, 1), solid=False); m.quad(*[(x + s * a, y + s * b, z + .0010) for a, b in ((-.09, -.46), (.09, -.46), (.06, -.41), (-.06, -.41))], cream, PLAIN, (0, 0, 1), solid=False)
+    for a in (-.06, 0, .06): blob(a, -.30, .018, .05, 0, blue, .0014, 6)
+    for q, cx, cy, k in ((0, 0, .41, 1.), (30, .235, .27, .82), (-30, -.235, .27, .82)):
+        for e, c, dz in ((-20, red, .0010), (20, red, .0010), (0, cream, .0014)): blob(cx, cy, .048 * k * (1 if e else .6), .105 * k * (1 if e else .75), -q + e, c, dz)
+
+def counter(m, rng, color=None, W=2.6, D=.55, H=.945, top=None):
+    """A shop counter: panelled front and ends, its top worn down where the money crossed it, a brass yard let into the edge. Open behind, on two shelves."""
+    r = own(rng); wt = wet(m); j0 = len(m.P); color = color or r.choice([GREEN, '#8a4b3d', '#4f7488']); top = top or r.choice([PINE, OAK]); n = 4; bw = D * 1.24 / n
+    for i in range(n - 1): plank(m, (W + .16, .034, bw - .002), top, (0, H + .0, -D * .62 + (i + .5) * bw), r, .007, .05, solid=False)
+    z0, z1, L = D * .62 - bw + .001, D * .62, W + .16; dip = lambda x: .016 * np.exp(-((x + .30) / .30) ** 2) + .010 * np.exp(-((x - .55) / .22) ** 2) + .002 * noise(np.stack([x * 7, x * 0, x * 0], -1))          # elbows and pennies
+    def edge(u, v):
+        x = (u - .5) * L; q = np.array([(z0, .017, 0), (z1 - .075, .017, 0), (z1 - .036, .0155, .35), (z1 - .010, .012, .85), (z1, .003, 1), (z1, -.010, .6), (z1 - .004, -.017, .3), (z0, -.017, 0)])[np.round(v * 7).astype(int)]; d = dip(x); return np.stack([x, H + q[..., 1] - d * q[..., 2] * .8, q[..., 0] - d * q[..., 2] * .55], -1)
+    m.grid(edge, 26, 7, lambda V: tint(top, r, .99, 1.01) * (1 + .30 * (dip(V[..., 0]) / .016) * (V[..., 2] > z1 - .08))[..., None], WOOD, solid=False); point_out(m, (0, H, (z0 + z1) / 2))
+    for s in (-1, 1): m.box((.004, .0335, bw - .003), top, WOOD, 0, pos=(s * (L / 2 - .002), H, (z0 + z1) / 2), solid=False)
+    m.box((.92, .0016, .016), BRASS, METAL, 0, pos=(.62, H + .0172, z0 - .030), solid=False); [m.quad(*[(.62 - .46 + .92 * k / 36 + a, H + .0183, z0 - .030 + b) for a, b in ((-.0011, .008), (.0011, .008), (.0011, .008 - e), (-.0011, .008 - e))], '#2a2119', PLAIN, (0, 1, 0), solid=False) for k in range(1, 36) for e in ((.016 if k % 12 == 0 else .011 if k % 3 == 0 else .006),)]
     m.box((W + .16, .036, D * 1.24), WOODL, WOOD, pos=(0, H, 0)); drop(m)
     m.box((W, H, D), GREEN, WOOD, pos=(0, H / 2, 0)); drop(m)
-    k = 4; w = W / k
-    for i in range(k): panel(m, w, H - .12, color, (-W / 2 + (i + .5) * w, .10 + (H - .12) / 2, D / 2 - .02), rng)
-    for s in (-1, 1): panel(m, D - .02, H - .12, color, (s * (W / 2 - .02), .10 + (H - .12) / 2, 0), rng, 90 * s)
+    k = 4; w = W / k; dark = mix(color, '#2a2119', .45)
+    for i in range(k): panel(m, w, H - .12, color, (-W / 2 + (i + .5) * w, .10 + (H - .12) / 2, D / 2 - .02), r)
+    for s in (-1, 1): panel(m, D - .02, H - .12, color, (s * (W / 2 - .02), .10 + (H - .12) / 2, 0), r, 90 * s, back=dark)
+    for s in (-1, 1): m.box((.020, H - .13, .05), dark, WOOD, 0, pos=(s * (W / 2 - .030), .10 + (H - .12) / 2, -D / 2 + .036), solid=False)          # the ends seen from inside
     m.box((W - .02, .10, D - .06), DARK, WOOD, .006, pos=(0, .05, -.01), solid=False); m.box((W + .02, .03, D + .02), color, WOOD, .008, pos=(0, .105, 0), fine=True, solid=False)
     m.box((W + .06, .028, D + .06), color, WOOD, .009, pos=(0, H - .032, 0), fine=True, solid=False)
-    for y in (.12, .50): m.box((W - .06, .022, D - .06), WOODC, WOOD, .004, pos=(0, y + .02, -.02), solid=False)       # open behind, two shelves
+    for y in (.12, .50): m.box((W - .06, .022, D - .06), WOODC, WOOD, .004, pos=(0, y + .02, -.02), solid=False)
     m.box((W - .05, H - .14, .012), WOODD, WOOD, 0, pos=(0, H / 2 + .04, D / 2 - .03), solid=False)
     for x in (-W / 6, W / 6): m.box((.022, H - .12, D - .06), WOODC, WOOD, .004, pos=(x, H / 2 + .04, -.02), solid=False)
-    for i in range(7):
-        with m.at((rng.uniform(-W / 2 + .15, W / 2 - .15), rng.choice([.151, .531]), rng.uniform(-.16, .02)), yaw=180): jar(m, rng, 1.2)
+    for i in range(3):                                        # a till drawer, one that jammed
+        x = (i - 1) * W / 3; o = r.uniform(.03, .10) if wt and i == int(r.integers(3)) else .004
+        with m.at((x, H - .110, -D / 2 + .010 - o), yaw=180 + (r.normal(0, 2.2) if o > .01 else 0)): m.box((W / 3 - .060, .105, .020), OAK, WOOD, .005, fine=True, solid=False); m.box((W / 3 - .09, .085, .19), WOODC, WOOD, 0, pos=(0, 0, -.10), solid=False); m.box((.09, .012, .016), BRASS, METAL, .003, pos=(0, .012, .016), solid=False, fine=True)
+    for i in (0, 1, 2, 4, 5):
+        with m.at(((i % 3 - 1) * W / 3 + r.uniform(-.28, .28), (.151, .531)[i // 3], r.uniform(-.16, .02)), yaw=180): jar(m, r, 1.2)
+    for i in range(4): m.box((.30, .012, .21), tint('#cdbf9c', r, .85, 1.05), PLAIN, 0, pos=(-W / 3 + .12 + r.normal(0, .004), .537 + i * .0125, -.06 + r.normal(0, .004)), solid=False)          # paper for wrapping, and string
+    with m.at((W / 3 - .30, .531 + .035, -.10)): m.ball(.040, '#c2a873', CLOTH, squash=.88, seg=12, rings=8, solid=False)
+    if wt: stood(m, j0, r.uniform(.09, .10)); [silt(m, x0, -D / 2 + .03, x0 + W / 3 - .04, D / 2 - .05, r, .040, 'f' + q, 9, .26, y=.151) for x0, q in ((-W / 2 + .04, 'l'), (-W / 6 + .02, 'r'), (W / 6 + .02, 'r'))]
 
 def scales(m, rng):
     """A shop balance."""
@@ -1371,31 +1531,37 @@ def sack(m, rng, c='#a59779', s=1.0, lying=False):
         m.lathe([(0, 0), (.20, .02), (.21, .3), (.12, .55)], c, CLOTH, 8); drop(m)
 
 def loaf(m, rng, L=.26, long=False):
-    """A country loaf: a flat foot, a floury crust, slashed before it went in and burst open along the cuts."""
-    L = .44 if long else L; r = .036 if long else .064; n = 5 if long else 3; dark, gold, pale = (np.asarray(rgb(q)) * k for q, k in (('#7d4a24', rng.uniform(.8, 1.05)), ('#b27a3e', rng.uniform(.9, 1.08)), ('#d9b888', 1))); ph = rng.uniform(0, 9)
-    def cut(x, z): c = (np.arange(n) + .5) / n * L * .70 - L * .35; d = np.stack([(x - q) * .80 - z * .60 for q in c], -1); i = np.abs(d).argmin(-1); return np.take_along_axis(d, i[..., None], -1)[..., 0] / (.0085 if long else .0125)
+    """A country loaf proved in a basket, so flour in rings; or a long one. Slashed before it went in, and burst along the cuts: a pale swollen crumb and a dark lip."""
+    r = own(rng); a, b, h = (.215, .038, .056) if long else (L / 2, L / 2 * r.uniform(.80, .94), L * r.uniform(.40, .46)); ph = r.uniform(0, 40, 3); dark, gold, pale = (np.asarray(rgb(q)) * k for q, k in (('#54361f', r.uniform(.8, 1.15)), ('#94683c', r.uniform(.85, 1.1)), ('#e6cc9c', 1)))
+    n, K = 30, 10; rho = np.r_[0, np.linspace(.12, .93, K - 2), 1.0]; lump = lambda x, z: 1 + .06 * (noise(np.stack([x * 21, x * 0, z * 21], -1) + ph) - .5)
+    Y = lambda x, z: .012 + (h - .012) * np.clip(1 - np.clip(np.hypot(x / a, z / b), 0, 1) ** (3.2 if long else 2.5), 0, 1) ** .52 * lump(x, z)
     def f(u, v):
-        v = .5 - .5 * np.cos(v * math.pi); t, e = u * TAU, np.sin(v * math.pi).clip(0) ** (.34 if long else .50); x = (v - .5) * L; z = np.sin(t) * r * 1.16 * e; y = np.cos(t) * r * e; k = 1 + .035 * noise(np.stack([x * 14 + ph, z * 14, y * 14], -1))
-        d = cut(x, z); top = np.clip(np.cos(t) * 1.6 - .25, 0, 1) * np.clip(e * 2 - 1, 0, 1); open_ = (-.075 * np.exp(-d ** 2) + .080 * np.exp(-(d - 1.5) ** 2 * 1.6)) * top
-        return np.stack([x, np.maximum(-.40 * r, y * (k + open_)) + .40 * r, z * k], -1)
+        i = np.round(v * (K + 1)).astype(int); q = np.r_[rho, .97, .86][np.clip(i, 0, K + 1)]; t = u * TAU; e = 1 + .03 * np.sin(t * 2 + ph[0]) + .02 * np.sin(t * 5 + ph[1]); x, z = a * q * np.cos(t), b * q * np.sin(t)
+        y = np.where(i < K, Y(x, z), np.where(i == K, .010, .0)); return np.stack([x * np.where(i > 2, e, 1), y, z * np.where(i > 2, e, 1)], -1)
     def crust(V):
-        x, y, z = V[..., 0], V[..., 1], V[..., 2]; q = np.clip(y / (1.4 * r), 0, 1); a = np.clip(.25 + q * .75 + .35 * (fbm(np.stack([x * 11 + ph, y * 11, z * 11], -1), 3) - .5), 0, 1)[..., None]; c = gold * (1 - a * .62) + dark * a * .62
-        d = cut(x, z); in_ = (np.exp(-(d / .85) ** 2) * np.clip(q * 3 - 1.7, 0, 1))[..., None]; fl = (np.clip(noise(np.stack([x * 45, y * 9, z * 45 + ph], -1)) * 1.5 - .35, 0, 1) * np.clip(q * 2 - .9, 0, 1) * .42)[..., None] * (1 - in_); c = c * (1 - in_) + pale * in_; return c * (1 - fl) + rgb('#e6dcc8') * fl
-    m.grid(f, 26, 40 if long else 30, crust, PLAIN, solid=False); point_out(m, (0, r * .5, 0))
+        x, y, z = V[..., 0], V[..., 1], V[..., 2]; q = np.hypot(x / a, z / b); g = np.clip(1.15 - y / h * .55 + 1.5 * (fbm(V * 42 + ph, 2) - .5), 0, 1)[..., None]; c = dark * (1 - g) + gold * g; c = c * np.where(y < .006, .55, 1)[..., None]
+        ring = (np.arange(V.shape[1]) % 2 == 1)[None, :] * np.ones(q.shape) * (q < .95) * (not long) + .5 * long; fl = (ring * np.clip(noise(V * 26 + ph) * 2.2 - .55, 0, 1) * .72)[..., None]; return c * (1 - fl) + rgb('#eee4cf') * fl
+    m.grid(f, n, K + 1, crust, CLOTH, solid=False)
+    cuts = [(x, 0, 32, .062, .0125) for x in np.linspace(-.150, .150, 6)] if long else [[(x * L, 0, 68, L * .36 * (1 - 1.4 * abs(x)), L * .052) for x in (-.23, 0, .23)], [(0, 0, 12, L * .38, L * .066), (0, 0, 102, L * .32, L * .060)], [(.0, -.01, 8, L * .42, L * .080)]][int(r.integers(3))]
+    for cx, cz, ang, l, w in cuts:
+        q = math.radians(ang + r.normal(0, 4)); d, s = np.array([C(q), Sn(q)]), np.array([-Sn(q), C(q)]); T = np.linspace(-1, 1, 11); wd = w * (1 - T ** 2) ** .62 * (1 + .22 * (r.random(11) - .5)); bend = .10 * l * (1 - T ** 2); at = lambda o, up: (lambda p: np.column_stack([p[:, 0], Y(p[:, 0], p[:, 1]) + up, p[:, 1]]))(np.array([cx, cz]) + d * (T * l)[:, None] + s * (bend + o * wd)[:, None])
+        S = np.stack([at(-1, -.002), at(-.72, .0026 + .12 * wd), at(-.1, .0030 + .28 * wd), at(.5, .0026 + .18 * wd), at(.72, .0026 + .10 * wd)]); S[2, :, 1] += r.normal(0, .0012, 11)          # crumb
+        E = np.stack([at(.66, .001 + .10 * wd), at(.80, .002 + .52 * wd), at(.98, .002 + .46 * wd), at(1.25, -.002)])          # the ear, torn up along one side
+        for Q, col in ((S, lambda V: pale * (.74 + .5 * noise(V * 120 + ph))[..., None] * np.array([.62, .95, 1.08, .98, .70])[:, None, None]), (E, lambda V: np.ones(V.shape) * np.array([.35, .62, .85, 1.0])[:, None, None] * dark * 1.25)): m.grid(lambda u, v, Q=Q: Q, len(Q) - 1, 10, col, CLOTH, True, solid=False)
 
-def plate(m, rng, r=.115, c=CHALK, rim='#3a5f73'):
+def plate(m, rng, r=.115, c=CHALK, rim='#3a5f73', seg=36):
     """Enamelled tin: a foot, a well, a broad lip and a coloured edge."""
     o = dict(solid=False); d = np.asarray(rgb(rim)) * .75
-    m.lathe([(0, .004), (r * .55, .004), (r * .57, .001), (r * .60, .001), (r * .63, .005), (r * .72, .0125), (r * .97, .0195)], c, METAL, 36, **o)
-    m.lathe([(r * .94, .0205), (r * .73, .0145), (r * .67, .0095), (r * .60, .0070), (0, .0066)], c, METAL, 36, flip=False, **o)
-    m.lathe([(r * .965, .0190), (r * .995, .0194), (r * 1.004, .0212), (r * .995, .0230), (r * .935, .0208)], d, METAL, 36, **o); m.lathe([(r * .80, .0168), (r * .785, .0163)], d, METAL, 36, flip=False, **o)
+    m.lathe([(0, .004), (r * .55, .004), (r * .57, .001), (r * .60, .001), (r * .63, .005), (r * .72, .0125), (r * .97, .0195)], c, METAL, seg, **o)
+    m.lathe([(r * .94, .0205), (r * .73, .0145), (r * .67, .0095), (r * .60, .0070), (0, .0066)], c, METAL, seg, flip=False, **o)
+    m.lathe([(r * .965, .0190), (r * .995, .0194), (r * 1.004, .0212), (r * .995, .0230), (r * .935, .0208)], d, METAL, seg, **o); m.lathe([(r * .80, .0168), (r * .785, .0163)], d, METAL, seg, flip=False, **o)
 
-def mug(m, rng, c='#a8433a'):
+def mug(m, rng, c='#a8433a', seg=30):
     """Enamelled tin: dark at the lip, white inside, chipped where it's been dropped."""
     o = dict(solid=False); d = np.asarray(rgb(c)) * .30
-    m.lathe([(0, .002), (.033, .002), (.035, 0), (.0375, .0015), (.0390, .006), (.0400, .030), (.0415, .078)], c, METAL, 30, **o); m.lathe([(.0398, .079), (.0385, .030), (.0370, .008), (.0330, .0045), (0, .0045)], '#d9d3c4', METAL, 30, flip=False, **o)
-    m.lathe([(.0412, .0765), (.0428, .0780), (.0432, .0800), (.0422, .0820), (.0402, .0818), (.0394, .0795), (.0394, .0770)], d, METAL, 30, **o)
-    q = np.asarray(curve([(.0395, .0675, 0), (.058, .0690, 0), (.0700, .0580, 0), (.0690, .0380, 0), (.0560, .0235, 0), (.0390, .0205, 0)], 4)); m.tube(q, .0062, c, METAL, 10, flat=.42, **o)
+    m.lathe([(0, .002), (.033, .002), (.035, 0), (.0375, .0015), (.0390, .006), (.0400, .030), (.0415, .078)], c, METAL, seg, **o); m.lathe([(.0398, .079), (.0385, .030), (.0370, .008), (.0330, .0045), (0, .0045)], '#d9d3c4', METAL, seg, flip=False, **o)
+    m.lathe([(.0412, .0765), (.0428, .0780), (.0432, .0800), (.0422, .0820), (.0402, .0818), (.0394, .0795), (.0394, .0770)], d, METAL, seg, **o)
+    q = np.asarray(curve([(.0395, .0675, 0), (.058, .0690, 0), (.0700, .0580, 0), (.0690, .0380, 0), (.0560, .0235, 0), (.0390, .0205, 0)], 4 if seg > 20 else 2)); m.tube(q, .0062, c, METAL, 10 if seg > 20 else 6, flat=.42, **o)
     for y in (.0675, .0205):
         with m.at((.0402, y, 0), roll=-90): m.lathe([(0, .0), (.0085, .0), (.0080, .0016), (0, .0020)], c, METAL, 12, **o)
     for i in range(3): patch(m, .0402, rng.uniform(0, TAU), rng.uniform(.006, .014), rng.uniform(.003, .008), rng.uniform(.002, .005), '#26282b', n=7)
@@ -1514,28 +1680,53 @@ def elder(m, w, h, rng):
             for c, dx, r_, z in ((rng.choice(['#2b1f33', '#3a2440', '#241a2c']), 0, rr, .0120), ('#8f86a8', -.0020, rr * .26, .0124)): o = (f + dx * np.array([1, -1])) * s; g = np.arange(9) * TAU / 8; flat([[o, o + r_ * s * np.array([C(g[i]), Sn(g[i])]), o + r_ * s * np.array([C(g[i + 1]), Sn(g[i + 1])])] for i in range(8)], c, z)
     lettered(m, 'SAMBUCUS NIGRA', 0, -h / 2 + .040 * s, .0155 * s, lambda V: np.ones(V.shape) * rgb('#4a3d30'), .0072, gap=.2)
 
-def dresser(m, rng, W=1.25):
-    """Cupboard below, plate rack above."""
-    D = .42
+def dresser(m, rng, W=1.25, color=None):
+    """Cupboard below, plate rack above, painted once by somebody who liked tulips."""
+    r = own(rng); wt = wet(m); D = .42; j0 = len(m.P); color = color or (r.choice(['#5f8496', '#7f9a7c', '#8a4a3c']) if W < 1.2 else '#5f8496'); pale = '#d8cba6'; c = lambda: tint(color, r, .93, 1.05); ajar = r.uniform(16, 34) if wt else 0
     m.box((W, .84, D), WOODC, WOOD, pos=(0, .42, 0)); drop(m)
-    for s in (-1, 1): plank(m, (.03, .84, D - .02), WOODC, (s * (W / 2 - .015), .42, 0), rng, .005, 0, solid=False); plank(m, (.028, 1.08, .20), WOODC, (s * (W / 2 - .014), 1.42, -D / 2 + .10), rng, .005, 0, solid=False)
+    for s in (-1, 1): plank(m, (.03, .84, D - .02), color, (s * (W / 2 - .015), .42, 0), r, .005, 0, solid=False); plank(m, (.028, 1.08, .20), color, (s * (W / 2 - .014), 1.42, -D / 2 + .10), r, .005, 0, solid=False)
     m.box((W - .05, .78, .02), WOODD, WOOD, 0, pos=(0, .43, -D / 2 + .012), solid=False); m.box((W - .06, .05, D - .06), WOODD, WOOD, .004, pos=(0, .05, 0), solid=False)
-    for s in (-1, 1): panel(m, W / 2 - .02, .52, '#8fa59a', (s * (W / 4 - .003), .35, D / 2 - .022), rng, frame=.055); m.box((W / 2 - .05, .13, .02), '#8fa59a', WOOD, .005, pos=(s * W / 4, .715, D / 2 - .008), fine=True, solid=False)
+    for y, h in ((.632, .030), (.786, .030), (.083, .022)): m.box((W - .06, h, .022), c(), WOOD, 0, pos=(0, y, D / 2 - .021), solid=False)          # rails between doors, drawers and top
+    for y0, y1 in ((.09, .62), (.645, .775)): m.box((.034, y1 - y0, .020), c(), WOOD, 0, pos=(0, (y0 + y1) / 2, D / 2 - .0225), solid=False)
+    m.box((W - .06, .016, D - .08), PINE, WOOD, 0, pos=(0, .34, -.02), solid=False)          # a shelf inside
+    dw = W / 2 - .034
     for s in (-1, 1):
-        for x, y in ((s * W / 4, .715), (s * .05, .38)):
-            with m.at((x, y, D / 2 + .002), pitch=90): turned(m, [(.007, 0), (.006, .012), (.014, .018), (.012, .026), (0, .028)], WOODL, 9, solid=False)
-    plank(m, (W + .05, .028, D + .04), WOODL, (0, .855, .01), rng, .007, 0, solid=False)
-    for i in range(6): plank(m, ((W - .05) / 6 - .003, 1.06, .012), WOODC, (-(W - .05) / 2 + (i + .5) * (W - .05) / 6, 1.41, -D / 2 + .008), rng, .003, 0, solid=False)
+        with m.at((s * (W / 2 - .022), .355, D / 2 - .010), yaw=(ajar if s > 0 else 0)):
+            with m.at((-s * dw / 2, 0, 0)):
+                panel(m, dw, .52, color, (0, 0, 0), r, frame=.055, back=color); w, h = dw / 2 - .052, .52 / 2 - .052; e = .0145
+                m.quad((-w + .038, -h + .038, e), (w - .038, -h + .038, e), (w - .038, h - .038, e), (-w + .038, h - .038, e), pale, PAINT, (0, 0, 1), solid=False); posy(m, 0, -.005, e + .0006, .30, r)
+                with m.at((-s * (dw / 2 - .028), .02, .020), pitch=90): turned(m, [(.007, 0), (.006, .012), (.014, .018), (.012, .026), (0, .028)], WALNUT, 9, solid=False)
+                for y in (-.18, .18): m.tube([(s * dw / 2, y - .025, .012), (s * dw / 2, y + .025, .012)], .0055, IRONB, METAL, 6, solid=False)
+        o = r.uniform(.05, .11) if wt and s < 0 else .004; q = r.uniform(2, 4) if o > .01 else 0                    # one drawer has swollen and stuck half out
+        with m.at((s * (dw / 2 + .012), .710, D / 2 - .010 + o), yaw=q, roll=-q * .4):
+            m.box((dw - .008, .118, .020), c(), WOOD, .005, fine=True, solid=False); m.box((dw - .060, .082, .003), pale, PAINT, 0, pos=(0, 0, .0105), solid=False)
+            for x in (-.11, .11):
+                with m.at((x, 0, .011), pitch=90): turned(m, [(.007, 0), (.006, .010), (.013, .016), (.011, .023), (0, .025)], WALNUT, 9, solid=False)
+            if o > .01: [m.box((.012, .085, .20), PINE, WOOD, 0, pos=(x * (dw / 2 - .014), 0, -.11), solid=False) for x in (-1, 1)]; m.box((dw - .03, .008, .20), PINE, WOOD, 0, pos=(0, -.036, -.11), solid=False)
+    plank(m, (W + .05, .028, D + .04), PINE, (0, .855, .01), r, .007, 0, solid=False)
+    for i in range(6): plank(m, ((W - .05) / 6 - .003, 1.06, .012), pale, (-(W - .05) / 2 + (i + .5) * (W - .05) / 6, 1.41, -D / 2 + .008), r, .003, 0, solid=False)
     m.box((W - .03, 1.06, .004), '#2a2019', WOOD, 0, pos=(0, 1.41, -D / 2 - .001), solid=False)
-    for y in (1.20, 1.55, 1.92): plank(m, (W - .05, .022, .19), WOODL, (0, y, -D / 2 + .10), rng, .005, 0, solid=False); m.box((W - .06, .016, .010), WOODL, WOOD, 0, pos=(0, y + .045, -D / 2 + .185), solid=False) if y < 1.9 else None
-    for k, o in enumerate((.015, .032)): m.box((W + o * 2, .022, .21 + o * 2), WOODC, WOOD, .005, pos=(0, 1.945 + k * .021, -D / 2 + .10 + o * .5), fine=True, solid=False)
-    for y in (1.211, 1.561):
-        for i in range(5):
-            if rng.random() < .22: continue
-            with m.at((-W / 2 + .14 + i * (W - .28) / 4, y + .112, -D / 2 + .075), pitch=76): plate(m, rng, .108, CHALK, rng.choice(['#3a5f73', '#a8433a', '#3a5f73']))
-    for x in (-.42, -.27, .34):
-        with m.at((x, .87, rng.uniform(-.02, .08)), yaw=rng.uniform(0, 360)): mug(m, rng, rng.choice(['#a8433a', '#3a5f73', '#d8c69c']))
-    with m.at((.05, .87, .02)): jar(m, rng, 1.6)
+    for y in (1.20, 1.55, 1.92): plank(m, (W - .05, .022, .19), color, (0, y, -D / 2 + .10), r, .005, 0, solid=False); m.box((W - .06, .016, .010), PINE, WOOD, 0, pos=(0, y + .045, -D / 2 + .185), solid=False) if y < 1.9 else None
+    for k, o in enumerate((.015, .032)): m.box((W + o * 2, .022, .21 + o), color, WOOD, .005, pos=(0, 1.945 + k * .021, -D / 2 + .10 + o * .5), fine=True, solid=False)
+    n = int((W - .16) / .235); rim = r.choice(['#3a5f73', '#a8433a']); lost = int(r.integers(n)), int(r.integers(n))
+    for row, y in enumerate((1.211, 1.561)):
+        for i in range(n):
+            x = (i - (n - 1) / 2) * (W - .28) / max(n - 1, 1)
+            if i == lost[row]:
+                if row == 0:                                   # this one slid down and lies flat
+                    with m.at((x, y, -D / 2 + .10), roll=0): plate(m, r, .085, CHALK, rim, seg=20)
+                continue
+            with m.at((x + r.normal(0, .004), y + .112, -D / 2 + .075), pitch=76, roll=r.normal(0, 1)): plate(m, r, .108, CHALK, rim, seg=22)
+    for i, x in enumerate(np.linspace(-W / 2 + .16, W / 2 - .16, 5)):          # cups on hooks under the shelf
+        with m.at((x, 1.189, -D / 2 + .135)):
+            m.tube([(0, .001, 0), (0, -.012, 0), (0, -.020, .008), (0, -.026, 0), (0, -.020, -.008)], .0016, BRASS, METAL, 5, solid=False)
+            if i == 3: continue
+            with m.at((0, -.0275, 0), yaw=90 + r.normal(0, 9)):
+                with m.at(roll=62 + r.normal(0, 5)):
+                    with m.at((-.0700 + .0032, -.050, 0)): mug(m, r, ['#a8433a', '#d8c69c', '#3a5f73', '#3a5f73', '#a8433a'][i], seg=14)
+    with m.at((W * .22, .87, -.04)): jar(m, r, 1.6)
+    with m.at((-W * .30, .87, .03), yaw=r.uniform(0, 90)): mug(m, r, '#3a5f73', seg=22)
+    if wt: silt(m, -W / 2 + .03, -D / 2 + .02, .02, D / 2 - .02, r, .026, 'lb', 11, .34, y=.869); stood(m, j0, r.uniform(.05, .08))
 
 def herbs(m, rng):
     """A bundle hung head down from the origin."""
@@ -1644,51 +1835,123 @@ def pegs(m, rng, L=1.4, n=5):
     for i in range(n):
         with m.at((-L / 2 + (i + .5) * L / n, 0, .02), pitch=78): turned(m, [(.011, 0), (.009, .05), (.016, .065), (.013, .08), (0, .083)], WOODL, 9, solid=False)
 
-def oven(m, rng, W=2.2, H=1.9, D=1.25):
-    """Brick bread oven; its mouth faces +z, wood stacked underneath."""
-    bh, bl = .085, .25; mw, my, mr = .92, .98, .30                      # mouth
-    m.box((W, H, D), '#8a5a42', STONE, pos=(0, H / 2, 0)); drop(m)
-    m.box((W - .06, H - .06, D - .06), '#94877a', STONE, .02, pos=(0, H / 2 - .03, -.01), solid=False); rows = int(H / bh)
-    for side, L, yw, off in ((0, W, 0, D / 2), (1, D, 90, W / 2), (2, D, -90, W / 2)):
+def oven(m, rng, W=2.2, H=1.9, D=1.25, up=2.87, lit=False):
+    """A wood-fired bread oven, its mouth towards +z: brick, limewashed above, blacked where the smoke comes out. The logs dry underneath, the flue goes up through the ceiling at `up`."""
+    r = own(rng); wt = wet(m); bh, bl = .085, .25; mw, my, mr, sp = .92, .98, .30, .06; z = D / 2; lw, lh = .55, 7 * bh          # mouth, its springing, and the hole for logs
+    m.box((W, H, D), '#8a5a42', STONE, pos=(0, H / 2, 0)); drop(m); m.box((.80, up - H, .56), '#8a5a42', STONE, pos=(0, (H + up) / 2, z - .30)); drop(m)
+    crown = my + sp + mr; mort = '#a39684'
+    def look(P, brick):                                       # limewash over the brick, gone in patches, then soot
+        x, y = P[..., 0], P[..., 1]; w = np.clip(1.5 - 2.6 * np.clip(noise(P * 3.1 + 7) - .36, 0, 1) - 1.2 * np.clip(noise(P * 9 + 3) - .5, 0, 1), 0, 1) * (y > 10.9 * bh); c = brick * (1 - w[..., None]) + rgb('#d9cdb6') * w[..., None]
+        t = np.clip(y - (my + sp + mr * .4), 0, 9); s = np.clip(np.exp(-(np.abs(x) / (.46 + .30 * t)) ** 3) * np.exp(-(t / 1.10) ** 2) * 2.1 - .70 * noise(P * (9, 2.0, 9) + 4), 0, .965) * (y > my) * (P[..., 2] > z - .1); return c * (1 - s[..., None]) + rgb('#17120f') * s[..., None]
+    def arc(y): t = np.clip((y - my - sp) / (mr + .115), 0, 1); return np.where(y < my + sp, mw / 2 + .115, (mw / 2 + .115) * np.sqrt(1 - t ** 2))
+    B = []                                                    # bricks: where they are and how big
+    def course(y, L, turn, holes=(), back=0):                 # one row, lapping round the corner every other time; back: the end that stops square, against the wall
+        e = .02 if turn else -.05; lo, hi = -L / 2 - e * (back >= 0), L / 2 + e * (back <= 0); xs = np.r_[lo, np.arange(lo + bl * (.5 if turn else 1), hi - .06, bl), hi]
+        for a, b in zip(xs, xs[1:]):
+            bits = [(a, b)]
+            for h0, h1 in holes: bits = [q for u, v in bits for q in ((u, min(v, h0)), (max(u, h1), v)) if q[1] - q[0] > .02]
+            for q in bits: yield q
+    bricks = ['#a8654a', '#96573f', '#b37455', '#8a4d3a']
+    def lay(y, a, b, yw, off, d=.07, col=None):
         with m.at(yaw=yw):
-            for r in range(rows):
-                y = (r + .5) * bh; x = -L / 2 + (bl / 2 if r % 2 else 0) - bl / 2
-                while x < L / 2 - .02:
-                    a, b = max(x, -L / 2), min(x + bl, L / 2); x += bl
-                    if b - a < .05: continue
-                    if side == 0:
-                        c = (a + b) / 2; arch = my + .06 + math.sqrt(max(0, 1 - (c / (mw / 2 + .10)) ** 2)) * (mr + .11)
-                        if (abs(c) < mw / 2 + .10 and my - .02 < y < arch) or (abs(c) < .56 and .02 < y < .62): continue
-                    m.box((b - a - .010, bh - .010, .07), tint(rng.choice(['#a8654a', '#96573f', '#b37455']), rng, .82, 1.12), STONE, .008, pos=((a + b) / 2, y, off - .015 + rng.normal(0, .003)), solid=False)
-    z = D / 2
-    for i in range(11):                                    # the arch over the mouth
-        a = math.radians(180 - (i + .5) * 180 / 11)
-        with m.at(((mw / 2 + .05) * C(a), my + .06 + (mr + .05) * Sn(a), z + .005), roll=math.degrees(a) - 90): m.box((.135, .16, .10), tint(STN, rng), STONE, .014, solid=False, fine=True)
-    q = np.linspace(math.pi, 0, 13); m.tris([[(0, my + .06, z + .020), (mw / 2 * C(a), my + .06 + mr * Sn(a), z + .020), (mw / 2 * C(b), my + .06 + mr * Sn(b), z + .020)] for a, b in zip(q, q[1:])], [[(0, 0, 1)] * 3] * 12, '#15110f', PLAIN, solid=False); m.box((mw, .08, .01), '#15110f', PLAIN, 0, pos=(0, my + .02, z + .018), solid=False)
-    m.box((mw + .40, .06, .26), STN, STONE, .012, pos=(0, my - .05, z + .06), fine=True, solid=False)
-    m.box((1.10, .58, .02), '#120f0d', PLAIN, 0, pos=(0, .33, z + .002), solid=False); m.box((1.26, .07, .10), WOODD, WOOD, .008, pos=(0, .655, z + .01), fine=True, solid=False)
-    for i in range(17):
-        r = rng.uniform(.035, .052); x = -.48 + (i % 7) * .155 + (i // 7) * .07; y = .055 + (i // 7) * .088
-        with m.at((x, y, z - .10), pitch=90): m.lathe([(0, -.18), (r, -.18), (r, .16), (0, .16)], tint('#6b4c34', rng, .8, 1.2), WOOD, 8, solid=False)
-    with m.at((mw / 2 + .36, my + .16, z + .03)): m.box((.03, .03, .10), IRONB, METAL, .004, solid=False); peel(m, rng)
+            o, q = np.array([(a + b) / 2, y, off - .015 + r.normal(0, .0025)]), np.array([b - a - .010, bh - .010, d]); m.box(q, '#ffffff', STONE, 0, pos=o, solid=False); P = local(m, -1); m.C[-1] = look(P if yw == 0 else P * (0, 1, 0) + (9, 0, 0) + P[..., [2, 1, 0]] * (.4, 0, 1), tint(r.choice(bricks), r, .82, 1.12))
+    for k in range(int(H / bh)):
+        y = (k + .5) * bh; hole = []
+        if y < lh + bh: hole.append((-lw - (.09 if y > lh else 0), lw + (.09 if y > lh else 0)))          # the lintel is let in on top
+        if my - .10 < y: g = float(arc(y - bh * .25)); hole += [(-g, g)] if y - bh * .4 < my + sp + mr + .11 else []
+        for a, b in course(y, W, k % 2, hole): lay(y, a, b, 0, z)
+        for s in (-1, 1): [lay(y, a, b, 90 * s, W / 2) for a, b in course(y, D, 1 - k % 2, back=s)]
+    for k in range(int(round((up - H) / bh))):                 # the flue, over the mouth where the smoke is
+        y = H + (k + .5) * bh; [lay(y, a, b, 0, z - .03) for a, b in course(y, .72, k % 2)]
+        for s in (-1, 1): 
+            with m.at((0, 0, z - .28)): [lay(y, a, b, 90 * s, .36) for a, b in course(y, .50, 1 - k % 2, back=s)]
+    m.box((.70, up - H, .49), mort, STONE, 0, pos=(0, (H + up) / 2, z - .285), solid=False)
+    # mortar behind the bricks, left open where there is a hole
+    zf = z - .008; quad = lambda x0, y0, x1, y1: m.quad((x0, y0, zf), (x1, y0, zf), (x1, y1, zf), (x0, y1, zf), mort, STONE, (0, 0, 1), solid=False); w = W / 2 - .01
+    for s in (-1, 1): quad(*sorted((s * lw, s * w))[:1], 0, sorted((s * lw, s * w))[1], my - .06); quad(sorted((s * (mw / 2 + .03), s * w))[0], my - .06, sorted((s * (mw / 2 + .03), s * w))[1], H)
+    quad(-lw, lh, lw, my - .06); q = np.linspace(-1, 1, 15) * (mw / 2 + .03)
+    for a, b in zip(q, q[1:]): ya, yb = (my + sp + (mr + .03) * math.sqrt(max(0, 1 - (e / (mw / 2 + .03)) ** 2)) for e in (a, b)); m.quad((a, ya, zf), (b, yb, zf), (b, H, zf), (a, H, zf), mort, STONE, (0, 0, 1), solid=False); m.C[-1] = look(local(m, -1), rgb(mort))
+    for s in (-1, 1): m.quad((s * w, 0, zf), (s * w, 0, -z), (s * w, H, -z), (s * w, H, zf), mort, STONE, (s, 0, 0), solid=False)
+    m.quad((-w, 0, -z), (w, 0, -z), (w, H, -z), (-w, H, -z), mort, STONE, (0, 0, -1), solid=False)
+    for s in (-1, 1):                                         # its top: tiles bedded in lime, then a skirt of render leaning on the flue
+        for i in range(2): m.box((.42 - .01, .035, D + .05), tint('#b98a68', r, .85, 1.08), STONE, .008, pos=(s * (W / 2 + .02 - .21 - i * .42 + .0), H + .010, 0), solid=False, fine=True)
+        m.quad((s * .62, H + .028, z - .02), (s * .62, H + .028, z - .60), (s * .345, H + .33, z - .56), (s * .345, H + .33, z - .06), '#cfc2a8', PLASTER, (s, .8, 0), solid=False); m.tris([[(s * .62, H + .028, zz), (s * .345, H + .33, zz + dz), (s * .345, H + .028, zz)] for zz, dz in ((z - .02, -.04), (z - .60, .04))], [[(0, 0, 1)] * 3, [(0, 0, -1)] * 3], '#cfc2a8', PLASTER, solid=False)
+    m.box((.60, .035, D + .05), '#b0805f', STONE, .008, pos=(0, H + .010, 0), solid=False, fine=True)
+    # the mouth: dressed stones, a throat of fire brick, and the dome going back into the dark
+    arch(m, 0, my + sp, mw / 2, mr, 11, .125, z - .10, z + .032, STN, CHALK, r, .014)
+    for i in range(len(m.P) - 11, len(m.P)): P = local(m, i); s = np.clip(1.10 - (np.hypot(P[..., 0] / (mw / 2), (P[..., 1] - my - sp) / mr) - 1) / .36, 0, 1) * np.clip(.35 + (P[..., 1] - my) / mr, 0, 1) * (.75 + .5 * noise(P * 11)); m.C[i] = m.C[i] * (1 - .86 * np.clip(s, 0, 1))[..., None]
+    for s in (-1, 1): m.box((.125, sp + .004, .135), tint(STN, r), STONE, .012, pos=(s * (mw / 2 + .052), my + sp / 2, z - .036), solid=False, fine=True)
+    t = np.linspace(0, 1, 15); sec = lambda gw, gh, y0: np.vstack([[(gw, y0)], np.column_stack([gw * np.cos(t * math.pi), y0 + sp + gh * np.sin(t * math.pi)]), [(-gw, y0)]])
+    rings = [(z - .06, mw / 2 - .008, mr - .008, .30), (z - .20, mw / 2 - .02, mr - .015, .15), (z - .33, mw / 2 - .02, mr - .02, .09), (z - .335, mw / 2 + .05, mr + .05, .05), (z - .60, .60, mr + .10, .035), (z - .95, .50, mr + .05, .028), (z - 1.12, .30, mr - .08, .022)]; V = np.stack([np.column_stack([sec(a, b, my), np.full(17, zz)]) for zz, a, b, _ in rings]); sh = np.array([q[3] for q in rings])[:, None, None]
+    m.grid(lambda u, v: V, 6, 16, lambda V: rgb('#a8765a') * sh * (.8 + .5 * noise(V * 8))[..., None], STONE, solid=False); point_out(m, (0, my + .12, z - .5)); m.N[-1] = -m.N[-1]
+    m.tris([[(0, my + .15, z - 1.12), V[-1][i], V[-1][i + 1]] for i in range(16)], np.tile((0., 0., 1.), (16, 3, 1)), rgb('#a8765a') * .02, PLAIN, solid=False)
+    m.grid(lambda u, v: np.stack([(u - .5) * 1.16, my + .002 + 0 * u, z + .02 - v * 1.10], -1), 6, 6, lambda V: rgb('#a3907a') * (.10 + .62 * np.clip((V[..., 2:] - z + .42) / .44, 0, 1)), STONE, solid=False); m.N[-1] = np.abs(m.N[-1])
+    m.grid(lambda u, v: (lambda x, d: np.stack([x, my + .004 + np.clip(.075 * (1 - (x / .40) ** 2 - ((d - .56) / .27) ** 2), -.01, 1) + .012 * noise(np.stack([x * 30, d * 30, x * 0], -1)), z - d], -1))((u - .5) * .9, .24 + v * .62), 12, 10, lambda V: rgb('#8f877a') * (.16 + .55 * noise(V * 34))[..., None], PLAIN, solid=False); m.N[-1] = m.N[-1] * np.sign(m.N[-1][..., 1:2] + 1e-9)          # ash, and what was left of the last fire
+    for i in range(26):
+        a, q = r.uniform(0, TAU), math.sqrt(r.random()); x, d = .33 * q * C(a), .54 + .20 * q * Sn(a); hot = lit and r.random() < .7
+        with m.at((x, my + .012 + .075 * max(0, 1 - q * q) + r.uniform(0, .012), z - d), yaw=r.uniform(0, 360), pitch=r.normal(0, 14), roll=r.normal(0, 14)): m.box((r.uniform(.035, .10), r.uniform(.022, .038), r.uniform(.026, .044)), '#ff7a2a' if hot else tint(r.choice(['#1a1716', '#2a2422', '#55302a', '#6f6a64'], p=[.42, .28, .14, .16]), r), GLOW if hot else PLAIN, 0, solid=False)
+    m.box((mw + .40, .070, .30), STN, STONE, .014, pos=(0, my - .036, z + .055), fine=True, solid=False); [m.box((.09, .10, .13), STN2, STONE, .016, pos=(s * .50, my - .120, z + .07), taper=1.12, fine=True, solid=False) for s in (-1, 1)]          # the sill you rest the loaves on
+    # logs
+    zi = z - .62; dk = '#3b2c24'
+    for a, b, c_, d, n in (((-lw, 0, zf), (-lw, 0, zi), (-lw, lh, zi), (-lw, lh, zf), (1, 0, 0)), ((lw, 0, zf), (lw, 0, zi), (lw, lh, zi), (lw, lh, zf), (-1, 0, 0)), ((-lw, 0, zi), (lw, 0, zi), (lw, lh, zi), (-lw, lh, zi), (0, 0, 1)), ((-lw, lh, zf), (lw, lh, zf), (lw, lh, zi), (-lw, lh, zi), (0, -1, 0)), ((-lw, .004, zf), (lw, .004, zf), (lw, .004, zi), (-lw, .004, zi), (0, 1, 0))): m.quad(a, b, c_, d, dk, STONE, n, solid=False)
+    m.box((2 * lw + .175, bh - .008, .10), OAK, WOOD, .009, pos=(0, lh + bh / 2, z - .025), fine=True, solid=False); y = .0
+    for row, n in enumerate((8, 7, 7, 4)):
+        for i in range(n):
+            q = r.uniform(.052, .066); x = -lw + .075 + (i + .5 * (row % 2)) * (2 * lw - .11) / 8 + r.normal(0, .004); s = r.choice([0, 180, 60, -60])
+            with m.at((x, .040 + row * .083 + r.normal(0, .004), z - .055 + r.uniform(-.04, .025)), roll=s + r.normal(0, 14), yaw=r.normal(0, 2.2)): billet(m, r, .42, q * 1.22, r.choice(['#c39a66', '#b98a58', '#a97c50', '#cdaa7c']))
+    with m.at((lw - .30, .036, z + .24), yaw=58, roll=70): billet(m, r, .36, .072)
+    # irons: the damper in the flue, the hooks
+    y = H + .46; m.box((.30, .045, .012), IRONB, METAL, .003, pos=(0, y, z - .004), solid=False, fine=True); m.tube([(.06, y, .0 + z), (.06, y, z + .055), (.13, y, z + .055), (.13, y, z)], .0065, IRONB, METAL, 6, solid=False)
+    if wt: [rust(m, x, y - .02, z - .0075, r.uniform(.12, .26), .030, r, '#b3a288') for x in (-.12, .06, .13)]
+    with m.at((mw / 2 + .38, my + .42, z + .03)): peel(m, r)
+    with m.at((-mw / 2 - .40, my + .36, z + .03)):            # and the rake for the ashes
+        m.tube([(0, .02, .045), (0, -.66, .045), (0, -1.12, .045)], [.011, .013, .012], '#9a7a50', WOOD, 8, solid=False); m.tube([(0, -1.05, .045), (0, -1.20, .045)], .015, IRONB, METAL, 8, solid=False); m.box((.19, .085, .007), '#4a4744', METAL, .002, pos=(0, -1.215, .052), solid=False, fine=True); m.tube([(0, .010, -.03), (0, .010, .060), (0, .030, .066)], .0048, IRONB, METAL, 6, solid=False)
+    if wt: silt(m, -lw + .01, zf - .25, lw - .01, zf + .02, r, .05, 'lr', 12, .30); silt(m, -mw / 2 + .02, z - .10, .05, z + .19, r, .016, 'l', 10, .36, y=my)
 
-def peel(m, rng):
-    """The long shovel for loaves, hung blade down."""
-    m.tube([(0, .10, .06), (0, -.62, .06)], .014, WOODL, WOOD, 8, solid=False); m.box((.24, .30, .012), WOODL, WOOD, .004, pos=(0, -.76, .06), solid=False)
+def peel(m, rng, L=1.36):
+    """The long shovel for loaves, hung blade down from a hook at the origin: one pale board, thin at the lip, its end scorched."""
+    z = .055; m.tube([(0, .06, z), (0, -.10, z), (0, -L * .5, z), (0, -L + .36, z)], [.0125, .0145, .0155, .0165], '#b8925f', WOOD, 9, solid=False); y1, y0, w = -L + .44, -L, .150
+    o = [(-.022, y1), (-.034, y1 - .045), (-.105, y1 - .085), (-w, y1 - .125), (-w, y0 + .05), (-w + .012, y0 + .016), (-w + .04, y0), (w - .04, y0), (w - .012, y0 + .016), (w, y0 + .05), (w, y1 - .125), (.105, y1 - .085), (.034, y1 - .045), (.022, y1)]; k = len(o); c = rgb('#d3b283'); th = lambda y: .0035 + .0075 * np.clip((y - y0) / .34, 0, 1)
+    burn = lambda P: c * (1 - .72 * np.clip(1 - (P[..., 1:2] - y0) / .055 + .9 * (noise(P * 40)[..., None] - .5), 0, 1)); xs = np.array(o)
+    for sg in (1, -1):
+        rows = [(p, q) for p, q in zip(o[:k // 2], o[::-1][:k // 2])]; P = []
+        for (a, b), (d, e) in zip(rows, rows[1:]): A, B, C_, D_ = ((*p, z + sg * th(p[1])) for p in (a, b, e, d)); P += [[A, B, C_], [A, C_, D_]]
+        P = np.array(P); m.tris(P, np.tile((0., 0., float(sg)), (len(P), 3, 1)), '#d3b283', WOOD, solid=False, grain=(P[..., 1], P[..., 0])); m.C[-1] = burn(P) * (.92 + .1 * np.floor((P[:, :1, :1] + .5) * 7 % 2))
+    P, N = [], []
+    for i in range(k): a, b = o[i], o[(i + 1) % k]; q = [(*a, z + th(a[1])), (*a, z - th(a[1])), (*b, z - th(b[1])), (*b, z + th(b[1]))]; P += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]; N += [[norm(np.array([-(b[1] - a[1]), b[0] - a[0], 0.])) * -1] * 3] * 2
+    P = np.array(P); m.tris(P, N, '#d3b283', WOOD, solid=False); m.C[-1] = burn(P) * .85
+    m.tube(loop(.017, 9, 'xy', (0, .052, z)), .0028, ROPE, LAID, 5, solid=False); m.tube([(0, .066, -.03), (0, .066, z + .012), (0, .086, z + .022)], .0048, IRONB, METAL, 6, solid=False)
+
+def billet(m, rng, L, r, c='#b98f5e'):
+    """Firewood lying along z, its near end at z = 0: a round split in halves or quarters, bark on the outside."""
+    k = rng.choice([2, 4, 4, 3]); n = 6; a = np.linspace(0, TAU / k, n) - math.pi / k + math.pi / 2; w = r * (1 + .07 * rng.normal(0, 1, n)); o = np.vstack([[(0, 0)], np.column_stack([w * np.cos(a), w * np.sin(a)])]); o = o - o.mean(0); q = len(o); tw = rng.normal(0, .02); col = tint(c, rng, .85, 1.12); bark = tint('#4a392b', rng, .8, 1.2); far = o * rng.uniform(.88, 1.08) + rng.normal(0, .004, 2)
+    P, N, Cc = [], [], []
+    for i in range(q):
+        j = (i + 1) % q; A, B, C_, D_ = (*o[i], 0), (*o[j], 0), (*far[j], -L), (*far[i], -L); nn = norm(np.array([o[j][1] - o[i][1], -(o[j][0] - o[i][0]), 0.])); v = col * rng.uniform(.88, 1.1) if i in (0, q - 1) else bark * rng.uniform(.75, 1.25); P += [[A, B, C_], [A, C_, D_]]; N += [[nn] * 3] * 2; Cc += [[v] * 3] * 2
+    for z, s, O in ((0, 1, o), (-L, -1, far)):
+        for i in range(1, q - 1): P.append([(*O[0], z), (*O[i], z), (*O[i + 1], z)]); N.append([(0, 0, s)] * 3); Cc.append([col * 1.2, col * .92, col * .92])
+    P = np.array(P); m.tris(P, N, np.array(Cc), PLAIN, solid=False)
 
 def bread_rack(m, rng, W=1.1, H=1.7):
+    """A slatted rack to cool the loaves on, a floured cloth over one of its shelves."""
+    r = own(rng); wt = wet(m); j0 = len(m.P)
     for s in (-1, 1):
-        for z in (-.18, .18): m.box((.04, H, .04), WOODC, WOOD, .006, pos=(s * (W / 2 - .02), H / 2, z), fine=True, solid=False)
+        for z in (-.18, .18): m.box((.04, H, .04), tint('#b8925f', r, .92, 1.05), WOOD, .006, pos=(s * (W / 2 - .02), H / 2, z), fine=True, solid=False)
+        for y in (.30, .72, 1.14, 1.56): m.box((.022, .045, .33), '#b8925f', WOOD, .004, pos=(s * (W / 2 - .02), y - .030, 0), fine=True, solid=False); [nail(m, (s * (W / 2 + .0005), y - .030, z), 0, s, .0045, WALNUT, WOOD) for z in (-.18, .18)]
     m.box((W, H, .42), WOODC, WOOD, pos=(0, H / 2, 0)); drop(m)
-    for y in (.30, .72, 1.14, 1.56):
-        for i in range(6): m.box((W - .05, .014, .045), tint(WOODL, rng), WOOD, 0, pos=(0, y, -.17 + i * .068), solid=False)
-        for s in (-1, 1): m.box((.03, .045, .36), WOODC, WOOD, .005, pos=(s * (W / 2 - .02), y - .03, 0), fine=True, solid=False)
+    for a, b in ((-1, 1), (1, -1)): beam(m, (a * (W / 2 - .03), .34, -.195 - .004 * a), (b * (W / 2 - .03), 1.50, -.195 - .004 * a), .030, .009, '#a8834f', bevel=.002)          # braced behind
+    for k, y in enumerate((.30, .72, 1.14, 1.56)):
+        for i in range(6): m.box((W - .05, .014, .045), tint(PINE, r, .84, 1.06), WOOD, 0, pos=(0, y, -.17 + i * .068), solid=False)
+        if k == 2:                                             # the cloth
+            f = lambda u, v: (lambda x, d: np.stack([x + .010 * np.sin(d * 9), y + .0110 + np.where(d > .40, -(d - .40) * .97, 0) + .002 * np.sin(x * 38) * (d < .4), np.where(d < .40, -.185 + d, .215 + .010 * np.sin(x * 26 + 1) * np.clip((d - .40) / .1, 0, 1) + .004)], -1))((u - .5) * .74 + .04, v * (.40 + .15 + .035 * np.sin(u * 5)))
+            m.grid(f, 26, 12, lambda V: rgb('#e4dac4') * (.86 + .2 * noise(V * 14))[..., None], CLOTH, True, solid=False)
         x = -W / 2 + .20
         while x < W / 2 - .16 and y > .4:
-            lg = rng.random() < .35
-            if rng.random() < .75:
-                with m.at((x, y + .012, rng.uniform(-.04, .04)), yaw=90 + rng.normal(0, 8) if not lg else rng.normal(0, 5)): loaf(m, rng, long=lg)
+            lg = r.random() < .35
+            if r.random() < .75:
+                with m.at((x, y + (.0135 if k == 2 else .007), r.uniform(-.03, .03)), yaw=90 + r.normal(0, 8) if not lg else r.normal(0, 5)): loaf(m, r, long=lg)
             x += .26 if not lg else .36
+    if wt: stood(m, j0, r.uniform(.07, .10))
 
 def candlestick(m, rng, h=.62):
     turned(m, [(0, 0), (.094, 0), (.100, .004), (.100, .012), (.092, .017), (.074, .024), (.050, .040), (.034, .062), (.028, .078), (.036, .084), (.040, .094), (.036, .104), (.025, .110), (.021, .135), (.030, .170), (.033, .205), (.027, .260), (.0185, h - .20), (.0165, h - .165), (.024, h - .158), (.028, h - .146), (.024, h - .134), (.0165, h - .127), (.0155, h - .075), (.020, h - .055), (.034, h - .034), (.054, h - .020), (.066, h - .010), (.0675, h - .004), (.063, h - .001), (.042, h - .010), (.024, h - .012), (.023, h + .020), (.0255, h + .024), (.0215, h + .026)], BRASS, 30, METAL, False, 34)
