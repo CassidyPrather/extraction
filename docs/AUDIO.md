@@ -53,6 +53,7 @@ and avoid repeating the last one.
 | `ambience/` | wind_conifers, wind_mountain, wind_works, rain_light, creek, rural, room_tone (stereo loops); thunder_distant (stereo one-shots); crow, raven, jackdaw, rockfall (mono one-shots) | Loops are 15–45 s, 2 variants each. Each valley picks its wind, birds and far-off sounds in its map file (`sounds:`). |
 | `machines/` | servo, clank, groan (one-shots); drone_rotor, hum, radio_static (mono loops); radio_squelch (one-shots); siren (stereo, 60 s) | The siren is a recorded air-raid siren, for the Surge warning. |
 | `machines/` truck | truck_idle (mono loop); truck_arrive, truck_depart (mono beds) | Two diesel trucks idling; a small truck coming up the road; an old truck pulling away (a 1992 cassette recording from the Volga) and a large one grinding into gear. |
+| `lake/` | gull, wings, flop, splash, dip, swim, land, rope, strain, lantern, handbell, paper, crash, shot (mono one-shots); lap, roar, under (stereo loops); shore, hull, flood (mono loops) | Only for Low Water (`lowwater/`), whose `tools/pack.gd` says which sound uses which set. Herring gulls; water against a beach and under a boat; two weirs; an oil lantern's rattle; boots landing on rock. `shot` is `pistol_shot` driven into a soft clip, about 7 dB louder for the same peak. |
 
 ## Sources
 
