@@ -94,7 +94,7 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 		grown *= 1.0 - there * smoothstep(2.1, 1.7, off); grown = max(grown, there * smoothstep(0.42 + e * 8.0, 0.42 - e * 8.0, off)); bed = mix(bed, vec3(0.47, 0.41, 0.31), there * smoothstep(0.42 + e * 9.0, 0.42 - e * 9.0, abs(off - 0.95)) * 0.8);
 	}
 	if (n.y > 0.72) {                                             // where it has dried it has cracked, as in the streets
-		vec4 md = texture(g_mud, p / 2.4), wide = texture(g_mud, p / 7.3 + 0.4); float dry = smoothstep(0.42, 0.56, mid.a * 0.6 + broad.r * 0.4) * smoothstep(0.6, 0.0, grown) * (1.0 - lawn), k = smoothstep(0.10, 0.03, px); vec2 g = mix(wide.rg, md.rg, k) - 0.5;
+		vec4 md = texture(g_mud, p / 2.4), wide = texture(g_mud, p / 7.3 + 0.4); float dry = smoothstep(0.42, 0.56, mid.a * 0.6 + broad.r * 0.4) * smoothstep(0.6, 0.0, grown) * (1.0 - lawn) * smoothstep(0.02, 0.30, wp.y - g_water), k = smoothstep(0.10, 0.03, px); vec2 g = mix(wide.rg, md.rg, k) - 0.5;
 		bed = mix(bed, bed * vec3(1.22, 1.24, 1.26) * (1.0 + (mix(wide.a, md.a, k) - 0.5) * 0.5) * (1.0 - 0.65 * (1.0 - mix(wide.b, md.b, k))), dry); nn = normalize(nn + vec3(g.x, 0.0, g.y) * 1.3 * dry);
 	}
 	bed = mix(bed, green, grown); nn = normalize(nn + vec3(a.b - 0.5, 0.0, b.b - 0.5) * 0.5 * grown);
@@ -187,7 +187,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		float deep = kind.y * 1.75 - 0.60 + (broad.b - 0.5) * 0.85 + (fine.r - 0.5) * 0.20, crisp = 0.05 + 0.25 * far, damp = 1.0 - baked.x;
 		float moss = smoothstep(-crisp, crisp, 0.30 * smoothstep(0.42, 0.62, broad.a * 0.5 + broad.g * 0.5) + 0.75 * smoothstep(0.25, 0.75, damp) + (fine.g - 0.5) * 0.5 - cb.b), mud = smoothstep(-crisp, crisp, deep - cb.b);
 		vec4 soft_ = texture(g_noise, wp.xz * 0.16 + 0.2, 1.0); float patch_ = soft_.g; vec3 green = mix(vec3(0.135, 0.165, 0.060), vec3(0.205, 0.225, 0.080), smoothstep(0.44, 0.50, patch_)); green = mix(green, vec3(0.285, 0.275, 0.115), smoothstep(0.62, 0.67, patch_));
-		vec4 md = texture(g_mud, wp.xz / 1.35); float dry = smoothstep(0.33, 0.62, soft_.a * 0.62 + broad.r * 0.38 - 0.22 * damp + (md.a - 0.5) * 0.10) * smoothstep(0.02, 0.38, deep - cb.b), gap = (1.0 - md.b) * smoothstep(0.35, 0.8, dry);          // where it lay deep and the sun got at it, it has cracked into plates
+		vec4 md = texture(g_mud, wp.xz / 1.35); float dry = smoothstep(0.33, 0.62, soft_.a * 0.62 + broad.r * 0.38 - 0.22 * damp + (md.a - 0.5) * 0.10) * smoothstep(0.02, 0.38, deep - cb.b) * smoothstep(0.02, 0.30, wp.y - g_water), gap = (1.0 - md.b) * smoothstep(0.35, 0.8, dry);          // where it lay deep and the sun got at it, it has cracked into plates
 		vec3 bed = mix(vec3(0.275, 0.222, 0.150), vec3(0.430, 0.342, 0.225), dry) * (1.0 + (md.a - 0.5) * 0.40 * dry) * (1.0 - 0.60 * gap); bed *= 1.0 - 0.30 * smoothstep(0.16, 0.0, deep - cb.b);           // a darker rim, where it's thin and wet
 		vec3 swell = vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.45; float grown = (1.0 - dry) * smoothstep(0.63, 0.66, texture(g_noise, wp.xz * 0.075 + 0.6, 1.0).r * 0.66 + soft_.b * 0.20 + fine.r * 0.05 + damp * 0.26) * smoothstep(0.08, 0.4, deep - cb.b);
 		c = mix(c, green, moss * 0.88); c = mix(c, mix(bed, green, grown), mud);
@@ -234,6 +234,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 			float grow = smoothstep(0.42, 0.92, broad.r * 0.55 + broad.b * 0.25 + fine.g * 0.20 + 0.12 * n.y + 0.22 * (1.0 - baked.x));
 			float damp = smoothstep(0.70, 0.25, baked.x) * smoothstep(0.03, 0.14, baked.x);                       // corners out of doors; a dark room isn't one
 			if (k == 1 || k == 2 || k == 3 || k == 13) grow = smoothstep(0.66, 0.70, broad.r * 0.66 + fine.g * 0.16 + 0.30 * damp - (k == 1 ? 0.10 : 0.0)) * 0.8;                // on plaster it keeps to the damp, and has an edge
+			if (k != 5 && k != 10) grow *= smoothstep(0.05, 0.24, baked.x);                       // nothing green grows in the dark: not under floorboards, not behind a cupboard
 			c = mix(c, vec3(0.085, 0.120, 0.052) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.58 : k == 11 ? 0.20 : k == 10 ? 0.0 : k == 5 ? 0.30 : 0.72));
 			if (k != 0 || kind.y < 0.5) c = mix(c, c * vec3(0.62, 0.90, 0.92), smoothstep(-5.0, -26.0, wp.y) * 0.62);   // colour tells you depth
 			if (k != 10 && k != 5 && k != 0) c = mix(c, vec3(0.33, 0.27, 0.17) * (0.7 + 0.5 * fine.b), up * below * (k == 3 || k == 13 || k == 2 ? smoothstep(0.58, 0.61, broad.r * 0.70 + fine.b * 0.17 + 0.14 * damp) * 0.72 : smoothstep(0.38, 0.72, broad.r * 0.62 + fine.b * 0.38) * (k == 11 ? 0.30 : 0.62)));

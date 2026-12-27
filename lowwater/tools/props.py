@@ -583,12 +583,12 @@ def bed(m, rng, wood=None, quilt=None):
     for z, top in ((-1.02, 1.02), (1.02, .66)):
         for s in (-1, 1):
             with m.at((s * .50, 0, z)):
-                turned(m, [(0, 0), (.026, 0), (.036, .03), (.030, .07), (.038, .10), (.038, .12)], pc, 12); m.box((.076, .30, .076), pc, WOOD, .008, pos=(0, .27, 0), fine=True)
-                turned(m, [(.036, .42), (.024, .45), (.036, .48), (.030, .54), (.024, top - .14), (.034, top - .12), (.034, top - .10), (.020, top - .085), (.036, top - .045), (.034, top - .02), (.018, top), (.010, top + .008), (0, top + .01)], pc, 12)
+                turned(m, [(0, 0), (.026, 0), (.036, .03), (.030, .07), (.038, .10), (.038, .12)], pc, 22); m.box((.076, .32, .076), pc, WOOD, .008, pos=(0, .263, 0), fine=True)
+                turned(m, [(.036, .42), (.024, .45), (.036, .48), (.030, .54), (.024, top - .14), (.034, top - .12), (.034, top - .10), (.020, top - .085), (.036, top - .045), (.034, top - .02), (.018, top), (.010, top + .008), (0, top + .01)], pc, 22)
         n = 6; bh = top - .16
         for i in range(n): plank(m, (.92 / n - .004, bh - .42 + .045 * (1 - ((i + .5) / n * 2 - 1) ** 2), .018), bc, (-.46 + (i + .5) * .92 / n, .42 + (bh - .42) / 2, z), r, .005, .1)
         m.grid(lambda u, v, z=z: slab(u, v, .95, .07, .036, bh - .005, z, 0, .05), 12, 8, pc, WOOD, solid=False); m.N[-1] = -m.N[-1]; m.box((.94, .07, .034), pc, WOOD, .008, pos=(0, .40, z), fine=True)
-    for s in (-1, 1): plank(m, (.03, .15, 1.98), pc, (s * .485, .32, 0), r, .008, .05)
+    for s in (-1, 1): plank(m, (.03, .18, 1.98), pc, (s * .485, .333, 0), r, .008, .05)
     # mattress: striped ticking with corded edges, and a sheet over it, dipped where someone slept
     def rim(t, a, c, r):                                    # once round a rounded rectangle, t from 0 to 1
         sx, sz = a - r, c - r; q = np.array([2 * sz, r * math.pi / 2, 2 * sx, r * math.pi / 2] * 2); e = np.cumsum(q); d = (t % 1) * e[-1]; k = int(np.searchsorted(e, d, 'right')); k = min(k, 7); d -= e[k] - q[k]
@@ -601,7 +601,7 @@ def bed(m, rng, wood=None, quilt=None):
     for y in (.41, .588): m.tube([(x, y, z) for x, z in side[::4]] + [(side[0][0], y, side[0][1])], .0075, '#d3c6a6', CLOTH, 5, solid=False)
     dip = lambda x, z: .022 * np.exp(-(x / .27) ** 2 - ((z - .1) / .62) ** 2)
     def sheet(u, v):
-        x, z = (u - .5) * .97, (v - .5) * 1.98; q = 1 - .045 * np.abs(u * 2 - 1) ** 6 * np.abs(v * 2 - 1) ** 6; x, z = x * q, z * (1 + (q - 1) * .5); e = np.maximum(np.abs(x) / .485, np.abs(z) / .995); w = np.clip((e - .86) / .14, 0, 1)
+        x, z = (u - .5) * .97, (v - .5) * 1.98; q = 1 - .045 * np.abs(u * 2 - 1) ** 6 * np.abs(v * 2 - 1) ** 6; dx, dz = np.maximum(np.abs(x) - .405, 0), np.maximum(np.abs(z) - .915, 0); q = np.minimum(1, .078 / np.maximum(np.hypot(dx, dz), 1e-6)); x, z = np.sign(x) * (np.minimum(np.abs(x), .405) + dx * q), np.sign(z) * (np.minimum(np.abs(z), .915) + dz * q); e = np.maximum(np.abs(x) / .485, np.abs(z) / .995); w = np.clip((e - .86) / .14, 0, 1)
         return np.stack([x, .606 + .012 * (1 - e) - dip(x, z) - .028 * w ** 2 + .004 * noise(np.stack([x * 9 + z * 4, z * 5, x * 0], -1)), z], -1)
     tide = lambda c: lambda V: rgb(c) * (1 - wt * (.10 + .34 * np.exp(-((fbm(V * (3.1, 0, 3.1) + 5, 2) - .52) / .035) ** 2) + .16 * (fbm(V * (3.1, 0, 3.1) + 5, 2) > .52)))[..., None] * (1, 1 - .03 * wt, 1 - .10 * wt)          # rings where it dried
     m.grid(sheet, 22, 34, tide('#ebe5d8'), CLOTH, solid=False); point_out(m, (0, 0, 0)); m.box((.95, .16, 1.96), '#e2d8c0', CLOTH, pos=(0, .51, 0)); drop(m)
@@ -989,18 +989,29 @@ def bench(m, rng, W=1.6):
     m.box((W, .05, .42), WOODL, WOOD, pos=(0, .43, 0)); drop(m); m.box((W, .34, .06), WOODL, WOOD, pos=(0, .67, -.235)); drop(m)
 
 
+def sawn(m, E, th, color, kind=WOOD, b=.005, solid=False):
+    """A board cut to outline E (anticlockwise, seen from +z), th thick about z = 0, its edges rubbed round."""
+    E = np.asarray(E, float); r = lambda q: np.roll(q, -1, 0); d = norm(np.column_stack([r(E) - E, np.zeros(len(E))]))[:, :2]; o = np.column_stack([d[:, 1], -d[:, 0]]); a = np.roll(o, 1, 0); v = a + o; v /= np.maximum((v * o).sum(1, keepdims=True), .35)
+    I = E - v * b; soft = (a * o).sum(1) > .8; mean = norm(a + o); n0, n1 = np.where(soft[:, None], mean, o), np.where(r(soft)[:, None], r(mean), o); on = lambda q, z: np.column_stack([q, np.full(len(q), z)]); flat = lambda q: on(q, 0)          # corners stay corners, curves run smooth
+    k = {tuple(p): i for i, p in enumerate(map(tuple, I))}; F = np.array([[k[tuple(p)] for p in t] for t in ears(map(tuple, I))]); h = th / 2; P, N = [], []
+    for s in (-1, 1): Z = np.array((0., 0., s)); P.append(on(I, s * h)[F if s > 0 else F[:, ::-1]]); N.append(np.broadcast_to(Z, P[-1].shape))
+    def strip(A, za, B, zb, na, nb, ma, mb):
+        p, q, u, w = on(A, za), on(B, zb), on(r(B), zb), on(r(A), za); P.extend([np.stack([p, q, u], 1), np.stack([p, u, w], 1)]); N.extend([np.stack([na, nb, mb], 1), np.stack([na, mb, ma], 1)])
+    f0, f1 = flat(n0), flat(n1); strip(E, h - b, E, b - h, f0, f0, f1, f1)
+    for s in (-1, 1): Z = np.tile((0., 0., s), (len(E), 1)); strip(I, s * h, E, s * (h - b), Z, f0, Z, f1)
+    m.tris(np.concatenate(P), np.concatenate(N), color, kind, solid=solid)
+
+
 def pew(m, rng, W=1.6):
     """A church pew: shaped ends, a panelled back, a ledge for books behind."""
+    def bow(*p): return [tuple(q) for q in np.array(curve([(z, y, 0) for z, y in p], 6))[:, :2]]
+    E = [(-.27, .0), (.24, .0), (.24, .055), *bow((.24, .055), (.222, .075), (.215, .105), (.213, .24), (.215, .40), (.232, .46), (.243, .52), (.232, .58), (.195, .615), (.12, .632), (.04, .643), (-.06, .655), (-.115, .69), (-.145, .76), (-.155, .85), (-.165, .925), (-.188, .97), (-.228, .99), (-.27, .978), (-.293, .94), (-.292, .86), (-.278, .72), (-.27, .60))[1:]]
     for s in (-1, 1):
-        prof = [(-.27, 0), (.24, 0), (.24, .06), (.215, .09), (.215, .40), (.235, .50), (.20, .60), (.06, .645), (-.10, .67), (-.15, .74), (-.165, .92), (-.20, .985), (-.26, .99), (-.30, .94), (-.27, .60)]
-        q = np.array([(z, y) for z, y in prof]); c = q.mean(0) * (1, .95); x = s * (W / 2 - .022); k = tint(WOODC, rng); j = len(q)
-        for f in (-1, 1): m.tris([[(x + f * .021, c[1], c[0]), (x + f * .021, q[i][1], q[i][0]), (x + f * .021, q[(i + 1) % j][1], q[(i + 1) % j][0])] for i in range(j)], [[(f, 0, 0)] * 3] * j, k, WOOD, solid=False)
-        for i in range(j):
-            a, b = q[i], q[(i + 1) % j]; d = b - a; n = np.array([0, -d[0], d[1]]) if False else np.array([0, (a + b)[1] / 2 - c[1], (a + b)[0] / 2 - c[0]]); m.quad((x - .021, a[1], a[0]), (x + .021, a[1], a[0]), (x + .021, b[1], b[0]), (x - .021, b[1], b[0]), k * 1.15, WOOD, n, solid=False)
-        with m.at((x, .24, .0), yaw=90 * s): panel(m, .30, .26, WOODC, (0, 0, .018), rng, frame=.035, th=.012)
+        with m.at((s * (W / 2 - .022), 0, 0), yaw=-90): sawn(m, E, .042, tint(WOODC, rng), WOOD, .006)          # its front, +z of the pew, is to the right of the drawing
+        with m.at((s * (W / 2 - .022), .24, -.02), yaw=90 * s): panel(m, .30, .26, WOODC, (0, 0, .018), rng, frame=.035, th=.012)
     for i in range(3): plank(m, (W - .05, .026, .135), WOODL, (0, .44, -.13 + i * .137), rng, .007, .05, solid=False)
     n = 6
-    for i in range(n): plank(m, ((W - .06) / n - .004, .44, .016), WOODL, (-(W - .06) / 2 + (i + .5) * (W - .06) / n, .68, -.215), rng, .004, .05, solid=False, pitch=-6)
+    for i in range(n): plank(m, ((W - .06) / n - .0012, .44, .016), WOODL, (-(W - .06) / 2 + (i + .5) * (W - .06) / n, .68, -.215), rng, .004, .05, solid=False, pitch=-6)
     m.box((W - .03, .05, .055), WOODC, WOOD, .012, pos=(0, .915, -.24), fine=True, solid=False); m.box((W - .05, .06, .03), WOODC, WOOD, .006, pos=(0, .47, -.20), fine=True, solid=False)
     m.box((W - .05, .02, .13), WOODC, WOOD, .005, pos=(0, .72, -.295), fine=True, solid=False); m.box((W - .05, .035, .014), WOODC, WOOD, .004, pos=(0, .735, -.355), fine=True, solid=False)
     m.box((W, .05, .44), WOODL, WOOD, pos=(0, .43, 0)); drop(m); m.box((W, .52, .06), WOODL, WOOD, pos=(0, .66, -.225)); drop(m)

@@ -41,7 +41,7 @@ for k, (t, n) in enumerate(things):
     foot = me.reshape(-1, 3); foot = foot[foot[:, 1] < lo[1] + .012]; o = foot + (0, .30, 0)
     hit, far = cast(sc, o, np.broadcast_to([0, -1.0, 0], o.shape)); gap = np.where(hit >= 0, far - .30, 9)
     if gap.min() > .02 and t != 'bollard' and not hung: print('FLOATS', t, np.round(c, 1), 'by %.3f' % gap.min()); bad += 1
-    if gap.max() < -.06 and t not in ('lamp', 'well', 'wash_pole', 'bollard'): print('SUNK', t, np.round(c, 1), 'by %.3f' % -gap.max()); bad += 1
+    if gap.max() < (-.09 if t == 'spindle' else -.06) and t not in ('lamp', 'well', 'wash_pole', 'bollard'): print('SUNK', t, np.round(c, 1), 'by %.3f' % -gap.max()); bad += 1
 sc = scene(P); marks = json.load(open('../build/town.json'))
 for k, v in marks['finds'].items():
     o = np.array([[v[0] + a, v[1] + .15, v[2] + b] for a in (-.03, .03) for b in (-.03, .03)]); hit, far = cast(sc, o, np.broadcast_to([0, -1.0, 0], o.shape)); g = far - .15

@@ -209,6 +209,7 @@ class Mesh:
         prof = np.asarray(prof, float)
         if flip is None: flip = ((prof[1:, 0] + prof[:-1, 0]) * np.diff(prof[:, 1])).sum() < -1e-9     # faces out whichever way it was drawn
         if flip: prof = prof[::-1]
+        if seg >= 12 and arc == 360: seg = max(seg, min(40, math.ceil(math.pi / math.acos(1 - .0008 / max(np.abs(prof[:, 0]).max(), .002)))))          # round enough that no side of it is .8 mm out
         a = np.radians(np.linspace(0, arc, seg + 1))
         ring = np.stack([np.cos(a), np.zeros_like(a), np.sin(a)], 1)
         d = np.diff(prof, axis=0)
@@ -234,9 +235,9 @@ class Mesh:
         r = np.broadcast_to(np.asarray(r, float), len(pts))
         t = norm(np.gradient(pts, axis=0))
         up = np.array([0, 1.0, 0]) if abs(t[0][1]) < 0.9 else np.array([1.0, 0, 0])
-        fr = []
-        for ti in t:
-            x = norm(np.cross(up, ti)); y = np.cross(ti, x); fr.append((x, y)); up = y
+        x = norm(np.cross(up, t[0])); fr = [(x, np.cross(t[0], x))]
+        for o, ti in zip(t, t[1:]):          # carried round each corner by the turn itself, so it never twists or folds
+            w, c = np.cross(o, ti), max(o @ ti, -.999); x = x * c + np.cross(w, x) + w * (w @ x) / (1 + c); x = norm(x - ti * (x @ ti)); fr.append((x, np.cross(ti, x)))
         a = np.linspace(0, 2 * np.pi, seg + 1)
         V = np.array([[p + ri * (x * math.cos(q) + y * math.sin(q) * flat) for q in a] for p, ri, (x, y) in zip(pts, r, fr)])
         M = np.array([[x * math.cos(q) * flat + y * math.sin(q) for q in a] for (x, y) in fr])
@@ -540,7 +541,7 @@ class Scene:
         return (sky, bounce, lamp, land, alb) if cells else (sky, bounce, lamp)
 
 
-def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0):
+def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None):
     P, N, C, K, S, G = mesh.soup()
     A = np.concatenate([N, C, (K[:, None] + G)[..., None], S[..., None]], 2)
     lim = limit if callable(limit) else (lambda m: np.full(m.shape[:2], limit))
@@ -580,6 +581,12 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0):
         kd = np.floor(v[:, 9] + .5); flat_ = (np.abs(((p[j] - p[:, None]) * n[:, None]).sum(2)) < .05) & (kd[j] == kd[:, None]); w = (ok & flat_) * 1.0; w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
         sky, bounce, lamp = ((a[j] * w).sum(1) for a in (sky, bounce, lamp))
     idx = inv.reshape(-1, 3)
+    if calm is not None and (w := np.flatnonzero(calm(v[:, :3], n, v[:, 9]))).size > 12:          # a wall indoors: light comes in soft there, so each point takes the mean of what's round it on the same wall, as far as it can see
+        from scipy.spatial import cKDTree
+        big = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1); size = np.bincount(inv, np.repeat(big, 3), len(v))[w]; q = v[w, :3]; m_ = n[w]
+        d, j = cKDTree(np.concatenate([q, m_ * 6], 1)).query(np.concatenate([q, m_ * 6], 1), 64, distance_upper_bound=1.15, workers=1); ok = j < len(w); j = np.where(ok, j, 0); ok &= np.abs(((q[j] - q[:, None]) * m_[:, None]).sum(2)) < .05
+        a_, b_ = np.nonzero(ok); to = q[j[a_, b_]] - q[a_]; far = np.linalg.norm(to, axis=1); far[far == 0] = 1; ok[a_, b_] = scene.s.run((q[a_] + m_[a_] * .06).astype(np.float32), (to / far[:, None]).astype(np.float32), query='OCCLUDED', dists=far.astype(np.float32)) < 0; ok[d == 0] = True
+        g = ok * np.exp(-(np.where(ok, d, 9) / .55) ** 2) * (size[j] + 1e-4); g /= g.sum(1, keepdims=True); sky[w], bounce[w] = ((a[w][j] * g).sum(1) for a in (sky, bounce))
     return dict(p=v[:, :3], n=n, c=np.clip(v[:, 6:9], 0, 1), k=v[:, 9], s=v[:, 10], sky=sky, bounce=bounce, lamp=np.clip(lamp, 0, 1), i=idx[:, ::-1])
 
 

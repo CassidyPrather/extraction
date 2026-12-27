@@ -292,6 +292,12 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
                 m.box((1.55, .10, .16), STN, STONE, .025, pos=(x, 1.65, .05), solid=False)
                 for k in (-1, 1): m.box((.15, 2.95, .06), STN, STONE, .02, pos=(x + k * .685, 3.16, .012), solid=False)
                 pr.arch(m, x, 4.6, .6, .6, 9, .16, -.02, .045, STN, CHALK, rng, .014)
+    e = D / 2 - T
+    for x, yaw, runs in ((-L / 2 + .404, 90, [(-e, e)]), (L / 2 - T - .004, -90, [(-e, -1.02), (1.02, e)])):      # and round both ends, up to the door
+        with m.at((x, 0, 0), yaw=yaw):
+            for u, v in runs:
+                for c, a, b in band: m.quad((u, a, 0), (v, a, 0), (v, b, 0), (u, b, 0), c, PLASTER, (0, 0, 1), solid=False)
+                m.box((v - u, .16, .07), STN2, STONE, .02, pos=((u + v) / 2, .10, .02), solid=False)
     for k in range(7):                                                                                  # plaster gone, the stones showing
         s, x, y = rng.choice([-1, 1]), rng.uniform(-L / 2 + 1, L / 2 - 1), rng.uniform(1.5, H - .8)
         if min(abs(abs(x) - abs(w - L / 2)) for w in wins) < 1.75: continue

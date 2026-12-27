@@ -14,8 +14,8 @@ import meshoptimizer as mo
 from meshoptimizer import simplifier
 
 TILE, WEED = 4, 6
-LEAVES = [1, 1, .85, .6, .42, .28, .15, .06]             # leaves can't be merged: a tree further off has fewer
-STEPS = [.008, .02, .045, .1, .22, .5, 1.1, 2.5]
+LEAVES = [1, 1, 1, .85, .6, .42, .28, .15, .06]             # leaves can't be merged: a tree further off has fewer
+STEPS = [.0022, .008, .02, .045, .1, .22, .5, 1.1, 2.5]
 OPT = mo.SIMPLIFY_ERROR_ABSOLUTE
 
 
@@ -85,7 +85,7 @@ def thin(job):
     if part.startswith('cast'):                          # shape is all that matters: one point where several met, and no colour
         _, first, i = np.unique(np.round(P * 2e3), axis=0, return_index=True, return_inverse=True); P = P[first]; I = i.reshape(-1).astype('<i4')[I]
         I = I[(I[:, 0] != I[:, 1]) & (I[:, 1] != I[:, 2]) & (I[:, 0] != I[:, 2])]; N, C, U, W = (np.broadcast_to(np.zeros(1, '<f4'), (len(P), q)).copy() for q in (3, 4, 2, 2)); N[:, 1] = 1
-    small, far = '~' in part, part.startswith('shore')
+    small, far = '~' in part, part.startswith('shore'); true_ = .0015 if part.startswith(('lite', 'shore', 'walls', 'civic')) else .0005          # how far from the shape as built, at arm's length
     cell = 160. if far else 72. if part == 'ground' else 15. if not small else 20. if part.endswith('2') else 12.
     # what is all one thing and not too big stays in one block; where a wall or the ground must be cut, both sides hold on to the points of the cut, or light would show through
     spot = np.unique(np.round(P * 1e4).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1); S = spot[I]; n = S.max() + 1
@@ -101,12 +101,12 @@ def thin(job):
         w = lambda err, turn, tint: err / size * np.array([1 / turn] * 3 + [1 / tint] * 6 + [4.] * 2)
         if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .03, held=held)
         elif part not in ('ground', 'meadow'):               # a hair off a wall is nothing, but it's more than the thickness of a label on a tin
-            fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e, held=held) for k, e in ((fine == 0, .0015), (fine == 1, .0004), (fine == 2, .00012)) if k.any()])
+            fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e, held=held) for k, e in ((fine == 0, true_), (fine == 1, min(true_, .0004)), (fine == 2, .00012)) if k.any()])
         lods, more = [], {}
-        if not small and len(i) > 900:
+        if len(i) > 900:
             last = len(i); kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; body = (kind != WEED) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
-            for e, part_ in zip(STEPS, LEAVES):
-                j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1), e, part != 'ground', part == 'ground', held) if len(rest) else rest
+            for e, part_ in list(zip(STEPS, LEAVES))[true_ > .001:3 if small else None]:
+                j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
                 if len(rods): j = np.r_[j, fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True, held=held)]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02), held=held)]          # tiles get plainer but never go, or there'd be holes

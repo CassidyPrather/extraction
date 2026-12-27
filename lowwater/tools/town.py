@@ -355,7 +355,7 @@ def rooms(m, w, d, n, sh, kind, rng):
                 a, b = .115, h - .125; q = lambda f: a + (b - a) * f
                 for lo, hi in ((0, a), (b, h)): m.box((.030, hi - lo, .030), WOODC, WOOD, .003, pos=(0, (lo + hi) / 2, 0), solid=False, fine=True)
                 pr.turned(m, [(.0145, a), (.0105, q(.020)), (.0105, q(.035)), (.0155, q(.052)), (.0155, q(.066)), (.0100, q(.085)), (.0150, q(.13)), (.0190, q(.19)), (.0205, q(.24)), (.0190, q(.30)), (.0150, q(.40)), (.0118, q(.55)), (.0100, q(.74)), (.0095, q(.88)), (.0150, q(.915)), (.0150, q(.932)), (.0105, q(.95)), (.0105, q(.975)), (.0145, b)], WOODC, 10, solid=False, crease=40)
-        newel(x0 + .02, 0, bot + .03); newel(x0 + .02, sh + .048, top, 1.112); newel(-iw + .05, sh + .048, top, 1.112); pr.beam(m, (x0 + .02, .98, bot), (x0 + .02, sh + 1.02, top), .055, .055, WOODL, rng)
+        newel(x0 + .02, 0, bot + .09, 1.02); newel(x0 + .02, sh + .048, top, 1.112); newel(-iw + .05, sh + .048, top, 1.112); pr.beam(m, (x0 + .02, .98 - .09 * (sh + .04) / (bot - top), bot + .09), (x0 + .02, sh + 1.02, top), .055, .055, WOODL, rng)
         for i in range(st - 1): baluster(x0 + .02, (i + 1) * sh / st - .05, gz + .1 + (st - i - .5) * run * .92, .93)          # they stand on the string
         k = int((x0 + iw) / .16)
         for i in range(1, k): baluster(-iw + .05 + (x0 + iw - .05) * i / k, sh + .048, top, .952)
@@ -635,7 +635,7 @@ def tracks(m, rng):
             q = np.sign(a) * (np.minimum(abs(a), 1) * w + np.maximum(abs(a) - 1, 0) * .085); x, z = o[0] + c * r - z_ * q, o[1] + z_ * r + c * q
             h = np.interp(abs(a), at_, deep_) * np.interp(u, [0, .05, .9, 1], [.0, .8, 1, .2]) * (.8 + .5 * noise(np.stack([x * 7, x * 0, z * 7], -1))); return np.stack([x, h * k, z], -1)
         for a, b, kind, sw in ((0, 4, COBBLE, 1.0), (4, 8, PLAIN, 1.0), (8, K, COBBLE, 1.0)):
-            m.grid(lambda u, v: f(u, (a + (b - a) * v) / K), 16, b - a, '#5f5442' if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + sw, solid=False)
+            m.grid(lambda u, v: f(u, (a + (b - a) * v) / K), 12, b - a, '#5f5442' if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + sw, solid=False)
             P, N = m.P[-1], m.N[-1]; N = N * np.sign(N[..., 1:2]); y = net(P[..., 0], P[..., 2]); m.P[-1] = np.stack([P[..., 0], y + .006, P[..., 2]], -1); m.N[-1] = N
             t = m.P[-1]; f_ = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 1] < 0
             if f_.mean() > .5:
@@ -1513,7 +1513,7 @@ def lite(built):
             ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
             no = getattr(src, 'shadeless', ())
             for j, (i, e) in enumerate(zip(ends, ends[1:])):
-                if j in no or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
+                if j in no or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
             back = np.array([.88, -.10, -.39]) * (.13 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own. Not a door or a chair, thinner than that: the sun would get in between them and their shadows
             k = np.concatenate(keep)
@@ -1575,6 +1575,8 @@ SMALL = [.05, .13, .35]          # across, in metres
 
 HALLS = [(36.5, -3.6, 5, 5.4), (-20.6, -52, 5.4, 5), (-18.8, 31.2, 5.4, 4.5), (2.4, 31.2, 5.7, 4.5), (31, 43.4, 5, 5.4), (1.2, -17.6, 8.6, 5.4), (-9.6, -17.2, 3.4, 3.4)]        # places with an inside: x, z, half sizes
 
+def walled(p, n, k): return (np.floor(k + .5) == PLASTER) & (np.abs(n[:, 1]) < .3) & np.any([(np.abs(p[:, 0] + n[:, 0] * .3 - x) < u - .3) & (np.abs(p[:, 2] + n[:, 2] * .3 - z) < v - .3) for x, z, u, v in HALLS], 0)          # painted walls you can stand between
+
 def bake(job):
     name, m, rays, gl = job; sc = lit(load_glow(gl))
     if name[:4] in ('lite', 'cast'): return name, {name: finish(m, sc, 6.0, 12)}
@@ -1589,7 +1591,7 @@ def bake(job):
         if not len(w): continue
         t = Mesh()
         for l in 'PNCKSG': setattr(t, l, [getattr(m, l)[i] for i in w])
-        out[name + ('' if b == 3 else f'~{b}')] = finish(t, sc, lim, 40 if name == 'boathouse' else rays, soft=(.16 if name == 'boathouse' else .10) if name not in ('ground', 'shore', 'meadow') else 0)
+        out[name + ('' if b == 3 else f'~{b}')] = finish(t, sc, lim, 40 if name == 'boathouse' else rays, soft=(.16 if name == 'boathouse' else .10) if name not in ('ground', 'shore', 'meadow') else 0, calm=walled if b == 3 and (name[:2] == 'h_' or name == 'civic') else None)
     d = out[name]
     if m.col: d['col'] = np.concatenate(m.col).reshape(-1, 3)
     return name, out
