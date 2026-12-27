@@ -1,47 +1,55 @@
-"""Sounds the library doesn't have, made from noise and sines. python3 tools/sounds.py (from lowwater/)"""
+"""Sounds nobody recorded, made from noise and sines. python3 tools/sounds.py (from lowwater/)
+What somebody did record is in ../assets/audio; tools/pack.gd says which."""
 import os, numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt, fftconvolve
-SR = 44100; rng = np.random.default_rng(1); os.makedirs('build/snd', exist_ok=True)
+SR = 44100; rng = np.random.default_rng(1); os.makedirs('build/snd', exist_ok=True); [os.remove(f'build/snd/{f}') for f in os.listdir('build/snd')]
 T = lambda s: np.arange(int(s * SR)) / SR
 def bp(x, lo, hi): return sosfilt(butter(2, [lo, hi], 'band', fs=SR, output='sos'), x)
 def lp(x, f): return sosfilt(butter(2, f, fs=SR, output='sos'), x)
 def hall(x, s=2.5, wet=.5, dark=2500):
     n = int(s * SR); ir = lp(rng.normal(size=n), dark) * np.exp(-np.arange(n) / SR * 5 / s); ir /= np.sqrt((ir ** 2).sum())
     y = fftconvolve(np.r_[x, np.zeros(n)], ir); return np.r_[x, np.zeros(len(y) - len(x))] + y * wet
-def loop(x, s=1.0):
-    n = int(s * SR); w = np.linspace(0, 1, n); y = x[n:].copy(); y[-n:] = y[-n:] * np.sqrt(1 - w) + x[:n] * np.sqrt(w); return y
+# Outdoors there is no hall: only the far side answers, late and dull. (seconds, level, low-pass)
+def air(x, back=((.09, .10, 3000), (.21, .07, 2200), (.37, .04, 1500))):
+    y = np.r_[x, np.zeros(int((back[-1][0] + .05) * SR))]
+    for d, g, c in back: i = int(d * SR); y[i:i + len(x)] += lp(x, c)[:len(y) - i] * g
+    return y
 def save(n, x, g=.85): wavfile.write(f'build/snd/{n}.wav', SR, (np.clip(x / np.abs(x).max() * g, -1, 1) * 32767).astype('int16'))
 def saw(f, k=24, roll=1.2): 
     p = 2 * np.pi * np.cumsum(f) / SR; return sum(np.sin(p * i + i * i) / i ** roll for i in range(1, k))
 # the dam's horn: two low notes, heard down a valley
 t = T(5.5); e = np.clip(t / .35, 0, 1) * np.clip((5.2 - t) / .6, 0, 1); f = 73 * (1 - .04 * np.exp(-t * 5))
-save('horn', hall(lp(saw(f + .3 * np.sin(5 * t)) + .8 * saw(f * 1.335), 900) * e, 5, 1.3, 900))
+save('horn', air(lp(saw(f + .3 * np.sin(5 * t)) + .8 * saw(f * 1.335), 1300) * e, ((.31, .30, 800), (.83, .22, 600), (1.55, .13, 450), (2.3, .07, 350))))
 # a Heron calls: hollow, rising, nearly a bird
 def call(a, b, s, g=6): t = T(s); f = a + (b - a) * np.clip(t / s * 1.2, 0, 1) ** 1.6 + 7 * np.sin(2 * np.pi * g * t); return (np.sin(2 * np.pi * np.cumsum(f) / SR) + .5 * np.sin(4 * np.pi * np.cumsum(f) / SR + 1) + .25 * saw(f / 2, 9)) * np.sin(np.pi * np.clip(t / s, 0, 1)) ** .6
-save('heron_see', hall(np.r_[call(310, 520, .5), np.zeros(3000), call(330, 760, .9, 11)], 2.2, .5))
-save('heron_idle', hall(np.r_[call(180, 150, 1.1, 4), np.zeros(9000), call(150, 168, .7, 4)], 3, .7, 1500))
-save('heron_hurt', hall(np.r_[call(900, 340, .55, 23), call(420, 160, 1.2, 17)], 2, .5))
-t = T(1.6); save('heron_down', hall(np.r_[saw(np.linspace(220, 28, len(t)), 16) * np.exp(-t * .8)], 3, .6, 1200))
-# the lens winds up while it is looking at you
-t = T(2.0); save('lens', loop(np.sin(2 * np.pi * 440 * t) * (.6 + .4 * np.sin(2 * np.pi * 8 * t)) + .4 * np.sin(2 * np.pi * 662 * t), .5), .5)
-# water
-n = rng.normal(size=int(13 * SR)); sw = .7 + .3 * np.sin(2 * np.pi * T(13) / 6)
-save('roar', loop(lp(n, 420) * 1.6 + bp(n, 500, 2600) * .35 * sw, 2.0), .8)
-x = np.zeros(int(9 * SR))
-for _ in range(60):
-    i = rng.integers(0, len(x) - 9000); t = T(rng.uniform(.05, .16)); f = rng.uniform(260, 700); y = np.sin(2 * np.pi * f * (1 + t * 2.2) * t) * np.exp(-t * 38) * np.clip(t * 300, 0, 1) * rng.uniform(.2, 1); x[i:i + len(y)] += y
-save('lap', loop(x + bp(rng.normal(size=len(x)), 200, 900) * .05 * (.5 + .5 * np.sin(2 * np.pi * T(9) / 3)), 1.0), .6)
-t = T(.8); save('splash', bp(rng.normal(size=len(t)), 300, 5000) * np.exp(-t * 7) * np.clip(t * 90, 0, 1) + .5 * np.sin(2 * np.pi * (180 + 500 * t) * t) * np.exp(-t * 14))
-t = T(.5); save('rope', bp(rng.normal(size=len(t)), 700, 3200) * np.sin(np.pi * t / .5) ** 2 * (.6 + .4 * np.sign(np.sin(2 * np.pi * 34 * t))), .5)
-t = T(1.2); save('thud', lp(rng.normal(size=len(t)), 260) * np.exp(-t * 16) * 3 + np.sin(2 * np.pi * 58 * t) * np.exp(-t * 9))
+save('heron_see', air(np.r_[call(310, 520, .5), np.zeros(3000), call(330, 760, .9, 11)]))
+save('heron_idle', air(np.r_[call(180, 150, 1.1, 4), np.zeros(9000), call(150, 168, .7, 4)]))
+save('heron_hurt', air(np.r_[call(900, 340, .55, 23), call(420, 160, 1.2, 17)]))
+t = T(2.6); save('heron_down', air(saw(220 * (28 / 220) ** np.clip(t / 2.0, 0, 1), 16) * np.exp(-t * .9) * np.clip(t / .03, 0, 1) * np.clip((2.6 - t) / .8, 0, 1)))
+# the lens winds up while it is looking at you: a second and a half is a whole number of every wave in it
+t = T(1.5); save('lens', np.sin(2 * np.pi * 440 * t) * (.6 + .4 * np.sin(2 * np.pi * 8 * t)) + .4 * np.sin(2 * np.pi * 662 * t), .5)
+# the lake catches you: a wall of water comes, breaks over your head, and then you are under it
+t = T(5.0); n = rng.normal(size=len(t)); k = 1 / (1 + np.exp(-(t - 1.15) * 9))          # above, then below
+x = (bp(n, 300, 6000) * .8 + lp(n, 300) * 2.2) * np.clip(t / .9, 0, 1) ** 2 * (1 - k) + lp(lp(n, 260), 260) * 4 * k * np.exp(-np.clip(t - 1.2, 0, 9) * .8)
+for _ in range(46): i = int(rng.uniform(1.15, 3.6) * SR); u = T(rng.uniform(.05, .13)); f = rng.uniform(150, 520); x[i:i + len(u)] += np.sin(2 * np.pi * f * (1 + 2 * u) * u) * np.exp(-u * 30) * np.clip(u * 200, 0, 1) * rng.uniform(.1, .5)
+save('swept', np.tanh(x * .9) * np.clip((5 - t) / 1.2, 0, 1))
+# a heavy thing sets down: the ground's note, and the knock of what it is made of
+t = T(1.2); n = rng.normal(size=len(t)); save('thud', (lp(n, 260) * np.exp(-t * 16) * 3 + np.sin(2 * np.pi * 58 * t) * np.exp(-t * 9) + bp(n, 300, 2400) * np.exp(-t / .012) * 1.6 + sum(a * np.sin(2 * np.pi * f * t + f) * np.exp(-t / d) for f, a, d in ((143, .7, .09), (261, .6, .06), (407, .4, .045), (688, .25, .03)))) * np.clip(t / .001, 0, 1))
 def strike(f, s, ps, d): t = T(s); return sum(a * np.sin(2 * np.pi * f * r * t + r) * np.exp(-t * d * q) for r, a, q in ps) * np.clip(t * 900, 0, 1)
-B = ((.5, .5, .4), (1, 1, 1), (1.19, .7, 1.3), (1.5, .5, 1.6), (2, .8, 1.5), (2.74, .4, 2.6), (4.1, .25, 4))
-save('handbell', strike(1180, 1.6, ((1, 1, 1), (2.76, .6, 1.8), (5.4, .35, 3)), 3.0))
-save('churchbell', hall(strike(196, 7, B, .55), 4, .5))
+# The church bell. It is 0.96 m across, so it strikes near G4, which is also the key of the tunes.
+# (ratio, level, seconds to die), as measured on real ones; each partial is a pair, not quite in tune.
+B = ((.5, .30, 20), (1, .55, 13), (1.186, 1, 12), (1.5, .35, 6), (2, .75, 5), (2.02, .30, 4), (2.51, .30, 3.5), (2.98, .55, 4), (3.08, .28, 3.5), (4.10, .50, 3.0), (5.33, .40, 2.6), (6.68, .30, 2.2), (8.06, .28, 1.8), (8.30, .20, 1.8), (10.5, .18, 1.3), (12.6, .12, .9))
+t = T(14); n = rng.normal(size=len(t)); x = 2.4 * bp(n, 1500, 7000) * np.exp(-t / .007) + .8 * bp(n, 500, 1800) * np.exp(-t / .018)
+for i, (r, a, d) in enumerate(B): x += a * np.exp(-6.91 * t / d) * (np.sin(2 * np.pi * 392 * r * t + i) + .45 * np.sin(2 * np.pi * (392 * r + .35 + .22 * i) * t + 2 * i))
+save('churchbell', air(x * np.clip(t / .0008, 0, 1) * np.clip((14 - t) / 1.5, 0, 1), ((.13, .16, 3000), (.34, .10, 2000), (.8, .06, 1200))))
 save('tick', np.r_[strike(2100, .05, ((1, 1, 1), (1.7, .6, 1)), 120), np.zeros(int(.45 * SR)), strike(1750, .05, ((1, 1, 1), (1.7, .6, 1)), 120), np.zeros(int(.45 * SR))], .35)
-def brass(f, s): t = T(s); e = np.clip(t / .06, 0, 1) * np.clip((s - t) / .12, 0, 1); v = f * (1 + .006 * np.sin(2 * np.pi * 5.4 * t) * np.clip(t * 2, 0, 1)); return lp(saw(v, 18, .9), 600 + 1500 * .7) * e
-for i, f in enumerate((233.1, 293.7, 349.2, 466.2)): save(f'cornet_{i + 1}', hall(brass(f, 1.1), 2, .3))
+# brighter the harder it is blown, which is what makes it brass: the bell lets everything out up to a kilohertz or so
+def brass(f, s):
+    t = T(s); e = np.clip(t / .05, 0, 1) ** .7 * np.clip((s - t) / .14, 0, 1); p = 2 * np.pi * np.cumsum(f * (1 + .006 * np.sin(2 * np.pi * 5.4 * t) * np.clip(t * 2 - .4, 0, 1) - .02 * np.exp(-t / .025))) / SR
+    tone = lambda c: sum(np.sin(p * i + i * i) * (f * i / (f * i + 200)) / (1 + (f * i / c) ** 2.4) for i in range(1, 25))
+    return (tone(600) * e + tone(1500) * e ** 3 * (.75 + .25 * np.exp(-t / .12)) + bp(rng.normal(size=len(t)), 900, 5000) * .15 * np.exp(-t / .02)) * np.clip(t / .004, 0, 1)
+for i, f in enumerate((233.1, 293.7, 349.2, 466.2)): save(f'cornet_{i + 1}', air(brass(f, 1.1), ((.16, .13, 1800), (.42, .09, 1200), (.95, .05, 800))))
 # a music-box tune for a window lighting: five endings, each a bit fuller than the last
 def box(f, s=2.2): return strike(f, s, ((1, 1, 1), (2.0, .25, 1.6), (5.8, .18, 5)), 2.4)
 N = dict(G4=392, A4=440, B4=493.9, D5=587.3, E5=659.3, Fs5=740, G5=784, A5=880, B5=987.8, D6=1174.7, D4=293.7, G3=196, E4=329.6, C5=523.3, C4=261.6)
@@ -55,7 +63,7 @@ for k in range(5):
     if k >= 2: [put(n, b + .5, .22, 2) for n, b in tune[::2]]
     if k >= 3: [put(n, b, .3, .5) for n, b in tune]
     if k >= 4: [put(n, b + .25, .2, 2) for n, b in bass]
-    save(f'window_{k + 1}', hall(x, 3, .35, 5000), .7)
+    save(f'window_{k + 1}', air(hall(x, 1.1, .16, 5000)), .7)
 # a slow pad for the ride down
 def pad(notes, s=16):
     t = T(s); x = 0
@@ -68,12 +76,3 @@ for i, c in enumerate(seq): p = pad(c); j = int(i * 11 * SR); x[j:j + len(p)] +=
 for i, (n, b) in enumerate(tune[:8]): y = box(N[n] * .5, 4) * 3; j = int((14 + b * 5.2) * SR); x[j:j + len(y)] += y
 save('descent', hall(x, 5, .5, 2500), .6)
 print(sorted(os.listdir('build/snd')))
-# gulls: a mew that jumps up and falls away, the laughing call, and a short bark
-def mew(lo, top, end, s, rough=.25):
-    t = T(s); u = t / s; f = np.where(u < .16, lo + (top - lo) * np.sin(u / .16 * np.pi / 2), top + (end - top) * np.clip((u - .16) / .84, 0, 1) ** 1.35) * (1 + .010 * np.sin(2 * np.pi * 27 * t + rng.uniform(0, 6)) + .006 * np.cumsum(rng.normal(size=len(t))) / 90)
-    p = 2 * np.pi * np.cumsum(f) / SR; x = sum(a * np.sin(p * (i + 1) + i) for i, a in enumerate((.55, 1, .8, .55, .3, .22, .12, .07))); x = x * (1 - rough + rough * np.sin(p / 2)) + bp(rng.normal(size=len(t)), 1800, 5200) * .10
-    return (bp(x, 900, 3600) + .35 * x) * np.clip(u / .05, 0, 1) * np.clip((1 - u) / .35, 0, 1) ** .8
-gap = lambda s: np.zeros(int(s * SR))
-laugh = lambda n, top: np.concatenate([q for i in range(n) for q in (mew(640, top * (1 - .025 * i), 700, .30 - .008 * i, .32) * (1 - .06 * i), gap(.05 + .006 * i))])
-for i, x in enumerate((np.r_[mew(560, 1050, 640, .85), gap(.16), mew(600, 1120, 660, .62), gap(.10), laugh(7, 1130)], np.r_[mew(620, 1180, 690, .70), gap(.35), mew(600, 1100, 650, .85)], laugh(5, 1010), mew(590, 1090, 600, 1.0), np.r_[mew(500, 760, 560, .16, .5), gap(.11), mew(500, 780, 540, .17, .5), gap(.13), mew(500, 740, 520, .19, .5)])):
-    save(f'gull_{i + 1}', hall(x, 2.6, .35, 3800), .7)
