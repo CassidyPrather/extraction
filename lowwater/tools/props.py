@@ -962,13 +962,13 @@ def bench(m, rng, W=1.6):
     c = '#2f4a44'; j0 = len(m.P); r = own(rng); wt = wet(m)
     for s in (-1, 1):
         with m.at((s * (W / 2 - .13), 0, 0)):
-            F = lambda pts, r, w=.036: strap(m, [(0, y, z) for z, y in pts], w, (1, 0, 0), c, r * 1.7, METAL, 4)
+            F = lambda pts, r, w=.036: strap(m, [(0, y, z) for z, y in pts], w, (1, 0, 0), c, r * 1.7, METAL, 3)
             F([(.24, .012), (.215, .02), (.20, .12), (.215, .28), (.19, .40), (.12, .435)], .014); F([(-.27, .012), (-.245, .02), (-.20, .16), (-.185, .32), (-.20, .42), (-.235, .60), (-.285, .84), (-.315, .88), (-.335, .855), (-.32, .835)], .014)
             F([(.19, .40), (.05, .415), (-.10, .400), (-.195, .40)], .013); F([(.20, .13), (.08, .19), (-.06, .19), (-.20, .15)], .010, .026)
             F([(.21, .40), (.255, .50), (.235, .615), (.14, .655), (-.03, .645), (-.235, .615)], .013); strap(m, [(0, .600, .245), (0, .652, .16), (0, .668, .02), (0, .655, -.12)], [.030, .054, .054, .030], (1, 0, 0), c, .014, METAL, 4)
             for z, y, r_ in ((.10, .30, .070), (-.055, .30, .070), (.0, .53, .075)):
-                strap(m, loop(r_, 15, 'yz', (0, y, z)), .022, (1, 0, 0), c, .012, METAL); q = [(0, y + r_ * .80 * C(k * TAU / 5) , z + r_ * .80 * Sn(k * TAU / 5)) for k in range(5)]
-                for k in range(5): e = np.array(q[k]); o = np.array([0, y, z]); strap(m, [o + (e - o) * .18, o + (e - o) * .62, e + (e - o) * .16], [.010, .018, .008], (1, 0, 0), c, .010, METAL, 2)          # a flower in each ring, as cast
+                strap(m, loop(r_, 12, 'yz', (0, y, z)), .022, (1, 0, 0), c, .012, METAL); q = [(0, y + r_ * .80 * C(k * TAU / 5) , z + r_ * .80 * Sn(k * TAU / 5)) for k in range(5)]
+                for k in range(5): e = np.array(q[k]); o = np.array([0, y, z]); strap(m, [o + (e - o) * .18, o + (e - o) * .62, e + (e - o) * .16], [.010, .018, .008], (1, 0, 0), c, .010, METAL, 1)          # a flower in each ring, as cast
                 with m.at((0, y, z), roll=-90 * s): m.lathe([(.020, -.012), (.022, 0), (.020, .012), (.010, .017), (0, .017)], c, METAL, 10, solid=False)
             for sz in (.24, -.27): m.box((.060, .014, .080), c, METAL, .005, pos=(0, .007, sz), fine=True, solid=False); nail(m, (s * .016, .014, sz), 1, 1, .008, IRONL)
     low = int(r.integers(3)) if wt else -1; n_ = [(q, 0) for q in (-1 + .26 / W, 1 - .26 / W)]
@@ -1363,6 +1363,60 @@ def bucket(m, rng, water=False):
         r = own(rng); rusty(m, j0, .0, 30); stood(m, j0, .045); silt(m, -.084, -.084, .084, .084, r, .014, '', 9, .1, y=.0305)
         for i, a in enumerate(r.uniform(0, TAU, 5)): rust(m, 0, (.165, .035 + .13)[i % 2], .0012, r.uniform(.04, .09), .013, r, OAK, '#5d3a22'); onto(m, R, a)
 
+def broom(m, rng, L=1.32):
+    """A besom of birch twigs bound to an ash stick, standing on its head at the origin and going up +y."""
+    r = own(rng); m.tube([(.003 * math.sin(q * 3), .30 + (L - .30) * q, .003 * math.sin(q * 5)) for q in np.linspace(0, 1, 9)], [.0135, *[.0140] * 7, .0115], '#a98a5e', WOOD, 9, solid=False)
+    m.lathe([(0, .02), (.090, .012), (.080, .10), (.058, .22), (.040, .33), (.024, .395), (.013, .41)], '#5d4530', LAID, 18, solid=False)
+    for i in range(46): a, q = r.uniform(0, TAU), r.uniform(.8, 1.12); m.tube([(.038 * C(a), .335, .038 * Sn(a)), (.062 * q * C(a), .20, .062 * q * Sn(a)), (.100 * q * C(a), r.uniform(.0, .035), .100 * q * Sn(a))], [.0030, .0026, .0010], tint('#7a5c3f', r, .7, 1.25), CLOTH, 4, solid=False)
+    for y, k in ((.345, .040), (.265, .054)): [m.tube(loop(k - .0015 * j, 17, 'xz', (0, y + j * .0075, 0)), .0042, '#b79a68', CLOTH, 5, solid=False) for j in range(3)]
+
+def boot(m, c, s=1.0, tip=0.0):
+    """One rubber boot, its toe along +z, its mouth open. tip: how far it has fallen over, degrees."""
+    with m.at((0, .042 * s * math.sin(math.radians(abs(tip))), 0), scale=s, roll=tip):
+        Y, X, Z = [.316, .24, .15, .115, .095, .075, .05, .016], [.058, .0555, .0485, .0470, .0480, .0465, .0455, .0440], [.058, .0575, .0540, .0535, .0560, .0555, .0580, .0570]          # the leg, to the heel, with its creases at the ankle; then the foot
+        def leg(u, v): i = np.round(v * 21).astype(int); q = np.linspace(0, 7, 22)[i]; at = lambda A: np.interp(q, range(8), A); t = u * TAU; cr = 1 + .030 * np.sin(q * 8 + np.sin(t)) * np.exp(-((q - 3.4) / 1.3) ** 2); return np.stack([at(X) * np.cos(t) * cr, at(Y), at(Z) * np.sin(t) * cr], -1)
+        z_, h_, w_ = [.0, .04, .075, .11, .145, .170, .186, .194], [.128, .108, .086, .072, .066, .055, .036, .004], [.043, .0455, .0450, .0470, .0460, .0390, .0265, .004]
+        def foot(u, v): z = np.interp(v * 7, range(8), z_); h, w = np.interp(v * 7, range(8), h_), np.interp(v * 7, range(8), w_); t = u * math.pi; return np.stack([w * np.sign(np.cos(t)) * np.abs(np.cos(t)) ** .8, .015 + h * np.sin(t) ** .75, z], -1)
+        for fn, nu, o in ((leg, 22, None), (foot, 14, (0, .02, .07))):
+            m.grid(fn, nu, 21 if o is None else 14, lambda V: rgb(c) * (.82 + .3 * noise(V * 25))[..., None], METAL, solid=False)
+            if o: point_out(m, o)
+            else: face_out(m)
+        m.lathe([(.0580, .298), (.0605, .302), (.0605, .318), (.0560, .320)], mix(c, '#101312', .55), METAL, 22, solid=False); m.lathe([(.0560, .320), (.0530, .312), (.046, .20), (0, .19)], mix(c, '#101312', .75), CLOTH, 22, solid=False, flip=False)
+        a = np.linspace(0, TAU, 33); sz = .0685 + np.sin(a) * .132; sole = np.stack([np.sign(np.cos(a)) * np.interp(sz, [-.0625, -.05, -.03, 0, .04, .11, .145, .170, .186, .2005], [0, .031, .045, .0505, .0485, .0505, .0490, .0430, .0330, 0]), a * 0, sz], 1); k = np.asarray(rgb('#8d8168')); m.tris([[sole[i] + (0, .001, 0), sole[i + 1] + (0, .001, 0), (0, .001, .062)] for i in range(32)], np.tile((0., -1., 0.), (32, 3, 1)), k * .6, PLAIN, solid=False); O = norm(sole - (0, 0, .062)); Q, N = [], []
+        for i in range(32): b0, b1, t0, t1 = sole[i], sole[i + 1], sole[i] + (0, .020, 0), sole[i + 1] + (0, .020, 0); Q += [[b0, b1, t1], [b0, t1, t0], [t0, t1, (0, .020, .062)]]; N += [[O[i], O[i + 1], O[i + 1]], [O[i], O[i + 1], O[i]], [(0, 1, 0)] * 3]
+        m.tris(Q, N, k, CLOTH, solid=False)
+
+def carboy(m, rng, s=1.0):
+    """A great green bottle in a jacket of split willow, corked."""
+    with m.at(scale=s):
+        m.lathe([(.158, .24), (.150, .285), (.118, .335), (.070, .372), (.038, .398), (.031, .420), (.031, .470), (.037, .473), (.037, .486), (.030, .488)], '#3f6a50', METAL, 28, solid=False); m.lathe([(.0245, .47), (.026, .512), (0, .514)], '#b08a5a', CLOTH, 12, solid=False)
+        def f(u, v): t = u * TAU; y = .004 + v * .250; r = np.interp(y, [0, .02, .06, .15, .25], [.130, .150, .162, .170, .163]); i = np.round(v * 24).astype(int); return np.stack([(r + .0042 * np.sin(t * 13 + math.pi * (i % 2))) * np.cos(t), y + .001 * np.sin(t * 26), (r + .0042 * np.sin(t * 13 + math.pi * (i % 2))) * np.sin(t)], -1)
+        m.grid(f, 52, 24, lambda V: rgb('#a98653') * (.70 + .5 * noise(V * (30, 90, 30)))[..., None], CLOTH, solid=False, flat=True); point_out(m, (0, .13, 0)); a = np.linspace(0, TAU, 53); m.tube(np.stack([.166 * np.cos(a), .256 + .004 * np.sin(a * 13), .166 * np.sin(a)], 1), .009, '#8f6d40', LAID, 6, solid=False)
+        for q in (0, math.pi): m.tube(curve([(.168 * C(q), .235, .168 * Sn(q) - .05), (.205 * C(q), .285, -.022), (.205 * C(q), .285, .022), (.168 * C(q), .235, .05)], 4), .0085, '#8f6d40', LAID, 6, solid=False)
+
+def nook(m, rng, kind='blue'):
+    """What lives under the stairs, its back to z = 0 and about .8 wide: a broom for everybody, and then whatever was theirs."""
+    r = own(rng)
+    with m.at((.32, .0, .235), pitch=-9.5, roll=r.uniform(-3, 3)): broom(m, r)
+    if kind == 'blue':                                        # a family's boots by size, and an umbrella
+        for x, s, c in ((-.36, 1.0, '#33453d'), (-.12, .84, '#8f3f38'), (.08, .62, '#c79a3a')):
+            for q in (-1, 1):
+                fell = 78 if s < .7 and q > 0 else 0
+                with m.at((x + q * .052 * s + (.03 if fell else 0), .001, .14 + r.uniform(-.015, .02)), yaw=r.normal(0, 7)): boot(m, c, s, -fell)
+    elif kind == 'apothecary':
+        with m.at((-.20, 0, .22)): carboy(m, r)
+        with m.at((.09, 0, .34)): carboy(m, r, .62)
+    elif kind == 'school':                                    # the football, and a hoop
+        with m.at((-.22, 0, .26)):
+            m.ball(.110, '#8a5230', CLOTH, (0, .109, 0), seg=20, rings=12, solid=False)
+            for a in range(6):
+                q = np.linspace(-1.35, 1.35, 13); m.tube(np.stack([.1106 * np.cos(q) * C(a * math.pi / 3 + .3), .109 + .1106 * np.sin(q), .1106 * np.cos(q) * Sn(a * math.pi / 3 + .3)], 1), .0016, '#3d2415', CLOTH, 4, solid=False)
+        with m.at((-.02, .345, .085), pitch=-11): m.tube(loop(.33, 41, 'xy'), .0125, '#b5523f', PAINT, 8, solid=False)
+    else:
+        with m.at((-.24, 0, .24), yaw=30): bucket(m, r)
+        with m.at((-.02, 0, .20), yaw=12, pitch=0): m.grid(lambda u, v: np.stack([(u - .5) * .26, .006 + .040 * (1 - v) ** 3 + .004 * (np.abs(u * 2 - 1) > .97), (v - .2) * .24], -1), 14, 8, '#6c7f86', METAL, True, solid=False); m.tube([(0, .040, -.045), (0, .055, -.10), (0, .058, -.17)], [.009, .011, .010], '#8a5a36', WOOD, 9, solid=False)
+    if wet(m): silt(m, -.46, .0, .50, .50, r, .030, 'b', 12, .34)
+
 def crane(m, rng):
     """The quay crane: a braced post that turns in an iron collar, a jib, a geared winch."""
     m.box((1.7, .30, 1.7), STN2, STONE, .05, pos=(0, .12, 0)); m.box((1.3, .22, 1.3), STN, STONE, .04, pos=(0, .36, 0)); m.lathe([(.38, .46), (.38, .52), (.30, .54), (.30, .60), (.24, .62)], IRONB, METAL, 18, solid=False)
@@ -1536,7 +1590,7 @@ def coat(m, rng, c, L=.95, look=None):
     m.tube([(-.020, .012, -.064), (-.012, .034, -.040), (0, .040, -.012), (.012, .034, -.040), (.020, .012, -.064)], .0032, dark, CLOTH, 6, solid=False)          # the loop it hangs by
     g = np.random.default_rng(int(a * 1e6)); look = look or g.choice(['scarf', 'patched', 'belt'])
     if look == 'scarf':                                      # somebody's scarf left round the neck of it
-        k1, k2 = [(str(q[0]), str(q[1])) for q in (('#a8433a', '#d9c79a'), ('#3f688c', '#cdbf9c'), ('#5f7f4c', '#d9a441'))][int(g.integers(3))]; K = lambda V: np.where((np.floor((V[..., 1:2].max(1, keepdims=True) + V[..., 1:2].min(1, keepdims=True)) * 13) % 2 == 0), rgb(k1), rgb(k2)) * np.ones(V.shape); t = np.linspace(-2.6, 2.6, 13); strap(m, [(.088 * Sn(q), -.034 - .022 * C(q), -.040 + .072 * C(q)) for q in t], .060, (0, 1, .25), rgb(k1), .010, CLOTH, 3)
+        k1, k2 = [(str(q[0]), str(q[1])) for q in (('#a8433a', '#d9c79a'), ('#3f688c', '#cdbf9c'), ('#5f7f4c', '#d9a441'))][int(g.integers(3))]; K = lambda V: np.where((np.floor((V[..., 1:2].max(1, keepdims=True) + V[..., 1:2].min(1, keepdims=True)) * 13) % 2 == 0), rgb(k1), rgb(k2)) * np.ones(V.shape); t = np.linspace(-2.05, 2.05, 13); strap(m, [(.088 * Sn(q) * k_, -.034 - .022 * C(q), -.040 + .072 * C(q) * k_) for q, k_ in zip(t, 1 - .75 * np.clip(np.abs(t) - 1.35, 0, 1))], .060, (0, 1, .25), rgb(k1), .010, CLOTH, 3)
         for s, L_ in ((-1, .44), (1, .34)): p = [(s * .052, -.050, .040), (s * .070, -.13, .050), (s * .062, -.24, .066), (s * .066, -L_, .058)]; strap(m, p, [.052, .070, .078, .082], (1, 0, 0), K, .010, CLOTH, 7); [m.tube([(s * .066 + x, -L_ + .002, .058), (s * .066 + x * 1.1 + .002, -L_ - .032, .058)], .0022, k2, CLOTH, 4, solid=False) for x in np.linspace(-.036, .036, 9)]
     elif look == 'belt': strip(-.155, .155, .435, .475, .010, tint(c, rng, .78, .82), 14, 2); p = on(np.array(.045), np.array(.455), .016); [m.tube([p + (e[0], e[1], 0), p + (f_[0], f_[1], 0)], .003, BRASS, METAL, 6, solid=False) for e, f_ in (((-.020, .022), (.020, .022)), ((.020, .022), (.020, -.022)), ((.020, -.022), (-.020, -.022)), ((-.020, -.022), (-.020, .022)), ((0, .022), (0, -.018)))]
     else:
@@ -1715,15 +1769,15 @@ def sack(m, rng, c='#a59779', s=1.0, lying=False):
 
 def loaf(m, rng, L=.26, long=False):
     """A country loaf proved in a basket, so flour in rings; or a long one. Slashed before it went in, and burst along the cuts: a pale swollen crumb and a dark lip."""
-    r = own(rng); a, b, h = (.215, .038, .056) if long else (L / 2, L / 2 * r.uniform(.80, .94), L * r.uniform(.40, .46)); ph = r.uniform(0, 40, 3); dark, gold, pale = (np.asarray(rgb(q)) * k for q, k in (('#54361f', r.uniform(.8, 1.15)), ('#94683c', r.uniform(.85, 1.1)), ('#e6cc9c', 1)))
-    n, K = 30, 10; rho = np.r_[0, np.linspace(.12, .93, K - 2), 1.0]; lump = lambda x, z: 1 + .06 * (noise(np.stack([x * 21, x * 0, z * 21], -1) + ph) - .5)
-    Y = lambda x, z: .012 + (h - .012) * np.clip(1 - np.clip(np.hypot(x / a, z / b), 0, 1) ** (3.2 if long else 2.5), 0, 1) ** .52 * lump(x, z)
+    r = own(rng); a, b, h = (.215, .038, .056) if long else (L / 2, L / 2 * r.uniform(.80, .94), L * r.uniform(.40, .46)); ph = r.uniform(0, 40, 3); dark, gold, pale = (np.asarray(rgb(q)) * k for q, k in (('#54361f', r.uniform(.8, 1.15)), ('#8a5c35', r.uniform(.85, 1.1)), ('#dcc090', 1)))
+    fl_ = ((.24, .33), (.45, .54), (.64, .72), (.81, .865)); rho = np.r_[0, sorted([.12, *[q + e for a_, b_ in fl_ for q, e in ((a_, -.012), (a_, .012), (b_, -.010), (b_, .010))], .93, .972, 1.0])]; n, K = 38, len(rho); lump = lambda x, z: 1 + .06 * (noise(np.stack([x * 21, x * 0, z * 21], -1) + ph) - .5)
+    Y = lambda x, z: .012 + (h - .012) * np.clip(1 - np.clip(np.hypot(x / a, z / b), 0, 1) ** (3.2 if long else 2.3), 0, 1) ** .56 * lump(x, z)
     def f(u, v):
         i = np.round(v * (K + 1)).astype(int); q = np.r_[rho, .97, .86][np.clip(i, 0, K + 1)]; t = u * TAU; e = 1 + .03 * np.sin(t * 2 + ph[0]) + .02 * np.sin(t * 5 + ph[1]); x, z = a * q * np.cos(t), b * q * np.sin(t)
         y = np.where(i < K, Y(x, z), np.where(i == K, .010, .0)); return np.stack([x * np.where(i > 2, e, 1), y, z * np.where(i > 2, e, 1)], -1)
     def crust(V):
         x, y, z = V[..., 0], V[..., 1], V[..., 2]; q = np.hypot(x / a, z / b); g = np.clip(1.15 - y / h * .55 + 1.5 * (fbm(V * 42 + ph, 2) - .5), 0, 1)[..., None]; c = dark * (1 - g) + gold * g; c = c * np.where(y < .006, .55, 1)[..., None]
-        ring = (np.arange(V.shape[1]) % 2 == 1)[None, :] * np.ones(q.shape) * (q < .95) * (not long) + .5 * long; fl = (ring * np.clip(noise(V * 26 + ph) * 2.2 - .55, 0, 1) * .72)[..., None]; return c * (1 - fl) + rgb('#eee4cf') * fl
+        R = np.r_[rho, 1, 1][:V.shape[1]]; ring = np.array([any(a_ < q_ < b_ for a_, b_ in fl_) for q_ in R])[None, :] * np.ones(q.shape) * (not long) + .4 * long; fl = (ring * np.clip(noise(V * 30 + ph) * 3.2 - .75, 0, 1) * .80)[..., None]; return c * (1 - fl) + rgb('#eee4cf') * fl
     m.grid(f, n, K + 1, crust, CLOTH, solid=False)
     cuts = [(x, 0, 32, .062, .0125) for x in np.linspace(-.150, .150, 6)] if long else [[(x * L, 0, 68, L * .36 * (1 - 1.4 * abs(x)), L * .052) for x in (-.23, 0, .23)], [(0, 0, 12, L * .38, L * .066), (0, 0, 102, L * .32, L * .060)], [(.0, -.01, 8, L * .42, L * .080)]][int(r.integers(3))]
     for cx, cz, ang, l, w in cuts:
@@ -2009,7 +2063,7 @@ def globe(m, rng, r=.13):
             T = carve(carve(carve(T, ashore), lambda P: ashore(P) + 1.3), lambda P: ashore(P) - .55); c = T.mean(1); land = ashore(c); g = np.random.default_rng(11); cuts = [(norm(g.normal(0, 1, 3)), g.uniform(-.55, .55), 7 * i) for i in range(9)]; side = lambda P, q: norm(P) @ q[0] - q[1] + .16 * (noise(norm(P) * 4.3 + q[2]) - .5)          # sea, a dark band along the shore, its line, then countries
             for q in cuts: keep = ashore(T.mean(1)) < .5; T = np.concatenate([T[keep], carve(T[~keep], lambda P: side(P, q))])
             c = T.mean(1); land = ashore(c); code = sum((side(c, q) > 0).astype(int) << i for i, q in enumerate(cuts))
-            inks = np.stack([rgb(q) for q in ('#cfa94e', '#b5604e', '#7f9a62', '#c98a55', '#8f7a93', '#dccb9c', '#6f8f84')]); ink = inks[(code * 2654435761 % 4294967296 >> 9) % 7]; ice = (np.degrees(np.arcsin(norm(c)[:, 1])) < -66) | ((np.degrees(np.arcsin(norm(c)[:, 1])) > 61) & (np.abs(np.degrees(np.arctan2(-c[:, 2], c[:, 0])) + 42) < 26))
+            inks = np.stack([rgb(q) for q in ('#cfa94e', '#b5604e', '#8b9c55', '#cf8a55', '#a07a9a', '#e2d3a8', '#d99c7c')]); ink = inks[(code * 2654435761 % 4294967296 >> 9) % 7]; ice = (np.degrees(np.arcsin(norm(c)[:, 1])) < -66) | ((np.degrees(np.arcsin(norm(c)[:, 1])) > 61) & (np.abs(np.degrees(np.arctan2(-c[:, 2], c[:, 0])) + 42) < 26))
             col = np.where((land > .5)[:, None], np.where(ice[:, None], rgb('#e6dfcb'), ink), np.where((land > 0)[:, None], rgb('#4b4238'), np.where((land > -1.35)[:, None], rgb('#4d7686'), rgb('#7fa3a4')))); col = np.repeat(col[:, None], 3, 1) * (.90 + .20 * fbm(T * 30, 2))[..., None]; m.tris(T, norm(T), col, PLAIN, solid=False)
             for k in range(6): b = math.pi * k / 6; t = np.linspace(0, TAU, 37); m.tube(np.stack([np.cos(t) * C(b), np.sin(t), np.cos(t) * Sn(b)], 1) * (r + .0001), .0005, '#5d6664', PLAIN, 3, solid=False)
             for e in (-60, -30, 0, 30, 60): t = np.linspace(0, TAU, 37); R = r * C(math.radians(e)); m.tube(np.stack([R * np.cos(t), t * 0 + r * Sn(math.radians(e)), R * np.sin(t)], 1), .0005 if e else .0010, '#5d6664' if e else '#8a3b30', PLAIN, 3, solid=False)
@@ -2069,8 +2123,8 @@ def blackboard(m, rng, w=2.8, h=1.2):
     with m.at((.74, y, .076), yaw=14): m.box((.145, .022, .050), OAK, WOOD, .006, pos=(0, .036, 0), fine=True, solid=False); [m.box((.142, .0055, .049), c, CLOTH, .002, pos=(0, .003 + i * .0058, 0), solid=False) for i, c in enumerate(('#b9b7a8', '#6a6f6a', '#8d5347', '#4e5a60'))]          # the duster where she put it down
     for x0, x1 in ((-.85, -.45), (.0, .40), (.55, 1.05)): silt(m, x0, .035, x1, .112, r, .0022, 'b', 8, .1, '#cfcdbf', y=y)
 
-LANDS = [[(-17, 15), (-13, 28), (-6, 35), (10, 37), (20, 31), (32, 31), (37, 21), (43, 12), (51, 12), (42, -1), (40, -15), (35, -24), (27, -34), (18, -34), (12, -17), (9, -1), (9, 4), (-4, 5), (-13, 8)], [(44, -17), (50, -14), (48, -25), (44, -24)],
-    [(-9, 37), (-9, 43), (-2, 43), (-4, 48), (3, 51), (8, 54), (8, 57), (11, 56), (11, 54), (20, 54.5), (22, 59), (29, 60), (22, 61), (25, 65), (18, 61), (18, 57), (13, 55.5), (11, 59), (5, 59), (6, 62), (14, 68), (26, 71), (41, 67), (34, 66), (38, 64), (45, 67), (60, 69), (70, 73), (80, 73), (104, 77), (113, 74), (140, 72), (160, 70), (180, 68), (190, 66), (178, 62), (164, 60), (162, 56), (157, 51), (156, 58), (160, 61), (143, 59), (136, 54), (140, 48), (131, 43), (128, 39), (129, 35), (126, 35), (125, 39), (121, 40), (118, 38), (122, 37), (119, 35), (122, 30), (115, 22), (108, 21), (106, 19), (109, 12), (105, 9), (100, 13), (103, 2), (101, 3), (98, 9), (97, 16), (91, 22), (86, 20), (80, 15), (80, 10), (77, 8), (73, 17), (72, 21), (67, 25), (57, 26), (50, 30), (48, 30), (51, 25), (56, 25), (59, 22), (52, 16), (43, 13), (35, 28), (34, 31), (36, 36), (28, 37), (27, 40), (31, 41), (41, 41), (37, 45), (31, 46), (28, 43), (26, 40.5), (23, 40), (23, 37), (21, 38), (19, 42), (14, 45), (12, 44), (18, 40), (16, 38), (12, 42), (9, 44), (3, 42.5), (0, 39), (-2, 37), (-5, 36)],
+LANDS = [[(-17, 15), (-13, 28), (-6, 35), (10, 37), (20, 31), (32, 31), (35.5, 21), (42, 11.5), (51, 12), (42, -1), (40, -15), (35, -24), (27, -34), (18, -34), (12, -17), (9, -1), (9, 4), (-4, 5), (-13, 8)], [(44, -17), (50, -14), (48, -25), (44, -24)],
+    [(-9, 37), (-9, 43), (-2, 43), (-4, 48), (3, 51), (8, 54), (8, 57), (11, 56), (11, 54), (20, 54.5), (22, 59), (29, 60), (22, 61), (25, 65), (18, 61), (18, 57), (13, 55.5), (11, 59), (5, 59), (6, 62), (14, 68), (26, 71), (41, 67), (34, 66), (38, 64), (45, 67), (60, 69), (70, 73), (80, 73), (104, 77), (113, 74), (140, 72), (160, 70), (180, 68), (190, 66), (178, 62), (164, 60), (162, 56), (157, 51), (156, 58), (160, 61), (143, 59), (136, 54), (140, 48), (131, 43), (128, 39), (129, 35), (126, 35), (125, 39), (121, 40), (118, 38), (122, 37), (119, 35), (122, 30), (115, 22), (108, 21), (106, 19), (109, 12), (105, 9), (100, 13), (103, 2), (101, 3), (98, 9), (97, 16), (91, 22), (86, 20), (80, 15), (80, 10), (77, 8), (73, 17), (72, 21), (67, 25), (57, 26), (50, 30), (48, 30), (51, 25), (56, 25), (59, 22), (52, 16), (45, 13), (41, 21), (36.5, 28.5), (34, 31), (36, 36), (28, 37), (27, 40), (31, 41), (41, 41), (37, 45), (31, 46), (28, 43), (26, 40.5), (23, 40), (23, 37), (21, 38), (19, 42), (14, 45), (12, 44), (18, 40), (16, 38), (12, 42), (9, 44), (3, 42.5), (0, 39), (-2, 37), (-5, 36)],
     [(-5, 50), (1, 51), (0, 53.5), (-2, 56), (-3, 58.5), (-6, 57), (-3, 54), (-5, 52)], [(-10, 52), (-6, 52), (-6, 55), (-9, 54.5)], [(-24, 65), (-18, 63.4), (-14, 65), (-16, 66.4)], [(130, 32), (135, 34), (140, 35), (142, 40), (145, 43.5), (141, 45), (140, 40), (136, 36.5), (131, 34)], [(95, 5), (105, -5), (104, -6), (97, 2)], [(109, 1), (117, 7), (118, 1), (115, -4), (110, -2)], [(131, -1), (141, -2.5), (150, -10), (143, -9), (138, -8), (133, -4)], [(120, 18), (125, 8), (122, 13)],
     [(114, -22), (122, -18), (129, -15), (136, -12), (141, -17), (143, -11), (146, -19), (153, -26), (150, -37), (146, -39), (140, -38), (135, -34), (130, -32), (124, -33), (115, -34)], [(173, -35), (178, -38), (174, -41), (167, -46), (172, -41)],
     [(-168, 66), (-156, 71), (-128, 70), (-110, 68), (-95, 68), (-94, 60), (-92, 57), (-82, 55), (-79, 51), (-79, 55), (-77, 62), (-70, 61), (-65, 58), (-56, 52), (-66, 50), (-60, 46), (-66, 44), (-70, 42), (-75, 39), (-76, 35), (-81, 31), (-80, 26), (-83, 29), (-90, 30), (-97, 27), (-97, 21), (-91, 18.5), (-87, 21), (-88, 16), (-83, 14), (-83, 10), (-78, 9), (-83, 8), (-95, 16), (-105, 20), (-112, 29), (-110, 23), (-115, 30), (-121, 35), (-124, 41), (-124, 48), (-135, 58), (-151, 60), (-162, 55), (-158, 59), (-165, 61)],
