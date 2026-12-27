@@ -108,7 +108,8 @@ func _physics_process(d: float) -> void:
 			var q := global_transform.affine_inverse() * i.global_position
 			if absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5:
 				i.global_position += delta
-				if i.get_contact_count() > 0 and absf(i.linear_velocity.y) < 0.5 and minf(i.linear_velocity.length(), (i.linear_velocity - delta / d).length()) < 1.5: i.freeze = true          # and once put down, it stays put: the moving boards would drag it
+				i.still = i.still + d if not i.freeze and absf(i.linear_velocity.y) < 0.05 and self in i.get_colliding_bodies() and minf(i.linear_velocity.length(), (i.linear_velocity - delta / d).length()) < 1.5 else 0.0
+				if i.still > 0.15: i.still = 0.0; i.freeze = true          # and once put down, it stays put: the moving boards would drag it
 	if s >= 1.0 and s0 < 1.0: arrived.emit()
 	var down := (s <= 0.0) or aground
 	if (plank_a > 0.5) != down and absf(plank_a - (0.0 if down else 1.0)) < 0.01: Sound.at("creak", global_position, -8)

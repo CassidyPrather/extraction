@@ -77,7 +77,7 @@ func fade(to: float, sec: float) -> Tween:
 func donned(limit := 45.0) -> bool:
 	var was := cam.transform; var good := 0; var t := 0.0
 	while t < limit:
-		await get_tree().create_timer(0.25).timeout; t += 0.25
+		var t0 := Time.get_ticks_msec(); await get_tree().create_timer(0.25).timeout; t += maxf(0.25, (Time.get_ticks_msec() - t0) * 0.001)
 		var o := cam.transform; var stirs := o.origin.distance_to(was.origin) > 0.0012 or o.basis.get_rotation_quaternion().angle_to(was.basis.get_rotation_quaternion()) > 0.004; was = o
 		good = good + 1 if stirs and o.basis.y.y > 0.75 and tracked() else maxi(good - 1, 0)
 		if good >= 5: return true
@@ -253,6 +253,9 @@ func feel(h: Hand) -> void:
 	reach(h)
 	if h.gripped and (squeeze or not was) and not h.full(): h.squeezed = was; grab(h)
 	elif was and not h.gripped or h.squeezed and not hard and h.item == null: h.squeezed = false; let_go(h)
+	if h.tug == "bell":                                    # a good pull down tolls it; then up again for the next
+		var y := h.global_position.y; var b := Main.it.life.bell.position; h.pulled = maxf(h.pulled, y); h.snap = Vector3(b.x + 0.70, y, b.z + 0.62)
+		if y < h.pulled - 0.22: h.pulled = y; Main.it.life.toll(0.7); Main.it.noise(b, 70.0); h.buzz(0.6, 0.12)
 
 ## Hands meet things: a tap off a wall, a finger in the lake.
 func touch(h: Hand, d: float) -> void:

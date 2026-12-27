@@ -124,7 +124,7 @@ func far() -> void:
 	for k: String in (["handbell", "handbell", "handbell"] if say == "bell" else ["cornet_1", "cornet_2", "cornet_3", "cornet_2", "cornet_4"]): Sound.at(k, p, 8, 1, 120); await get_tree().create_timer(0.62).timeout
 
 func pin(text: String, i: int) -> void:
-	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.055, 0.105, -0.05)); add_child(l)
+	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.072, 0.118, -0.05)); add_child(l)
 	var t := Label3D.new(); var f := SystemFont.new(); f.font_names = PackedStringArray([HANDS[i][0], "Ink Free", "Segoe Print", "Bradley Hand", "Noteworthy", "Liberation Serif", "serif"]); t.font = f; t.font_size = 64
 	var left := -0.054 if i == 2 else -0.066; var right := 0.066; var room: int = [18, 17, 17, 16, 13, 16][i]       # Bruno needs the foot of the page for his tune
 	var parts := text.split("\n\n"); var line := ""

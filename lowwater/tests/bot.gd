@@ -257,6 +257,10 @@ func t_vr() -> void:                                   # fingers that never leav
 	var hit := m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(r.head(), r.head() + Vector3.RIGHT * 12.0, 1)); r.place(Vector3(hit.position.x - 0.4, r.global_position.y + 0.05, hit.position.z), 0.0); await settle(0.4)
 	ok(await lean(Vector3.RIGHT, 0.9) < 0.02 and r.dim > 0.8, "a head in a wall goes dark (%.2f), it isn't thrown out" % r.dim); ok(await lean(Vector3.LEFT, 0.8) < 0.02 and r.dim < 0.1, "and comes out again")
 	m.world.set_water(-10.0); m.clock = 680.0; m.boat.s = 1.0; m.boat.place(); r.place(m.boat.global_transform * Vector3(2.6, -0.8, 0), 0.0); r.turn(2.0); var y := r.facing(); await until(func() -> bool: return m.stats.hauled > 0, 4); await settle(0.1); ok(m.boat.aboard and absf(wrapf(r.facing() - y, -PI, PI)) < 0.05, "climbing in leaves you facing the way you were")
+	# the bell, by its rope
+	m.world.set_water(World.LOW); m.clock = 210.0; var b := m.life.bell.position; r.place(Vector3(b.x + 1.0, 0.2, b.z + 1.2), 0.0); await settle(0.4); var rope := Vector3(b.x + 0.72, 1.5, b.z + 0.60); hold(0, rope); squeeze(0, 0.0, 0.0); await settle(0.2); squeeze(0, 1.0, 0.0); await settle(0.2); m.life.swing = 0.0
+	ok(h.tug == "bell", "the bell rope is there to be pulled"); for k in 20: hold(0, rope + Vector3.DOWN * 0.02 * k); await settle(0.02)
+	ok(m.life.swing > 0.2, "and it tolls"); squeeze(0, 0.0, 0.0); await settle(0.1)
 	# nobody is wearing it
 	r.set_process(false); r.set_physics_process(false); r.vr = false; var on := [0]; var wait := func() -> void: on[0] = 1 if await r.donned(20.0) else 2
 	r.cam.transform = Transform3D(Basis(Vector3.RIGHT, -1.4), Vector3(0, 0.7, 0)); wait.call(); await settle(3.0); ok(on[0] == 0, "lying on the desk, it stays dark"); r.cam.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.6, 0)); await settle(3.0); ok(on[0] == 0, "standing on a stand, too")
@@ -269,10 +273,14 @@ func t_dock() -> void:                                 # the boat comes in by it
 	m.morning(); await settle(0.3); b.s = 0.99; b.place(); r.place(b.global_transform * Vector3(0, 0.45, 0.3), PI); await settle(0.2); b.pull_in = 1.0; await until(func() -> bool: return m.wait >= 0.0, 5); b.pull_in = -1.0; await until(func() -> bool: return m.clock >= 0.0, 5); b.pull_in = 0.0; ok(b.s == 1.0, "at the buoy it stays for the horn")
 	m.morning(); await settle(0.3); b.s = 0.5; b.place(); r.place(b.global_transform * Vector3(9.0, -1.5, 0), PI); ok(await until(func() -> bool: return r.global_position.z < -80.0 and r.global_position.y > 1.0, 14), "out of the boat half way, washed up at %s" % r.global_position.snappedf(0.1)); await settle(1.0); ok(b.s == 0.0 and r.is_on_floor(), "on the boards, and the boat is back")
 	b.s = 0.3; b.place(); ok(await until(func() -> bool: return b.s == 0.0, 40), "an empty boat goes home")
+	var over := b.global_transform * Vector3(0.3, 1.2, 0.4); ok(m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(over, b.global_transform * Vector3(4.0, 1.1, 0.4), 1)).is_empty(), "you can shoot over the rail")
 	# what is put down in it stays put, at any speed
 	r.place(b.global_transform * Vector3(0.5, 0.45, 0.3), PI); await settle(0.3); m.clock = 725.0; b.s = 1.0; b.place(); r.place(b.global_transform * Vector3(0.5, 0.45, 0.3), PI); var cat: Item = m.letters.finds.ironcat; r.hands[0].take(cat); await settle(0.3); b.pull_in = -1.0; await settle(1.0); r.hands[0].drop()
 	await settle(1.2);
 	var p0 := b.global_transform.affine_inverse() * cat.global_position; await until(func() -> bool: return b.s <= 0.0, 40); b.pull_in = 0.0; await settle(0.5); var p1 := b.global_transform.affine_inverse() * cat.global_position; ok(p0.distance_to(p1) < 0.1 and p1.y > 0.0, "the cat rides where he was put down: %s, %s" % [p0.snappedf(0.01), p1.snappedf(0.01)])
+	for v: Array in [[3.0, 0.0], [3.0, 0.3], [0.0, 0.3], [2.2, -0.6]]:          # let go of up against yourself, too: nothing hangs in the air
+		b.s = 0.9; b.speed = -v[0]; b.place(); r.place(b.global_transform * Vector3(0, 0.45, 0.3), PI); await settle(0.1); r.hands[0].take(cat); r.hands[0].drop(); cat.linear_velocity = Vector3.ZERO; cat.global_position = b.global_transform * Vector3(0, 1.2, v[1]); await settle(2.0 + 0.04 * v[0])
+		var q := b.global_transform.affine_inverse() * cat.global_position; ok(q.y > 0.2 and q.y < 0.7 and absf(q.x) < 1.0, "let go of at %.1f m/s, he lands on the boards: %s, %s" % [v[0], q.snappedf(0.01), "at rest" if cat.freeze else "loose"])
 
 func t_days() -> void:                                 # what is left where, what comes back, and what a bad save can do
 	var r := m.rig; var L := m.letters; var h := r.hands[0]; var f := L.finds; var free := func(i: Item, p: Vector3) -> void: h.take(i); h.drop(); i.global_position = p

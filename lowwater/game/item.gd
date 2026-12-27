@@ -4,6 +4,7 @@ var part := ""
 var title := ""
 var hand: Hand = null
 var where := ""                 # "", "hand", "bag", "holster", "shelf", "creel", "belt"
+var still := 0.0                       # how long it has lain on the boat's boards
 var hold := Transform3D.IDENTITY    # the item in the hand's holding frame
 var reach := 0.15               # how near a hand has to be
 var heavy := false              # won't go in the bag
