@@ -140,7 +140,7 @@ func zone(k: String, r: float, up: Node = self, at := Vector3.ZERO) -> StaticBod
 func start(k: String) -> void:
 	var p := spot(k); global_position = p; ground_y = p.y
 	for i in 3: stand(legs[i], global_transform * REST[i])
-	body.global_position = p + Vector3.UP * TALL; hold = head_rest(); head.global_position = hold; gaze = hold - global_basis.z * 9.0
+	body.global_position = p + Vector3.UP * TALL; hold = head_rest(); gaze = p - global_basis.z * 9.0; head.global_transform = Transform3D(point(hold, gaze), hold)
 	path = route(k, beat[0]) if beat else []; enter(WALK)
 
 func settle() -> void:
@@ -243,7 +243,7 @@ func _physics_process(d: float) -> void:
 			if alarm > 0.35 and state == WALK: enter(SEARCH)
 			if voice < 0: voice = randf_range(14, 34); Sound.at("heron_idle", head.global_position, -16, 1, 10)
 		LOOK:
-			look_yaw = curious() + sin(glance(t)) * 1.35; gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * 10.0, 3.0)
+			look_yaw = curious() + sin(glance(maxf(t - 0.6, 0.0))) * 1.35; gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * 10.0, 3.0)
 			if alarm > 0.35: enter(SEARCH)
 			elif t > 6.0: enter(WALK)
 		PICK:

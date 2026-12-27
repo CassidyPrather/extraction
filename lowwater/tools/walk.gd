@@ -26,7 +26,7 @@ var ACTS := {
 	eye = {at = FLAT, yaw = 0, secs = 8, do = [[1.0, "eye"]], shoot = [0.95, 6.0, 12], eye = Vector3(6, 1.5, -7)},
 	body = {at = FLAT, yaw = 0, secs = 5, do = [[1.0, "body"]], shoot = [0.95, 3.0, 12], eye = Vector3(8, 2, -4)},
 	drop = {at = FLAT, yaw = 0, secs = 8, do = [[0.6, "knee0"], [1.4, "knee1"], [2.4, "knee2"]], shoot = [2.35, 4.6, 16], eye = Vector3(8, 0.5, -5)},
-	drop_run = {beat = ["L", "M"], from = "K", secs = 11, do = [[4.0, "knee2"], [5.0, "knee0"], [6.0, "knee1"]], shoot = [5.95, 8.8, 16], eye = Vector3(8, 0.5, -3), with = true},
+	drop_run = {beat = ["L", "M"], from = "K", secs = 11, do = [[4.0, "knee2"], [5.0, "knee0"], [6.0, "knee1"]], shoot = [5.95, 8.8, 16], eye = Vector3(-8, 2, -3), with = true},
 	lost = {at = FLAT, yaw = 0, secs = 24, do = [[0.5, "hunt"]], shoot = [5.0, 20.0, 16], eye = Vector3(8, 1.5, -5), with = true},
 }
 var m: Main; var w: World; var h: Heron; var cam := Camera3D.new(); var film := OS.has_environment("FILM"); var dir := ""
@@ -37,6 +37,7 @@ func _ready() -> void:
 	for q in m.herons: q.queue_free()
 	m.herons.clear(); cam.fov = 54; cam.near = 0.05; cam.far = 1500; add_child(cam); cam.make_current(); RenderingServer.render_loop_enabled = false; await get_tree().physics_frame; await get_tree().physics_frame
 	if a.size() > 1 and a[1] == "roads": roads(); get_tree().quit(); return
+	if a.size() > 1 and a[1] == "sees": await sees(); get_tree().quit(); return
 	for n: String in ACTS: if a.size() < 2 or n in a: await act(n, ACTS[n])
 	get_tree().quit()
 
@@ -45,6 +46,17 @@ func roads() -> void:                                 # how steep each is
 		var a := l.substr(0, 2) if l.length() == 4 or (l.length() == 3 and l[1] == "2") else l.substr(0, 1); var b := l.substr(a.length()); var p := Heron.spot(a); var q := Heron.spot(b); var n := int(p.distance_to(q)); var s := ""
 		for i in n + 1: s += "%.1f " % w.ground(p.lerp(q, i / float(n)) + Vector3.UP * 2).y
 		print(l, "  ", s)
+
+func sees() -> void:                                  # how long somebody who stands still in the square stays unseen, on its rounds and from where it stops to look
+	var on := []; var by := []
+	for i in 36:
+		var walks := i < 24; seed(i); h = Heron.new(["L", "M", "O", "P", "K"]); add_child(h); m.herons.append(h); h.set_physics_process(false); m.rig.busy = false
+		var p := Heron.spot(["K", "M", "P"][i % 3]); Heron.NODES.STAGE = [p.x, p.z]; h.rotation.y = i * 2.1; h.start(["K", "M", "P"][i % 3]); if not walks: h.enter(Heron.LOOK)
+		m.rig.place(w.ground(Vector3(randf_range(-20, 20), -16, randf_range(-7, 7)) if walks else h.global_transform * Vector3(0, 2, -6.0 - 1.5 * (i - 24)).rotated(Vector3.UP, 0.4 * sin(i))), 0.0)
+		var s := 0.0; var first := -1.0
+		while s < (90.0 if walks else 6.0) and h.state not in [Heron.HUNT, Heron.STRIKE]: h._physics_process(DT); s += DT; if first < 0.0 and h.alarm > 0.35: first = s
+		(on if walks else by).append("%.1f/%.1f" % [first, s if h.state == Heron.HUNT else -1.0]); m.herons.clear(); h.queue_free(); await get_tree().process_frame
+	print("walking: turned to look / came after me, s\n   ", " ".join(on), "\nstanding\n   ", " ".join(by))
 
 func toe_tips(i: int) -> Array:                       # the underside of each toe's end
 	var out := []; var l: Dictionary = h.legs[i]
