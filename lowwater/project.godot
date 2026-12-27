@@ -31,7 +31,7 @@ common/physics_ticks_per_second=90
 
 [rendering]
 
-mesh_lod/lod_change/threshold_pixels=2.6
+mesh_lod/lod_change/threshold_pixels=2.7
 rendering_device/driver.windows="vulkan"
 renderer/rendering_method="mobile"
 anti_aliasing/quality/msaa_3d=2
@@ -70,3 +70,4 @@ g_ashlar={"type":"sampler2D","value":"res://build/ashlar.res"}
 g_grit={"type":"sampler2D","value":"res://build/grit.res"}
 g_drift={"type":"sampler2D","value":"res://build/drift.res"}
 g_mud={"type":"sampler2D","value":"res://build/mud.res"}
+g_leaf={"type":"sampler2D","value":"res://build/leaf.res"}

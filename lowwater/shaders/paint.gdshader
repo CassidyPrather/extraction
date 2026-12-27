@@ -36,7 +36,7 @@ void fragment() {
 	EMISSION = p.emit + glow_add.rgb * glow_add.a;
 	if (wp.y < g_water) EMISSION += p.albedo * g_bounce * caustic(wp) * 0.7 * exp((wp.y - g_water) * 0.12) * smoothstep(0.1, 0.6, n.y + 0.3) * UV.x;
 	float flat_ = smoothstep(0.1, 0.8, abs(n.y)), d = wp.y - g_water;          // where the lake laps
-	if (d > -0.05 && (d < 0.8 || abs(wp.y) < 1.4) && flat_ < 0.9 && UV2.x < 14.6 && abs(UV2.x - 6.0) > 0.5 && !in_boat(wp)) {            // wet to where the ripples reach; and where the lake stands most of the day, slime, and a pale line above that
+	if (d > -0.05 && (d < 0.8 || abs(wp.y) < 1.4) && flat_ < 0.9 && UV2.x < 14.6 && abs(UV2.x - 6.0) > 0.5 && !in_boat(wp) && !(max(abs(wp.x + 9.6), abs(wp.z + 17.2)) < 2.25 && wp.y > 0.0)) {            // (not on the walls inside the belfry) wet to where the ripples reach; and where the lake stands most of the day, slime, and a pale line above that
 		vec2 q = vec2(wp.x + wp.z, wp.y); float rag = (texture(g_noise, q * vec2(0.9, 0.22)).g - 0.5) * 0.22 + (texture(g_noise, q * vec2(3.1, 0.7)).r - 0.5) * 0.07, px = fwidth(d) + 0.004, w = 1.0 - flat_;
 		float soak = smoothstep(0.26 + px, 0.10 - px, d + rag) * w, slime = smoothstep(0.11 + px, 0.11 - px, wp.y + rag) * smoothstep(-1.3, -0.5, wp.y) * w, salt = smoothstep(0.018 + px, 0.018 - px, abs(wp.y - 0.17 + rag * 0.25)) * w * smoothstep(0.35, 0.55, texture(g_noise, q * 0.31).b);
 		vec3 m = mix(vec3(1.0), vec3(0.40, 0.47, 0.36), slime) * (1.0 + 0.35 * salt); ALBEDO *= m; EMISSION *= m; m = mix(vec3(1.0), vec3(0.62), soak * (1.0 - slime)); ALBEDO *= m; EMISSION *= m; ROUGHNESS = mix(ROUGHNESS, 0.35, max(slime, soak));

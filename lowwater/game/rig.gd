@@ -26,6 +26,7 @@ var turned := false
 var steps := 0.0
 var fall := 0.0
 var busy := false                      # faded out
+var was_on := false                    # somebody has had the headset on
 var flat_yaw := PI
 var flat_pitch := 0.0
 var flat_at: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
@@ -387,7 +388,7 @@ func desk_event(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT: r.trigger = 1.0 if e.pressed else 0.0
 		if e.pressed: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	if e is InputEventKey and e.pressed and not e.echo:
+	if e is InputEventKey and e.pressed and not e.echo and not busy:
 		match e.keycode:
 			KEY_E: desk_take()
 			KEY_1: desk_draw()

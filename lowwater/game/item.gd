@@ -31,7 +31,13 @@ func build(p: String, m: float) -> void:
 	else: pts = (c.shape as ConvexPolygonShape3D).points
 	body_entered.connect(func(_o: Node) -> void: if vel_was.length() > 0.8: Sound.at(soft, global_position, clampf(linear_to_db(vel_was.length() / 5.0) - 4.0, -20, -4) - (14.0 if global_position.y < World.it.water - 0.1 and not Main.it.boat.aboard else 0.0)))
 
+var dry := Vector3.INF          # where there was last some floor under it
+
 func _physics_process(_d: float) -> void:
+	if freeze: dry = Vector3.INF
+	elif not sleeping:          # once in a few thousand falls the floor lets something through
+		var w := to_global(mid); if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(w, w + Vector3.DOWN * 60.0, 1)): dry = global_position
+		elif dry != Vector3.INF: global_position = dry + Vector3.UP * 0.06; linear_velocity = Vector3.ZERO
 	vel_was = linear_velocity; var over := global_position.y - World.it.water; var fell := over < 0.0 and above; above = over > 0.05 or above and over >= 0.0
 	if fell and where == "" and not freeze and vel_was.y < -0.8: Sound.at("dip" if mass < 2.0 else "splash", global_position, clampf(linear_to_db(-vel_was.y / 5.0), -14, 0), 1.0, 5); Fx.splash(global_position, clampf(mass, 0.3, 1.2))
 
@@ -65,7 +71,9 @@ func glow(k: float, c := Color(1.0, 0.72, 0.35)) -> void:
 func inside(k: float) -> void:
 	for m in find_children("*", "MeshInstance3D", true, false): m.set_instance_shader_parameter("inside", k)
 
-func taken(h: Hand) -> void: hand = h; where = "hand"; freeze = true; collision_layer = 0; inside(1.0)
+func taken(h: Hand) -> void:
+	for o in get_colliding_bodies(): if o is Item: o.sleeping = false          # what lay on it falls
+	hand = h; where = "hand"; freeze = true; collision_layer = 0; inside(1.0)
 func dropped() -> void: hand = null; where = ""; freeze = false; collision_layer = 2; inside(0.0)
 func tick(_h: Hand, _d: float) -> void: pass
 func can_bag() -> bool: return not heavy and part not in ["lantern", "cartridge_box"]

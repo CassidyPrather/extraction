@@ -119,7 +119,7 @@ func save() -> void:
 	if not saving: return
 	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE); if f == null: push_warning("can't write to " + OS.get_user_data_dir()); return
 	var with := letters.finds.values().filter(func(i: Item) -> bool: return clock >= 720.0 and boat.s <= 0.0 and i.where != "creel" and not letters.back.has(i.part) and (i.where == "bag" or brought(i.global_position))).map(func(i: Item) -> String: return i.part)          # home again with it: it's yours, even if you stop here
-	var text := JSON.stringify({day = day, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live(), gun = gun.live()}); f.store_string(text); f.close()
+	var text := JSON.stringify({day = day, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live() + rig.hands.reduce(func(a: int, h: Hand) -> int: return a + ((h.item as Rounds).n if h.item is Rounds else 0), 0), gun = gun.live()}); f.store_string(text); f.close()
 	if FileAccess.get_file_as_string(SAVE + ".new") != text: push_warning("the save was not written"); return
 	DirAccess.rename_absolute(SAVE, SAVE + ".old"); DirAccess.rename_absolute(SAVE + ".new", SAVE)          # all of it or none of it, and the one before it is still there
 
@@ -183,7 +183,8 @@ func away(gone: bool) -> void:
 	get_tree().paused = gone and started
 
 func ending() -> void:
-	await get_tree().create_timer(2.76, false).timeout; life.boats_out()          # on the beat
+	await get_tree().create_timer(2.76, false).timeout; if clock < 0.0: return
+	life.boats_out()          # on the beat
 	for i in 5: Sound.at("window_%d" % (i + 1), Vector3(-20 + i * 12, 4, 60), -2, 1, 80); await get_tree().create_timer(0.92, false).timeout          # two beats apart, so they make a round
 
 func played(p: Vector3) -> void:                          # the cornet, at the top of the tower

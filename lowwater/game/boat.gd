@@ -79,7 +79,7 @@ func _physics_process(d: float) -> void:
 	var rig := Main.it.rig; var w := World.it
 	var was := global_position
 	var p := global_transform.affine_inverse() * rig.global_position
-	aboard = absf(p.x) < 1.15 and absf(p.z) < 3.0 and p.y > -0.3 and p.y < 1.6
+	aboard = absf(p.x) < 1.15 and absf(p.z) < 3.0 and p.y > 0.1 and p.y < 1.6
 	# hand over hand: the boat goes the other way to your hands
 	var want := 0.0; var held := false
 	for h in rig.hands: h.snap = Vector3.INF

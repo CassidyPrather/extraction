@@ -6,10 +6,12 @@ import numpy as np
 from embreex import rtcore_scene as rs
 from embreex.mesh_construction import TriangleMesh
 from kit import *
+import places
 import props as pr
 from boats import hull
-import church, dam
+import church, dam, fields
 from props import lamp_post, plank_door
+from trees import leaf_tree
 
 UPPER, SQUARE, LOWER, QUAY, RIVER = -10.5, -17.5, -21.5, -25.0, -28.0
 FLOOD = 0.0
@@ -172,12 +174,14 @@ def stand(m, name, x, y, z, yaw, rng, *a, **k):
 ROOMS = dict(school=('#dfe3cc', '#5f8071', '#c9b071'), bakery=('#f0dfb8', '#b0603f', '#e8c987'), blue=('#cfdde0', '#4f7893', '#e6dcc0'), apothecary=('#e6e2c8', '#6f8a5e', '#d8c9a0'), mill=('#e9dfc9', '#8f7f63', '#c9b48a'))          # limewash above, a painted dado, and the line between
 
 
-def skirt(m, L, T, doors, dado, line, up, side):
+DADO = .92
+def skirt(m, L, T, doors, lime, dado, line, up, side):
     """What dresses the inside of a wall: a painted dado as high as the sills with a line along its top, and a skirting board on each floor."""
     e = T - .012; gaps = sorted((o[0], o[2]) for o in doors); xs = [e] + [q for g in gaps for q in g] + [L - e]; z = -T - .009
     for a, b in zip(xs[::2], xs[1::2]):
         if b - a < .05: continue
-        for y0, y1, c in ((.02, .86, dado), (.86, .885, line), (.91, .92, line)): m.quad((b, y0, z), (a, y0, z), (a, y1, z), (b, y1, z), c, PLASTER, (0, 0, -1), solid=False)
+        for y0, y1, c in ((0, .86, dado), (.86, .885, line), (.885, .91, lime), (.91, DADO, line)): m.quad((b, y0, z), (a, y0, z), (a, y1, z), (b, y1, z), c, PLASTER, (0, 0, -1))          # there's no wall behind it, or from far off the one would show through the other
+        m.quad((a, DADO, z), (b, DADO, z), (b, DADO, -T), (a, DADO, -T), line, PLASTER, (0, 1, 0), solid=False)
         m.box((b - a, .13, .022), WOODC, WOOD, .006, pos=((a + b) / 2, .095, -T - .010), solid=False, fine=True)
     if up and side == 2: m.box((L - 2 * e, .15, .022), WOODC, WOOD, .006, pos=(L / 2, up + .125, -T - .010), solid=False, fine=True)
 
@@ -215,10 +219,10 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                             if inside and f == 0: ww, wh, y0 = 1.05, 1.4, .95
                             if f == 1 and q == bx: ww, wh, y0 = 1.0, 2.05, sh + .08; bal = q - L / 2
                             ops.append((q - ww / 2, y0, q + ww / 2, y0 + wh)); wins.append((q - ww / 2, y0, ww, wh))
-                    m.wall(L, H, ops, T, wall, inner, inset=T, bare=(.86, sh + .30, L - .86, H - .38) if side == 2 and ad else None)          # what is painted there is the wall
+                    m.wall(L, H, ops, T, wall, inner, inset=T, bare=(.86, sh + .30, L - .86, H - .38) if side == 2 and ad else None, low=DADO if dado else 0)          # what is painted there is the wall
                     for a, b, ww, wh in wins: MARKS.setdefault('panes', []).append([*map(float, m.point((a + ww / 2, b + wh / 2, -.21))), *map(float, m.point((a + ww / 2, b + wh / 2, .79))), float(ww), float(wh)])
                     WINS[side] = [(a - L / 2, a + ww - L / 2) for a, b, ww, wh in wins if b < sh]
-                    if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], dado, line, (n > 1) * sh, side)
+                    if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], lime, dado, line, (n > 1) * sh, side)
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8), room=L / (k + 1) / 2)
                     if dx is not None:
                         q0 = dx - .58
@@ -400,7 +404,7 @@ def rooms(m, w, d, n, sh, kind, rng):
     if n > 1:
         with m.at((iw + .046, .03, gz + .55), yaw=-90), m.tag('nook'): pr.nook(m, rng, kind)          # what is kept under the stair
     if kind == 'bakery':
-        f('counter', -.6, .5); stand(m, 'bread_rack', -iw + .75, .03, -idp + .30, 0, rng); f('shelf', -iw + 2.25, -idp + .2, goods='bakery')
+        f('counter', -.6, .5, color='#c08a4a', keeps='bread'); stand(m, 'bread_rack', -iw + .75, .03, -idp + .30, 0, rng); f('shelf', -iw + 2.25, -idp + .2, goods='bakery')
         stand(m, 'oven', iw - 1.55, .03, -idp + .72, 0, rng)
         for i in range(11):                                   # brick under its mouth, for what falls out
             for j in range(8):
@@ -410,15 +414,19 @@ def rooms(m, w, d, n, sh, kind, rng):
         for x, z, l in ((-.80, .34, 0), (-.40, .30, 0), (-.50, .62, 1)): sit('tinplate', x, .997, z, 20 * x)
         with m.at((.55, .996, .5)): pr.basket(m, rng, .19, .13)
         for x in (-2.6, -1.8, 0): sit('herbs', x, beamy, -1.4)
-        with m.at((0, sh + .08, 0)): f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .6, -idp + .6, y=.002); sit('mug', .3, .8035, -idp + .6); sit('candle', .75, .8035, -idp + .5); stand(m, 'chair', .6, .002, -idp + 1.35, 172, rng)
-        with wall(.6, sh + 1.7): pr.picture(m, rng, .46, .36, 'bread')
-        with m.at((0, sh + .08, 0)):
-            for x, z, l in ((1.62, -idp + .34, 0), (2.16, -idp + .32, 0), (1.66, -idp + .90, 0)): sit('sack', x, .002, z, 50 * x, lying=l)
-            q = H - sh - .08 + (idp + .4 - abs(FLUE[1])) * math.tan(math.radians(31)) + .02; m.box((.74, q, .52), '#cdbfa6', PLASTER, .02, pos=(FLUE[0], q / 2, FLUE[1]), fine=True); m.box((.80, .09, .58), '#b9aa92', PLASTER, .012, pos=(FLUE[0], .045, FLUE[1]), solid=False)          # the oven's flue goes on up, and keeps the loft dry
-            f('shelf', -iw + 2.35, -idp + .27, y=.002, books=.7); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
-            with m.at((-.9, .012, -idp + 1.9), yaw=-5): pr.rug(m, rng, 1.7, 1.15)
+        with m.at((0, sh + .08, 0)):                          # up here he slept against the warm chimney, and the flour kept to the far end
+            f('bed', 1.22, -idp + 1.20, y=.002); q = H - sh - .08 + (idp + .4 - abs(FLUE[1])) * math.tan(math.radians(31)) + .02; m.box((.74, q, .52), '#cdbfa6', PLASTER, .02, pos=(FLUE[0], q / 2, FLUE[1]), fine=True); m.box((.80, .09, .58), '#b9aa92', PLASTER, .012, pos=(FLUE[0], .045, FLUE[1]), solid=False)          # the oven's flue goes on up, and keeps the loft dry
+            stand(m, 'chair', .42, .002, -idp + .42, 8, rng); sit('candle', .36, .462, -idp + .40); sit('mug', .50, .462, -idp + .46)
+            for x, y, z, l, a in ((-iw + .76, .070, -idp + .28, 1, 2), (-iw + .79, .070, -idp + .74, 1, -3), (-iw + 1.10, .002, -idp + .32, 0, 60), (-iw + 1.60, .002, -idp + .40, 0, 200)): sit('sack', x, y, z, a, lying=l)          # two down, one across them, two still to stack
+            sit('sack', -iw + .77, .425, -idp + .51, 4, lying=1); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
+            t = np.linspace(0, 1, 25); A, B = np.array((-iw - .04, 2.08, -1.15)), np.array((FLUE[0] - .37, 2.14, FLUE[1] + .10)); cord = lambda t: A + (B - A) * np.asarray(t)[..., None] - np.array((0, .15, 0)) * np.sin(np.asarray(t) * math.pi)[..., None]          # where the cloths dry that the dough proved under
+            m.tube(cord(t), .0055, '#a08a62', CLOTH, 5, solid=False); [pr.nail(m, tuple(p_), 0, s_, .010, pr.IRONB) for p_, s_ in ((A, 1), (B, -1))]; r5 = np.random.default_rng(55)
+            for t_, c in ((.17, CREAM), (.36, CHALK), (.55, '#cdbb93')):
+                with m.at(tuple(cord(t_)), yaw=math.degrees(math.atan2(-(B - A)[2], (B - A)[0])), roll=math.degrees(-math.atan(.15 * math.pi * math.cos(t_ * math.pi) / 6.4))): pr.garment(m, 'sheet', c, r5, .92)
+            with m.at((-.15, .012, -idp + 2.15), yaw=-5): pr.rug(m, rng, 1.7, 1.15)
+        with wall(1.22, sh + 1.85): pr.picture(m, rng, .46, .36, 'bread')
     elif kind == 'blue':
-        f('table', -.5, .4, wood='pine'); f('chair', -.10, 1.34, 158); toppled(m, 'chair', 1.05, .03, .62, 152, rng, pitch=-90); m.box((1.15, .012, 1.30), pr.IRONB, METAL, .003, pos=(-iw + .62, .037, -d * .16 + .30), solid=False); f('stove', -iw + .45, -d * .16 + .30, 90, y=.043, back=.47); stand(m, 'dresser', iw - 1.0, .03, -idp + .24, 0, rng)
+        f('table', -.5, .4, wood='pine'); f('chair', -.10, 1.34, 158); toppled(m, 'chair', 1.05, .03, .62, 152, rng, pitch=-90); m.box((1.15, .012, 1.30), pr.IRONB, METAL, .003, pos=(-iw + .62, .037, -d * .16 + .30), solid=False); f('stove', -iw + .45, -d * .16 + .30, 90, y=.043, back=.47); stand(m, 'dresser', 1.25, .03, -idp + .24, 0, rng)
         for x, z in ((-.85, .30), (-.5, .16)): sit('plate', x, .8258, z)
         sit('left', -.15, .8272, .60)
         sit('mug', -.62, .8275, .58, 40); sit('mug', -1.02, .8275, .52, 200, c='#3a5f73'); sit('candle', -.52, .8258, .40)
@@ -430,13 +438,23 @@ def rooms(m, w, d, n, sh, kind, rng):
         mark(m, 'finds', 'blue', (-.2, .823, .4))
         with m.at((0, sh + .08, 0)): f('bed', -iw + .75, -idp + 1.2, y=.002); f('crate', iw - 1.8, -idp + .5, y=.002, lid=True); mark(m, 'finds', 'blue_up', (iw - 1.8, .638, -idp + .5))
         with m.at((-.9, sh + .092, -idp + 1.35), yaw=4): pr.rug(m, rng, 1.7, 1.15)
-        with m.at((.35, sh + .082, -idp + .26)): pr.dresser(m, rng, 1.1)
-        with m.at((-.75, sh + 1.63, -idp - .048)): pr.picture(m, rng, .38, .48, 'flowers')
+        with m.at((.55, sh + .082, -idp + .82), scale=.75): pr.bed(m, np.random.default_rng(66), 'green', 2)          # the smaller one
+        with m.at((.55, sh + 1.55, -idp - .048)): pr.picture(m, rng, .38, .48, 'flowers')
+        lime = ROOMS['blue'][0]                              # what they took with them left its place: the looking-glass, and the wardrobe
+        with m.at((-.95, sh + 1.62, -idp - .048)): pr.ghost(m, .25, .35, lime)
+        with m.at((iw + .048, sh + .08 + .96, -1.75), yaw=-90): pr.ghost(m, .55, .96, lime)
+        with m.at((1.02, .03, idp + .048), yaw=180): places.heights(m, rng)
+        for s_, k in ((-1, 71), (1, 72)):
+            with m.at((s_ * 2.25, 2.47, idp + .048), yaw=180): pr.curtain(m, np.random.default_rng(k), 1.05, 1.50, MUST)
         with m.at((iw - .55, sh + 1.63, -idp - .048)): pr.pegs(m, rng, .8, 4)
-        with m.at((iw - .72, sh + 1.58, -idp + .052)): pr.coat(m, rng, '#8c4a38', .8, look='scarf')
+        with m.at((iw - .72, sh + 1.58, -idp + .085)): pr.coat(m, rng, '#8c4a38', .8, look='scarf')
     elif kind == 'school':
         for i in range(2):
             for j in range(2): stand(m, 'desk', -2.05 + i * 1.75, .03, .75 + j * 1.35, rng.normal(0, 3), rng)
+        r8 = np.random.default_rng(88)
+        for i in range(2): stand(m, 'desk', -2.05 + i * 1.75, .03, -.60, r8.normal(0, 3), r8)          # the front row
+        for i, what in enumerate(('house', 'boat', 'bus', 'cat', 'tree', 'fish', 'family', 'church')):
+            with wall(1.32 + i % 3 * .385 + r8.normal(0, .012), 1.83 - i // 3 * .285 + r8.normal(0, .010)): places.drawing(m, r8, what)
         with wall(-.6, 1.62): pr.blackboard(m, rng)
         with wall(-iw + .95, 1.0, z=.0) if False else m.at((iw + .046, 2.15, -1.7), yaw=-90): pr.wallmap(m, rng)
         f('shelf', iw - .85, -idp + .2, books=.95); sit('globe', .35, .995, -idp + 1.15, 20)
@@ -446,7 +464,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         with m.at((-iw - .048, 1.45, at), yaw=90): pr.pegs(m, rng, 1.3, 5)          # on the wall between the windows
         for z, k in ((at - .53, 'buckle'), (at + .25, 'blue')):
             with m.at((-iw + .05, 1.47, z), yaw=90): pr.satchel(m, rng, look=k)
-        f('counter', -.6, -idp + 1.2); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
+        f('counter', -.6, -idp + 1.2, color=pr.OAK, keeps='books'); mark(m, 'finds', 'school', (-.6, .995, -idp + 1.2))
         m.box((1.10, .012, 1.15), pr.IRONB, METAL, .003, pos=(-iw + .60, .037, 1.58), solid=False)
         with m.at((-iw + .45, .043, 1.58), yaw=90), m.tag('stove'): furniture(m, 'stove', np.random.default_rng(31), back=.47)          # under its chimney
         with m.at((0, sh + .08, 0)):                         # the teacher lived over the shop
@@ -457,7 +475,11 @@ def rooms(m, w, d, n, sh, kind, rng):
             with m.at((-iw + 1.9, .012, -idp + 1.9), yaw=3): pr.rug(m, rng, 1.8, 1.2)
         with wall(.5, sh + 1.95): pr.picture(m, rng, .62, .46, 'boat')
     elif kind == 'apothecary':
-        f('counter', 0, .3)
+        f('counter', 0, .3, color=GREEN); r6 = np.random.default_rng(606)
+        for x in [(a + b) / 2 for a, b in WINS.get(0, ())]:   # and where you waited to be seen to
+            with m.at((x, .945, idp + .048), yaw=180): places.globes(m, r6, 1.0, ('#a8402f', '#2f7d5a') if x < 0 else ('#2f5f9a', '#c98a2a'))
+        with m.at((-iw + .36, .03, 1.05), yaw=90), m.tag('pew'): pr.pew(m, r6, 1.5)
+        with m.at((.35, .034, 1.75), yaw=2): pr.rug(m, r6, 2.0, 1.2)
         for q, k in ((-iw + .80, 'balsam'), (-iw + 2.40, 'jars'), (-iw + 4.0, 'balsam'), (-iw + 5.6, 'drugs')): f('shelf', q, -idp + .235, goods=k)
         with m.at((-iw + 5.6, .03, -idp + .80), pitch=-9, yaw=0): pr.ladder(m, rng, 2.5)
         for x in np.arange(-iw + .4, iw - 1.7, .8): [sit('herbs', x + rng.normal(0, .05), y, z) for y, z in ((sh - .29, gz - .02), (beamy, -1.25)) if rng.random() < .7]
@@ -502,9 +524,12 @@ def rooms(m, w, d, n, sh, kind, rng):
         f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-.6 + .9, .893, -.6 + .3))
 
         with m.at((0, sh + .08, 0)):                         # where the grain waited
-            for i, (x, z, y, l) in enumerate(((-iw + .40, -idp + .36, 0, 0), (-iw + .98, -idp + .34, 0, 0), (-iw + 1.58, -idp + .36, 0, 0), (-iw + .40, -idp + .92, 0, 0), (-iw + 1.02, -idp + .94, 0, 0), (-iw + .42, -idp + 1.52, 0, 0), (iw - .5, -idp + .4, 0, 0), (iw - 1.1, -idp + .42, 0, 0))): sit('sack', x, .002 + y, z, i * 47, lying=l)
-            f('crate', iw - 2.0, -idp + .5, y=.002, lid=True); f('barrel', iw - 2.9, -idp + .5, y=.002)
+            for i, (x, z, y, l) in enumerate(((-iw + .78, -idp + .28, .068, 1), (-iw + 1.12, -idp + .34, 0, 0), (-iw + 1.62, -idp + .36, 0, 0), (-iw + .76, -idp + .74, .068, 1), (iw - .5, -idp + .4, 0, 0), (-iw + .78, -idp + .51, .423, 1))): sit('sack', x, .002 + y, z, i * 47 if not l else i * 3 - 7, lying=l)
+            with m.at((-2.2, 0, -1.42), scale=1.7): pr.hopper(m, np.random.default_rng(17))          # the bin: what is tipped in here runs down to the stones by itself
             with m.at((iw - 1.6, .0, -idp + .10), pitch=-3): pr.ladder(m, rng, 2.3)
+            with wall(0, 1.32): places.tallies(m, np.random.default_rng(18), ((-.62, .25, 20), (-.60, .02, 25), (.62, .13, 15), (.60, -.12, 8)))
+        places.chute(m, np.random.default_rng(19), (-2.2, sh + .08 + .50, -.66), (-1.40, 2.32, -.62), sh + .08)
+        places.hoist(m, np.random.default_rng(20), (-.6, H - 1.55, -.6), (1.5, H - .07, 1.6), sh - .20, (1.9, sh + 1.05, gz))
 
 def toppled(m, k, x, y, z, yaw, rng, pitch=0, roll=0, **q):
     """The lake took it up and set it down again on its side."""
@@ -563,44 +588,6 @@ def dead_tree(m, x, y, z, s=1.0, seed=0, color='#8d7d6c', weedy=True, reach=1.0,
     with m.at((x, y, z)):
         tips = pr.tree(m, rng, s, color, reach=reach, land=(lambda u, v: (lies(x + np.asarray(u) * s, z + np.asarray(v) * s) - y) / s) if land else lambda u, v: 0 * u)
         if weedy: weeds(m, [np.asarray(t) * s for t in tips], rng, 420, (.3 * s, 1.5 * s), .032, hang=True)
-
-
-def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1):
-    """A shore tree. The crown is one skin stretched over a heap of round clumps, so nothing hides
-    inside it and nothing comes loose; close to, leaves stand off it. detail: 0 far, 1, 2 by the house."""
-    rng = np.random.default_rng(seed); nu, nv = ((13, 9), (14, 9), (18, 12), (22, 15))[detail]
-    with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
-        base = rgb(cols[int(rng.integers(len(cols)))]) * rng.uniform(.88, 1.12)
-        if tall:
-            H = rng.uniform(6.2, 7.6); q = np.linspace(0, 1, 9); B = [((rng.normal(0, .10), .9 + t * H, rng.normal(0, .10)), .30 + .95 * math.sin(min(1, .16 + t * .92) * math.pi) ** .8) for t in q]
-            for _ in range(10): t = rng.uniform(.05, .8); a = rng.random() * 6.28; r = .6 * math.sin((.16 + t * .92) * math.pi) + .1; B.append(((math.cos(a) * r, .9 + t * H, math.sin(a) * r), rng.uniform(.40, .62)))
-            mid = np.array([0, .9 + H / 2, 0])
-        else:
-            lift = rng.uniform(2.6, 3.2); B = [((0, lift + .5, 0), 1.25)]
-            for k in range(rng.integers(9, 13)): a = k * 2.4 + rng.normal(0, .3); e = rng.uniform(-.25, 1.25); r = rng.uniform(1.0, 1.45); B.append(((math.cos(a) * math.cos(e) * r, lift + .45 + math.sin(e) * r * .95, math.sin(a) * math.cos(e) * r), rng.uniform(.62, .98)))
-            mid = np.array([0, lift + .45, 0])
-        bc, br = np.array([b[0] for b in B]), np.array([b[1] for b in B])
-        # trunk and the limbs that carry the crown
-        lean = rng.normal(0, .12, 2); fork = np.array([lean[0], (1.5 if not tall else 1.2), lean[1]]); m.tube([(0, -.4, 0), (0, .05, 0), tuple(fork * (.5, .55, .5)), tuple(fork), tuple(fork + (0, .9, 0))], [.30, .21, .165, .145, .09], '#6b5a48', WOOD, 5 + detail * 2, solid=False); m.tags.append(('shades', len(m.P) - 1, len(m.P)))
-        if detail:
-            for b in bc[1:1 + 3 * detail] if not tall else []: m.tube([tuple(fork - (0, .15, 0)), tuple((fork + b) / 2 + (0, -.12, 0)), tuple(b)], [.085, .06, .03], '#6b5a48', WOOD, 5, solid=False)
-        own = [None]
-        def out(o, d):                                        # how far to the skin from o along d
-            w = o[..., None, :] - bc; bq = (w * d[..., None, :]).sum(-1); c = (w * w).sum(-1) - br ** 2; h = bq * bq - c; h = np.where(h > 0, -bq + np.sqrt(np.maximum(h, 0)), 0); own[0] = h.argmax(-1); return h.max(-1)
-        def skin(a, e):
-            if tall: h = np.clip(e / math.pi + .5, 0, 1); o = np.stack([a * 0, .9 - .28 + h * (H + .58), a * 0], -1); d = np.stack([np.cos(a), a * 0, np.sin(a)], -1); r = out(o, d); return o + d * r[..., None] * np.where((h < .001) | (h > .999), 0, 1)[..., None]
-            d = np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1); o = np.broadcast_to(mid, d.shape); r = out(o, d); return o + d * (r * (1 + .10 * (fbm(d * 5 + seed, 2) - .5)))[..., None]
-        def puff(c): return norm(c - bc[own[0]])              # which way the clump under each point faces
-        def shade(c, f): hi = np.clip((c[..., 1] - mid[1]) / (H * .5 if tall else 1.7) * .5 + .5, 0, 1); return base * ((.60 + .42 * hi) * (.80 + .22 * f[..., 1]) * (.84 + .34 * noise(c * 2.3 + seed)))[..., None]
-        off = rng.random() * 6.28; core = (1.0, .90, .86, .84)[detail]; u, v = np.meshgrid(np.linspace(0, 1, nu + 1) * 6.28318 + off, (np.linspace(0, 1, nv + 1) - .5) * math.pi, indexing='ij'); V = skin(u, v); f = puff(V); ax = mid if not tall else np.stack([V[..., 0] * 0, V[..., 1], V[..., 0] * 0], -1); C = shade(V, f) * (1.0, .72, .55, .50)[detail]; V = ax + (V - ax) * core
-        cut = lambda A: np.concatenate([np.stack([A[:-1, :-1], A[1:, 1:], A[1:, :-1]], 2), np.stack([A[:-1, :-1], A[:-1, 1:], A[1:, 1:]], 2)]).reshape(-1, 3, 3)
-        m.tris(cut(V), cut(f), base, WEED, solid=False); m.C[-1] = cut(C); m.tags.append(('shades', len(m.P) - 1, len(m.P)))
-        n = (0, 340, 2400, 8200)[detail]
-        if n:                                                 # leaves: sprays that stand off the clumps, lit as the clumps are
-            a = rng.random(n) * 6.28; e = (rng.random(n) - .5) * 3.1 if tall else np.arcsin(rng.uniform(-1, 1, n)); c = skin(a, e); d = puff(c); L = rng.uniform(.105, .21, n)[:, None] * (1, 2.2, .78, .43)[detail]; c = c + d * rng.uniform(-.16, .10, n)[:, None]
-            t = norm(np.cross(d, rng.normal(0, 1, (n, 3)))); face = norm(d + t * rng.normal(0, .55, n)[:, None]); t = norm(np.cross(face, np.cross(t, face))); b = np.cross(face, t); q = lambda x, y, z: c + t * L * y + b * L * x + face * L * z
-            Q = np.stack([q(0, -1, -.25), q(.52, -.1, .10), q(.0, 1.1, -.15), q(-.52, -.1, .10)], 1); T = Q[:, [[0, 1, 2], [0, 2, 3]]].reshape(-1, 3, 3); G = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); bad = (G * np.repeat(d, 2, 0)).sum(1) < 0; T[bad] = T[bad][:, ::-1]
-            m.tris(T, np.repeat(np.repeat(norm(d * .8 + face * .3), 2, 0)[:, None], 3, 1), base, WEED, solid=False); m.C[-1] = np.repeat(np.repeat(shade(c, d) * rng.uniform(.80, 1.25, n)[:, None], 2, 0)[:, None], 3, 1)
 
 
 # ------------------------------------------------------------------ chunks ---
@@ -715,19 +702,19 @@ class Embree:
 
 def rock(m, x, y, z, s, seed, color='#93897a'):
     """A boulder: split along a few planes, the edges since rubbed round, bedded in layers, crumbs of it lying about its foot."""
-    rng = np.random.default_rng(seed + 100); near = -96 < z < 90 and abs(x) < 75; n = 13; cut = norm(rng.normal(0, 1, (n, 3)) * (1, .8, 1)); d = rng.uniform(.60, .94, n); sq = np.array([1.0, rng.uniform(.55, .85), rng.uniform(.75, 1.1)]); bed = norm(np.array([rng.normal(0, .35), 1, rng.normal(0, .35)])); k = .045; tone = rng.uniform(.9, 1.1); d *= rng.uniform(.84, 1.0)
+    rng = np.random.default_rng(seed + 100); near = -96 < z < 90 and abs(x) < 75; n = 13; cut = norm(rng.normal(0, 1, (n, 3)) * (1, .8, 1)); d = rng.uniform(.50, .90, n); sq = np.array([1.0, rng.uniform(.55, .85), rng.uniform(.75, 1.1)]); bed = norm(np.array([rng.normal(0, .35), 1, rng.normal(0, .35)])); k = .016; tone = rng.uniform(.78, 1.05); d *= rng.uniform(.86, 1.0)
     def shape(p):
         for c, e in zip(cut, d): h = (p @ c) - e; p = p - c * (np.where(h > k, h, np.where(h < -k, 0, (h + k) ** 2 / (4 * k))))[..., None]
         q = (p @ bed) * 7.5 + 1.4 * fbm(p * 1.7 + seed, 2); step = np.abs(q - np.floor(q) - .5) * 2                     # the beds weather back between one another
         return p * (1 + .075 * (fbm(p * 2.4 + seed, 3) - .5) - .075 * np.clip(step - .70, 0, 1) * 2.4 + .035 * (noise(p * 11 + seed) - .5))[..., None]
     def f(u, v): a, e = u * 6.28318, (v - .5) * math.pi; return shape(np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1)) * sq
     def col(V):
-        q = (V @ bed) * 7.5; low = smooth(.42, .10, V[..., 1] + .22 * (noise(V * 5 + seed) - .5))[..., None] * .55; return (rgb(color) * (1 - low) + rgb('#59603c') * low) * tone * (.66 + .30 * noise(V * 3 + seed) + .20 * np.clip(V[..., 1] + .3, 0, 1) + .10 * noise(np.stack([q * 0, q * 1.3, q * 0], -1) + seed) + .16 * (noise(V * 14 + seed) > .72))[..., None]
+        q = (V @ bed) * 7.5; moss = smooth(.56, .64, fbm(V * 2.1 + seed + 40, 3)) * smooth(.25, .55, V[..., 1]) * .7; low = smooth(.42, .10, V[..., 1] + .22 * (noise(V * 5 + seed) - .5))[..., None] * .55; return (rgb(color) * (1 - low) + rgb('#59603c') * low) * tone * (.66 + .30 * noise(V * 3 + seed) + .20 * np.clip(V[..., 1] + .3, 0, 1) + .10 * noise(np.stack([q * 0, q * 1.3, q * 0], -1) + seed) + .16 * (noise(V * 14 + seed) > .72))[..., None] * (1 - moss[..., None]) + rgb('#8f9560') * moss[..., None] * (.55 + .5 * noise(V * 6 + seed))[..., None]
     with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
         m.grid(lambda u, v: f(1 - u, v), *((40, 24) if near else (14, 9)), col, STONE)
         if near:
             for _ in range(int(rng.integers(2, 6))):
-                a, r, b = rng.uniform(0, 6.28), rng.uniform(1.0, 1.5), rng.uniform(.06, .17); w = rng.uniform(0, 9); g = m.point((math.cos(a) * r, 0, math.sin(a) * r * sq[2])); g = (float(height(g[0], g[2])) - y) / s if y < 20 else -.1; m.grid(lambda u, v: np.stack([np.cos((1 - u) * 6.28318) * np.sin(v * math.pi), -np.cos(v * math.pi) * .62, np.sin((1 - u) * 6.28318) * np.sin(v * math.pi)], -1) * b * (.78 + .44 * noise(np.stack([np.cos(u * 6.28318) * np.sin(v * math.pi) * 1.6 + w, v * 3, np.sin(u * 6.28318) * np.sin(v * math.pi) * 1.6], -1)))[..., None] + (math.cos(a) * r, g + b * .25, math.sin(a) * r * sq[2]), 10, 6, rgb(color) * tone * rng.uniform(.75, 1.0), STONE, solid=False)
+                a, r, b = rng.uniform(0, 6.28), rng.uniform(1.0, 1.5), rng.uniform(.06, .17); w = rng.uniform(0, 9); g = m.point((math.cos(a) * r, 0, math.sin(a) * r * sq[2])); g = (float(lies(g[0], g[2])) - y) / s if y < 20 else -.1; m.grid(lambda u, v: np.stack([np.cos((1 - u) * 6.28318) * np.sin(v * math.pi), -np.cos(v * math.pi) * .62, np.sin((1 - u) * 6.28318) * np.sin(v * math.pi)], -1) * b * (.78 + .44 * noise(np.stack([np.cos(u * 6.28318) * np.sin(v * math.pi) * 1.6 + w, v * 3, np.sin(u * 6.28318) * np.sin(v * math.pi) * 1.6], -1)))[..., None] + (math.cos(a) * r, g + b * .25, math.sin(a) * r * sq[2]), 10, 6, rgb(color) * tone * rng.uniform(.75, 1.0), STONE, solid=False)
 
 
 def streets(x, z):
@@ -738,7 +725,8 @@ def streets(x, z):
 
 def paved(x, z):
     x, z = np.asarray(x, float), np.asarray(z, float)
-    drift = smooth(.46, .62, fbm(np.stack([x * .13 + 7, x * 0 + 2.2, z * .13], -1)) + .10 * (np.abs(z - 15) < 2.5) + .08 * (np.abs(z + 11) < 2) - .16 * np.exp(-((x - 2) ** 2 + (z - 1) ** 2) / 90))
+    hill_ = (x < RAMP[1]) * (x > RAMP[0]); crown = smooth(0, 1.2, np.minimum(x + 43.8, -38.0 - x)) * smooth(26, 14, z)          # on the hill it was washed off the middle, and lies along the wall and at the foot
+    drift = smooth(.46, .62, fbm(np.stack([x * .13 + 7, x * 0 + 2.2, z * .13], -1)) - .22 * crown + .16 * hill_ * smooth(-38.0, -36.6, x) + .10 * hill_ * smooth(15, 21, z) + .10 * (np.abs(z - 15) < 2.5) + .08 * (np.abs(z + 11) < 2) - .16 * np.exp(-((x - 2) ** 2 + (z - 1) ** 2) / 90))
     return (1 - drift) * streets(x, z)
 
 
@@ -757,7 +745,7 @@ def boarded(m, cx, hw, y, rise, z, color, rng, n=8, kind=WOOD, seg=3):
     m.quad((cx - hw, y, z - .03), (cx + hw, y, z - .03), (cx + hw, y + rise, z - .03), (cx - hw, y + rise, z - .03), DARK, WOOD, (0, 0, 1), solid=False)
 
 
-def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, proud=.07):
+def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, proud=.07, clear=()):
     """A battered stone wall along x facing +z, blocks and all."""
     H = hi - lo
     xs = [x0] + [q for g in gaps for q in g] + [x1]
@@ -772,7 +760,9 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
                 c = (o[0] + o[2]) / 2
                 m.quad((o[0], 0, -1.1), (o[2], 0, -1.1), (o[2], o[3], -1.1), (o[0], o[3], -1.1), '#4a443c', STONE, (0, 0, 1))
                 r3 = np.random.default_rng(int(abs(a) * 10 + o[0] * 100)); hw_, sp = (o[2] - o[0]) / 2, o[3] - 1.1
-                if r3.random() < .7:                         # a store: two square leaves, and the round of the arch boarded in above them, or they'd never open
+                if abs(a + c + 4.67) < .1:                   # where the row did its washing
+                    with m.at((c, 0, 0)): places.washplace(m, r3)
+                elif r3.random() < .7:                         # a store: two square leaves, and the round of the arch boarded in above them, or they'd never open
                     dc = rng.choice(['#5d8790', '#7f9a72', '#b5735a', '#b9a57a']); leaves(m, c, hw_, .02, sp - .10, -.36, dc, 0, r3)
                     m.box((2 * hw_, .17, .16), WOODD, WOOD, .014, pos=(c, sp + .01, -.36), solid=False); boarded(m, c, hw_, sp, 1.1, -.36, dc, r3)
                 else: m.quad((o[0], 0, -.34), (o[2], 0, -.34), (o[2], o[3], -.34), (o[0], o[3], -.34), STN2, ASHLAR, (0, 0, 1))          # walled up, before anybody's time
@@ -784,8 +774,8 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
                     for c, d, _, _ in stones:
                         for u in np.arange(math.floor(a / 4) * 4 + c * 4 - 4, b, 4) - a:
                             v = u + (d - c) * 4
-                            if u < .05 or v > L - .05 or y0 < .1 or y1 > H - .05 or rng.random() > proud * 1.3 or any(o[0] - .5 < v and u < o[2] + .5 and y0 < o[3] + .4 for o in holes): continue
-                            e = rng.uniform(.03, .075); m.box((v - u - .03, y1 - y0 - .03, .2), STN, ASHLAR, .022, pos=((u + v) / 2, (y0 + y1) / 2, e - .1), solid=False); ledge += [(rng.uniform(u + .1, v - .1), y0 + .03, e * .5)]
+                            if u < .05 or v > L - .05 or y0 < .1 or y1 > H - .05 or rng.random() > proud * 1.3 or any(o[0] - .5 < v and u < o[2] + .5 and y0 < o[3] + .4 for o in holes) or any(p - e < v + a and u + a < q + e and y0 < t_ and y1 > s_ for p, q, s_, t_ in clear for e in (.1,)): continue
+                            e = rng.uniform(.03, .075); m.box((v - u - .03, y1 - y0 - .03, .2), STN, ASHLAR, .022, pos=((u + v) / 2, (y0 + y1) / 2, e - .1), solid=False); q = rng.uniform(u + .1, v - .1); ledge += [] if any(p < q + a < q_ and s_ < y0 < t_ + 2.0 for p, q_, s_, t_ in clear) else [(q, y0 + .03, e * .5)]
             if parapet:
                 m.box((L, .8, .45), STN2, ASHLAR, .02, pos=(L / 2, H + .4, -.3))
                 k = max(1, round(L / 1.25))
@@ -1057,11 +1047,9 @@ def nave(m, x, z, rng):
                 if (i, s) == (2, 1): continue
                 with m.at((L / 2 - 4.6 - i * 1.5, .042, s * 2.35), yaw=-90 + rng.normal(0, 3)): furniture(m, 'pew', rng)
         with m.at((-L / 2 + 1.6, 0, 0)):
-            m.box((2.4, .2, 5), STN, STONE, .04, pos=(0, .1, 0)); m.box((.9, 1.0, 2.2), CHALK, STONE, .05, pos=(-.2, .7, 0)); m.box((1.1, .12, 2.5), STN, STONE, .04, pos=(-.2, 1.25, 0))
-            m.grid(lambda u, v: np.stack([-.2 + .575 + 0 * u, 1.315 - v * .42 - .03 * np.sin(u * 34) * v, (.5 - u) * 1.5], -1) if False else np.stack([.362 + .012 * np.sin(u * 30) * v, 1.316 - v * (.40 + .05 * np.cos(u * 44)), (.5 - u) * 1.6], -1), 40, 5, '#e6dcc6', CLOTH, True, solid=False); m.box((1.13, .008, 1.6), '#e6dcc6', CLOTH, 0, pos=(-.2, 1.315, 0), solid=False)
+            m.box((2.4, .2, 5), STN, STONE, .04, pos=(0, .1, 0)); church.altar(m, rng)
             for z_ in (-.85, .85):
                 with m.at((-.45, 1.312, z_)): pr.candlestick(m, rng)
-            with m.at((-.62, 1.31, 0)): m.box((.05, .95, .06), BRASSY, METAL, .008, pos=(0, .55, 0), solid=False, fine=True); m.box((.05, .06, .52), BRASSY, METAL, .008, pos=(0, .72, 0), solid=False, fine=True); m.box((.18, .10, .22), WOODC, WOOD, .010, pos=(0, .05, 0), solid=False, fine=True)
         stand(m, 'font', L / 2 - 2.6, .04, -2.9, 0, rng)
         for x_ in (-L / 4, L / 4):                           # from the tie beams
             with m.at((x_, H - .032, 0)), m.tag('chandelier'): pr.chandelier(m, rng)
@@ -1090,7 +1078,7 @@ def walls():
             c, y = np.asarray(rgb(STN2)) * rng.uniform(.84, 1.08), SQUARE - .055 + rng.normal(0, .004); a = -36 + i * 81 / 65 + .0055; b = a + 1.235
             for a, b in ([(a, b)] if j == 0 else [(a, min(b, 12.0)), (max(a, 16.4), b)] if a < 16.4 and b > 12.0 else [(a, b)]):
                 if b - a > .05: m.box((b - a, .16, (15.94 if j == 0 and a < 16.4 and b > 12.0 else z1) - z0), c, STONE, .02, pos=((a + b) / 2, y, (z0 + (15.94 if j == 0 and a < 16.4 and b > 12.0 else z1)) / 2))
-    retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)])
+    retaining(m, -36, 45, 36.1, QUAY, LOWER, rng, gaps=[(12.2, 16.2)], clear=[(x - 1.5, x + 1.5, 1.15, 2.3) for x in (-26.6, -17.4, -8.2, 1.0)])          # flat where the boats' names are
     fittings(m, -36, 45, 36.17, QUAY, LOWER, np.random.default_rng(61), [(12.2, 16.2)]); fittings(m, -36, 45, -22.83, SQUARE, UPPER, np.random.default_rng(62), [(12.0, 16.4)]); high_water(m, 11.35, QUAY + .02, 36.14)
     # side walls of the Long Hill, wherever it stands off the terrace beside it
     back_wall(m, np.random.default_rng(77))
@@ -1176,6 +1164,37 @@ def lamp(m, *a):
     MARKS.setdefault('iron', []).append([*map(float, a[:3])])
 
 
+def town_walls_foot(m):
+    """What was put where: a trough under the spout, the bus stop, the cart that never got up the hill, whose boat goes where. On dice of its own."""
+    r = np.random.default_rng(314)
+    with m.at((21.7, SQUARE + .012, -22.34)), m.tag('trough'): places.trough(m, r)
+    with m.at((21.05, SQUARE + .012, -21.72), yaw=25): pr.bucket(m, r)
+    with m.at((18.05, UPPER + .01, -35.15), yaw=-90), m.tag('busstop'): places.busstop(m, r)
+    with m.at((18.79, UPPER + 1.55, -34.5), yaw=-90): places.timetable(m, r)
+    with m.at((18.42, UPPER + .012, -31.55), yaw=-84): furniture(m, 'crate', r, lid=True, s=.50)
+    # the hill
+    for i, z in enumerate((-31, -17, -2, 12)): lamp(m, -36.75, float(lies(-36.75, z)), z, i + 21)
+    x, z = -37.35, -11.0; a = math.degrees(math.atan2(float(lies(x, z - 1)) - float(lies(x, z + 1)), 2))
+    with m.at((x, float(lies(x, z)) + .012, z), yaw=180, pitch=-a), m.tag('cart'):
+        j = len(m.P); pr.cart(m, r); pr.weather(m, j, .30)
+        with m.at((.16, .735, -.50), yaw=7): furniture(m, 'crate', r, lid=True, s=.52)
+        with m.at((-.20, .735, .36), yaw=-22, roll=0): pr.basket(m, r, .22, .18)
+        toppled(m, 'chair', .10, 1.273, -.42, 24, r, pitch=180)          # it all came this far
+        for s_ in (-1, 1): m.box((.16, .17, .22), pr.tint(STN, r), STONE, .03, pos=(s_ * .65, .075, -.12 - .50), solid=False)          # a stone behind each wheel
+    zb = -20.6; top = float(lies(-47.0, zb - 1.2)) + .05          # somewhere level to sit, by the dead tree
+    for i in range(3): m.box((1.15, .9, .84), pr.tint(STN2, r, .9, 1.05), STONE, .03, pos=(-47.05, top - .45, zb + (i - 1) * .85))
+    with m.at((-47.12, top, zb), yaw=90): furniture(m, 'bench', r)
+    # the quay
+    for x, name, c in ((-26.6, 'MARIGOLD', '#3b4b5e'), (-17.4, 'OLD TOM', '#33353a'), (-8.2, 'TWO SISTERS', '#6b352c'), (1.0, 'PATIENCE', '#2f5046')):
+        with m.at((x, QUAY + 1.92, 36.1)), m.tag('boatname'): places.boatname(m, r, name, c)
+    for x in (-18.35, -16.45):
+        with m.at((x, QUAY + .012, 37.72), yaw=90 + r.normal(0, 3)), m.tag('trestle'): places.trestle(m, r)
+    with m.at((-17.4, QUAY + .632, 37.72), yaw=89), m.tag('hull'): places.upturned(m, r, 4.2, 1.45, .58, '#4f7488', hull)
+    for i, x in enumerate((-21.38, -21.13, -20.85)):
+        with m.at((x, QUAY + .012, 36.66), pitch=-8.6 + r.normal(0, .5), roll=r.normal(0, 1.2), yaw=r.normal(0, 14)): pr.oar(m, r, c=[CHALK, '#4f7488', CHALK][i])
+    with m.at((-15.75, QUAY + .015, 36.9)): pr.ropecoil(m, .24, 6, .015, r)
+
+
 WORN = dict(barrel=.42, crate=.60, bench=.66, treebench=.66, chair=.55, wash_pole=.75)
 def street():
     m = Mesh(); rng = np.random.default_rng(21)
@@ -1204,14 +1223,14 @@ def street():
     for i, (x, z) in enumerate([(-34, -38.2), (-14, -45.2), (5, -38.2), (28, -45.2), (42, -38.2)]): lamp(m, x, UPPER, z, i + 9)
     for i, (x, z) in enumerate([(-33, 19.4), (-13, 26.6), (8.6, 19.4), (30, 26.6)]): lamp(m, x, LOWER, z, i + 3)
     for i, (x, z) in enumerate([(-30, 37.8), (-8, 49), (20, 37.8)]): lamp(m, x, QUAY, z, i + 5)
-    for x, z, yw, c in ((22, -8, 6, GREEN), (26.4, -8.4, -8, MUST), (-28, 9, 176, PLUM)): stand(m, 'stall', x, SQUARE, z, yw, rng, c)
+    for x, z, yw, c in ((24.5, -20.75, 1, GREEN), (27.75, -20.7, -2, MUST), (-28, 9, 176, PLUM)): stand(m, 'stall', x, SQUARE, z, yw, rng, c)
     def scatter(kind, spots, y):
         for (x, z, yw) in spots:
             with m.at((x, y, z), yaw=yw): furniture(m, kind, rng)
-    scatter('barrel', [(31.6, -8.6, 0), (30.9, -9.2, 30), (-30.6, -10, 0), (7.6, -11.6, 0)], SQUARE); scatter('crate', [(24.6, -9.6, 12), (24.2, -7.0, 50), (-26, 9.6, 8)], SQUARE)
-    scatter('bench', [(-8, 14.4, 180), (3, 14.4, 180), (26, 14.4, 178)], SQUARE); scatter('bench', [(-24, -47, 0), (14, -47, 4)], UPPER); scatter('barrel', [(6.4, -46.85, 0), (-33.4, -46.5, 0), (27.6, -47.0, 0)], UPPER)
-    scatter('crate', [(-23.6, 27, 5), (-4, 27.0, 40), (18, 19.0, 10)], LOWER); scatter('barrel', [(-25.7, 27.0, 0), (8, 27.1, 0), (28.3, 27.05, 0)], LOWER)
-    scatter('crate', [(-13.0, 47.8, 40), (-13.7, 46.0, 15), (12, 48, 10)], QUAY); scatter('barrel', [(-16, 47.4, 0), (-15.3, 47.9, 0), (-20, 38, 0), (24, 39, 0)], QUAY)
+    scatter('barrel', [(31.6, -8.6, 0), (30.9, -9.2, 30), (-30.6, -10, 0), (7.6, -11.6, 0)], SQUARE); scatter('crate', [(29.75, -21.6, 6), (19.95, -22.35, 12), (-26, 9.6, 8)], SQUARE); town_walls_foot(m)
+    scatter('bench', [(-8, 14.4, 180), (3, 14.4, 180), (26, 14.4, 178)], SQUARE); scatter('bench', [(-24, -47, 0), (18.22, -33, -90)], UPPER); scatter('barrel', [(6.4, -46.85, 0), (-33.4, -46.5, 0), (27.6, -47.0, 0)], UPPER)
+    scatter('crate', [(-23.6, 27, 5)], LOWER); scatter('barrel', [(-25.7, 27.0, 0)], LOWER)
+    scatter('crate', [(-13.0, 47.8, 40), (-13.7, 46.0, 15), (-20.5, 36.62, 4)], QUAY); scatter('barrel', [(-16, 47.4, 0), (-15.3, 47.9, 0), (-13.95, 36.68, 0), (-13.22, 36.80, 0)], QUAY)
     own = np.random.default_rng(12)                          # one on another: its height matters
     with m.at((-14, QUAY, 47), yaw=5): furniture(m, 'crate', own, lid=True)
     with m.at((-13.95, QUAY + .639, 46.9), yaw=20): furniture(m, 'crate', own, lid=True)
@@ -1260,9 +1279,9 @@ def meadow():
     """Grass and flowers on the bank by the house: a piece of its own, so it isn't drawn from the town, or reflected."""
     m = Mesh(); rng = np.random.default_rng(77); m.solid = False
     # the bank by the house: tussocks, thicker away from the water, each blade arching over from its foot
-    q = rng.uniform((-46, 0, -126), (46, 0, -90), (15000, 3)); q[:, 1] = lies(q[:, 0], q[:, 2]); near = np.hypot(q[:, 0] * .8, q[:, 2] + 94)
-    q = q[(q[:, 1] > .35) & (fbm(q * .35 + 2, 2) + .08 * np.clip(q[:, 1], 0, 3) + rng.normal(0, .06, len(q)) > .50) & ~((np.abs(q[:, 0]) < 4.2) & (q[:, 2] > -95.6)) & (rng.random(len(q)) < np.interp(near, [12, 40], [1, .45]))]
-    k = 13; n = len(q) * k; size = np.repeat(rng.uniform(.65, 1.35, len(q)), k); a = rng.random(n) * 6.28; out = np.stack([np.cos(a), a * 0, np.sin(a)], 1); r = rng.random(n) ** .7
+    q = rng.uniform((-46, 0, -126), (46, 0, -90), (30000, 3)); q[:, 1] = lies(q[:, 0], q[:, 2]); near = np.hypot(q[:, 0] * .8, q[:, 2] + 94)
+    thick = fbm(q * .30 + 2, 3) + .05 * np.clip(q[:, 1], 0, 3) - .10; q = q[(q[:, 1] > .35) & (thick + rng.normal(0, .030, len(q)) + .10 * (rng.random(len(q)) < .04) > .50) & ~((np.abs(q[:, 0]) < 4.2) & (q[:, 2] > -95.6)) & (rng.random(len(q)) < np.interp(near, [12, 40], [1, .45]))]
+    k = 13; n = len(q) * k; size = np.repeat(rng.uniform(.65, 1.35, len(q)) * (.72 + .60 * smooth(.48, .66, fbm(q * .30 + 2, 3) + .05 * np.clip(q[:, 1], 0, 3) - .10)), k); a = rng.random(n) * 6.28; out = np.stack([np.cos(a), a * 0, np.sin(a)], 1); r = rng.random(n) ** .7
     b = np.repeat(q, k, 0) + out * (r * .07 * size)[:, None]; b[:, 1] = lies(b[:, 0], b[:, 2]) - .03; L = (rng.uniform(.17, .36, n) * size)[:, None]; w = np.stack([-out[:, 2], a * 0, out[:, 0]], 1) * rng.uniform(.0045, .0075, n)[:, None]
     lean = (.15 + r * rng.uniform(.3, 1.1, n))[:, None]; mid = b + out * L * lean * .33 + (0, 1, 0) * L * .62; tip = b + out * L * lean + (0, 1, 0) * L * (1 - .30 * lean)
     T = np.concatenate([np.stack([b - w, b + w, mid + w * .8], 1), np.stack([b - w, mid + w * .8, mid - w * .8], 1), np.stack([mid - w * .8, mid + w * .8, tip], 1)]); T = np.concatenate([T, T[:, ::-1]])
@@ -1282,33 +1301,42 @@ def meadow():
     return m
 
 
-def drystone(m, A, B, rng, high=.95, thick=.62, step=1.25, gone=.16, cope=False):
+def drystone(m, A, B, rng, high=.95, thick=.62, step=1.25, gone=.16, cope=False, prof=None, batter=(1.25, .62)):
     """A field wall from A to B (x, z) over the ground, years after anyone last put a stone back."""
     A, B = np.asarray(A, float), np.asarray(B, float); n = max(2, int(np.linalg.norm(B - A) / step)); t = np.linspace(0, 1, n + 1)[:, None]; q = A + (B - A) * t; side = np.array([-(B - A)[1], (B - A)[0]]) / np.linalg.norm(B - A)
     q = q + side * ((fbm(np.stack([q[:, 0] * .11, q[:, 0] * 0 + 3, q[:, 1] * .11], 1)) - .5) * 1.6)[:, None]
-    f = fbm(np.stack([q[:, 0] * .16, q[:, 0] * 0 + 21, q[:, 1] * .16], 1), 3); h = high * np.clip((f - gone) * 3.4, .10, 1) + rng.uniform(-.13, .10, n + 1) * (1 if high > 1.5 else .35); h = np.maximum(np.round(h / .16) * .16 if high > 1.5 else h, .08); w = thick / 2 * (1.5 - .5 * h / high); y = lies(q[:, 0], q[:, 1])
+    f = fbm(np.stack([q[:, 0] * .16, q[:, 0] * 0 + 21, q[:, 1] * .16], 1), 3); h = high * np.clip((f - gone) * 3.4, .10, 1) + rng.uniform(-.13, .10, n + 1) * (1 if high > 1.5 else .35); h = np.maximum(np.round(h / .16) * .16 if high > 1.5 else h, .08); w = thick / 2 * (1.5 - .5 * h / high); y = lies(q[:, 0], q[:, 1]); laid = np.abs(q[:, 0]).min() < 99 and q[:, 1].min() < 112
+    if prof: h = prof(t[:, 0] * np.linalg.norm(B - A)); w = w * 0 + thick / 2
     ring = lambda k, up: np.stack([q[:, 0] + side[0] * k, y + up, q[:, 1] + side[1] * k], 1)
-    j = lambda e: rng.uniform(-e, e, n + 1) * .35; R = [ring(-w * 1.25 + j(.05), -.35), ring(-w + j(.06), h * .55), ring(-w * .62 + j(.05), h + j(.05)), ring(w * .62 + j(.05), h + j(.05)), ring(w + j(.06), h * .55), ring(w * 1.25 + j(.05), -.35)]
+    j = lambda e: rng.uniform(-e, e, n + 1) * .35; R = [ring(-w * batter[0] + j(.05), -.35), ring(-w + j(.06), h * .55), ring(-w * batter[1] + j(.05), h + j(.05)), ring(w * batter[1] + j(.05), h + j(.05)), ring(w + j(.06), h * .55), ring(w * batter[0] + j(.05), -.35)]
     P = []
     for a, b in zip(R, R[1:]): P += [np.stack([a[:-1], b[:-1], b[1:]], 1), np.stack([a[:-1], b[1:], a[1:]], 1)]
     P = np.concatenate(P); N = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]); mid = np.stack([np.interp(P.mean(1) @ [B[0] - A[0], 0, B[1] - A[1]], q @ (B - A), v) for v in (q[:, 0], y, q[:, 1])], 1); turn = np.sum(N * (P.mean(1) - mid), 1) < 0
     V = np.repeat(norm(N)[:, None], 3, 1); V[turn] *= -1
     for s in (0, 1, 3, 4):                                       # its faces are laid to a line, not folded: light runs along them
         a, b = slice(2 * s * n, (2 * s + 1) * n), slice((2 * s + 1) * n, (2 * s + 2) * n); g = V[a, 0] + V[b, 0]; e = np.vstack([g[:1], g]) + np.vstack([g, g[-1:]]); e = norm(e); V[a] = np.stack([e[:-1], e[:-1], e[1:]], 1); V[b] = np.stack([e[:-1], e[1:], e[1:]], 1)
-    P[turn] = P[turn][:, ::-1]; V[turn] = V[turn][:, ::-1]; m.tris(P, V, '#91866d', ASHLAR, 1.0, solid=bool(q[:, 1].min() < 95)); m.tags.append(('shades', len(m.P) - 1, len(m.P))); m.C[-1] = m.C[-1] * np.repeat(np.tile(rng.uniform(.88, 1.10, n), len(P) // n), 3).reshape(-1, 3, 1)
+    P[turn] = P[turn][:, ::-1]; V[turn] = V[turn][:, ::-1]; run = lambda P: -1 - (P[..., 0] * (B - A)[0] + P[..., 2] * (B - A)[1] - A @ (B - A)) / np.linalg.norm(B - A) - (A[0] * 1.7 + A[1]) % 9; m.tris(P, V, rgb('#91866d') * (.60 if laid else 1), ASHLAR, run(P), solid=bool(q[:, 1].min() < 95)); m.tags.append(('shades', len(m.P) - 1, len(m.P))); m.C[-1] = m.C[-1] * np.repeat(np.tile(rng.uniform(.88, 1.10, n), len(P) // n), 3).reshape(-1, 3, 1)
     for k, d in ((0, -1), (-1, 1)):                              # its two ends
-        E = np.array([[R[0][k], R[i][k], R[i + 1][k]] for i in range(1, 5)]); o = np.array([(B - A)[0], 0, (B - A)[1]]) * d / np.linalg.norm(B - A); turn = np.cross(E[:, 1] - E[:, 0], E[:, 2] - E[:, 0]) @ o < 0; E[turn] = E[turn][:, ::-1]; m.tris(E, np.broadcast_to(o, E.shape), '#91866d', ASHLAR, 1.0, solid=False)
-    if not cope: return
-    r2 = np.random.default_rng(int(abs(A[0] * 131 + A[1] * 17)) + 5); L = np.linalg.norm(B - A); yaw = math.degrees(math.atan2(B[0] - A[0], B[1] - A[1])); s = r2.uniform(0, .2); at = lambda s, v: np.interp(s / L, t[:, 0], v)
-    while s < L - .05:                                           # stones on edge along the top, where they haven't been knocked off, and the ones that have
-        d = r2.uniform(.11, .27); hh = float(at(s, h)); x, z, g = float(at(s, q[:, 0])), float(at(s, q[:, 1])), float(at(s, y)); c = rgb('#91866d') * r2.uniform(.72, 1.08)
-        if hh > .45 and r2.random() < .90:
-            u = r2.uniform(.15, .31)
-            with m.at((x, g + hh + u / 2 - .07, z), yaw=yaw + r2.normal(0, 7), pitch=r2.normal(9, 9), roll=r2.normal(0, 4)): m.box((float(at(s, w)) * 1.24 + r2.uniform(-.06, .10), u, d), c, STONE, 0, solid=False, taper=r2.uniform(.72, .95))
-        elif r2.random() < .55:
-            k = r2.choice([-1, 1]) * (float(at(s, w)) + abs(r2.normal(.12, .28))); X, Z = x + side[0] * k, z + side[1] * k; e = r2.uniform(.16, .34)
-            with m.at((X, float(lies(X, Z)) + e * .12, Z), yaw=r2.uniform(0, 360), pitch=r2.normal(0, 14), roll=r2.normal(0, 14)): m.box((e * 1.4, e * .7, e), c, STONE, .035, solid=False, taper=.85)
-        s += d * r2.uniform(.92, 1.15) + (r2.uniform(.1, .7) if r2.random() < .06 else 0)
+        E = np.array([[R[0][k], R[i][k], R[i + 1][k]] for i in range(1, 5)]); o = np.array([(B - A)[0], 0, (B - A)[1]]) * d / np.linalg.norm(B - A); turn = np.cross(E[:, 1] - E[:, 0], E[:, 2] - E[:, 0]) @ o < 0; E[turn] = E[turn][:, ::-1]; m.tris(E, np.broadcast_to(o, E.shape), rgb('#91866d') * (.60 if laid else 1), ASHLAR, -2 - E[..., 0] * side[0] - E[..., 2] * side[1] + side @ A, solid=False)
+    if not laid: return
+    # near enough to put a hand on: it is built, stone by stone
+    r2 = np.random.default_rng(int(abs(A[0] * 131 + A[1] * 17)) + 5); L = float(np.linalg.norm(B - A)); S3 = np.array([side[0], 0, side[1]]); along = norm(np.array([(B - A)[0], 0, (B - A)[1]])); ss = t[:, 0] * L; of = lambda s, v: np.interp(s, ss, v)
+    for k in (-1, 1):
+        def at(s, u):
+            H, W = of(s, h), of(s, w); lat = np.where(u < H * .55, W * (batter[0] + (1 - batter[0]) * (u + .35) / (H * .55 + .35)), W * (1 - (1 - batter[1]) * (u / np.maximum(H, .05) - .55) / .45)); lift = np.where(u < H * .55, .10, .22) if high < 1.5 else .03
+            return np.stack([of(s, q[:, 0]) + side[0] * k * lat, of(s, y) + u, of(s, q[:, 1]) + side[1] * k * lat], 1), norm(S3 * k + np.array([0, 1, 0]) * np.reshape(lift, (-1, 1)))
+        fields.face(m, L, at, lambda s: of(s, h), r2, 1.0 if high < 1.5 else 1.25)
+    C, X, Y, Z, E = [], [], [], [], []; s = r2.uniform(0, .1)
+    while s < L - .05:                                       # stones on edge along the top, leaning on one another, where they haven't been knocked off
+        d = r2.uniform(.12, .26); H, W = float(of(s, h)), float(of(s, w)) * batter[1]; u = r2.uniform(.17, .30); a = r2.normal(.16, .12); b = r2.normal(0, .10)
+        if cope and H > high * .55 and r2.random() < .92 or H > .2 and r2.random() < .72: Yy = norm(np.array([0, 1, 0]) + along * a + S3 * r2.normal(0, .07)); Xx = norm(S3 + along * b - Yy * (S3 @ Yy)); C.append((float(of(s, q[:, 0])), float(of(s, y)) + H + u * .32, float(of(s, q[:, 1])))); X.append(Xx); Y.append(Yy); Z.append(np.cross(Xx, Yy)); E.append((2 * W + r2.uniform(.04, .16), u, d))
+        s += d * r2.uniform(.90, 1.08) + (r2.uniform(.2, .9) if r2.random() < .05 else 0)
+    for e, d in ((0, 1), (n, -1)):                           # through stones up either end
+        u = 0.0
+        while u < h[e] - .08 and high < 1.5: g = min(r2.uniform(.16, .28), h[e] - u + .02); W = w[e] * np.interp(u / h[e], [0, .55, 1], [batter[0], 1, batter[1]]); C.append((q[e, 0] + along[0] * d * .13, y[e] + u + g / 2, q[e, 1] + along[2] * d * .13)); X.append(S3); Y.append((0, 1, 0)); Z.append(np.cross(S3, (0, 1, 0))); E.append((2 * W + .07, g - .012, .34)); u += g
+    if C: fields.lumps(m, *(np.array(v, float) for v in (C, X, Y, Z, E)), fields.tones(r2, len(C), 1.06), r2, .10)
+    lost = np.clip(high * .92 - h, 0, None); k = int(min(np.trapezoid(lost, ss) * 7, L * 6)) + int(L * .35)          # and what is off it lies at its foot
+    if k and high < 1.5: s = np.interp(r2.random(k), np.linspace(0, 1, n + 1), np.interp(np.linspace(0, 1, n + 1), np.r_[0, np.cumsum(lost[1:] + lost[:-1] + .06)] / (lost[1:] + lost[:-1] + .06).sum(), ss)); o = (of(s, w) * 1.2 + np.abs(r2.normal(0, .42, k)) + .05) * r2.choice([-1, 1], k); fields.fallen(m, of(s, q[:, 0]) + side[0] * o, of(s, q[:, 1]) + side[1] * o, lies, r2)
 
 
 def farm(m):
@@ -1323,7 +1351,7 @@ def farm(m):
                 g = c + e * s * 1.75
                 if not any(np.hypot(*(w - g)) < 1.2 for w in ends) or any(np.hypot(*(w - g)) < 1.5 for w in posts): continue
                 posts.append(g)
-                with m.at((g[0], float(height(*g)) - .3, g[1]), yaw=20): m.box((.34, 1.95, .34), STN, STONE, .04, pos=(0, .97, 0)); m.box((.42, .10, .42), STN2, STONE, .03, pos=(0, 1.98, 0), solid=False)
+                fields.post(m, g[0], g[1], lies, e * s, 1.65, hung=s > 0)
             return
         for k in range(k_ := max(1, int(np.linalg.norm(q - p) / 11))):
             u, v = p + (q - p) * k / k_, p + (q - p) * (k + 1.02) / k_; c = (u + v) / 2; y = float(height(*c))
@@ -1351,14 +1379,35 @@ def farm(m):
                         u = (g - z0) / (z1 - z0); c = p + (q - p) * u; e = norm(q - p); runs = [(p, c - e * 1.9), (c + e * 1.9, q)]
                         for s in (-1, 1):
                             o = c + e * s * 1.75
-                            with m.at((o[0], float(height(*o)) - .3, o[1]), yaw=4): m.box((.34, 1.75, .34), STN, STONE, .04, pos=(0, .87, 0)); m.box((.42, .10, .42), STN2, STONE, .03, pos=(0, 1.78, 0), solid=False)
+                            fields.post(m, o[0], o[1], lies, e * s, 1.5, hung=s > 0)
                     for p, q in runs:
                         if np.linalg.norm(q - p) < 1.5: continue
                         k_ = max(1, int(np.linalg.norm(q - p) / 13))
                         for k in range(k_): drystone(m, p + (q - p) * k / k_, p + (q - p) * (k + 1.02 * (k < k_ - 1) + (k == k_ - 1)) / k_, r2, 1.05, step=1.1 if abs(a) < 80 else 2.0)
-    for x, z, w, d, yaw in ((34, 92, 9, 5.5, 14), (-60, 121, 11, 6, -20)):
-        a = math.radians(yaw); g = lambda u, v: np.array([x + u * math.cos(a) + v * math.sin(a), z - u * math.sin(a) + v * math.cos(a)])
-        for p, q, h in ((g(-w / 2, d / 2), g(-1.0, d / 2), 2.3), (g(1.0, d / 2), g(w / 2, d / 2), 2.0), (g(w / 2, d / 2), g(w / 2, -d / 2), 3.3), (g(w / 2, -d / 2), g(-w / 2, -d / 2), 2.4), (g(-w / 2, -d / 2), g(-w / 2, d / 2), 3.1)): drystone(m, p - norm(q - p) * .2, q + norm(q - p) * .2, rng, h, .55, .5, .08)
+    for x, z, w, d, yaw in ((34, 92, 9, 5.5, 14), (-60, 121, 11, 6, -20)): barn(m, x, z, w, d, yaw, np.random.default_rng(int(w * 7)))
+
+
+def barn(m, x, z, w, d, yaw, rng):
+    """One gable still up to its point, a cart door with nothing over it but half its lintel, and the rest coming down stone by stone."""
+    a = math.radians(yaw); ex, ez = np.array([math.cos(a), -math.sin(a)]), np.array([math.sin(a), math.cos(a)]); g = lambda u, v: np.array([x, z]) + ex * u + ez * v; H = 2.45; seed = rng.uniform(0, 90)
+    rag = lambda s, k: np.round((noise(np.stack([s * 1.1 + seed, s * 0 + k, s * 0], -1)) - .5) * .8 / .17) * .17; hollow = lambda s, c, wide, deep: np.exp(-((s - c) / wide) ** 2) * deep
+    gable = lambda s: H + np.clip(d / 2 - np.abs(s - d / 2), 0, 9) * .80 + rag(s, 1) * .35 - hollow(s, d * .06, .9, 1.0)
+    low = lambda s: np.clip(H * .95 - hollow(s, d * .55, 1.5, 1.7) + rag(s, 5), .3, 9)
+    door = 1.25; D = w / 2 - door
+    for p, q, prof in ((g(-w / 2, d / 2), g(-door, d / 2), lambda s: np.clip(H - .2 - hollow(s, D * .35, 1.0, .9) + rag(s, 9) * (s < D - .5), .4, 9)), (g(door, d / 2), g(w / 2, d / 2), lambda s: np.clip(H - hollow(s, D * .62, .8, 1.5) + rag(s, 13) * (s > .5), .4, 9)), (g(w / 2, d / 2), g(w / 2, -d / 2), gable), (g(w / 2, -d / 2), g(-w / 2, -d / 2), lambda s: np.clip(H - hollow(s, w * .55, 1.7, 1.9) + rag(s, 17), .3, 9)), (g(-w / 2, -d / 2), g(-w / 2, d / 2), low)): drystone(m, p, q, rng, H, .56, .42, prof=prof, batter=(1.06, .96))
+    at = lambda u, v: float(lies(*g(u, v)))
+    for u, v, h, e0, e1 in ((-w / 2, d / 2, 2.0, ex, -ez), (w / 2, d / 2, 2.2, -ex, -ez), (w / 2, -d / 2, 2.4, -ex, ez), (-w / 2, -d / 2, 1.5, ex, ez), (-door, d / 2, 2.05, -ex, -ez), (door, d / 2, 2.3, ex, -ez)):
+        o = g(u, v) - (e0 + e1) * .30 if abs(u) > door else g(u, v) - e0 * .02 - e1 * .31; fields.quoins(m, o[0], o[1], at(u, v) - .15, h, e0, e1 * (1 if abs(u) > door else .99), rng)
+    a_, b_ = g(door + .1, d / 2), g(-door * .35, d / 2 + 1.1); pa, pb = np.array([a_[0], at(door, d / 2) + 2.20, a_[1]]), np.array([b_[0], float(lies(*b_)) + .08, b_[1]]); c = pb - pa; L = np.linalg.norm(c)          # one end of the lintel is still where it was put
+    with m.at((pa + pb) / 2, yaw=math.degrees(math.atan2(-c[2], c[0])), roll=math.degrees(math.asin(c[1] / L))): m.box((L + .2, .22, .26), '#6b5d4c', DEAD, .02)
+    for v in (-d * .30, -d * .04, d * .23):                       # what the loft was laid on
+        o = g(w / 2 - .52, v)
+        with m.at((o[0], at(w / 2, v) + 2.22, o[1]), yaw=yaw, roll=rng.normal(0, 3)): m.box((rng.uniform(.5, 1.0), .17, .15), '#5d5042', DEAD, .012, solid=False)
+    o = g(w * .12, -d * .12); q = g(w * .36, d * .16); e = np.array([q[0] - o[0], 0, q[1] - o[1]]); y0, y1 = (float(lies(*k)) + .10 for k in (o, q))          # and one of them that came down
+    with m.at(((o[0] + q[0]) / 2, (y0 + y1) / 2, (o[1] + q[1]) / 2), yaw=math.degrees(math.atan2(-e[2], e[0])), roll=math.degrees(math.atan2(y1 - y0, np.hypot(e[0], e[2])))): m.box((3.6, .17, .15), '#5d5042', DEAD, .012, solid=False)
+    U, V, up = [], [], []
+    for u, v, n, r in ((w * -.05, -d / 2 + .1, 95, 1.0), (-w / 2, d * .05, 75, .9), (w * .32, d / 2, 60, .7), (w / 2 - .9, -d * .1, 26, .7)): r_ = r * np.abs(rng.normal(0, .75, n)); t = rng.random(n) * 6.28; U += list(u + r_ * np.cos(t)); V += list(v + r_ * np.sin(t)); up += list(np.clip(.42 * r - r_ * .34, 0, 1) * rng.random(n))
+    o = np.array([g(u, v) for u, v in zip(U, V)]); fields.fallen(m, o[:, 0], o[:, 1], lies, rng, (.14, .42), np.array(up))
 
 
 def woods(m, rng, kinds, cols):
@@ -1367,7 +1416,7 @@ def woods(m, rng, kinds, cols):
     thick = fbm(np.stack([x * .013 + 3, x * 0 + 1, z * .019], -1)) + .16 * smooth(262, 330, z) - .05
     keep = (y > 1.6) & ((thick > .555) | (rng.random(len(x)) < .012)); x, z = x[keep], z[keep]; y = lies(x, z); n = len(x); k = kinds(x, z); tall = rng.random(n) < np.where(k == 3, .75, .06)
     nu, nv = 8, 5; u, v = np.meshgrid(np.arange(nu + 1) / nu * 2 * math.pi, np.linspace(-.28, 1, nv + 1) * math.pi / 2, indexing='ij'); d = np.stack([np.cos(u) * np.cos(v), np.sin(v), np.sin(u) * np.cos(v)], -1)          # one dome, for all of them
-    s = rng.uniform(2.9, 4.6, n) * np.where(tall, .72, 1); up = s * np.where(tall, rng.uniform(2.3, 3.2, n), rng.uniform(.95, 1.35, n)); lump = 1 + .34 * (noise((d[None] * 1.9 + rng.uniform(0, 90, (n, 1, 1, 3))).reshape(-1, 3)).reshape(n, nu + 1, nv + 1) - .5); lump[:, -1] = lump[:, 0]
+    s = rng.uniform(2.9, 4.6, n) * np.where(tall, .72, 1); up = s * np.where(tall, rng.uniform(2.3, 3.2, n), rng.uniform(.95, 1.35, n)); lump = 1 + .56 * (noise((d[None] * 2.3 + rng.uniform(0, 90, (n, 1, 1, 3))).reshape(-1, 3)).reshape(n, nu + 1, nv + 1) - .5); lump[:, -1] = lump[:, 0]
     r = np.where(tall[:, None, None], (1 - .55 * np.clip(d[None, ..., 1], 0, 1)), 1) * lump; V = np.stack([x[:, None, None] + d[None, ..., 0] * r * s[:, None, None], y[:, None, None] + s[:, None, None] * .55 + d[None, ..., 1] * lump * up[:, None, None], z[:, None, None] + d[None, ..., 2] * r * s[:, None, None]], -1)
     N = norm(d[None] * np.stack([1 / s, 1 / up, 1 / s], -1)[:, None, None]); base = np.array([rgb(cols[a][int(b)]) for a, b in zip(k, rng.integers(0, 3, n))]) * rng.uniform(.80, 1.10, n)[:, None]; C = base[:, None, None] * (.50 + .55 * np.clip(d[None, ..., 1:2] * .8 + .25 + .5 * (lump[..., None] - 1), 0, 1))
     cut = lambda A: np.concatenate([np.stack([A[:, :-1, :-1], A[:, 1:, 1:], A[:, 1:, :-1]], 3), np.stack([A[:, :-1, :-1], A[:, :-1, 1:], A[:, 1:, 1:]], 3)]).reshape(-1, 3, 3)
@@ -1389,7 +1438,7 @@ def shore():
                 a, b = u * 44, (w + 6) * 30; x, z = a * .93 - b * .37, b * .93 + a * .37
                 if not (-330 < x < 320 and 216 < z < 340) or rng.random() < .16 or height(x, z) < 1.4: continue
                 s = rng.uniform(.8, 1.7); m.ball(1.0, rgb(rng.choice(['#66763c', '#7a7f42', '#8f7a3a', '#5b6b3c'])) * rng.uniform(.8, 1.1), WEED, (x, float(height(x, z)) + .5 * s, z), .8, 7, 5, solid=False)
-                j = len(m.P) - 1; o = np.array((x, float(height(x, z)), z)); m.P[j] = o + (m.P[j] - o) * (s * 1.5, s, s * 1.5)
+                j = len(m.P) - 1; o = np.array((x, float(height(x, z)), z)); q = (m.P[j] - o) * (s * 2.5, s * 1.1, s * 1.05); e = (.93, .37) if along else (-.37, .93); q = q * (1 + .5 * (noise(q * .9 + o) - .5))[..., None]; m.P[j] = o + np.stack([q[..., 0] * e[0] - q[..., 2] * e[1], q[..., 1], q[..., 0] * e[1] + q[..., 2] * e[0]], -1); n_ = m.N[j]; m.N[j] = norm(np.stack([n_[..., 0] * e[0] * .5 - n_[..., 2] * e[1], n_[..., 1], n_[..., 0] * e[1] * .5 + n_[..., 2] * e[0]], -1))          # a hedge grown out, not a row of bushes: each runs into the next
     kinds = lambda x, z: np.clip(((fbm(np.stack([x * .021 + 50, x * 0, z * .026], -1)) - .30) * 10 + .7 * (rng.random(np.shape(x)) - .5)).astype(int), 0, 3)          # like grows with like
     fits = lambda x, z: float(height(x, z)) >= 1.2 and not (abs(x) < 13 and -130 < z < -80) and abs(x) < 262 and -152 < z < -84; put_ = []
     for _ in range(330):                                     # our side: in clumps, the old ones in the middle and their seedlings round the edge; and a few on their own
@@ -1402,17 +1451,19 @@ def shore():
             put_.append((x, z, s, c0 if rng.random() < .8 else int(rng.integers(4)), r > wide))
     by_us = sorted(math.hypot(q[0], q[1] + 97) for q in put_)[12]          # leaf by leaf for the dozen by the house
     for i, (x, z, s, c, edge) in enumerate(put_):
-        leaf_tree(m, x, float(height(x, z)) - .2, z, s, i, [gold, olive, rust, olive][c], tall=rng.random() < (.30 if edge else .15), detail=0 if abs(x) > 130 else 3 if math.hypot(x, z + 97) < by_us else 2 if math.hypot(x, z + 97) < 34 else 1)
+        far_, tall = math.hypot(max(abs(x) - 93, 0), max(-123 - z, 0)), rng.random() < (.30 if edge else .15); g = float(lies(x, z))          # you can walk to 93 either way, and up to -123
+        leaf_tree(m, x, g, z, s, i, [gold, olive, gold if tall else rust, olive][c], tall, 0 if far_ > 24 else 3 if math.hypot(x, z + 97) < by_us else 2 if math.hypot(x, z + 97) < 34 else 1, ('birch', 'oak', 'cherry', 'oak')[c], None if far_ > 24 else lambda X, Z, g=g: lies(X, Z) - g)
     print('near trees', len(put_), 'close', sum(math.hypot(q[0], q[1] + 97) < 36 for q in put_), 'middling', sum(abs(q[0]) < 48 and q[1] > -128 for q in put_))
+    fields.reeds(m, lies, np.random.default_rng(58))
     woods(m, rng, kinds, [gold, olive, rust, olive])
     m.solid = True
     # far cottages, in three hamlets; five of them are the people you write to
     homes = []
     for i in range(17):
-        x0, k = ((-132, i), (28, i - 6), (128, i - 12))[(i > 5) + (i > 11)]; x = x0 + (k // 2) * 23 + (k % 2) * 11.5 + rng.uniform(-3, 3); z = 226 + (k % 2) * 15 + rng.uniform(-3, 4)
+        x0, k = ((-132, i), (28, i - 6), (128, i - 12))[(i > 5) + (i > 11)]; x = x0 + (k // 2) * 23 + (k % 2) * 11.5 + rng.uniform(-3, 3); z = 226 + (k % 2) * 15 + rng.uniform(-3, 4); x, z = x + 2.6 * math.sin(i * 2.4), z + 4.5 * math.sin(i * 1.7 + 1)
         for _ in range(20): z += 2 * (float(lies(x, z - 4)) < 1.2)          # clear of a full lake
         y = float(lies(x, z - 3.9)) + .05                       # level with the ground at the door, and dug in behind
-        with m.at((x, y + .15, z), yaw=180 + rng.uniform(-24, 24), scale=1.25): dam.cottage(m, i, rng, homes, lies)
+        with m.at((x, y + .15, z), yaw=180 + rng.uniform(-24, 24) + 26 * math.sin(i * 2.9), scale=(1.25, 1.08, 1.42, 1.16, 1.32)[i % 5]): dam.cottage(m, i, rng, homes, lies)
     MARKS['homes'] = homes; farm(m); gx, gz = np.meshgrid(np.arange(-60, 61), np.arange(-62, 63)); MARKS['mud'] = [''.join('10'[int(v)] for v in r) for r in paved(gx, gz) >= .3]          # where a foot sinks in
     dam.build(m, rng, dial, MARKS)
     return m
@@ -1566,6 +1617,18 @@ def boathouse():
             MARKS['lamps'].append([*map(float, m.point((p[0], p[1] - .215, p[2])))])        # below the oil, or the oil hides it
         # life preserver, oars, coil, net floats
         with m.at((-W / 2 + .10, 1.75, 2.85), yaw=90): pr.life_ring(m, rng); m.tube([(0, .236, -.09), (0, .249, .095)], .013, WOODC, WOOD, 9, solid=False); m.ball(.0135, WOODC, WOOD, (0, .249, .095), .6, 9, 5, solid=False)
+        # a skiff hung up for the winter, wood for the stove, what's waiting to be mended
+        r2 = np.random.default_rng(202); sx, sz, keel = -2.45, 1.80, 2.92
+        with m.at((sx, keel - .52, sz), yaw=180), m.tag('skiff'): places.upturned(m, r2, 3.6, 1.10, .45, '#d0a94e', hull)
+        for z_, b in ((.2, .40), (3.4, .36)): m.tube(pr.curve([(sx - .10, H + .10, z_), (sx - .16, H - .05, z_ + .01), (sx - b, keel - .18, z_ + (.05 if z_ < 1 else -.05)), (sx - b - .01, keel - .54, z_ + (.09 if z_ < 1 else -.09)), (sx, keel - .60, z_ + (.10 if z_ < 1 else -.10)), (sx + b + .01, keel - .54, z_ + (.09 if z_ < 1 else -.09)), (sx + b, keel - .18, z_ + (.05 if z_ < 1 else -.05)), (sx + .16, H - .05, z_ + .01), (sx + .10, H + .10, z_), (sx, H + .105, z_), (sx - .10, H + .10, z_)], 6), .012, pr.ROPE, LAID, 7, solid=False)
+        with m.at((-.92, .001, -D / 2 + .25)): places.woodpile(m, r2)
+        with m.at((3.02, .001, -D / 2 + .42), yaw=4): furniture(m, 'crate', r2, lid=True, s=.56)
+        with m.at((2.36, .001, -D / 2 + .38), yaw=-7): furniture(m, 'crate', r2, lid=False)
+        with m.at((1.72, .001, -D / 2 + .30)): pr.carboy(m, r2)
+        for x, yw, tip in ((3.52, 187, 0), (3.66, 176, 0)):
+            with m.at((x, .001, 2.42), yaw=yw - 90): pr.boot(m, '#33453d', 1.0, tip)
+        with m.at((3.45, .001, 2.95)): pr.ropecoil(m, .21, 6, .014, r2)
+        with m.at((2.90, .001, 3.12)): pr.basket(m, r2, .22, .18)
         for i in range(2):
             with m.at((-W / 2 + .34 + i * .16, 0, 3.30), roll=5.5 - i, pitch=2): pr.oar(m, rng, c=[CHALK, BLUE][i])
         for sx, zs in ((1, (-1.45, 1.45)), (-1, (-1.45, 1.45))): pass
@@ -1667,7 +1730,7 @@ def lite(built):
             if t != 'shades': continue
             P, N, C, S, G = (np.concatenate(getattr(src, l)[i:e]) for l in 'PNCSG'); mid = P.mean((0, 1))
             if abs(mid[0]) > 100 or not -135 < mid[2] < 130: continue
-            k = plainer(P, N, .05) if len(P) > 60 else np.arange(len(P) * 3); c.K.append(np.concatenate(src.K[i:e])[k[::3] // 3])
+            k = plainer(P, N, .14 if src.K[e - 1][0] == WEED else .05) if len(P) > 60 else np.arange(len(P) * 3); c.K.append(np.concatenate(src.K[i:e])[k[::3] // 3])
             for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
     yield 'cast_land', c
 
@@ -1741,6 +1804,13 @@ def bake(job):
     for b in range(5):
         w = np.flatnonzero(k == b)
         if not len(w): continue
+        if name == 'shore':                                   # too much to weld in one go: a few hundred thousand faces at a time, for the memory's sake
+            parts, at_ = [], np.cumsum([len(m.P[i]) for i in w]) // 300000
+            for g in np.unique(at_):
+                t = Mesh()
+                for l in 'PNCKSG': setattr(t, l, [getattr(m, l)[i] for i in w[at_ == g]])
+                parts.append(finish(t, sc, lim, rays))
+            up = np.cumsum([0] + [len(d['p']) for d in parts]); out[name] = {l: np.concatenate([d[l] + up[j] if l == 'i' else d[l] for j, d in enumerate(parts)]) for l in parts[0]}; continue
         t = Mesh()
         for l in 'PNCKSG': setattr(t, l, [getattr(m, l)[i] for i in w])
         out[name + ('' if b == 3 else f'~{b}')] = finish(t, sc, lim, 40 if name == 'boathouse' else rays, soft=(.16 if name == 'boathouse' else .10) if name not in ('ground', 'shore', 'meadow') else 0, calm=walled if b == 3 and (name[:2] == 'h_' or name == 'civic') else None)
@@ -1765,10 +1835,11 @@ if __name__ == '__main__':
                 if isinstance(b, dict): marks.setdefault(a, {}).update(b)
                 elif isinstance(b, list): marks[a] = marks.get(a, []) + [q for q in b if q not in marks.get(a, [])]
         print('built %.1fs' % (time.time() - t), {n: sum(map(len, m.P)) for n, m, _ in built})
-        # weeds don't block light; everything else does
-        occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, m.K) if k[0] != WEED or n in ('shore', 'meadow')]).astype('f4') for n, m, _ in built])
-        occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n in ('shore', 'meadow')]).astype('f4') for n, m, _ in built])
-        occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, m.K) if k[0] != WEED or n in ('shore', 'meadow')]).astype('f4') for n, m, _ in built])
+        # weeds don't block light, nor cloth hung close to a wall, which would leave one bright point beside a dark one; everything else does
+        block = [[i not in getattr(m, 'sheer', ()) and (k[0] != WEED or n in ('shore', 'meadow')) for i, k in enumerate(m.K)] for n, m, _ in built]
+        occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, b) if k]).astype('f4') for (n, m, _), b in zip(built, block)])
+        occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, b) if k]).astype('f4') for (n, m, _), b in zip(built, block)])
+        occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, b) if k]).astype('f4') for (n, m, _), b in zip(built, block)])
         fl = (np.cross(occP[:, 1] - occP[:, 0], occP[:, 2] - occP[:, 0]) * occN.sum(1)).sum(1) < 0; occP[fl] = occP[fl][:, ::-1]          # so a ray can tell the outside of a thing from the inside
         lamps = [(l, 4.4) for l in marks['lamps']]; gl = '../build/cache/glow.npy'
     ALL = Scene(occP, occC, lamps); ALL.s.run(np.zeros((1, 3), np.float32), np.array([[0, 1, 0]], np.float32))

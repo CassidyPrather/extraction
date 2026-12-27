@@ -26,7 +26,8 @@ P = np.concatenate(parts); LO, HI = P.min(1), P.max(1); own = np.concatenate(nam
 who = lambda k: ' '.join(things[k]) if k >= 0 else list(CHUNKS)[-1 - k]
 for k, (t, n) in enumerate(things):
     if t.startswith('house'): continue
-    hung = t in ('chandelier', 'herbs', 'waterwheel', 'millrace')
+    if t == 'boatname': continue          # paint
+    hung = t in ('chandelier', 'herbs', 'waterwheel', 'millrace', 'skiff', 'hull')
     me = P[own == k]
     if not len(me): continue
     lo, hi = me.min((0, 1)), me.max((0, 1)); near = (own != k) & (HI[:, 0] > lo[0] - .3) & (LO[:, 0] < hi[0] + .3); w = np.flatnonzero(near); near = w[((HI[w] > lo - .3) & (LO[w] < hi + .3)).all(1)]; c = (lo + hi) / 2

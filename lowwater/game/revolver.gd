@@ -64,7 +64,7 @@ func pull() -> void:
 	elif h:
 		if h.collider.has_meta("heron"): h.collider.get_meta("heron").shot(h.collider.get_meta("zone"), h.position)
 		elif h.collider is Item:
-			var i := h.collider as Item; i.freeze = false; i.still = 0.0; i.apply_impulse(-m.basis.z * minf(2.4, i.mass * 3.0), h.position - i.global_position); Sound.at("hit_metal" if i.soft in ["metal", "tin"] else i.soft, h.position, 0, 1.2, 8); Fx.spark(h.position, h.normal)
+			var i := h.collider as Item; i.where = ""; i.freeze = false; i.still = 0.0; i.apply_impulse(-m.basis.z * minf(2.4, i.mass * 3.0), h.position - i.global_position); Sound.at("hit_metal" if i.soft in ["metal", "tin"] else i.soft, h.position, 0, 1.2, 8); Fx.spark(h.position, h.normal)
 		elif h.collider.has_meta("bell"): Main.it.life.toll(0.6); Sound.at("churchbell", Main.it.life.bell.global_position, -8, 1, 40); Sound.at("hit_metal", h.position, -4, 1.3, 8); Main.it.noise(h.position, 70.0)
 		else: Fx.puff(h.position, h.normal); Sound.at(Rig.stuff(h.collider, h.position), h.position, 0, 1, 8)
 

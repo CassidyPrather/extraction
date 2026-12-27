@@ -138,10 +138,11 @@ def cottage(m, i, rng, homes, lies):
     """Six metres by five; the windows are where the lights go on."""
     o = dict(solid=False); c = [CHALK, CREAM, ROSE, OCHRE][i % 4]; sh = [BLUE, SAGE, '#7a3b35', '#e0dccb'][(i * 7 + 1) % 4]
     m.box((6.1, 3.0, 4.7), STN2, STONE, .04, pos=(0, -1.5, 0), **o); m.box((6, 3.4, 4.6), c, PLASTER, .04, pos=(0, 1.2, 0), **o); m.box((6.16, .7, 4.76), STN2, STONE, .06, pos=(0, .1, 0), **o)
+    tile, under = ((TERRA2 if i % 3 else '#a8583a', '#8a4b34'), ('#77797c', '#55595e'), ('#9c7f55', '#6f5a3c'))[1 if i % 5 == 3 else 2 if i % 7 == 4 else 0]          # a few in slate or thatch
     for sx in (-1, 1): m.tris([[(sx * 3, 2.8, -2.3 * sx), (sx * 3, 2.8, 2.3 * sx), (sx * 3, 4.45, 0)][::-1]], [[(sx, 0, 0)] * 3], c, PLASTER, solid=False)
     for a, b, d, e in (((-3.35, 2.68, 2.75), (3.35, 2.68, 2.75), (3.35, 4.62, 0), (-3.35, 4.62, 0)), ((3.35, 2.68, -2.75), (-3.35, 2.68, -2.75), (-3.35, 4.62, 0), (3.35, 4.62, 0))):
-        m.quad(a, b, d, e, '#8a4b34', TILE, solid=False); m.quad(*[np.array(q) - (0, .14, 0) for q in (b, a, e, d)], '#5b4636', WOOD, solid=False); m.tiles(a, b, d, e, TERRA2 if i % 3 else '#a8583a', rng, .56, .68, var=.10)
-    m.barrels((-3.45, 4.66, 0), (3.45, 4.66, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), TERRA2, np.random.default_rng(62), .17, .6, (-14, 194))
+        m.quad(a, b, d, e, under, TILE, solid=False); m.quad(*[np.array(q) - (0, .14, 0) for q in (b, a, e, d)], '#5b4636', WOOD, solid=False); m.tiles(a, b, d, e, tile, rng, .56, .68, var=.10)
+    m.barrels((-3.45, 4.66, 0), (3.45, 4.66, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), tile, np.random.default_rng(62), .17, .6, (-14, 194))
     x = -1.9 if i % 2 else 1.9; m.box((.74, 1.9, .74), STN, STONE, .05, pos=(x, 4.6, .55), **o); m.box((.92, .18, .92), STN2, STONE, .04, pos=(x, 5.5, .55), **o)
     for q in (-.17, .17): m.box((.2, .42, .2), '#b9623a', TILE, .02, pos=(x + q, 5.78, .55), **o)
     door = 0.0
@@ -152,5 +153,5 @@ def cottage(m, i, rng, homes, lies):
         homes.append([*map(float, m.point((q, 1.6, 2.4)))])
     if i % 3 == 0:                                    # a lean-to at one end
         s = 1 if i % 2 else -1; m.box((2.0, 2.0, 3.4), pr.tint(c, rng), PLASTER, .04, pos=(s * 3.9, .6, -.3), **o); a, b, d, e = (4.95, 1.5, 1.6), (4.95, 1.5, -2.2), (2.95, 2.5, -2.2), (2.95, 2.5, 1.6)
-        F = [(-p[0], p[1], p[2]) for p in (b, a, e, d)] if s < 0 else (a, b, d, e); m.quad(*F, '#8a4b34', TILE, solid=False); m.tiles(*F, TERRA2, rng, .56, .68, var=.10)
+        F = [(-p[0], p[1], p[2]) for p in (b, a, e, d)] if s < 0 else (a, b, d, e); m.quad(*F, under, TILE, solid=False); m.tiles(*F, tile, rng, .56, .68, var=.10)
     for k in range(9): x, z = -6.4 + k * .64, 4.6 + .25 * math.sin(k); q = m.point((x, 0, z)); m.box((.62, .55 + .1 * (k % 2), .34), pr.tint(STN2, rng), STONE, .08, pos=(x, (float(lies(q[0], q[2])) - q[1]) / 1.5 + .17, z), **o)          # a bit of garden wall

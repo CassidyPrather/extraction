@@ -1,4 +1,5 @@
 """Two small tiling textures: four octaves-bands of soft noise, and cobbles."""
+import math
 import numpy as np
 from PIL import Image
 from kit import courses
@@ -96,3 +97,13 @@ wob = (soft(26, .0042) + soft(110, .0014), soft(26, .0042) + soft(110, .0014)); 
 gap = np.maximum(np.clip(1.25 - big / (.0060 + .0035 * np.clip(soft(9, 1), -1, 1.5)), 0, 1), np.clip(1.2 - small / .0030, 0, 1) * some * .8)
 H = .0045 * np.exp(-big / .022) + .0016 * np.exp(-small / .012) * some - .012 * gap + soft(60, .00035) + soft(200, .00016); gx, gy = np.gradient(H, LM / M, axis=1), np.gradient(H, LM / M, axis=0)
 Image.fromarray((np.stack([np.clip(.5 - gx * .8, 0, 1), np.clip(.5 - gy * .8, 0, 1), 1 - gap, np.clip(.5 + .34 * (who - .5) + .22 * (part - .5) * some + soft(40, .05), 0, 1)], -1) * 255).astype('uint8'), 'RGBA').save('build/mud.png')
+
+# a bough seen from outside: leaves hanging one over another, each with a rib, dark where one lies in the shade of the next. Two and a half metres, a leaf about a hand long
+q = np.random.default_rng(53); L_, C_, T_, H_ = np.zeros((M, M)) + .2, np.zeros((M, M)) + .3, np.zeros((M, M)) + .5, np.zeros((M, M))
+for i in range(3600):
+    a = q.normal(-math.pi / 2, .85); L, w = q.uniform(26, 44), q.uniform(.40, .56); R = int(L * 1.35); cx, cy = q.integers(0, M, 2); v, u = np.mgrid[-R:R + 1, -R:R + 1]; s, t = (u * math.cos(a) + v * math.sin(a)) / L, (v * math.cos(a) - u * math.sin(a)) / L          # along it, -1 to 1, and across
+    t = t + .10 * np.sin(s * 2 + q.normal()); half = w * np.clip(1 - ((s + .18) / 1.18) ** 2, 0, 1) ** .8 * np.where(s < -.18, np.clip(1 - ((s + .18) / .82) ** 2, 0, 1) ** .5, 1) * (s > -1) * (s < 1); e = np.abs(t) / np.maximum(half, 1e-6); on = (e < 1) & (half > 0)
+    J, I = (cy + v) % M, (cx + u) % M; L_[J, I] *= 1 - .50 * np.clip(1.25 - np.hypot((s + .05) / 1.05, (t + .10) / (w + .10)), 0, .5) * 2          # what it hangs over is in its shade
+    tone = q.random(); J, I = J[on], I[on]; e, s_ = e[on], s[on]; T_[J, I] = tone; H_[J, I] = (.10 * s_ + .16 * e - .10 * e ** 6); L_[J, I] = (.80 + .16 * s_ + .06 * (t[on] > 0)) * np.where(e < .07, .80, 1); C_[J, I] = i
+gx, gy = np.gradient(gaussian_filter(H_, .8, mode='wrap'), axis=1), np.gradient(gaussian_filter(H_, .8, mode='wrap'), axis=0); same = gaussian_filter((np.abs(np.gradient(C_, axis=0)) + np.abs(np.gradient(C_, axis=1)) > 0) * 1.0, .7, mode='wrap') < .3
+Image.fromarray((np.stack([np.clip(.5 - gx * 11 * same, 0, 1), np.clip(.5 - gy * 11 * same, 0, 1), np.clip(L_, 0, 1), T_], -1) * 255).astype('uint8'), 'RGBA').save('build/leaf.png')

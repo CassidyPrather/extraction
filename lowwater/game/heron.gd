@@ -204,7 +204,7 @@ func rattle(db: float) -> void:
 func empty_creel() -> void:
 	if lifting: lifting.kill()
 	var from := body.global_position; var to := head.global_position - head.global_basis.z * 1.15; var room := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty(); rattle(6.0)
-	for i in creel: i.where = ""; i.visible = true; i.reparent(get_parent()); i.global_position = (to if room else from) + Vector3(randf_range(-.2, .2), 0.0, 0); i.freeze = false
+	for i in creel: i.dropped(); i.visible = true; i.reparent(get_parent()); i.global_position = (to if room else from) + Vector3(randf_range(-.2, .2), 0.0, 0); i.freeze = false
 	creel.clear(); prize.visible = false
 	if knees >= 3: Main.it.drop_rounds(body.global_position + global_basis.x * 0.9)
 

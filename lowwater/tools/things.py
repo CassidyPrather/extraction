@@ -7,6 +7,7 @@ from multiprocessing import Pool
 from kit import *
 from town import hull
 import props as pr
+import church
 import glove as sculpted
 from hand import SHEETS
 from sculpt import *
@@ -235,15 +236,31 @@ def cartridge(m):              # nose along -z
 def casing(m):
     with m.at(pitch=-90): m.lathe([(0, -.0180), (.0066, -.0180), (.0072, -.0176), (.0072, -.0160), (.0064, -.0155), (.0056, -.0148), (.0058, -.0140), (.0058, .0078), (.0050, .0080), (.0049, -.012), (0, -.012)], BRASS, METAL, 18); m.lathe([(0, -.01805), (.0024, -.01815), (.0027, -.0180)], '#5d4630', METAL, 14); m.lathe([(.0049, .0070), (.0047, -.0118), (0, -.0118)], '#2a2119', PLAIN, 14, flip=True)
 @part
-def cartridge_box(m):          # a leather pouch on the belt, or the same thing left lying: rounds standing in a wooden block
-    f = lambda p: smax(slab(p, (0, .024, 0), (.066, .030, .046), .012), p[:, 1] - .046, .004) + (fbm(p * 24, 2) - .5) * .0016
-    sculpt(m, f, (-.08, -.02, -.06), (.08, .06, .06), .0028, lambda p, n: rgb('#7d4a2a') * (.92 + .16 * fbm(p * 30, 2))[:, None], CLOTH)
-    m.box((.116, .010, .076), WOODC, WOOD, .002, pos=(0, .0455, 0)); e = lambda x, y, z: [(x * a_, y, z * b_) for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
-    for y, c in ((.0400, '#5c351d'),): P = np.array(rounded([(-.0655, -.0455, 1), (-.0580, -.0480), (.0580, -.0480), (.0670, -.0400), (.0670, .0400), (.0580, .0480), (-.0580, .0480), (-.0670, .0400), (-.0670, -.0400)], 4)); P = np.stack([P[:, 0], P[:, 0] * 0 + y, P[:, 1]], 1); m.tube(P[2:], .0022, c, CLOTH, 7); stitches(m, P[2:] * (1.0, 1, 1.0) - [0, .0050, 0], every=.0052, r=.0006)
+def cartridge_box(m):          # a leather pouch on the belt, or the same thing left lying: moulded wet over a block, bound at the mouth, and let down into it a piece of beech with fifteen holes, for the game to stand rounds in
+    LC, EDGE = rgb('#7d4a2a'), '#4a2814'; H = np.array([.0655, .0455]); q = np.linspace(0, math.pi / 2, 7); D = np.concatenate([np.stack([np.cos(q + k * math.pi / 2), np.sin(q + k * math.pi / 2)], 1) for k in range(4)]); S = np.repeat([(1, 1), (-1, 1), (-1, -1), (1, -1)], 7, axis=0).astype(float)
+    i = np.concatenate([np.r_[np.arange(k * 7, k * 7 + 6), k * 7 + 6 + np.linspace(0, 1, n + 1)[:-1]] for k, n in enumerate((8, 5, 8, 5))] + [[28]]); wrap = lambda A: np.stack([np.interp(i, np.arange(29), np.r_[A[:, c], A[0, c]]) for c in (0, 1)], 1); D, S = wrap(D), wrap(S)
+    def ring(o, y, r=.0135, k=1.0):                              # its outline, drawn in by o; the leather bellies between the corners
+        b = .0020 * math.sin(np.clip((y + .004) / .052, 0, 1) * math.pi) * k; P = S * (H - r) + D * (r - o); P = P + np.column_stack([np.sign(S[:, 0]) * (np.abs(S[:, 0]) > .999) * np.clip(1 - S[:, 1] ** 2, 0, 1) * .7 * b, np.sign(S[:, 1]) * (np.abs(S[:, 1]) > .999) * np.clip(1 - S[:, 0] ** 2, 0, 1) * b]); return np.column_stack([P[:, 0], np.full(len(P), y), P[:, 1]])
+    a = np.linspace(0, math.pi / 2, 6); rows = [ring(0, y) for y in np.linspace(.0490, .0055, 7)] + [ring(.0115 * (1 - math.cos(q)), .0055 - .0115 * math.sin(q)) for q in a[1:]]; low = rows[-1]; rows += [low * (s, 1, s) + (0, -.0003 * (1 - s), 0) for s in (.6, .2, .0)]; V = np.stack(rows, 1); m.grid(lambda u, v: V, V.shape[0] - 1, V.shape[1] - 1, lambda V: LC * (.80 + .40 * fbm(V * 34, 3) - .22 * np.exp(-((V[..., 1] - .0425) / .004) ** 2) - .20 * np.clip((.004 - V[..., 1]) / .010, 0, 1))[..., None], CLOTH, solid=True)
+    Q = ring(.0024, .0490, k=0); Q = np.concatenate([Q[10:-1], Q[:11]]); m.tube(Q, .0034, EDGE, CLOTH, 9, solid=False); R = ring(-.0004, .0415); sewn(m, R[::-1], np.column_stack([D[:, 0], D[:, 0] * 0, D[:, 1]])[::-1], .0062, .0010)
+    y = np.r_[np.linspace(.0445, .0055, 7), .0055 - .0115 * np.sin(a[1:])]; o = np.r_[np.zeros(7), .0115 * (1 - np.cos(a[1:]))]; X = H[0] - o + .0008 * np.sin(np.clip((y + .004) / .052, 0, 1) * math.pi); P = np.concatenate([np.stack([X, y, y * 0 + .024], 1), np.stack([-X, y, y * 0 + .024], 1)[::-1]]); m.tube(P, .0021, EDGE, CLOTH, 7, solid=False)          # the seam: front and sides are one piece, and the back is let in
+    N = np.concatenate([np.stack([np.r_[np.ones(7), np.cos(a[1:])], -np.r_[np.zeros(7), np.sin(a[1:])], y * 0], 1)] * 2); N[12:] = N[12:][::-1] * (-1, 1, 1); sewn(m, P + N * .0003 - [0, 0, .0052], N, .0062, .0010)
+    # the block
+    top, hole = .0505, .0065; cx, cz = -.046 + np.arange(5) * .023, -.025 + np.arange(3) * .025; W = lambda V: rgb('#a4713f') * (.86 + .25 * noise(V * (60, 60, 60)))[..., None]
+    ex, ez = np.r_[-.0615, (cx[1:] + cx[:-1]) / 2, .0615], np.r_[-.0415, (cz[1:] + cz[:-1]) / 2, .0415]
     for i in range(5):
         for j in range(3):
-            with m.at((-.046 + i * .023, .0507, -.025 + j * .025)): m.lathe([(.0070, 0), (0, .0002)], '#1d140c', PLAIN, 14)          # fifteen holes; the game stands a round in as many as you have
-    for x in (-.036, .036): ribbon(m, [(x, y, -.0480 - .0012 * math.sin((y - .004) * 90)) for y in np.linspace(.002, .042, 8)], .015, .0028, '#5c351d', CLOTH); m.ball(.0034, BRASS, METAL, (x, .012, -.0505), .6, 12, 7)
+            c = np.array([cx[i], cz[j]]); x0, x1, z0, z1 = ex[i] - c[0], ex[i + 1] - c[0], ez[j] - c[1], ez[j + 1] - c[1]; q = np.unique(np.r_[np.linspace(0, pr.TAU, 21)[:-1], [math.atan2(z, x) % pr.TAU for x in (x0, x1) for z in (z0, z1)]]); q = np.r_[q, q[0] + pr.TAU]; d = np.stack([np.cos(q), np.sin(q)], 1)
+            t = np.minimum(np.where(d[:, 0] > 0, x1, x0) / np.where(np.abs(d[:, 0]) < 1e-9, 1e-9 * np.where(d[:, 0] > 0, 1, -1), d[:, 0]), np.where(d[:, 1] > 0, z1, z0) / np.where(np.abs(d[:, 1]) < 1e-9, 1e-9 * np.where(d[:, 1] > 0, 1, -1), d[:, 1])); L3 = lambda r, y: np.column_stack([c[0] + d[:, 0] * r, np.full(len(d), y), c[1] + d[:, 1] * r])
+            Q = [(L3(t, top), 1.0, 1), (L3(hole + .0008, top), .92, 1), (L3(hole, top - .0009), .60, 0), (L3(hole, top - .013), .10, 0)]; n_in = np.column_stack([-d[:, 0], d[:, 0] * 0, -d[:, 1]]); up = np.tile((0., 1., 0.), (len(d), 1))
+            for (A, ka, fa), (B, kb, fb) in zip(Q, Q[1:]):
+                F, G_ = (up, up) if fa and fb else (norm(up + n_in),) * 2 if fa else (n_in, n_in); T = np.concatenate([np.stack([A[:-1], B[1:], B[:-1]], 1), np.stack([A[:-1], A[1:], B[1:]], 1)]); M = np.concatenate([np.stack([F[:-1], G_[1:], G_[:-1]], 1), np.stack([F[:-1], F[1:], G_[1:]], 1)]); K = np.concatenate([np.tile((ka, kb, kb), (len(d) - 1, 1)), np.tile((ka, ka, kb), (len(d) - 1, 1))]); f = (np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) * M[:, 0]).sum(1) < 0; T[f], M[f], K[f] = T[f][:, ::-1], M[f][:, ::-1], K[f][:, ::-1]
+                keep = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-10; T, M, K = T[keep], M[keep], K[keep]; m.tris(T, M, W(T) * K[..., None], WOOD, grain=(T[..., 0], T[..., 2] + T[..., 1]), solid=False)
+            with m.at((c[0], top - .012, c[1])): m.lathe([(hole + .0004, 0), (0, .0001)], '#120b06', PLAIN, 12, solid=False)
+    # behind, two loops for the belt; in front a stud, for a lid it lost long ago
+    for x in (-.034, .034):
+        y = np.linspace(.0030, .0420, 11); z = .0472 + .0032 * np.sin(np.clip((y - .008) / .029, 0, 1) * math.pi) ** .6; ribbon(m, np.stack([y * 0 + x, y, z], 1), .0160, .0026, '#5c351d', CLOTH); [m.ball(.0030, BRASS, METAL, (x + e, y_, .0485), .5, 10, 5) for y_ in (.0058, .0392) for e in (-.0042, .0042)]
+    with m.at((0, .0275, -.0470), pitch=-90): m.lathe([(.0070, 0), (.0066, .0010), (.0042, .0014), (.0030, .0022), (.0033, .0034), (.0046, .0043), (.0043, .0055), (.0026, .0062), (0, .0064)], BRASS, METAL, 18, solid=False)
 @part
 def cartridge_head(m): m.lathe([(.0058, 0), (.0058, .0052), (.0064, .0058), (.0072, .0064), (.0072, .0080), (.0066, .0084), (.0027, .0084), (.0024, .0080), (0, .0080)], BRASS, METAL, 18)
 @part
@@ -290,52 +307,130 @@ def belt(m):                   # hangs round where your hips would be
     m.tube([(.0335, 0, z - .004), (.010, 0, z - .0072), (-.0335, 0, z - .0055)], [.0026, .0026, .0022], BRASS, METAL, 10)
     ribbon(m, [(-.030, 0, z - .0012), (.0, 0, z - .0030), (.040, 0, z - .0010), (.075, 0, -.1290), (.095, -.002, -.1215)], [.042, .042, .042, .040, .026], .0036, '#744628', CLOTH, (0, 1, 0)); [m.ball(.0022, '#1d110a', PLAIN, (x, 0, z - .0042 + max(0, x - .03) * .17), .5, 8, 5) for x in (.050, .064)]
     ribbon(m, [(.046, y_, z - .0062 + .0045 * (abs(y_) / .026) ** 6) for y_ in np.linspace(-.026, .026, 9)], .012, .0024, '#54301a', CLOTH, (1, 0, 0))
+def sewn(m, path, n, every=.0072, w=.0011, fill=.64, color='#e4d2ac'):          # waxed thread on leather, each stitch a little roof: path, and which way is out (one for all, or one a point)
+    path = np.asarray(path, float); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]; n = np.broadcast_to(np.asarray(n, float), path.shape); at = lambda X, s: np.stack([np.interp(s, L, X[:, i]) for i in range(3)], -1)
+    s = np.arange(every * .3, L[-1] - every * fill, every); a, b, k = at(path, s), at(path, s + every * fill), norm(at(n, s + every * fill / 2)); d = norm(b - a); e = np.cross(d, k) * w / 2; up = k * w * .55; a2, b2 = a + d * w * .5 + up, b - d * w * .5 + up; P, N = [], []
+    for q in (1, -1):
+        for t in ((a, b, b2), (a, b2, a2)): t = [t[0] + e * q * (.4 if t[0] is a else 0), t[1] + e * q * .4 if t[1] is b else t[1], t[2]]; P.append(np.stack(t, 1)); N.append(np.repeat(norm(k + e * q / w * 1.6)[:, None], 3, 1))
+    P, N = np.concatenate(P), np.concatenate(N); f = (np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]) * N[:, 0]).sum(1) < 0; P[f] = P[f][:, ::-1]; m.tris(P, N, color, CLOTH, solid=False)
 @part
-def satchel(m):                # on the left hip; origin at the middle of its open mouth
-    LC = '#8a5a34'
-    def f(p):
-        t = np.clip(-p[:, 1] / .25, 0, 1); d = slab(p, (0, -.078, 0), (.050, .180, .150), .034); d = d - .010 * np.sin(np.pi * t) * np.exp(-(p[:, 2] / .11) ** 2) * (np.abs(p[:, 0]) > .02); d = np.maximum(d, p[:, 1] - .002 + .012 * np.cos(p[:, 2] * 18) * 0)
-        inner = slab(p, (0, -.050, 0), (.0452, .180, .1452), .030); return np.maximum(d, -np.maximum(inner, -.12 - p[:, 1])) + (fbm(p * 22, 2) - .5) * .0045
-    sculpt(m, f, (-.075, -.275, -.165), (.075, .012, .165), .0044, lambda p, n: rgb(LC) * (.72 + .5 * fbm(p * 30, 2))[:, None] * np.where((np.abs(p[:, 0]) < .044) & (np.abs(p[:, 2]) < .144) & (p[:, 1] > -.125), .42, 1)[:, None], CLOTH)
-    N = lambda q: (lambda g: g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-6))(slope(f, q))
-    lip = np.array(rounded([(-.0480, -.118), (-.0400, -.1420), (.0400, -.1420), (.0480, -.118), (.0480, .118), (.0400, .1420), (-.0400, .1420), (-.0480, .118)], 6)); lip = np.concatenate([lip, lip[:1]]); m.tube(np.stack([lip[:, 0], np.full(len(lip), .0005), lip[:, 1]], 1), .0040, '#5c351d', CLOTH, 8)
-    for s in (-1, 1):                                         # gusset seams, piped
-        P = np.array([(s * .046, y, z) for y, z in rounded([(-.010, -.140, 1), (-.200, -.142), (-.246, -.105), (-.252, 0), (-.246, .105), (-.200, .142), (-.010, .140, 1)], 8)[:-8]]); P = onto(f, P, 8); m.tube(P, .0026, '#5c351d', CLOTH, 7); stitches(m, onto(f, P * (1, .955, .945), 8), every=.0072, r=.0009, lift=N)
-    # the flap, thrown back over the outside, its two straps loose
-    u_ = lambda u, v: np.stack([-.052 - .020 * np.sin(np.clip(v * 3.2, 0, 1.57)) - .006 * np.sin(v * 3.1), .012 * np.sin(np.clip(v * 9, 0, 3.14)) - .165 * v, (u - .5) * .27 * (1 - .10 * v ** 3)], -1); off = lambda u, v: u_(u, v) - np.stack([v * 0 + .0045, v * 0, v * 0], -1)
-    m.grid(u_, 20, 16, '#5a381f', CLOTH, True); m.grid(off, 20, 16, lambda V: rgb('#7c4d2b') * (.75 + .45 * fbm(V.reshape(-1, 3) * 34, 2)).reshape(*V.shape[:-1], 1), CLOTH, True); t = np.linspace(0, 1, 40); E_ = np.concatenate([off(t * 0, t), off(t, t * 0 + 1)[1:], off(t * 0 + 1, t[::-1])[1:]]); m.tube(E_ + [.0022, 0, 0], .0032, '#5c351d', CLOTH, 7); stitches(m, np.concatenate([off(t * 0 + .035, t * .95), off(.035 + t * .93, t * 0 + .95)[1:], off(t * 0 + .965, t[::-1] * .95)[1:]]) - [.0010, 0, 0], every=.0072, r=.0009)
-    for z in (-.07, .07):
-        u0 = .5 + z / .27; t = np.linspace(.18, 1.0, 14); P = off(t * 0 + u0, t) - [.0022, 0, 0]; P = np.concatenate([P, P[-1] + np.array([(-.001, -.012, .001), (.003, -.026, .003), (.008, -.040, .004)])]); ribbon(m, P, .020, .0030, CUFF, CLOTH, (0, 0, 1)); c = P[7] - [.0030, 0, 0]
-        q = np.array([(0, y, w) for y, w in ((-.013, -.0135), (.013, -.0135), (.013, .0135), (-.013, .0135), (-.013, -.0135))]); q = np.concatenate([np.linspace(q[i], q[i + 1], 6)[:-1] for i in range(4)] + [q[:1]]); m.tube(q + c, .0020, BRASS, METAL, 9); m.tube([tuple(c + [0, .013, 0]), tuple(c + [-.0015, -.013, 0])], .0016, BRASS, METAL, 8)
-    ribbon(m, [(.045, -.05, 0), (.056, -.02, 0), (.058, .012, 0), (.050, .036, 0), (.040, .044, 0)], .040, .0045, '#69391f', CLOTH, (0, 0, 1))
-
-
+def satchel(m):                # on the left hip; origin at the middle of its open mouth. Two panels and a gusset, piped where they meet; bound round the mouth; and outside it a pocket whose flap buckles down
+    LC, EDGE, L = rgb('#8a5a34'), '#5c351d', .150; hide = lambda V, k=1.0: LC * k * (.66 + .62 * fbm(V * (26, 20, 26) + 4, 3))[..., None]
+    hx = lambda y: .0455 + .0050 * np.sin(np.clip(-np.asarray(y) / .25, 0, 1) * 2.6) - .0070 * np.clip((-np.asarray(y) - .19) / .06, 0, 1) ** 2          # how far each panel stands from the middle
+    a = np.linspace(0, math.pi / 2, 9); R = .048; O = np.concatenate([np.column_stack([np.full(9, -L), np.linspace(0, -.252 + R, 10)[:-1]]), np.column_stack([-L + R - R * np.cos(a), -.252 + R - R * np.sin(a)]), np.column_stack([np.linspace(-L + R, L - R, 12)[1:-1], np.full(10, -.252)])]); O = np.concatenate([O, (O * (-1, 1))[:19][::-1]])          # its outline, along and up
+    O[:, 1] -= .004 * np.cos(O[:, 0] / L * math.pi / 2) * (O[:, 1] < -.20); half = lambda y: np.interp(-y, -O[:19, 1], -O[:19, 0])
+    t_ = np.r_[np.linspace(0, .204, 14), .204 + .0518 * np.sin(np.linspace(0, 1, 10)[1:] * math.pi / 2)]; row = lambda v: -np.interp(v, np.linspace(0, 1, 23), t_)
+    def face(z, y, out=0.0): w = np.maximum(half(y), .02); q = np.clip(1 - (z / w) ** 2, 0, 1); t = np.clip(-y / .256, 0, 1); return hx(y) + out + .0105 * np.sin(t * math.pi) ** .8 * q ** .6 + .0022 * (fbm(np.stack([z * 16, y * 16, y * 0], -1), 2) - .5) * q ** .5
+    for s in (-1, 1):
+        f = lambda u, v, s=s: (lambda y: (lambda z: np.stack([s * face(z, y), y, z], -1))(s * (u - .5) * 2 * half(y)))(row(v)); m.grid(f, 22, 22, lambda V: hide(V) * (1 - .30 * np.clip((-V[..., 1] - .21) / .05, 0, 1))[..., None], CLOTH)
+        f = lambda u, v, s=s: (lambda y: np.stack([s * (face((u - .5) * 2 * L, y) - .0016 - .0026 * np.clip(v * 6, 0, 1)), y, -s * (u - .5) * 2 * (L - .0042)], -1))(-.128 * v); m.grid(f, 14, 8, lambda V: rgb('#6b5136') * (.30 + .75 * np.clip(1 + V[..., 1] / .11, 0, 1) ** 1.6)[..., None] * (.8 + .4 * noise(V * 90))[..., None], CLOTH)          # lined with canvas
+        P = np.column_stack([s * (hx(O[:, 1]) + .0004), O[:, 1], O[:, 0]]); m.tube(P, .0027, EDGE, CLOTH, 7)
+        f = lambda u, v, s=s: np.stack([-s * (u - .5) * 2 * (hx(-.128 * v) + .0006), -.128 * v, s * -(L - .0066) + 0 * u], -1); m.grid(f, 4, 8, lambda V: rgb('#6b5136') * (.26 + .66 * np.clip(1 + V[..., 1] / .11, 0, 1) ** 1.6)[..., None], CLOTH)
+    m.grid(lambda u, v: np.stack([(v - .5) * .092, u * 0 - .124 + .004 * np.cos(u * 9), (u - .5) * .286], -1), 10, 4, '#2a1c10', CLOTH)
+    s_ = np.linspace(0, 1, len(O)); d = np.gradient(O, axis=0); d = norm(np.column_stack([d[:, 1], -d[:, 0]]))
+    def g_(u, v): z, y, a, b = (np.interp(u, s_, q) for q in (*O.T, *d.T)); k = .0055 * np.sin(np.clip(v, 0, 1) * math.pi) ** .7 * np.clip(-y / .03, 0, 1); return np.stack([(.5 - v) * 2 * hx(y), y - b * k, z - a * k], -1)
+    m.grid(g_, 54, 8, lambda V: hide(V, .82) * (1 - .22 * np.exp(-(V[..., 0] / .006) ** 2))[..., None], CLOTH)
+    i = np.array(rounded([(-.0458, -.1440), (-.0400, -.1500), (.0400, -.1500), (.0458, -.1440), (.0458, .1440), (.0400, .1500), (-.0400, .1500), (-.0458, .1440)], 4)); i = np.concatenate([i, i[:1]]); m.tube(np.stack([i[:, 0], np.full(len(i), .0008), i[:, 1]], 1), .0043, EDGE, CLOTH, 9)          # the binding
+    z = np.linspace(-.135, .135, 30); sewn(m, np.column_stack([-face(z, z * 0 - .0085) - .0003, z * 0 - .0085, z]), (-1, 0, 0))
+    j = slice(9, -9); q = O[j] * (.957, 1) + (0, .0065); sewn(m, np.column_stack([-face(q[:, 0], q[:, 1]) - .0003, q[:, 1], q[:, 0]]), (-1, 0, 0))
+    # the pocket, blocked over a last so that it stands out, and its flap
+    ph = lambda y: .116 - .012 * np.clip((-y - .188) / .026, 0, 1) ** 2.2; dep = lambda z, y: .0150 * (np.clip((ph(y) - np.abs(z)) / .014, 0, 1) * np.clip((y + .214) / .014, 0, 1)) ** .45; pk = lambda z, y: -face(z, y) - dep(z, y) - .0006
+    v_ = np.r_[np.linspace(.040, .199, 7), .199 + .015 * np.sin(np.linspace(0, 1, 7)[1:] * math.pi / 2)]; e = np.r_[-1, -.985, -.955, -.92, -.88, np.linspace(-.80, .80, 9), .88, .92, .955, .985, 1]
+    m.grid(lambda u, v: (lambda y, k: (lambda z: np.stack([pk(z, y), y, z], -1))(-k * ph(y)))(-np.interp(v, np.linspace(0, 1, 13), v_), np.interp(u, np.linspace(0, 1, 19), e)), 18, 12, lambda V: hide(V, .94), CLOTH)
+    y = np.r_[np.linspace(-.150, -.200, 5)]; q = np.concatenate([np.column_stack([-ph(y) - .0035, y]), np.column_stack([np.linspace(-.100, .100, 21), np.full(21, -.2168)]), np.column_stack([ph(y) + .0035, y])[::-1]]); sewn(m, np.column_stack([-face(q[:, 0], q[:, 1]) - .0004, q[:, 1], q[:, 0]]), (-1, 0, 0))
+    fw = lambda t: .1235 - .034 * np.clip((t - .80) / .20, 0, 1) ** 2.4; fy = lambda t, k: -.0165 - (.158 - .010 * np.abs(k) ** 2.5) * t
+    def flap(k, t, out=0.0): z, y = k * fw(t), fy(t, k); base = np.minimum(pk(np.clip(z, -.100, .100), np.clip(y, -.195, -.040)), -face(z, y)); x = -face(z, y) - .0022 + (base + face(z, y)) * np.clip((t - .02) / .16, 0, 1) ** .8 - .0022 * t - .0016 * np.sin(k * 5 + 1) * t ** 2; return np.stack([x - out, y, z], -1)
+    m.grid(lambda u, v: flap(1 - 2 * u, v), 22, 18, lambda V: hide(V, 1.10) * (1 - .12 * np.exp(-((V[..., 1] + .036) / .008) ** 2))[..., None], CLOTH); m.grid(lambda u, v: flap(2 * u - 1, v, -.0010), 12, 8, '#7a5a3c', CLOTH)
+    t = np.linspace(0, 1, 26); k = np.linspace(-1, 1, 26); m.tube(np.concatenate([flap(k * 0 - 1, t, -.0009), flap(k, k * 0 + 1, -.0009)[1:], flap(k * 0 + 1, t[::-1], -.0009)[1:]]), .0021, EDGE, CLOTH, 7); m.tube(flap(k, k * 0 + .004, -.0010), .0021, EDGE, CLOTH, 6)
+    sewn(m, np.concatenate([flap(t[1:24] * 0 - .955, t[1:24], .0003), flap(k * .955, k * 0 + .955, .0003)[1:-1], flap(t[1:24] * 0 + .955, t[1:24][::-1], .0003)]), (-1, 0, 0)); sewn(m, flap(k * .97, k * 0 + .055, .0003), (-1, 0, 0))
+    for zc in (-.070, .070):                                   # two straps: sewn down, through a buckle, under a keeper
+        kk = zc / .1235; t = np.linspace(.13, .90, 13); S = flap(t * 0 + kk, t, .0014); S[:, 2] = zc; by = -.1830; bx = pk(np.array(zc), np.array(by)) - .0052; tail = np.array([(S[-1, 0] - .0004, -.1690, zc), (bx - .0010, -.1765, zc), (bx - .0014, by, zc), (bx - .0002, -.1900, zc), (bx + .0010, -.2000, zc), (bx - .0010, -.2125, zc), (bx - .0048, -.2230, zc + .0012)]); P = np.concatenate([S, pr.curve(tail, 3)]); w = np.full(len(P), .0190); w[-3:] = (.0180, .0150, .0085); ribbon(m, P, w, .0026, CUFF, CLOTH, (0, 0, 1))
+        for z in (-.0072, .0072): sewn(m, S[:5] + (-.0014, 0, z), (-1, 0, 0), .0066, .0010)
+        sewn(m, [S[4] + (-.0014, 0, -.0072), S[4] + (-.0014, 0, .0072)], (-1, 0, 0), .0048, .0010); m.ball(.0030, BRASS, METAL, tuple(S[0] + (-.0014, -.0060, 0)), .5, 12, 5)
+        ribbon(m, [(pk(np.array(zc), np.array(y)) - d, y, zc) for y, d in ((-.2085, .0012), (-.2010, .0016), (-.1935, .0024), (-.1865, .0036))], .0170, .0020, EDGE, CLOTH, (0, 0, 1))          # what holds the buckle
+        q = np.array(rounded([(-.0105, -.0128), (.0105, -.0128), (.0125, -.0108), (.0125, .0108), (.0105, .0128), (-.0105, .0128), (-.0125, .0108), (-.0125, -.0108)], 3)); q = np.concatenate([q, q[:1]]); m.tube(np.column_stack([bx + .0010 - .10 * (q[:, 0] - .002) ** 2 * 100 * .1, by + q[:, 0], zc + q[:, 1]]), .0019, BRASS, METAL, 9)
+        m.tube([(bx + .0012, by, zc - .0118), (bx + .0012, by, zc + .0118)], .0015, BRASS, METAL, 8); m.tube([(bx - .0012, by, zc), (bx - .0036, by + .0030, zc), (bx - .0034, by + .0120, zc)], [.0014, .0013, .0009], BRASS, METAL, 8)
+        x_ = bx - .0010; ribbon(m, [(x_ + .0052, -.2000, zc - .0100), (x_ + .0006, -.2000, zc - .0112), (x_ - .0012, -.2000, zc - .0092), (x_ - .0016, -.2000, zc), (x_ - .0012, -.2000, zc + .0092), (x_ + .0006, -.2000, zc + .0112), (x_ + .0052, -.2000, zc + .0100)], .0072, .0018, EDGE, CLOTH, (0, 1, 0))
+        for c in (S[-1], P[-7], P[-4]): m.ball(.0016, '#170d07', PLAIN, tuple(c + (-.0014, 0, 0)), .4, 8, 4)
+    for z in (-.075, .075):                                    # two loops, riveted, that the belt goes through
+        ribbon(m, pr.curve([(.0520, -.060, z), (.0535, -.040, z), (.0560, -.020, z), (.0585, .012, z), (.0535, .036, z), (.0420, .0435, z), (.0330, .034, z), (.0385, .012, z), (.0415, -.010, z), (.0420, -.024, z)], 3), .030, .0032, '#69391f', CLOTH, (0, 0, 1)); [m.ball(.0036, BRASS, METAL, (.0568, y, z + w), .5, 10, 5) for y, w in ((-.050, -.008), (-.050, .008))]
 # ---- what people asked for ----
+def tinround(m, w, d, prof, c, r=.014, n=6, fill=(0, 0), kind=METAL, crease=40):          # pressed tin round a box with round corners: prof is (how far in, how high[, corner]), from the bottom up
+    V = [pr.rrect(w - 2 * i, d - 2 * i, q[0] if q else max(r - i, .0012), y, n) @ np.array([(1, 0, 0), (0, 0, -1), (0, 1, 0)]) for i, y, *q in prof]; pr.skin(m, [V[0] * (0, 1, 0)] * fill[0] + V + [V[-1] * (0, 1, 0)] * fill[1], c, kind, crease)
+def printed(m, j, w, d, r=.014):                               # what was drawn flat since j goes round the side of such a box, its middle at the middle of the front
+    a, b, q = w / 2 - r, d / 2 - r, r * math.pi / 2
+    for i in range(j, len(m.P)):
+        P = pr.local(m, i); x = P[..., 0]; s, x = np.where(x < 0, -1, 1), np.abs(x); g = np.clip((x - a) / r, 0, math.pi / 2); over = np.maximum(x - a - q, 0); o = r + P[..., 2]
+        R, t = m.stack[-1]; m.P[i] = np.stack([s * (np.minimum(x, a) + o * np.sin(g)), P[..., 1], b + o * np.cos(g) - over], -1) @ R.T + t; m.N[i] = norm(np.stack([s * np.sin(g), g * 0, np.cos(g)], -1) @ R.T)
+pr.HAND.update(R=([[(.12, 1.9), (.10, 0)], [(-.05, 1.62), (.42, 1.95), (.92, 1.72), (.80, 1.18), (.16, .98)], [(.30, 1.0), (.62, .55), (.92, .05), (1.22, .12)]], 1.22), c=([[(.80, .80), (.50, 1.0), (.14, .62), (.26, .08), (.58, .02), (.92, .28)]], .86), p=([[(.10, 1), (.12, -.95)], [(.12, .60), (.42, 1), (.80, .72), (.66, .12), (.34, .02), (.12, .26)], [(.60, .06), (.84, .02), (1.0, .18)]], .98))
 @part
-def tin(m):                    # recipe tin, held round the middle
-    red, C = '#c9482f', lambda w, d, rr: np.array(rounded([(-d + rr, -w, 1), (d - rr, -w), (d - rr * .3, -w + rr * .3), (d, -w + rr), (d, w - rr), (d - rr * .3, w - rr * .3), (d - rr, w), (-d + rr, w), (-d + rr * .3, w - rr * .3), (-d, w - rr), (-d, -w + rr), (-d + rr * .3, -w + rr * .3)], 3)); flat = lambda o, t, b, c, y: None
-    def slab_(o, t, b, c, y):
-        with m.at((0, y, 0), roll=90): cut(m, o, t, b, c, METAL)
-    O = C(.085, .0575, .014)[:, [1, 0]]; slab_(O[:, ::-1] if False else np.stack([O[:, 1], O[:, 0]], 1), .072, .0022, red, -.0055)
-    L = C(.0875, .0600, .016); slab_(L, .024, .0050, CREAM, .0400); e = np.concatenate([L, L[:1]]); up = lambda y, k=1.0: np.stack([e[:, 1] * k, np.full(len(e), y), e[:, 0] * k], 1); m.tube(up(.0290, 1.004), .0017, CREAM, METAL, 8); m.tube(up(-.0412, .968), .0015, red, METAL, 8)
-    m.tube(up(.0400, 1.0005), .0008, RED, METAL, 6); m.tube(up(.0520, .90), .0007, MUST, METAL, 6)
-    for i in range(6):                                        # a painted wreath with plums, on the lid
-        a = i * 1.0472; c = np.array([.030 * math.cos(a), .0524, .024 * math.sin(a)])
-        with m.at(tuple(c), yaw=-math.degrees(a) + 90): [m.ball(.0075, '#4d7047', METAL, (s * .009, 0, 0), .07, 10, 5) or None for s in (-1, 1)] if i % 2 else [m.ball(.0062, '#6a3b66', METAL, (0, 0, 0), .16, 12, 6), m.ball(.0045, '#7d4c78', METAL, (.008, 0, .002), .16, 12, 6)]
-    with m.at((0, -.010, .0579), pitch=90): cut_ = np.array(rounded([(-.018, -.050, 1), (.018, -.050, 1), (.021, 0), (.018, .050, 1), (-.018, .050, 1), (-.021, 0)], 5)); [m.at(roll=90).__enter__(), cut(m, cut_, .0010, .0003, '#efe2c2', CLOTH), m.stack.pop()]
-    for i, (w, z) in enumerate(((.066, -.010), (.050, -.001), (.058, .008))): P = [((x - .5) * w, -.010 - z + .0016 * math.sin(x * 38 + i) * (1 - .4 * math.sin(x * 9)), .0586) for x in np.linspace(0, 1, 60)]; m.tube(P, .0005, '#3a2c3c', PLAIN, 4)          # her mother's writing
-    m.box((.030, .020, .0030), BRASS, METAL, .001, pos=(0, .0300, .0618), fine=True); m.ball(.0042, BRASS, METAL, (0, .0260, .0645), seg=14, rings=9)
-    for x in (-.045, .045): m.tube([(x - .012, .0290, -.0615), (x + .012, .0290, -.0615)], .0030, BRASS, METAL, 10); m.box((.022, .016, .0016), BRASS, METAL, .0004, pos=(x, .020, -.0590), fine=True)
-    rng = np.random.default_rng(5)
-    for _ in range(9): s = rng.choice([-1, 1]); m.ball(rng.uniform(.0014, .0030), '#6f6a62', METAL, (s * .0848, rng.uniform(-.036, .020), rng.uniform(-.03, .03)), .9, 7, 5)        # chips
+def tin(m):                    # recipe tin, held round the middle: a pressed box with a printed lid, hinged behind and hasped in front, and her mother's label
+    red, cr, dk, W, D = rgb('#c9482f'), rgb(CREAM), rgb('#8f2f22'), .170, .115; bare_ = '#7d7f7c'; g = np.random.default_rng(5)
+    def worn(c, lo, k=.35): return lambda P: np.asarray(c) * (.86 + .22 * fbm(P * 22 + 3, 2))[..., None] * (1 - k * np.clip((lo + .016 - P[..., 1]) / .016, 0, 1) * fbm(P * 90, 2))[..., None]          # dulled where it stands
+    tinround(m, W, D, [(.0120, -.0394), (.0105, -.0402), (.0090, -.0394), (.0040, -.0394), (.0022, -.0424), (.0002, -.0427), (-.0018, -.0420), (-.0024, -.0404), (-.0018, -.0388), (0, -.0382)], bare_, fill=(1, 0))          # the bottom is let in and rolled over the sides
+    tinround(m, W, D, [(0, -.0383), (0, -.0290), (0, -.0290)][:2], worn(cr, -.040), n=6); tinround(m, W, D, [(0, -.0290), (0, -.0278)], worn(rgb(MUST) * .8, -.040)); tinround(m, W, D, [(0, -.0278), (0, -.0100), (0, .0100), (0, .0275)], worn(red, -.028))
+    LW, LD, lr = .175, .120, .0165
+    tinround(m, LW, LD, [(.0027, .0276), (.0006, .0262), (-.0016, .0264), (-.0027, .0280), (-.0020, .0296), (0, .0304)], cr * .9, lr); tinround(m, LW, LD, [(0, .0304), (0, .0338)], worn(cr, .02), lr); tinround(m, LW, LD, [(0, .0338), (0, .0350)], red, lr)
+    tinround(m, LW, LD, [(0, .0350), (0, .0452), (.0009, .0482), (.0030, .0503), (.0062, .0512), (.0100, .0512, 0.0095), (.0114, .0506, 0.0090)], worn(cr, .02), lr); tinround(m, LW, LD, [(.0114, .0506, 0.0090), (.0124, .0500, 0.0086), (.0138, .0500, 0.0080), (.0148, .0506, 0.0076)], rgb(MUST) * .85, lr); tinround(m, LW, LD, [(.0148, .0506, 0.0076), (.0168, .0524, 0.0066), (.0200, .0532, 0.0050), (.0300, .0533, 0.0030)], worn(cr, .02), lr, fill=(0, 1))
+    ink = lambda P, k=.10: (.92 + k * noise(P * 160))[..., None]
+    with m.at((0, .0535, 0), pitch=-90):                      # printed on the lid: plums and their leaves, in a ring
+        e = lambda a, k=1.0: np.array([.0500 * k * math.cos(a), .0275 * k * math.sin(a)]); pr.stroke(m, [e(a) for a in np.linspace(0, 6.2832, 41)], .0011, 0, lambda P: rgb('#5d4a2a') * ink(P), 2)
+        def leaf(p, a, L, c):
+            t = np.linspace(0, 1, 6); h = .30 * L * np.sin(math.pi * t ** .8) ** .9; u, v = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)]); mid = p + np.outer(t * L, u) + np.outer(.10 * L * np.sin(t * 3), v)
+            for s, k in ((1, 1.12), (-1, .80)):
+                q = mid + s * h[:, None] * v; Z = lambda X: np.column_stack([X, np.full(len(X), .0002)]); A, B = Z(mid), Z(q); T = np.concatenate([np.stack([A[:-1], A[1:], B[1:]], 1), np.stack([A[:-1], B[1:], B[:-1]], 1)]); m.tris(T if s > 0 else T[:, ::-1], np.tile((0., 0., 1.), (len(T), 3, 1)), rgb(c) * k, METAL, solid=False)
+            pr.stroke(m, [mid[0], mid[2], mid[-1]], .0006, .0004, '#2f4630', 2)
+        for i in range(22):
+            a = i * 6.2832 / 22 + .10; s = 1 if i % 2 else -1; T = math.atan2(.0275 * math.cos(a), -.0500 * math.sin(a)); leaf(e(a), T + s * g.uniform(.55, .95), g.uniform(.0125, .0160), g.choice(['#4d7047', '#5d7d43', '#3f6350']))
+        for a in (.42, 1.57, 2.72, 3.56, 4.71, 5.86):
+            for k, (dx, dy) in enumerate(((-.0042, -.0012), (.0044, .0010))):
+                c = e(a) + (dx, dy); r = .0058 - .0005 * k; q = np.linspace(0, 6.2832, 21); X = np.stack([c[0] + r * np.cos(q), c[1] + r * 1.12 * np.sin(q), q * 0 + .0005 + .0002 * k], 1); hi = (*(c + (-.0016, .0020)), .0005 + .0002 * k); C0, C1 = rgb('#a77aa0'), rgb('#54305a')
+                m.tris([[hi, X[i], X[i + 1]] for i in range(20)], np.tile((0., 0., 1.), (20, 3, 1)), np.array([[C0, C1, C1]] * 20), METAL, solid=False); pr.stroke(m, [c + (.0008, r * 1.0), c + (.0022, 0), c + (.0006, -r * .8)], .0006, .0009 + .0002 * k, '#371d3c', 3)
+    # hinges: a leaf on the box, a leaf bent over the rolled edge of the lid, and the barrel they turn in
+    for x in (-.046, .046):
+        ribbon(m, [(x, y, z) for y, z in ((.0100, -.0580), (.0160, -.0580), (.0205, -.0584), (.0232, -.0602))], .024, .0009, BRASS, METAL); ribbon(m, [(x, y, z) for y, z in ((.0250, -.0634), (.0282, -.0640), (.0310, -.0628), (.0332, -.0607), (.0440, -.0606))], .024, .0009, BRASS, METAL)
+        for k in range(3): m.tube([(x - .0118 + k * .0080, .0236, -.0618), (x - .0042 + k * .0080, .0236, -.0618)], .0024, BRASS, METAL, 12)
+        m.tube([(x - .0130, .0236, -.0618), (x + .0132, .0236, -.0618)], .0011, bare_, METAL, 8); [m.ball(.0016, '#a87a2c', METAL, (x + s * .007, y, z), .7, 9, 5) for s in (-1, 1) for y, z in ((.0140, -.0585), (.0395, -.0611))]
+    m.box((.0060, .0520, .0008), red * .8, METAL, .0002, pos=(0, -.0020, -.0577), fine=True); [m.box((.0060, .0085, .0008), cr * .8, METAL, .0002, pos=(0, -.0335, -.0577), fine=True)]          # where the sheet was joined
+    # the hasp, sprung over its staple, its end curled up for a thumb
+    H = pr.curve([(0, .0445, .0606), (0, .0370, .0606), (0, .0325, .0612), (0, .0295, .0640), (0, .0268, .0641), (0, .0236, .0616), (0, .0195, .0592), (0, .0140, .0588), (0, .0112, .0600), (0, .0100, .0624), (0, .0112, .0640)], 4); ribbon(m, H, np.interp(np.arange(len(H)), [0, 4, 22, 34, 40], [.0240, .0250, .0200, .0165, .0120]), .0011, BRASS, METAL)
+    m.box((.0105, .0040, .0005), '#241c12', PLAIN, 0, pos=(0, .0182, .0596)); ribbon(m, [(x, .0182, z) for x, z in ((-.0038, .0590), (-.0038, .0608), (-.0024, .0624), (0, .0629), (.0024, .0624), (.0038, .0608), (.0038, .0590))], .0024, .0013, bare_, METAL, (0, 1, 0)); [m.ball(.0018, '#a87a2c', METAL, (s * .0078, .0400, .0612), .7, 10, 6) for s in (-1, 1)]
+    # her label, pasted on by hand, one corner coming away
+    with m.at((-.001, -.0098, .0579), roll=1.2):
+        w, h = .098, .0315; lift = lambda x, y: .0055 * np.clip((x / w + y / h - .74) / .26, 0, 1) ** 1.6 + .00010 * np.sin(x * 160) * np.sin(y * 210 + 1)
+        f = lambda u, v: (lambda x, y: np.stack([x + (fbm(np.stack([y * 300, y * 0, u * 3], -1), 2) - .5) * .0009 * (np.abs(u - .5) > .49), y + (fbm(np.stack([x * 300, x * 0, v * 3], -1), 2) - .5) * .0009 * (np.abs(v - .5) > .49), lift(x, y)], -1))((u - .5) * w, (v - .5) * h)
+        m.grid(f, 40, 14, lambda V: rgb('#efe2c2') * (1.02 - .34 * np.clip(np.maximum(np.abs(V[..., 0] - V[..., 0].mean()) / w, np.abs(V[..., 1] - V[..., 1].mean()) / h) * 2 - .72, 0, 1) - .20 * np.clip(fbm(V * 55, 3) - .5, 0, 1))[..., None] * (1, .985, .94), PLAIN, True)
+        for q, t in ((.0022, .0007), (.0036, .0003)): a, b = w / 2 - q, h / 2 - q; pr.stroke(m, [(-a, -b), (a, -b)], t, .0004, '#8f3a2c', 2); pr.stroke(m, [(-a, b), (a * .62, b)], t, .0004, '#8f3a2c', 2); pr.stroke(m, [(-a, -b), (-a, b)], t, .0004, '#8f3a2c', 2); pr.stroke(m, [(a, -b), (a, b * .22)], t, .0004, '#8f3a2c', 2)
+        pr.written(m, 'Recipes', -.0370, -.0002, .0070, .00085, .0005, '#33283a', .30, .02); pr.stroke(m, [(-.034, -.0042), (-.010, -.0034), (.012, -.0038)], .0006, .0005, '#33283a', 5); pr.written(m, 'do not lend', -.0060, -.0112, .0034, .00050, .0005, '#33283a', .30, .01)
+    # knocks: along the corners, where a tin meets shelves
+    def knocked(x, y, q, tall, *box):
+        j = len(m.P); pr.blot(m, 0, 0, q * 1.24, .0002, '#d3bd96', g, 15, 0, .34); pr.blot(m, q * .06, 0, q, .0004, '#6a665e', g, 15, 0, .42); pr.blot(m, -q * .10, -q * .25, q * .5, .0006, '#74503a', g, 9, 0, .40)
+        R, t = m.stack[-1]
+        for i in range(j, len(m.P)): m.P[i] = (pr.local(m, i) * (.55 if tall else 1.25, 1.35 if tall else .50, 1) + (x, y, 0)) @ R.T + t
+        printed(m, j, *box)
+    for x, y, q, t in ((.0800, .0170, .0040, 1), (.0830, -.0200, .0030, 1), (-.0815, -.0060, .0042, 1), (.0560, -.0365, .0034, 0), (.0842, -.0350, .0044, 1), (.1700, -.0360, .0040, 0), (-.1690, .0100, .0040, 1), (-.0840, -.0350, .0032, 1)): knocked(x, y, q, t, W, D)
+    for x, y, q, t in ((-.0850, .0420, .0032, 1), (.0480, .0475, .0030, 0), (.1760, .0440, .0040, 1)): knocked(x, y, q, t, LW, LD, lr)
 @part
-def bell(m):                   # school hand bell, held by the handle
-    pr.turned(m, [(0, .0585), (.0060, .0580), (.0110, .0555), (.0140, .0500), (.0145, .0440), (.0125, .0380), (.0095, .0345), (.0095, .0325), (.0120, .0310), (.0120, .0290), (.0100, .0275), (.0125, .0150), (.0142, -.0020), (.0138, -.0200), (.0112, -.0380), (.0100, -.0440), (.0130, -.0460), (.0130, -.0490), (.0108, -.0510), (.0108, -.0530)], '#6e3520', 30)
-    m.lathe([(.0112, -.0520), (.0124, -.0525), (.0124, -.0580), (.0150, -.0600), (.0165, -.0625), (.0150, -.0650), (.0120, -.0665), (0, -.0665)], BRASS, METAL, 34)
-    m.lathe([(0, -.0640), (.0120, -.0650), (.0220, -.0680), (.0305, -.0745), (.0350, -.0840), (.0375, -.0960), (.0395, -.1100), (.0425, -.1240), (.0475, -.1390), (.0550, -.1540), (.0620, -.1640), (.0665, -.1690), (.0680, -.1725), (.0665, -.1750), (.0640, -.1748), (.0600, -.1700), (.0520, -.1560), (.0445, -.1400), (.0390, -.1200), (.0355, -.0980), (.0310, -.0840), (.0200, -.0760), (0, -.0740)], BRASS, METAL, 60)
-    for y, R in ((-.0905, .0368), (-.0935, .0373), (-.1430, .0494), (-.1465, .0510)): m.lathe([(R - .001, y - .0008), (R + .0006, y - .0005), (R + .0006, y + .0005), (R - .001, y + .0008)], '#a87a2c', METAL, 48)
-    a = np.linspace(0, 6.28318, 145); m.tube(np.stack([(.0432 + .0010 * np.sin(a * 12)) * np.cos(a), -.1235 + .0035 * np.sin(a * 12), (.0432 + .0010 * np.sin(a * 12)) * np.sin(a)], 1), .0007, '#8c6420', METAL, 5)
-    m.tube(ring(.0045, 17, 'xy', (0, -.0800, 0)), .0013, IRON, METAL, 7); m.tube([(0, -.0840, 0), (0, -.1100, 0), (.002, -.1550, 0)], [.0018, .0016, .0022], IRON, METAL, 9); m.ball(.0125, IRON2, METAL, (.002, -.1610, 0), 1.0, 22, 14)
+def bell(m):                   # school hand bell, held by the handle: cast brass, a tang up through turned rosewood, and the school's name cut round the waist
+    WD, OLD = '#6e3520', '#8c6420'; K = pr.curve([(.0085, .0520, 0), (.0118, .0490, 0), (.0136, .0440, 0), (.0122, .0385, 0), (.0094, .0352, 0), (.0086, .0322, 0), (.0094, .0290, 0), (.0118, .0190, 0), (.0139, .0060, 0), (.0144, -.0060, 0), (.0136, -.0210, 0), (.0116, -.0360, 0), (.0106, -.0430, 0)], 4)[:, :2]
+    j = len(m.P); m.lathe([(0, .0545), (.0050, .0540), *K, (.0118, -.0440), (.0126, -.0452), (.0126, -.0474), (.0118, -.0486), (.0108, -.0492), (.0106, -.0520)], WD, WOOD, 32, solid=False)
+    for i in range(j, len(m.P)): y = pr.local(m, i)[..., 1:2]; m.C[i] = m.C[i] * (1 + .55 * np.exp(-((y + .004) / .020) ** 2) + .35 * np.exp(-((y - .046) / .006) ** 2))          # paler where twenty-two years of one palm went
+    m.lathe([(0, .0585), (.0030, .0583), (.0050, .0572), (.0056, .0556), (.0056, .0540), (.0050, .0532)], BRASS, METAL, 22)          # the tang, riveted over a washer
+    for y in (.0330, .0305): m.lathe([(.0086, y + .0008), (.0092, y), (.0086, y - .0008)], '#3a190e', WOOD, 26)
+    m.lathe([(.0108, -.0502), (.0130, -.0506), (.0136, -.0518), (.0136, -.0560), (.0130, -.0572), (.0118, -.0580), (.0118, -.0596), (.0150, -.0606), (.0168, -.0622), (.0168, -.0634), (.0150, -.0648), (.0128, -.0656), (.0124, -.0668)], BRASS, METAL, 36)
+    out = pr.curve([(.0110, -.0655, 0), (.0200, -.0672, 0), (.0285, -.0720, 0), (.0338, -.0800, 0), (.0364, -.0900, 0), (.0384, -.1020, 0), (.0405, -.1140, 0), (.0436, -.1265, 0), (.0487, -.1400, 0), (.0553, -.1530, 0), (.0620, -.1636, 0), (.0662, -.1690, 0)], 4)[:, :2]; at_ = lambda y: np.interp(-np.asarray(y), -out[:, 1], out[:, 0])
+    m.lathe([*out, (.0676, -.1712), (.0680, -.1728), (.0676, -.1743), (.0664, -.1750), (.0648, -.1746)], BRASS, METAL, 72)
+    j = len(m.P); m.lathe([(.0648, -.1746), (.0622, -.1712), (.0580, -.1650), (.0515, -.1540), (.0450, -.1400), (.0402, -.1265), (.0372, -.1140), (.0350, -.1020), (.0328, -.0905), (.0290, -.0820), (.0210, -.0765), (0, -.0750)][::-1], '#9a7430', METAL, 56, flip=False)          # inside it was never polished
+    for i in range(j, len(m.P)): y = pr.local(m, i)[..., 1:2]; m.C[i] = m.C[i] * np.interp(y, [-.172, -.160, -.120], [1.35, .80, .55])
+    for y, w in ((-.0905, .0007), (-.0934, .0005), (-.1262, .0005), (-.1290, .0007), (-.1318, .0005), (-.1625, .0005), (-.1648, .0007)):          # lines turned into it, and the beads between them
+        R = float(at_(y)); m.lathe([(R + .0002, y + w), (R + .00055, y + w * .5), (R + .00055, y - w * .5), (R + .0002 + w * .4, y - w)], OLD, METAL, 60)
+    for h in (0, math.pi):
+        j = len(m.P); pr.lettered(m, 'LONG HILL', 0, -.1152, .0108, lambda V: np.full((*V.shape[:2], 3), rgb('#5b3f14')), .0004, .20); m.K[-1][:] = PLAIN; pr.onto(m, at_, h, j=j)
+        j = len(m.P); q = np.linspace(0, 6.28318, 11); r = np.where(np.arange(11) % 2, .0018, .0042); X = np.stack([r * np.sin(q), -.1098 + r * np.cos(q), q * 0 + .0004], 1); m.tris([[(0, -.1098, .0004), X[i + 1], X[i]] for i in range(10)], np.tile((0., 0., 1.), (10, 3, 1)), '#5b3f14', PLAIN, solid=False); pr.onto(m, at_, h + math.pi / 2, j=j)
+    # the clapper: a staple in the crown, a strap of leather, an iron ball that has worn itself a flat
+    m.tube([(s * .0052, y, 0) for s, y in ((-1, -.0745), (-1, -.0800), (-.70, -.0838), (0, -.0852), (.70, -.0838), (1, -.0800), (1, -.0745))], .0015, IRON2, METAL, 8)
+    ribbon(m, [(.0002, y, z) for y, z in ((-.1010, .0016), (-.0920, .0020), (-.0860, .0030), (-.0828, .0012), (-.0828, -.0012), (-.0860, -.0030), (-.0920, -.0020), (-.1010, -.0016))], .0072, .0013, '#5a3520', CLOTH); m.box((.0066, .0024, .0060), IRON2, METAL, .0006, pos=(.0002, -.0985, 0), fine=True)
+    m.tube([(0, -.1000, 0), (.0003, -.1120, 0), (.0010, -.1360, 0), (.0018, -.1500, 0)], [.0018, .0022, .0026, .0036], IRON2, METAL, 12); m.ball(.0122, IRON2, METAL, (.0020, -.1600, 0), .95, 26, 16); m.tube([(.0021, -.1705, 0), (.0021, -.1735, 0)], [.0030, .0022], IRON2, METAL, 10)
 @part
 def churchbell(m):             # hangs from the origin and turns about x
     V, G = '#7d7a4e', '#9a8a4c'
@@ -362,33 +457,65 @@ def churchbell(m):             # hangs from the origin and turns about x
 def clapper(m):
     m.tube([(0, 0, 0), (0, -.45, 0), (0, -.80, 0)], [.020, .017, .026], '#45403a', METAL, 10); m.ball(.088, '#57504a', METAL, (0, -.855, 0), 1.05, 20, 14); m.tube([(0, -.93, 0), (0, -1.02, 0)], .028, '#45403a', METAL, 10)
 @part
-def clock(m):                  # mantel clock
-    W1, W2, INK = '#7a3f22', '#5a2c17', '#241c18'; arch = lambda w, y0, yc, r_: np.array([(-w, y0), (w, y0)] + [(w * math.cos(t), yc + r_ * math.sin(t)) for t in np.linspace(0, math.pi, 25)])
-    base = lambda w, h, d, y, c: m.box((w, h, d), c, WOOD, min(h * .32, .006), pos=(0, y, 0), fine=True)
-    base(.262, .016, .122, -.1270, W2); base(.246, .014, .110, -.1120, W1); base(.232, .010, .100, -.1000, W2)
-    with m.at(yaw=-90): cut(m, arch(.1010, -.0960, .0350, .0790), .0860, .0030, W1, WOOD); cut(m, arch(.1080, .0300, .0340, .0830)[2:], .0920, .0030, W2, WOOD)
-    base(.2230, .0050, .0960, .0290, W2); base(.2180, .0040, .0935, .0250, W1)          # the hood sits on a moulding
+def clock(m):                  # mantel clock: an arched mahogany case on a mitred plinth, brass at every place a hand or a duster goes
+    W1, W2, INK, BOX = '#7a3f22', '#5a2c17', '#241c18', '#d2a35c'; g = np.random.default_rng(9)
+    church.hoop(m, church.box4(.1225, .0525), [(.0070, -.1350), (.0085, -.1338), (.0085, -.1240), (.0076, -.1226), (.0056, -.1220), (.0056, -.1206), (.0040, -.1190), (.0016, -.1172), (.0004, -.1146), (0, -.1118), (0, -.1100), (.0014, -.1092), (.0020, -.1076), (.0014, -.1060), (0, -.1052), (0, -.0966), (-.0010, -.0955), (-.0070, -.0955), (-.0240, -.0955)], W2, WOOD, 40, ends=(1, 0))          # the plinth, one moulding carried round four corners
+    # the case: a front, a back, and one long veneer bent over from side to side
+    e = lambda i, k=33: np.array([(.1010 - i, -.0975), *[((.1010 - i) * math.cos(t), .0350 + (.0795 - i) * math.sin(t)) for t in np.linspace(0, math.pi, k)], (-.1010 + i, -.0975)])
+    side = lambda i: np.concatenate([np.column_stack([np.full(5, .1010 - i), np.linspace(-.0975, .0350, 6)[:-1]]), e(i)[1:-1], np.column_stack([np.full(5, -.1010 + i), np.linspace(.0350, -.0975, 6)[1:]])])
+    church.skin(m, [np.column_stack([side(i), np.full(len(side(i)), z)]) for i, z in ((.0022, -.0430), (.0006, -.0424), (0, -.0408), (0, 0), (0, .0408), (.0006, .0424), (.0022, .0430))], W1, WOOD, 40, wrap=False)
+    for z, s in ((.0430, 1), (-.0430, -1)):                   # each face two halves of one leaf, opened like a book
+        for h in (1, -1):
+            q = e(.0022); q = np.concatenate([q[:18], [(0, -.0975)]]); q = q * (h, 1); T = np.array([[q[-1], q[i], q[i + 1]] for i in range(len(q) - 2)]); T = T if s * h > 0 else T[:, ::-1]; m.tris(np.concatenate([T, np.full((*T.shape[:2], 1), z)], 2), np.tile((0., 0., float(s)), (len(T), 3, 1)), W1, WOOD, solid=False)
+    line = lambda P: rgb(BOX) * (.85 + .3 * noise(P * 260))[..., None]; pr.stroke(m, [*(q * (1, 1) for q in e(.0085)[1:-1])], .0011, .0433, line, 1); [pr.stroke(m, [(s * .0790, -.0945), (s * .0790, -.0560)], .0011, .0433, line) for s in (-1, 1)]; pr.stroke(m, [(-.0790, -.0900), (.0790, -.0900)], .0011, .0433, line)          # a line of box let in round the edge
+    q = np.linspace(0, 6.28318, 33); E = lambda k: np.column_stack([.0300 * k * np.cos(q), -.0722 + .0135 * k * np.sin(q)])          # and under the dial a fan of it, shaded with hot sand
+    A = E(.93); O = np.array([0, -.0722]); Z = lambda X, z=.0434: np.concatenate([X, np.full((*X.shape[:-1], 1), z)], -1); T, CC = [], []
+    for i in range(16):
+        for a, b, c0, c1 in ((A[2 * i], A[2 * i + 1], .52, .72), (A[2 * i + 1], A[2 * i + 2], .92, 1.12)): i0, i1 = O + (a - O) * .24, O + (b - O) * .24; T += [[i0, a, b], [i0, b, i1]]; CC += [[c0, c1, c1], [c0, c1, c0]]
+    m.tris(Z(np.array(T)), np.tile((0., 0., 1.), (len(T), 3, 1)), rgb(BOX) * np.array(CC)[..., None], PLAIN, solid=False); m.tris(Z(np.array([[O, O + (A[i] - O) * .24, O + (A[i + 1] - O) * .24] for i in range(32)])), np.tile((0., 0., 1.), (32, 3, 1)), rgb(W2) * .8, PLAIN, solid=False); pr.stroke(m, list(E(.97)), .0012, .0435, lambda P: rgb(W2) * .6 + 0 * P, 1)
+    # the impost: it breaks forward over each pillar
+    top = [(-.0004, .0205), (.0010, .0208), (.0010, .0236), (.0022, .0246), (.0034, .0262), (.0040, .0284), (.0052, .0290), (.0052, .0316), (.0042, .0326), (.0006, .0334), (-.0006, .0336)]
+    for s in (-1, 1):                                         # it dies against the bezel in front, and stops short of the door behind
+        V = np.array([[(s * .0725, y, .0430 + d), (s * (.1010 + d), y, .0430 + d), (s * (.1010 + d), y, -.0430 - d), (s * .0600, y, -.0430 - d)] for d, y in top]); church.skin(m, V, W2, WOOD, 40, wrap=False); E_ = V[:, 3]; c = np.array([s * .0600, .0275, -.0426]); T = np.array([[c, E_[i], E_[i + 1]] for i in range(len(E_) - 1)]); m.tris(T, np.tile((-float(s), 0., 0.), (len(T), 3, 1)), W2, WOOD, solid=False)
+    [church.hoop(m, church.box4(.0100, .0085, s * .0920, .0440), top, W2, WOOD, 40, ends=(1, 1)) for s in (-1, 1)]
     for s in (-1, 1):                                         # pillars, feet, handles
-        with m.at((s * .0920, -.0950, .0440)): m.box((.0250, .0125, .0220), W2, WOOD, .0016, pos=(0, .1238, 0), fine=True); pr.turned(m, [(.0100, 0), (.0100, .004), (.0078, .008), (.0062, .012), (.0072, .050), (.0062, .100), (.0080, .106), (.0100, .110), (.0100, .118), (0, .118)], W2, 20); m.lathe([(.0080, .012), (.0090, .013), (.0090, .016), (.0078, .017)], BRASS, METAL, 20); m.lathe([(.0072, .098), (.0088, .099), (.0088, .102), (.0074, .103)], BRASS, METAL, 20)
+        with m.at((s * .0920, -.0956, .0425)):
+            pr.turned(m, [(.0074, .008), (.0066, .012), (.0070, .040), (.0068, .070), (.0060, .108)], W1, 24)
+            m.lathe([(0, 0), (.0098, 0), (.0098, .0032), (.0086, .0038), (.0092, .0052), (.0092, .0070), (.0082, .0082), (.0076, .0100), (.0068, .0104)], BRASS, METAL, 28); m.lathe([(.0061, .1000), (.0072, .1006), (.0072, .1022), (.0062, .1030), (.0064, .1062), (.0080, .1100), (.0092, .1118), (.0092, .1136), (.0100, .1140), (.0100, .1162), (0, .1162)], BRASS, METAL, 28)
         for z in (-.045, .045):
             with m.at((s * .112, -.1350, z)): m.lathe([(0, -.0130), (.0060, -.0125), (.0105, -.0080), (.0115, -.0020), (.0090, .0020), (.0110, .0040), (.0110, .0060), (0, .0060)], BRASS, METAL, 22)
-        with m.at((s * .1010, .0050, 0), roll=-90 * s): m.lathe([(.0130, 0), (.0110, .0030), (.0050, .0050), (0, .0060)], BRASS, METAL, 20)
-        sweep(m, pr.curve([(s * .1040, .0060, -.0120), (s * .1100, -.0060, -.0145), (s * .1120, -.0200, 0), (s * .1100, -.0060, .0145), (s * .1040, .0060, .0120)], 6), .0018, BRASS, seg=10)
-    with m.at((0, .1160, 0)): m.lathe([(.0150, 0), (.0160, .004), (.0080, .008), (.0060, .014), (.0110, .020), (.0125, .027), (.0090, .034), (.0030, .040), (0, .044)], BRASS, METAL, 26)
+        with m.at((s * .1010, .0040, 0), roll=-90 * s): m.lathe([(.0150, 0), (.0150, .0012), (.0138, .0018), (.0128, .0014), (.0112, .0026), (.0080, .0032), (.0046, .0050), (.0040, .0078), (.0046, .0088), (.0030, .0100), (0, .0102)], BRASS, METAL, 28)          # a rosette, its post, and a ring that drops from it
+        m.tube([(s * (.1090 + .0020 * (1 - math.cos(a)) / 2), .0040 - .0135 * (1 - math.cos(a)) + .0008, .0130 * math.sin(a) * (1 + .12 * math.cos(a))) for a in np.linspace(0, 6.28318, 33)], .00016 * np.array([10.5 + 3.5 * math.cos(a) * -1 for a in np.linspace(0, 6.28318, 33)]), BRASS, METAL, 10)
+    with m.at((0, .1130, 0)): m.lathe([(0, 0), (.0170, 0), (.0170, .0032), *pr.curve([(.0156, .0038, 0), (.0100, .0062, 0), (.0066, .0105, 0), (.0056, .0150, 0)], 4)[:, :2], (.0074, .0162), (.0080, .0174), (.0074, .0188), (.0060, .0196), *pr.curve([(.0066, .0202, 0), (.0104, .0232, 0), (.0126, .0285, 0), (.0104, .0345, 0), (.0056, .0398, 0), (.0026, .0430, 0)], 4)[:, :2], (.0028, .0446), (.0016, .0464), (0, .0470)], BRASS, METAL, 30, crease=48)
     with m.at((0, .0230, .0462), pitch=90):
-        m.lathe([(.0600, .0010), (.0600, .0045), (.0625, .0050), (.0660, .0085), (.0705, .0090), (.0730, .0060), (.0735, 0)], BRASS, METAL, 60); m.lathe([(.0602, .0021), (.0560, .0022), (0, .0023)], '#ece1c4', PLAIN, 60); m.lathe([(.0250, .0025), (.0240, .0029), (.0232, .0025)], BRASS, METAL, 40)
-        for i in range(60): a = i * math.pi / 30; m.box((.0007 if i % 5 else .0014, .0003, .0022 if i % 5 else .0034), INK, PLAIN, 0, pos=(.0560 * math.sin(a), .0026, -.0560 * math.cos(a))) if False else m.tube([(.0545 * math.sin(a), .0027, -.0545 * math.cos(a)), ((.0565 if i % 5 else .0580) * math.sin(a), .0027, -(.0565 if i % 5 else .0580) * math.cos(a))], .0003 if i % 5 else .0006, INK, PLAIN, 4)
+        m.lathe([(.0735, -.0032), (.0742, .0010), (.0736, .0040), (.0722, .0052), (.0722, .0066), (.0700, .0090), (.0672, .0092), (.0655, .0078), (.0655, .0066), (.0628, .0054), (.0612, .0040), (.0600, .0020)], BRASS, METAL, 72)          # the bezel, turned, on a hinge of its own
+        m.lathe([(.0604, .0021), (.0400, .0024), (.0262, .0025), (.0256, .0020), (0, .0020)], '#ece1c4', PLAIN, 60); m.lathe([(.0268, .0023), (.0264, .0029), (.0254, .0029), (.0250, .0020)], BRASS, METAL, 48)
+        for R, w in ((.0584, .00028), (.0540, .00028)): m.lathe([(R + w, .0026), (R - w, .00262)], INK, PLAIN, 72)
+        for i in range(60): a = i * math.pi / 30; m.tube([(.0540 * math.sin(a), .0025, -.0540 * math.cos(a)), (.0584 * math.sin(a), .0024, -.0584 * math.cos(a))], .00022 if i % 5 else .00065, INK, PLAIN, 4)
         for i, n in enumerate(['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']):
             a = i * math.pi / 6
-            with m.at((.0440 * math.sin(a), .0027, -.0440 * math.cos(a)), yaw=-math.degrees(a)):
-                wd = [{'I': .0026, 'V': .0056, 'X': .0056}[c] for c in n]; x = -sum(wd) / 2
+            with m.at((.0445 * math.sin(a), 0, -.0445 * math.cos(a)), yaw=-math.degrees(a), pitch=-90):          # thick strokes and thin, and a foot to every one
+                wd = [{'I': .0027, 'V': .0060, 'X': .0062}[c] for c in n]; x = -sum(wd) / 2; h = .0056
                 for c, w in zip(n, wd):
-                    for x0, x1 in {'I': ((.5, .5),), 'V': ((.08, .5), (.5, .92)), 'X': ((.08, .92), (.92, .08))}[c]: q0, q1 = (-.0055, .0055); m.tube([(x + x0 * w, 0, q0), (x + x1 * w, 0, q1 if c != 'V' or x0 < .5 else q1)] if not (c == 'V' and x0 >= .5) else [(x + .5 * w, 0, q1), (x + .92 * w, 0, q0)], .00055 if x0 <= x1 else .0009, INK, PLAIN, 4)
+                    for x0, x1, t in {'I': ((.5, .5, .00115),), 'V': ((.14, .5, .00120), (.86, .5, .00045)), 'X': ((.12, .88, .00120), (.88, .12, .00045))}[c]: pr.stroke(m, [(x + x0 * w, h), (x + (x0 + x1) / 2 * w, 0), (x + x1 * w, -h)], t, .0027, INK, 1)
+                    for y in ((h, -h) if c != 'V' else (h,)):
+                        for f in ((.5,) if c == 'I' else (.13, .87)): pr.stroke(m, [(x + f * w - .0011, y), (x + f * w + .0011, y)], .00040, .0027, INK)
                     x += w
-        m.lathe([(0, .0075), (.0026, .0070), (.0034, .0050), (.0034, .0030)], BRASS, METAL, 18); [m.lathe([(0, 0)], BRASS) for _ in ()]
-        for x in (-.0140, .0140): m_ = m.at((x, .0028, .0165)); m_.__enter__(); m.lathe([(.0036, 0), (.0030, .0010), (.0018, .0010), (.0016, .0002), (0, .0002)], '#2b2014', METAL, 16); m_.__exit__()
-    sweep(m, [(-.048, -.076, .0436), (-.030, -.083, .0436), (-.012, -.074, .0436), (0, -.080, .0436), (.012, -.074, .0436), (.030, -.083, .0436), (.048, -.076, .0436)], .0012, BRASS, seg=7)          # inlay under the dial
-    with m.at((0, .010, -.0462), pitch=-90): m.lathe([(0, .0030), (.0480, .0030), (.0520, .0010), (.0520, -.001)], '#8a6a34', METAL, 40)
+        m.lathe([(0, .0075), (.0026, .0070), (.0034, .0050), (.0034, .0016)], BRASS, METAL, 18)
+        for x in (-.0135, .0135):
+            with m.at((x, .0020, .0140)): m.lathe([(.0044, 0), (.0042, .0008), (.0034, .0010), (.0031, .0002), (0, .0002)], BRASS, METAL, 20); m.lathe([(.0030, .0004), (0, .0004)], '#17110b', PLAIN, 16); m.box((.0017, .0010, .0017), IRON2, METAL, .0002, pos=(0, .0006, 0), fine=True)          # where the key goes
+    for y in (.0165, .0295): m.tube([(-.0752, y - .0055, .0478), (-.0752, y + .0055, .0478)], .0021, BRASS, METAL, 12)
+    m.box((.0062, .0060, .0050), BRASS, METAL, .0012, pos=(.0742, .0230, .0478), fine=True)
+    # behind: a round brass door, slots to let the strike out, and the key on its hook
+    with m.at((0, .0230, -.0430), pitch=-90):
+        m.lathe([(.0560, -.0004), (.0566, .0014), (.0550, .0026), (.0536, .0026), (.0528, .0016), (.0400, .0016), (.0390, .0022), (.0380, .0016), (0, .0016)], '#8a6a34', METAL, 56)
+        for k in range(9): a = k * 6.28318 / 9; m.box((.0022, .0004, .0130), '#120d08', PLAIN, 0, pos=(.0270 * math.sin(a), .0017, .0270 * math.cos(a))) if False else m.tube([(.0205 * math.sin(a), .0016, .0205 * math.cos(a)), (.0325 * math.sin(a), .0016, .0325 * math.cos(a))], .0012, '#120d08', PLAIN, 6, flat=.25)
+        with m.at((.0460, .0016, 0)): m.lathe([(.0024, 0), (.0020, .0024), (.0044, .0034), (.0048, .0050), (.0036, .0064), (0, .0068)], BRASS, METAL, 18)
+        for z in (-.012, .012): m.tube([(-.0580, .0020, z - .006), (-.0580, .0020, z + .006)], .0022, BRASS, METAL, 10)
+    k = np.array([(.0, -.0520, -.0430), (0, -.0522, -.0462), (0, -.0510, -.0474), (0, -.0494, -.0472)]); m.tube(pr.curve(k, 4), .0009, IRON2, METAL, 7)
+    with m.at((0, -.0522, -.0452)):                           # its two wings pierced, its square end down
+        for s in (-1, 1): m.tube([(s * .0052 + .0052 * math.cos(a) * s, -.0040 + .0046 * math.sin(a), 0) for a in np.linspace(0, 6.28318, 21)], .0012, BRASS, METAL, 8)
+        m.tube([(0, .0012, 0), (0, -.0046, 0), (0, -.0062, 0), (0, -.0210, 0)], [.0014, .0017, .0024, .0024], BRASS, METAL, 14); m.tube([(0, -.0105, 0), (0, -.0118, 0)], .0031, BRASS, METAL, 14); m.box((.0026, .0004, .0026), '#120d08', PLAIN, 0, pos=(0, -.0211, 0))
 def spade(m, l, w):           # a clock's hand in blued steel, pointing at twelve and turning about its own middle
     with m.at(pitch=90): m.tube([(0, 0, .010), (0, 0, -l * .62)], [.0007, .0006], '#1d2a4a', METAL, 6); m.tube([(0, 0, -l * .60), (0, 0, -l * .70), (0, 0, -l * .80), (0, 0, -l)], [.0006, w, w * .55, .0002], '#1d2a4a', METAL, 8, flat=.25)
 @part
@@ -728,12 +855,21 @@ def fish(m):                   # a perch
         m.ball(.0072, '#d9a63a', METAL, (s * .0098, .0080, -.0850), 1, 14, 9, solid=False); m.ball(.0043, '#0c0d0f', METAL, (s * .0140, .0082, -.0855), 1, 12, 7, solid=False); m.ball(.0012, '#f4f1e6', PLAIN, (s * .0176, .0104, -.0868), 1, 6, 4, solid=False)
 
 @part
-def sally(m):                  # where you take hold of the bell rope: a grip of wool, and a tail with a knot in it
-    y = np.linspace(-.92, .40, 23); m.tube([(.010 * math.sin(q * 5), q, .008 * math.cos(q * 4)) for q in y], .013, '#a98f62', pr.LAID, 12, solid=False)
-    for i in range(9):
-        a = -.27 + i * .06; e = .8 + .2 * math.sin((i + .5) / 9 * math.pi); w = lambda q: (.010 * math.sin(q * 5), q, .008 * math.cos(q * 4))
-        m.tube([w(a - .002), w(a + .008), w(a + .030), w(a + .052), w(a + .062)], [.018 * e, .027 * e, .030 * e, .027 * e, .018 * e], ['#a8433a', '#efe2c4', '#3f6f86'][i % 3], CLOTH, 16, solid=False)
-    m.ball(.030, '#a08a62', pr.LAID, (.0, -.86, 0), 1.2, 14, 9)
+def sally(m):                  # where you take hold of the bell rope: tufts of wool tucked between its strands and clipped round, three colours winding up it; below, the tail is doubled back and seized
+    w = lambda q: np.stack([.010 * np.sin(q * 5), q, .008 * np.cos(q * 4)], -1); y = np.r_[np.linspace(.40, -.80, 22), -.850, -.885]; P = w(y); e = P[-1]; a = np.linspace(0, math.pi, 9)[1:]; r = .0128
+    back = w(np.linspace(-.885, -.700, 5))[1:] + (r * 2, 0, 0); P = np.concatenate([P, np.stack([e[0] + r - r * np.cos(a), e[1] - .0222 * np.sin(a), e[2] + 0 * a], 1), back]); m.tube(P, .0128, '#a98f62', pr.LAID, 12, solid=False)
+    for y_, n in ((-.722, 6), (-.846, 7)):                       # twine, put on tight
+        c = w(np.array(y_)) + (r, 0, 0); q = np.linspace(0, pr.TAU * n, n * 14 + 1); s = np.abs(np.cos(q)) ** .55 * np.sign(np.cos(q)); m.tube(np.stack([c[0] + s * .0262, c[1] + q / pr.TAU * .0036 - n * .0018, c[2] + np.sin(q) * .0142 * (1 - .10 * np.abs(np.cos(q)) ** 2)], 1), .0021, '#6d5a3c', pr.LAID, 5, solid=False)
+    e = P[-1]; q = np.linspace(0, pr.TAU * 5, 61); m.tube(np.stack([e[0] + .0136 * np.cos(q), e[1] - .022 + q / pr.TAU * .0034, e[2] + .0136 * np.sin(q)], 1), .0019, '#efe2c4', pr.LAID, 5, solid=False); m.ball(.0126, '#8f774c', CLOTH, tuple(e), .35, 12, 6)
+    rg = np.random.default_rng(3); nu, nv = 18, 60; j, i = np.meshgrid(np.arange(nv + 1), np.arange(nu + 1)); ang = lambda i, j: (i + .5 * j) / nu * pr.TAU; Y = lambda j: -.268 + j / nv * .540
+    fat = lambda y: np.clip(np.minimum(y + .268, .272 - y) / .034, 0, 1) ** .55; dirs = lambda a: np.stack([np.cos(a), a * 0, np.sin(a)], -1); ch = rg.uniform(-1, 1, (3, nu, nv + 1)); ch = np.concatenate([ch, ch[:, :1]], 1)
+    # corners sit deep between the tufts; each tuft comes to a soft head of its own
+    lo = w(Y(j) + ch[0] * .0014 * (j > 0) * (j < nv)) + dirs(ang(i, j) + ch[1] * .06) * (.0128 + (.0128 + .0009 * ch[2]) * fat(Y(j)))[..., None]; ic, jc = i[:-1, :-1], j[:-1, :-1]; yc = Y(jc + .5); ac = ang(ic + .5, jc + .5); h = rg.uniform(-1, 1, (3, *ic.shape)); hi = w(yc - .0010 + h[0] * .0014) + dirs(ac + h[1] * .07) * (.0136 + (.0153 + .0013 * h[2]) * fat(yc))[..., None]
+    band = np.floor((yc / .150 + ac / pr.TAU) * 3 + .04 * h[1]).astype(int) % 3; C = np.array([rgb(c) for c in ('#a8433a', '#efe2c4', '#3f6f86')])[band] * (1 + .12 * h[2])[..., None]; O = dirs(ang(i, j)); Oc = dirs(ac); K = [lo[:-1, :-1], lo[1:, :-1], lo[1:, 1:], lo[:-1, 1:]]; NK = [O[:-1, :-1], O[1:, :-1], O[1:, 1:], O[:-1, 1:]]
+    for k in range(4):
+        A, B = K[k], K[(k + 1) % 4]; T = np.stack([A, hi, B], 2).reshape(-1, 3, 3); g = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); g = norm(g); s = np.full(len(g), np.sign((g * Oc.reshape(-1, 3)).sum())); N = norm(np.stack([NK[k], Oc, NK[(k + 1) % 4]], 2).reshape(-1, 3, 3) + g[:, None] * s[:, None, None] * .30); c = C.reshape(-1, 1, 3) * np.array([.62, 1.10, .62])[None, :, None]
+        if s[0] < 0: T, N = T[:, ::-1], N[:, ::-1]
+        m.tris(T, N, c, CLOTH, solid=False)
 @part
 def line(m): m.tube([(0, y, 0) for y in np.linspace(-.5, .5, 9)], .016, '#a98f62', pr.LAID, 14, solid=False)          # a metre of rope; game/boat.gd stretches it, and says how many turns that makes
 

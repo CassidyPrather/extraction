@@ -15,6 +15,7 @@ from meshoptimizer import simplifier
 
 TILE, WEED = 4, 6
 LEAVES = [1, 1, 1, .85, .6, .42, .28, .15, .06]             # leaves can't be merged: a tree further off has fewer. But across the lake a tree is one lump, and all of them stay
+CROWNS = [1, 1, .85, .62, .42, .28, .17, .09, .04]            # a tree's boughs are whole without them
 STEPS = [.0022, .008, .02, .045, .1, .22, .5, 1.1, 2.5]
 OPT = mo.SIMPLIFY_ERROR_ABSOLUTE
 
@@ -141,13 +142,13 @@ def thin(job):
             if (fine == 3).any(): drawn = fewer(T[fine == 3].reshape(-1).copy(), p, a, w(.0004, .05, .0003), .0004, held=held)
         lods, more = [], {}; ink = drawn; i = np.r_[i, drawn]
         if len(i) > 900:
-            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; over = far and p[:, 2].mean() > 150; body = ((kind != WEED) | over) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over), kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
-            for e, part_ in list(zip(STEPS, LEAVES))[true_ > .001:3 if small else 4 if part.startswith('cast') else None]:          # what stops the sun may not be a hand out, or it comes in at the corners of rooms
+            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; over = far and p[:, 2].mean() > 150; crown = (kind == WEED) & (a[i[::3], 9] % 1 > .2); body = ((kind != WEED) | over | crown) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over) & ~crown, kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
+            for e, part_ in list(zip(STEPS, CROWNS if far else LEAVES))[true_ > .001:3 if small else 4 if part.startswith('cast') else None]:          # what stops the sun may not be a hand out, or it comes in at the corners of rooms
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
                 if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=held); j = np.r_[j, ink]
                 if len(rods): j = np.r_[j, fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True, held=held)]          # a rope a pixel wide is still a rope: it stays three times as far
-                if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02), held=held)]          # tiles get plainer but never go, or there'd be holes
+                if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e * .6, .024), .3, .04), min(e * .6, .024), held=held)]          # tiles get plainer, half as fast as the rest, being all edges, but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)
                 if len(j) < last * (.95 if part.startswith('cast') else .8) and len(j): lods.append((e * .96, j)); last = len(j)
