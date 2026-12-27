@@ -502,11 +502,15 @@ class Scene:
         from embreex.mesh_construction import TriangleMesh
         self.P = P.astype(np.float32)
         self.s = rs.EmbreeScene(); TriangleMesh(self.s, self.P)
-        self.n = norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]))
-        self.a = C.mean(1) if C is not None else np.full((len(P), 3), 0.4)
+        self.n = norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])).astype(np.float32)
+        self.a = C.mean(1).astype(np.float32) if C is not None else np.full((len(P), 3), 0.4)
         self.lamps, self.glow = lamps, glow; self.re = np.clip(.18 + .72 * self.a.mean(1), 0, .85)      # how much a surface hands on
 
     def bake(self, p, n, rays=96, reach=40.0, cells=None):
+        if len(p) > 300000:                                 # a part at a time, for the memory's sake
+            q = []; bad = []
+            for i in range(0, len(p), 250000): q.append(self.bake(p[i:i + 250000], n[i:i + 250000], rays, reach, cells)); bad.append(self.bad)
+            self.bad = np.concatenate(bad); return tuple(np.concatenate(c) for c in zip(*q))
         """Per point: sky light, sunlight off other things, lamp light. self.bad: points buried inside something.
         cells: (lo, shape) to also return where each ray landed, for Glow.build."""
         D = _fib(rays)
@@ -546,7 +550,7 @@ class Scene:
         return (sky, bounce, lamp, land, alb) if cells else (sky, bounce, lamp)
 
 
-def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.03):
+def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.03, fill=False):
     P, N, C, K, S, G = mesh.soup()
     A = np.concatenate([N, C, (K[:, None] + G)[..., None], S[..., None]], 2)
     lim = limit if callable(limit) else (lambda m: np.full(m.shape[:2], limit))
@@ -559,8 +563,11 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.
     flat = np.concatenate([P, A], 2).reshape(-1, 11)
     cen = np.repeat(P.mean(1), 3, 0)
     key = np.round(np.concatenate([flat[:, :3] / weld, flat[:, 3:6] * 40, flat[:, 6:9] * 250, flat[:, 9:10] * 200, flat[:, 10:] * 50], 1)).astype(np.int64)
-    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    inv = inv.reshape(-1)
+    del A, fn, N, C, K, S, G
+    mix = np.zeros(len(key), np.uint64)                    # the row boiled down to one number, or sorting eleven of them takes gigabytes
+    for q in key.T: mix = (mix ^ q.astype(np.uint64)) * np.uint64(0x9E3779B97F4A7C15); mix ^= mix >> np.uint64(29)
+    _, first, inv = np.unique(mix, return_index=True, return_inverse=True); inv = inv.reshape(-1); del key, mix
+    order = np.argsort(first); rank = np.empty_like(order); rank[order] = np.arange(len(order)); first, inv = first[order], rank[inv]
     v = flat[first]
     cnt = np.bincount(inv).astype(float)
     mid = np.stack([np.bincount(inv, cen[:, i]) / cnt for i in range(3)], 1)
@@ -570,7 +577,7 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.
     sky, bounce, lamp = scene.bake(p, n, rays); bad = scene.bad
     dim = np.flatnonzero((sky + bounce < .34) & ~bad) if soft else []         # where little light gets in, look harder for it: a few rays make blotches
     if len(dim): more = scene.bake(p[dim], n[dim], 160); sky[dim], bounce[dim] = more[:2]; scene.bad = bad
-    if soft and bad.any() and not bad.all():              # a corner that ends inside another thing takes its light from the nearest one that doesn't
+    if (soft or fill) and bad.any() and not bad.all():              # a corner that ends inside another thing takes its light from the nearest one that doesn't
         from scipy.spatial import cKDTree
         ok_, kd = np.flatnonzero(~bad), np.floor(v[:, 9] + .5); d, j = cKDTree(np.concatenate([p, n * .7], 1)[ok_]).query(np.concatenate([p, n * .7], 1)[bad], min(32, len(ok_)), distance_upper_bound=1.6); d, j = d.reshape(bad.sum(), -1), j.reshape(bad.sum(), -1); ok = np.isfinite(d); j_ = ok_[np.where(ok, j, 0)]
         same = ok & (kd[j_] == kd[bad][:, None]) & (np.abs(((p[j_] - p[bad][:, None]) * n[bad][:, None]).sum(2)) < .06)      # from its own face if it can, not from some stone out in the daylight
@@ -580,6 +587,10 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.
         from scipy.spatial import cKDTree
         kd = np.floor(v[:, 9] + .5); _, j = cKDTree(np.concatenate([p, n * 3.0, kd[:, None] * 5], 1)).query(np.concatenate([p, n * 3.0, kd[:, None] * 5], 1), 9, distance_upper_bound=.75, workers=1); ok = (j < len(p)) & (j != np.arange(len(p))[:, None]); j = np.where(ok, j, 0); ok &= np.abs(((p[j] - p[:, None]) * n[:, None]).sum(2)) < .05
         for a in (sky, bounce): top = np.sort(np.where(ok, a[j], -1), 1)[:, -2]; g = ok.sum(1) >= 4; a[g] = np.minimum(a[g], top[g] * 1.5 + .025)
+    if fill:                                              # and one far darker than the ground round it has something standing on it: the street isn't black a stride away
+        from scipy.spatial import cKDTree
+        d, j = cKDTree(p).query(p, 24, distance_upper_bound=1.75, workers=1); ok = (j < len(p)) & (d > .05); j = np.where(ok, j, 0); ok &= np.abs(((p[j] - p[:, None]) * n[:, None]).sum(2)) < .25; some = ok.sum(1) >= 4
+        for a in (sky, bounce): mid_ = np.nanmedian(np.where(ok[some], a[j[some]], np.nan), 1); a[some] = np.maximum(a[some], mid_ * .62)
     if soft:                                              # share light with neighbours on the same face, so boards don't each keep their own
         from scipy.spatial import cKDTree
         q = np.concatenate([p / soft, n * 3.0], 1); _, j = cKDTree(q).query(q, 24, distance_upper_bound=1.0, workers=1); ok = j < len(q); j = np.where(ok, j, 0)
@@ -597,7 +608,7 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.
 
 def write(path, parts, meta=None):
     """parts: name -> finish() dict. One file: json header, then raw arrays."""
-    head, blob = {'meta': meta or {}, 'parts': {}}, b''
+    head, blob, at = {'meta': meta or {}, 'parts': {}}, [], 0
     for name, m in parts.items():
         d = m
         arr = dict(p=d['p'].astype('<f4'), n=d['n'].astype('<f4'),
@@ -609,8 +620,8 @@ def write(path, parts, meta=None):
         if 'bones' in d: arr['bi'], arr['bw'] = d['bones'][0].astype('<i4'), d['bones'][1].astype('<f4')
         h = {}
         for k, a in arr.items():
-            b = a.tobytes(); h[k] = [len(blob), len(b)]; blob += b
+            b = a.tobytes(); h[k] = [at, len(b)]; at += len(b); blob.append(b)
         head['parts'][name] = h
     j = json.dumps(head).encode()
     with open(path, 'wb') as f:
-        f.write(struct.pack('<I', len(j))); f.write(j); f.write(blob)
+        f.write(struct.pack('<I', len(j))); f.write(j); f.writelines(blob)

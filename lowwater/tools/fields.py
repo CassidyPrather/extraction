@@ -42,7 +42,9 @@ def face(m, L, at, top, rng, big=1.0, miss=.03):
     for i in range(4):
         k = (i + 1) % 4; e = norm((B[:, i] + B[:, k]) / 2 - B.mean(1)); nb, nf = norm(e + N * .5), norm(e * .5 + N); T += [np.stack([B[:, i], B[:, k], F[:, k]], 1), np.stack([B[:, i], F[:, k], F[:, i]], 1)]; M += [np.stack([nb, nb, nf], 1), np.stack([nb, nf, nf], 1)]
     T, M = np.stack(T, 1), np.stack(M, 1); c = tones(rng, n) * np.interp(y0, [0, .5], [.80, 1])[:, None]; w = np.r_[1.0, 1.0, np.full(8, .82)]
-    m.tris(T.reshape(-1, 3, 3), M.reshape(-1, 3, 3), '#91866d', STONE, solid=False); m.C[-1] = np.repeat((c[:, None] * w[None, :, None]).reshape(-1, 3)[:, None], 3, 1)
+    for k in (slice(0, 2), slice(2, 10)):                      # the fronts, and the sides, which thin.py leaves out once they'd be thinner than a pixel or two
+        m.tris(T[:, k].reshape(-1, 3, 3), M[:, k].reshape(-1, 3, 3), '#91866d', STONE, solid=False); m.C[-1] = np.repeat((c[:, None] * w[None, k, None]).reshape(-1, 3)[:, None], 3, 1)
+    m.G[-1] = m.G[-1] + .1
 
 
 def fallen(m, X, Z, lies, rng, size=(.12, .34), heap=None):
@@ -61,9 +63,9 @@ def quoins(m, x, z, y, h, e0, e1, rng):
 
 def reeds(m, lies, rng):
     """In the shallows along the home shore, where it's quiet: stems in beds, each with a leaf or two, and last summer's plumes gone silver-brown."""
-    x = rng.uniform(-93, 93, 60000); z = rng.uniform(-104, -58, 60000); x, z = x[np.abs(x) > 12.5], z[np.abs(x) > 12.5]; y = lies(x, z); bed = fbm(np.stack([x * .085, x * 0 + 5, z * .05], -1), 2); k = (y > -.62) & (y < .16) & (bed + rng.normal(0, .02, len(x)) > .56 + .10 * np.abs(y + .2)); x, y, z = (v[k][:2600] for v in (x, y, z)); n = len(x)
+    x = rng.uniform(-93, 93, 60000); z = rng.uniform(-104, -58, 60000); x, z = x[np.abs(x) > 12.5], z[np.abs(x) > 12.5]; y = lies(x, z); bed = fbm(np.stack([x * .085, x * 0 + 5, z * .05], -1), 2); k = (y > -.62) & (y < .16) & (bed + rng.normal(0, .02, len(x)) > .53 + .10 * np.abs(y + .2)); x, y, z = (v[k][:1900] for v in (x, y, z)); n = len(x)
     if not n: return
-    lean = rng.normal(0, .10, (n, 2)) + (.10, .05); H = rng.uniform(1.15, 2.05, n); a = rng.random(n) * 6.28; w = np.stack([np.cos(a), a * 0, np.sin(a)], 1) * .0065; B = np.stack([x, y - .05, z], 1); up = lambda t: B + np.stack([lean[:, 0] * H * t ** 2, H * t, lean[:, 1] * H * t ** 2], 1)
+    lean = rng.normal(0, .10, (n, 2)) + (.10, .05); H = rng.uniform(1.15, 2.05, n); a = rng.random(n) * 6.28; w = np.stack([np.cos(a), a * 0, np.sin(a)], 1) * .0085; B = np.stack([x, y - .05, z], 1); up = lambda t: B + np.stack([lean[:, 0] * H * t ** 2, H * t, lean[:, 1] * H * t ** 2], 1)
     base = (rgb('#a08a4c') + (rgb('#7d8a48') - rgb('#a08a4c')) * rng.random(n)[:, None]) * rng.uniform(.75, 1.1, (n, 1)); T, C = [], []
     def strip(p, q, wp, wq, c, d): T.extend([np.stack([p - wp, p + wp, q + wq], 1), np.stack([p - wp, q + wq, q - wq], 1)]); C.extend([np.stack([c, c, d], 1), np.stack([c, d, d], 1)])
     strip(up(0), up(.55), w * 1.2, w, base * .55, base); strip(up(.55), up(1), w, w * .6, base, base * 1.1)
@@ -86,3 +88,24 @@ def post(m, x, z, lies, along, h=1.55, hung=True):
         m.grid(f, 14, 10, col, STONE, solid=True)
         if hung:
             for y in (h * .30, h * .76): m.tube([(-w * .8, y, .02), (-w - .075, y, .02), (-w - .085, y + .012, .02), (-w - .085, y + .10, .02)], .012, '#5a3a28', METAL, 6, solid=False)
+
+
+def boulder(m, sq, rng, seed, color, nu, nv, solid=None):
+    """A block the frost split off the hill: a top along its bed, sides broken steep, corners knocked off, and the edges between them still to be seen."""
+    k = int(rng.integers(5, 8)); a = np.arange(k) * 6.28318 / k + rng.normal(0, .28, k); tip = rng.normal(0, .16, 2)
+    c = [(tip[0], 1, tip[1])] + [(math.cos(q), rng.uniform(-.05, .38), math.sin(q)) for q in a] + [(math.cos(q), rng.uniform(.8, 1.3), math.sin(q)) for q in rng.uniform(0, 6.28, 3)] + [(0, -1, 0)]
+    c = norm(np.array(c, float)); e = np.r_[rng.uniform(.50, .74), rng.uniform(.62, .92, k), rng.uniform(.74, .90, 3), .8]; tone = rng.uniform(.86, 1.12, len(c)); sq = np.asarray(sq, float)
+    reach = lambda d: e / np.maximum(d @ c.T, 1e-3)
+    u, v = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij'); u = u + .5 / nu * (np.arange(nv + 1) % 2); q, w = -u * 6.28318, (v - .5) * math.pi; D = np.stack([np.cos(q) * np.cos(w), np.sin(w), np.sin(q) * np.cos(w)], -1)
+    for _ in range(3):                                         # points near an edge go and stand on it
+        r = reach(D); o = np.argsort(r, -1)[..., :2]; r = np.take_along_axis(r, o, -1); g = c[o[..., 0]] / e[o[..., 0]][..., None] - c[o[..., 1]] / e[o[..., 1]][..., None]; g = g - D * (g * D).sum(-1, keepdims=True); t = (D * (c[o[..., 0]] / e[o[..., 0]][..., None] - c[o[..., 1]] / e[o[..., 1]][..., None])).sum(-1) / np.maximum((g * g).sum(-1), 1e-6)
+        go = np.linalg.norm(g, axis=-1) * np.abs(t); D = norm(D - g * (t * (go < 1.7 / nv))[..., None])
+    D[-1] = D[0]; r = reach(D).min(-1); r = 1 / np.power(np.power(1 / np.sort(reach(D), -1)[..., :3], 40).sum(-1), 1 / 40)          # a little rubbed
+    P = D * r[..., None]; P = P * (1 + .07 * (fbm(P * 2.6 + seed, 3) - .5) + .02 * (noise(P * 9 + seed) - .5))[..., None]; P[-1] = P[0]
+    i, j = np.meshgrid(np.arange(nu), np.arange(nv), indexing='ij'); i, j = i.ravel(), j.ravel(); ix = np.concatenate([np.stack([(i, j), (i + 1, j), (i + 1, j + 1)], 0), np.stack([(i, j), (i + 1, j + 1), (i, j + 1)], 0)], 2)          # 3 corners, (i, j), triangle
+    T = P[ix[:, 0], ix[:, 1]].transpose(1, 0, 2); T = T[np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-7]
+    own = reach(norm(T.mean(1))).argmin(1); f = norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])); f *= np.sign((f * T.mean(1)).sum(1))[:, None]; R = reach(norm(T).reshape(-1, 3)); W = np.exp(-(R - R.min(1, keepdims=True)) / .05); soft = norm(W @ c).reshape(T.shape); N = norm((soft * .40 + c[own][:, None] * .60) / sq)          # nothing of the single triangle in it, or no two would share a corner and none could be spared further off
+   
+    y = T[..., 1]; moss = smooth(.52, .62, fbm(T * 2.1 + seed + 40, 3)) * smooth(.35, .8, N[..., 1]) * .75; low = smooth(.34, .02, y + .24 * (noise(T * 4 + seed) - .5)) * .5; C = np.asarray(color) * (tone[own][:, None] * (.70 + .40 * fbm(T * 4 + seed, 3)) * (.86 + .20 * np.clip(y + .3, 0, 1)))[..., None]
+    C = C * (1 - low[..., None]) + rgb('#5b5f42') * low[..., None]; C = C * (1 - moss[..., None]) + rgb('#8a8f58') * (moss * (.62 + .5 * noise(T * 6 + seed)))[..., None]
+    m.tris(T * sq, N, np.asarray(color), STONE, solid=solid); m.C[-1] = C

@@ -17,6 +17,7 @@ right hip and the bag on the left, whichever hand you use.
 | Pick up, hold | close your hand on it, or squeeze if your fingers rest on the controller; open your hand to let go | E |
 | Ferry rope | grip it and pull, hand over hand. Back in the boat early, the same brings the water sooner | hold Space; look back at the jetty to go back |
 | Revolver | right hip | 1, or G to put away |
+| Look closer | bring it to your face | hold the right mouse button |
 | Fire | trigger | left mouse button |
 | Reload | A or B breaks it open. Take rounds from the box on your belt, or push the open gun into it. Flick it shut. | R |
 | Bag | let go over your left hip | E |

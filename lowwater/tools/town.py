@@ -700,21 +700,15 @@ class Embree:
         o = np.stack([x, x * 0 + 9., z], -1).reshape(-1, 3).astype('f4'); r = s.s.run(o, np.broadcast_to(np.array([0, -1, 0], 'f4'), o.shape).copy(), output=1); return (9. - r['tfar']).reshape(x.shape)
 
 
-def rock(m, x, y, z, s, seed, color='#93897a'):
-    """A boulder: split along a few planes, the edges since rubbed round, bedded in layers, crumbs of it lying about its foot."""
-    rng = np.random.default_rng(seed + 100); near = -96 < z < 90 and abs(x) < 75; n = 13; cut = norm(rng.normal(0, 1, (n, 3)) * (1, .8, 1)); d = rng.uniform(.50, .90, n); sq = np.array([1.0, rng.uniform(.55, .85), rng.uniform(.75, 1.1)]); bed = norm(np.array([rng.normal(0, .35), 1, rng.normal(0, .35)])); k = .016; tone = rng.uniform(.78, 1.05); d *= rng.uniform(.86, 1.0)
-    def shape(p):
-        for c, e in zip(cut, d): h = (p @ c) - e; p = p - c * (np.where(h > k, h, np.where(h < -k, 0, (h + k) ** 2 / (4 * k))))[..., None]
-        q = (p @ bed) * 7.5 + 1.4 * fbm(p * 1.7 + seed, 2); step = np.abs(q - np.floor(q) - .5) * 2                     # the beds weather back between one another
-        return p * (1 + .075 * (fbm(p * 2.4 + seed, 3) - .5) - .075 * np.clip(step - .70, 0, 1) * 2.4 + .035 * (noise(p * 11 + seed) - .5))[..., None]
-    def f(u, v): a, e = u * 6.28318, (v - .5) * math.pi; return shape(np.stack([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)], -1)) * sq
-    def col(V):
-        q = (V @ bed) * 7.5; moss = smooth(.56, .64, fbm(V * 2.1 + seed + 40, 3)) * smooth(.25, .55, V[..., 1]) * .7; low = smooth(.42, .10, V[..., 1] + .22 * (noise(V * 5 + seed) - .5))[..., None] * .55; return (rgb(color) * (1 - low) + rgb('#59603c') * low) * tone * (.66 + .30 * noise(V * 3 + seed) + .20 * np.clip(V[..., 1] + .3, 0, 1) + .10 * noise(np.stack([q * 0, q * 1.3, q * 0], -1) + seed) + .16 * (noise(V * 14 + seed) > .72))[..., None] * (1 - moss[..., None]) + rgb('#8f9560') * moss[..., None] * (.55 + .5 * noise(V * 6 + seed))[..., None]
+def rock(m, x, y, z, s, seed, color='#857b6b'):
+    """A boulder off the hill, bedded in the silt, and what has come off it lying about its foot."""
+    rng = np.random.default_rng(seed + 100); near = -96 < z < 90 and abs(x) < 75; sq = np.array([1.0, rng.uniform(.62, .98), rng.uniform(.72, 1.1)]); tone = rng.uniform(.82, 1.08)
     with m.at((x, y, z), yaw=rng.random() * 360, scale=s):
-        m.grid(lambda u, v: f(1 - u, v), *((40, 24) if near else (14, 9)), col, STONE)
+        fields.boulder(m, sq, rng, seed, rgb(color) * tone, *((34, 20) if near and s > .8 else (24, 14) if near else (16, 9)))
         if near:
             for _ in range(int(rng.integers(2, 6))):
-                a, r, b = rng.uniform(0, 6.28), rng.uniform(1.0, 1.5), rng.uniform(.06, .17); w = rng.uniform(0, 9); g = m.point((math.cos(a) * r, 0, math.sin(a) * r * sq[2])); g = (float(lies(g[0], g[2])) - y) / s if y < 20 else -.1; m.grid(lambda u, v: np.stack([np.cos((1 - u) * 6.28318) * np.sin(v * math.pi), -np.cos(v * math.pi) * .62, np.sin((1 - u) * 6.28318) * np.sin(v * math.pi)], -1) * b * (.78 + .44 * noise(np.stack([np.cos(u * 6.28318) * np.sin(v * math.pi) * 1.6 + w, v * 3, np.sin(u * 6.28318) * np.sin(v * math.pi) * 1.6], -1)))[..., None] + (math.cos(a) * r, g + b * .25, math.sin(a) * r * sq[2]), 10, 6, rgb(color) * tone * rng.uniform(.75, 1.0), STONE, solid=False)
+                a, r, b = rng.uniform(0, 6.28), rng.uniform(1.0, 1.5), rng.uniform(.06, .17); q = (math.cos(a) * r, math.sin(a) * r * sq[2]); g = m.point((q[0], 0, q[1])); g = (float(lies(g[0], g[2])) - y) / s if y < 20 else .25
+                with m.at((q[0], g + b * .12, q[1]), yaw=rng.uniform(0, 360), pitch=rng.normal(0, 14), scale=b * 1.15): fields.boulder(m, (1, rng.uniform(.5, .8), rng.uniform(.65, 1)), rng, rng.uniform(0, 90), rgb(color) * tone * rng.uniform(.8, 1.05), 9, 5, solid=False)
 
 
 def streets(x, z):
@@ -777,7 +771,8 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
                             if u < .05 or v > L - .05 or y0 < .1 or y1 > H - .05 or rng.random() > proud * 1.3 or any(o[0] - .5 < v and u < o[2] + .5 and y0 < o[3] + .4 for o in holes) or any(p - e < v + a and u + a < q + e and y0 < t_ and y1 > s_ for p, q, s_, t_ in clear for e in (.1,)): continue
                             e = rng.uniform(.03, .075); m.box((v - u - .03, y1 - y0 - .03, .2), STN, ASHLAR, .022, pos=((u + v) / 2, (y0 + y1) / 2, e - .1), solid=False); q = rng.uniform(u + .1, v - .1); ledge += [] if any(p < q + a < q_ and s_ < y0 < t_ + 2.0 for p, q_, s_, t_ in clear) else [(q, y0 + .03, e * .5)]
             if parapet:
-                m.box((L, .8, .45), STN2, ASHLAR, .02, pos=(L / 2, H + .4, -.3))
+                m.box((L, .8, .45), STN2, ASHLAR, .02, pos=(L / 2, H + .4, -.3)); r4 = np.random.default_rng(int(L * 77)); k = max(1, round(L / 1.6))
+                for i in range(k): m.box((L / k - .010, .15, .20), pr.tint(STN2, r4, .92, 1.05), STONE, .028, pos=((i + .5) * L / k, H + .012, -.028), solid=False)          # a string course, where the wall stops and the parapet starts
                 k = max(1, round(L / 1.25))
                 for i in range(k): m.box((L / k - .02, .16, .62), STN, STONE, .045, pos=((i + .5) * L / k, H + .87, -.3), solid=False)
             if parapet and not arches:                       # flat stones along the top, behind the parapet
@@ -1325,11 +1320,12 @@ def drystone(m, A, B, rng, high=.95, thick=.62, step=1.25, gone=.16, cope=False,
         def at(s, u):
             H, W = of(s, h), of(s, w); lat = np.where(u < H * .55, W * (batter[0] + (1 - batter[0]) * (u + .35) / (H * .55 + .35)), W * (1 - (1 - batter[1]) * (u / np.maximum(H, .05) - .55) / .45)); lift = np.where(u < H * .55, .10, .22) if high < 1.5 else .03
             return np.stack([of(s, q[:, 0]) + side[0] * k * lat, of(s, y) + u, of(s, q[:, 1]) + side[1] * k * lat], 1), norm(S3 * k + np.array([0, 1, 0]) * np.reshape(lift, (-1, 1)))
-        fields.face(m, L, at, lambda s: of(s, h), r2, 1.0 if high < 1.5 else 1.25)
+        fields.face(m, L, at, lambda s: of(s, h), r2, 1.12 if high < 1.5 else 1.25)
     C, X, Y, Z, E = [], [], [], [], []; s = r2.uniform(0, .1)
     while s < L - .05:                                       # stones on edge along the top, leaning on one another, where they haven't been knocked off
         d = r2.uniform(.12, .26); H, W = float(of(s, h)), float(of(s, w)) * batter[1]; u = r2.uniform(.17, .30); a = r2.normal(.16, .12); b = r2.normal(0, .10)
         if cope and H > high * .55 and r2.random() < .92 or H > .2 and r2.random() < .72: Yy = norm(np.array([0, 1, 0]) + along * a + S3 * r2.normal(0, .07)); Xx = norm(S3 + along * b - Yy * (S3 @ Yy)); C.append((float(of(s, q[:, 0])), float(of(s, y)) + H + u * .32, float(of(s, q[:, 1])))); X.append(Xx); Y.append(Yy); Z.append(np.cross(Xx, Yy)); E.append((2 * W + r2.uniform(.04, .16), u, d))
+        elif H > .12: d = max(d, .19); Xx = norm(S3 + along * b); C.append((float(of(s, q[:, 0])), float(of(s, y)) + H + .005, float(of(s, q[:, 1])))); X.append(Xx); Y.append(norm(np.array([0, 1, 0]) + along * a * .4)); Z.append(np.cross(Xx, Y[-1])); E.append((2 * W + .05, .13, d * 1.04))          # where that's gone you see the flat ones it stood on
         s += d * r2.uniform(.90, 1.08) + (r2.uniform(.2, .9) if r2.random() < .05 else 0)
     for e, d in ((0, 1), (n, -1)):                           # through stones up either end
         u = 0.0
@@ -1348,7 +1344,7 @@ def farm(m):
             e = (q - p) / abs(q[0] - p[0]); c = p + e * abs(p[0] + 41)
             for a, b in ((p, c - e * 1.9), (c + e * 1.9, q)): wall_(a, b)
             for s in (-1, 1):                         # a post only where there's a wall for it to end
-                g = c + e * s * 1.75
+                g = c + e * s * 1.60; g = g + np.array([-e[1], e[0]]) * (float(fbm(np.array([[g[0] * .11, 3, g[1] * .11]]))[0]) - .5) * 1.6          # in line with the wall, which wanders
                 if not any(np.hypot(*(w - g)) < 1.2 for w in ends) or any(np.hypot(*(w - g)) < 1.5 for w in posts): continue
                 posts.append(g)
                 fields.post(m, g[0], g[1], lies, e * s, 1.65, hung=s > 0)
@@ -1378,7 +1374,7 @@ def farm(m):
                         if not (p[0] == a and abs(q[0] - a) < 9 and z0 < g < z1 and q[1] > p[1]): continue
                         u = (g - z0) / (z1 - z0); c = p + (q - p) * u; e = norm(q - p); runs = [(p, c - e * 1.9), (c + e * 1.9, q)]
                         for s in (-1, 1):
-                            o = c + e * s * 1.75
+                            o = c + e * s * 1.60; o = o + np.array([-e[1], e[0]]) * (float(fbm(np.array([[o[0] * .11, 3, o[1] * .11]]))[0]) - .5) * 1.6
                             fields.post(m, o[0], o[1], lies, e * s, 1.5, hung=s > 0)
                     for p, q in runs:
                         if np.linalg.norm(q - p) < 1.5: continue
@@ -1730,7 +1726,7 @@ def lite(built):
             if t != 'shades': continue
             P, N, C, S, G = (np.concatenate(getattr(src, l)[i:e]) for l in 'PNCSG'); mid = P.mean((0, 1))
             if abs(mid[0]) > 100 or not -135 < mid[2] < 130: continue
-            k = plainer(P, N, .14 if src.K[e - 1][0] == WEED else .05) if len(P) > 60 else np.arange(len(P) * 3); c.K.append(np.concatenate(src.K[i:e])[k[::3] // 3])
+            k = plainer(P, N, .24 if src.K[e - 1][0] == WEED else .05) if len(P) > 60 else np.arange(len(P) * 3); c.K.append(np.concatenate(src.K[i:e])[k[::3] // 3])
             for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
     yield 'cast_land', c
 
@@ -1778,7 +1774,12 @@ def watch(pool):
 def make(name):
     MARKS.clear(); MARKS.update(cupboards=[], finds={}, lamps=[], rooms={}, lots=[])       # a worker builds several
     m = CHUNKS[name]()
-    return name, m, dict(MARKS)
+    return name, slim(m), dict(MARKS)
+
+
+def slim(m):                                               # half the memory, and to a hundredth of a millimetre the same
+    for l in 'PNCSG': setattr(m, l, [np.asarray(q, np.float32) if getattr(q, 'dtype', None) == np.float64 else q for q in getattr(m, l)])
+    return m
 
 
 SMALL = [.05, .13, .35]          # across, in metres
@@ -1813,7 +1814,7 @@ def bake(job):
             up = np.cumsum([0] + [len(d['p']) for d in parts]); out[name] = {l: np.concatenate([d[l] + up[j] if l == 'i' else d[l] for j, d in enumerate(parts)]) for l in parts[0]}; continue
         t = Mesh()
         for l in 'PNCKSG': setattr(t, l, [getattr(m, l)[i] for i in w])
-        out[name + ('' if b == 3 else f'~{b}')] = finish(t, sc, lim, 40 if name == 'boathouse' else rays, soft=(.16 if name == 'boathouse' else .10) if name not in ('ground', 'shore', 'meadow') else 0, calm=walled if b == 3 and (name[:2] == 'h_' or name == 'civic') else None)
+        out[name + ('' if b == 3 else f'~{b}')] = finish(t, sc, lim, 40 if name == 'boathouse' else rays, soft=(.16 if name == 'boathouse' else .10) if name not in ('ground', 'shore', 'meadow') else 0, calm=walled if b == 3 and (name[:2] == 'h_' or name == 'civic') else None, fill=name == 'ground')
     d = out[name]
     if m.col: d['col'] = np.concatenate(m.col).reshape(-1, 3)
     return name, out
@@ -1821,6 +1822,7 @@ def bake(job):
 
 if __name__ == '__main__':
     import time
+    import ctypes
     import pickle
     t = time.time(); out = sys.argv[1]; rays = int(sys.argv[2]); same = sys.argv[3:] == ['light']; only = list(CHUNKS) if same else sys.argv[3:] or list(CHUNKS)    # name chunks to rebuild just those; 'light' bakes again what was built last
     os.makedirs('../build/cache', exist_ok=True); open('../build/cache/.gdignore', 'w').close()
@@ -1828,7 +1830,8 @@ if __name__ == '__main__':
         watch(pool)
         fresh = [pickle.load(open(f'../build/cache/{n}.mesh', 'rb')) for n in CHUNKS] if same else pool.map(make, only, chunksize=1)
         for b in fresh: pickle.dump(b, open(f'../build/cache/{b[0]}.mesh', 'wb'))
-        built = fresh + [pickle.load(open(f'../build/cache/{n}.mesh', 'rb')) for n in CHUNKS if n not in only]
+        load = lambda n: (b := pickle.load(open(f'../build/cache/{n}.mesh', 'rb')), slim(b[1]))[0]
+        built = fresh + [load(n) for n in CHUNKS if n not in only]
         marks = {'finds': {}, 'rooms': {}, 'lamps': []}
         for _, _, k in built:
             for a, b in k.items():
@@ -1842,7 +1845,7 @@ if __name__ == '__main__':
         occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, b) if k]).astype('f4') for (n, m, _), b in zip(built, block)])
         fl = (np.cross(occP[:, 1] - occP[:, 0], occP[:, 2] - occP[:, 0]) * occN.sum(1)).sum(1) < 0; occP[fl] = occP[fl][:, ::-1]          # so a ray can tell the outside of a thing from the inside
         lamps = [(l, 4.4) for l in marks['lamps']]; gl = '../build/cache/glow.npy'
-    ALL = Scene(occP, occC, lamps); ALL.s.run(np.zeros((1, 3), np.float32), np.array([[0, 1, 0]], np.float32))
+    ALL = Scene(occP, occC, lamps); del occC; ctypes.CDLL('libc.so.6').malloc_trim(0); ALL.s.run(np.zeros((1, 3), np.float32), np.array([[0, 1, 0]], np.float32))
     with Pool(int(os.environ.get('JOBS', 4))) as pool:
         watch(pool)
         if same or not sys.argv[3:] or not os.path.exists(gl): glow(pool, occP, occN, gl); print('glow %.1fs' % (time.time() - t))

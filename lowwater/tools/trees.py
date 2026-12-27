@@ -12,8 +12,8 @@ def boughs(form, rng):
     B = []; a0 = rng.random() * 6.28
     def ring(n, r, y, w, h, frm, dr=.16, dy=.16):
         nonlocal a0; a0 += 1.1
-        for k in range(n): a = a0 + k * 6.2832 / n + rng.normal(0, .22); q = r * (1 + rng.normal(0, dr)); B.append(((math.cos(a) * q, y + rng.normal(0, dy), math.sin(a) * q), (w * rng.uniform(.84, 1.16), h * rng.uniform(.86, 1.14)), frm * rng.uniform(.82, 1.12)))
-    if form == 'oak': y = rng.uniform(2.35, 2.85); ring(5, 1.62, y, 1.02, .66, 1.45, dy=.24); ring(4, .98, y + .98, .98, .68, 1.95); ring(1, .28, y + 1.82, .98, .70, 2.4); H = y + 1.9
+        for k in range(n): a = a0 + k * 6.2832 / n + rng.normal(0, .22); q = r * (1 + rng.normal(0, dr)); B.append(((math.cos(a) * q, y + rng.normal(0, dy), math.sin(a) * q), (w * rng.uniform(.74, 1.24), h * rng.uniform(.80, 1.22)), frm * rng.uniform(.82, 1.12)))
+    if form == 'oak': y = rng.uniform(2.35, 2.85); ring(5, 1.56, y, 1.08, .80, 1.45, dy=.34); ring(4, .92, y + .95, 1.06, .84, 1.95, dy=.30); ring(1, .28, y + 1.76, .98, .80, 2.4); H = y + 1.9
     elif form == 'cherry': y = rng.uniform(2.1, 2.5); ring(4, 1.10, y, .92, .74, 1.2); ring(4, .92, y + .92, .92, .80, 1.6); ring(2, .36, y + 1.78, .84, .80, 2.1); H = y + 2.0
     elif form == 'birch':
         H = rng.uniform(5.0, 5.9); n = 10
@@ -27,17 +27,17 @@ def boughs(form, rng):
 def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope=None):
     """detail: 0 never nearer than forty metres, 1, 2, and 3 for those by the house, leaf by leaf. slope(x, z): how far the ground lies above y there."""
     rng = np.random.default_rng(seed + 4000); form = 'poplar' if tall else form; B, H = boughs(form, rng)
-    base = rgb(cols[int(rng.integers(len(cols)))]) * rng.uniform(.88, 1.12); nu, nv = ((8, 6), (13, 8), (16, 10), (20, 13))[detail]; yaw = rng.random() * 360
+    base = rgb(cols[int(rng.integers(len(cols)))]) * rng.uniform(.88, 1.12); nu, nv = ((9, 6), (12, 7), (16, 10), (20, 13))[detail]; yaw = rng.random() * 360
     bc = np.array([b[0] for b in B]); bw = np.array([b[1] for b in B]); lean = rng.normal(0, .10, 2)
     with m.at((x, y, z), yaw=yaw, scale=s):
         # the trunk: swelling into the roots that hold it, and going on up into the crown
         thick = dict(oak=.26, cherry=.21, birch=.125, poplar=.21)[form]; top = H - .5; k_ = 7 if form in ('birch', 'poplar') else 6; wob = rng.normal(0, 1, (2, 3)); n_ = int(rng.integers(5, 8)); ph = rng.random() * 6.28
         axis = lambda h: np.stack([lean[0] * h * .5 + .07 * np.sin(h * 1.1 + wob[0, 0]) * np.minimum(h, 1), h, lean[1] * h * .5 + .07 * np.sin(h * 1.3 + wob[1, 0]) * np.minimum(h, 1)], -1)
-        hs = np.array([-.55, 0, .10, .26, .55, 1.0, 1.6, 2.4, top]) if detail else np.array([-.4, .1, .5, 1.6, top]); hs = hs[(hs <= top)]
+        hs = np.array([-.55, -.12, 0, .10, .26, .55, 1.0, 1.6, 2.4, top]) if detail else np.array([-.4, -.1, .15, .5, 1.6, top]); hs = hs[(hs <= top)]
         if slope is not None: g = math.radians(yaw); ground = lambda X, Z: slope(x + s * (X * math.cos(g) + Z * math.sin(g)), z + s * (Z * math.cos(g) - X * math.sin(g))) / s
         else: ground = lambda X, Z: X * 0
         def bole(u, v):
-            h = np.interp(v, np.linspace(0, 1, len(hs)), hs); a = (1 - u) * 6.28318; r = thick * (1 - .80 * np.clip(h / top, 0, 1) ** .9); low = np.exp(-np.maximum(h, 0) / .20); r = r * (1 + low * (.42 + .62 * np.cos(a * n_ + ph + .8 * np.sin(a + ph)))) * (1 + .10 * np.sin(a * 3 + h * 1.4 + ph)); o = axis(h); X, Z = o[..., 0] + np.cos(a) * r, o[..., 2] + np.sin(a) * r
+            h = np.interp(v, np.linspace(0, 1, len(hs)), hs); a = (1 - u) * 6.28318; r = thick * (1 - .80 * np.clip(h / top, 0, 1) ** .9); low = np.exp(-np.maximum(h, -.12) / .20); r = r * (1 + low * (.42 + .62 * np.cos(a * n_ + ph + .8 * np.sin(a + ph)))) * (1 + .10 * np.sin(a * 3 + h * 1.4 + ph)); o = axis(h); X, Z = o[..., 0] + np.cos(a) * r, o[..., 2] + np.sin(a) * r
             return np.stack([X, h + ground(X, Z) * np.exp(-np.maximum(h, 0) / .35), Z], -1)
         def bark(V):
             c = rgb(BARK[form]) * (.80 + .36 * noise(V * (5, 1.6, 5) + seed))[..., None]; foot = np.exp(-np.maximum(V[..., 1], 0) / .45)[..., None]
@@ -54,7 +54,7 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope
         # the boughs
         off = rng.uniform(0, 90, (len(B), 3)); tone = rng.uniform(.88, 1.12, len(B)); tone *= np.interp(bc[:, 1], [bc[:, 1].min(), bc[:, 1].max()], [.86, 1.10]); warm = np.where(rng.random(len(B)) < .3, 1, 0)[:, None] * np.array([.10, .01, -.05]) + 1
         def swell(k, d):                                      # how far bough k reaches towards d, for points d on the unit ball
-            p = d * 1.7 + off[k]; n = np.clip(1 - np.abs(noise(p * 1.25) * 2 - 1) * 1.5, 0, 1); f = 1 - np.abs(noise(p * 2.7 + 31) * 2 - 1); n = n * .6 + f * .4; r = .66 + .52 * n; v = d * np.stack([bw[k][..., 0], bw[k][..., 1] * np.where(d[..., 1] < 0, .62, 1), bw[k][..., 0]], -1); return bc[k] + v * r[..., None], n
+            p = d * 1.7 + off[k]; n = np.clip(1 - np.abs(noise(p * 1.25) * 2 - 1) * 1.5, 0, 1); f = 1 - np.abs(noise(p * 2.7 + 31) * 2 - 1); n = n * .6 + f * .4; r = .66 + .52 * n; v = d * np.stack([bw[k][..., 0], bw[k][..., 1] * np.where(d[..., 1] < 0, .62, 1), bw[k][..., 0]], -1); o_ = bc[k][..., [0, 2]] / np.maximum(np.linalg.norm(bc[k][..., [0, 2]], axis=-1, keepdims=True), .5); v[..., 1] -= .26 * (v[..., 0] * o_[..., 0] + v[..., 2] * o_[..., 1]); return bc[k] + v * r[..., None], n          # it hangs lower at its outer end
         def shade(k, d, n, V): up = np.clip(d[..., 1] * .5 + .5, 0, 1); return base * tone[k][..., None] * warm[k] * ((.46 + .58 * up ** .8) * (.70 + .42 * n) * (.90 + .20 * noise(V * 1.9 + seed)))[..., None]
         j = len(m.P)
         for k in range(len(B)):
@@ -65,12 +65,12 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope
             for l in 'PNCKSG': getattr(m, l)[-1] = getattr(m, l)[-1][seen]
             m.G[-1] = m.G[-1] + .3                            # the shader paints it in dabs
         m.tags.extend(('shades', i, i + 1) for i in range(j, len(m.P)))
-        if not detail: return
         # leaves, standing off the boughs, and at their edges out past them
-        n = (0, 1300, 2600, 4600)[detail]; big = (.1, .078, .070, .064)[detail] * (.82 if form == 'birch' else 1)
+        n = (260, 900, 2300, 4600)[detail]; big = (.125, .085, .070, .064)[detail] * (.82 if form == 'birch' else 1)
         k = rng.choice(len(B), n * 2, p=bw[:, 0] ** 2 / (bw[:, 0] ** 2).sum()); a = rng.random(n * 2) * 6.28318; e = rng.uniform(-.55, 1, n * 2); d = np.stack([np.cos(a) * np.sqrt(1 - e * e), e, np.sin(a) * np.sqrt(1 - e * e)], -1); c, f = swell(k, d)
         q = (c[:, None] - bc) / np.stack([bw[:, 0], bw[:, 1], bw[:, 0]], -1); hid = (np.linalg.norm(q, axis=2) + 9 * (np.arange(len(B)) == k[:, None])).min(1) < .80; i = np.flatnonzero(~hid)[:n]; k, d, c, f = k[i], d[i], c[i], f[i]; n = len(i)          # none inside another bough
-        out = norm(d * np.stack([1 / bw[k, 0], 1 / bw[k, 1], 1 / bw[k, 0]], -1)); L = big * rng.uniform(.70, 1.35, n)[:, None]; side = norm(np.cross(out, rng.normal(0, 1, (n, 3)))); fly = rng.random(n) < .34          # some stand straight out
+        out = norm(d * np.stack([1 / bw[k, 0], 1 / bw[k, 1], 1 / bw[k, 0]], -1)); spray = rng.random(n) < (.5, .17, .12, .08)[detail]; L = big * (rng.uniform(.70, 1.35, n) * np.where(spray, 2.1, 1))[:, None];          # a few are whole sprays: thin.py keeps the big ones longest, so the edge of a crown stays ragged from across the bay
+        side = norm(np.cross(out, rng.normal(0, 1, (n, 3)))); fly = (rng.random(n) < .34) | spray & (rng.random(n) < .7)          # some stand straight out
         t = norm(side + out * np.where(fly, 1.5, rng.uniform(-.1, .75, n))[:, None] + (0, -.35, 0)); face = norm(np.cross(t, np.cross(out + rng.normal(0, .35, (n, 3)), t))); b = np.cross(face, t); o = c + out * rng.uniform(-.06, .04, n)[:, None]; pt = lambda u, v, w: o + b * L * u + t * L * v + face * L * w
         S = [pt(0, -1, 0), pt(.50, -.05, .16), pt(0, 1.25, -.12), pt(-.50, -.05, .16)]; T = np.stack([np.stack([S[0], S[1], S[2]], 1), np.stack([S[0], S[2], S[3]], 1)], 1)
         C = shade(k, d, f, c) * (rng.uniform(.86, 1.20, n) * np.where(rng.random(n) < .06, 1.35, 1))[:, None]; w = T.shape[1]; tip = np.array([.80, 1.0, 1.12])

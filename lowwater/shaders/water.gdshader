@@ -3,7 +3,10 @@ render_mode unshaded, cull_disabled, depth_draw_never;
 #include "paint.gdshaderinc"
 uniform float rough = 0.35;
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() {          // it keeps seven centimetres from your eyes, up or down, or the piece right in front of them would be cut away
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; float up = INV_VIEW_MATRIX[3].y - wp.y;
+	float off = max(0.07 - abs(up), 0.0) * (up < 0.0 ? 1.0 : -1.0); wp.y += off; VERTEX.y += off;
+}
 void fragment() {
 	if (in_boat(wp + vec3(0.0, 0.02, 0.0))) discard;
 	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;

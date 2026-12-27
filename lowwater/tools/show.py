@@ -89,22 +89,85 @@ SHOW.update(oillamp=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.hanging_la
 SHOW.update(reredos=(lambda m, r: m.at((0, -.55, 0)).__enter__() and (church.reredos(m, r), m.stack.pop()), 4.2), pulpit=(church.pulpit, 3.4), pulpitb=(lambda m, r: m.at(yaw=150).__enter__() and (church.pulpit(m, r), m.stack.pop()), 3.4), altar=(lambda m, r: m.at((0, -.2, 0), yaw=-90).__enter__() and (church.altar(m, r), m.stack.pop()), 2.7))
 SHOW.update({f'stove_near{i}': (w(lambda m, r, x=x: m.at((x, -.08, 0)).__enter__() and (p.stove(m, r), low(m, 1, 1.0), m.stack.pop())), .95) for i, x, w in ((0, .25, lambda f: f), (1, -.2, lambda f: f), (2, .25, wetly))}, coat_near=(lambda m, r: m.at((0, .72, 0)).__enter__() and (p.coat(m, np.random.default_rng(4), '#3f6f86', look='scarf'), m.stack.pop()), .62), coat_near2=(lambda m, r: m.at((0, .72, 0)).__enter__() and (p.coat(m, np.random.default_rng(3), '#c98f34', .86, look='belt'), m.stack.pop()), .7), boot_near=(lambda m, r: p.boot(m, '#33453d'), .42))
 import things as th
-def held(*ns, y=0.0, yaw=0): return lambda m, r: m.at((0, y, 0), yaw=yaw).__enter__() and ([th.PARTS[n](m) for n in ns], m.stack.pop())          # what tools/things.py makes, its origin y up
+def put(n, m):                                                # each made at the origin, as the game has it, and moved whole: some are bent about it
+    q = Mesh(); th.PARTS[n](q); R, t = m.stack[-1]; W = np.linalg.inv(R).T
+    for i in range(len(q.P)): m.P.append(q.P[i] @ R.T + t); m.N.append(norm(q.N[i] @ W.T)); [getattr(m, k).append(getattr(q, k)[i].copy()) for k in 'CKSG']
+def held(*ns, y=0.0, yaw=0): return lambda m, r: m.at((0, y, 0), yaw=yaw).__enter__() and ([put(n, m) for n in ns], m.stack.pop())          # what tools/things.py makes, its origin y up
 SHOW.update(t_tin=(held('tin', y=.06), .36), t_bell=(held('bell', y=.19), .40), t_clock=(held('clock', y=.15), .50), t_cornet=(held('cornet', y=.16), .62), t_cat=(held('ironcat', y=.16), .62), t_lantern=(held('lantern', 'lantern_glass', y=.46), .62), t_pouch=(held('cartridge_box', y=.03), .30), t_satchel=(held('satchel', y=.30), .72), t_belt=(held('belt', 'holster', y=.24), .80), t_holster=(held('holster', y=.24), .5), t_gun=(held('gun_frame', y=.10), .5), t_buoy=(held('buoy', y=.6), 2.0), t_cork=(held('cork', y=.09), .4), t_paper=(held('paperboat', y=.03), .5), t_sally=(held('sally', y=1.1), 2.0), t_churchbell=(held('churchbell', 'clapper', y=1.3), 3.4), t_plank=(held('plank', y=.1), 3.4), t_gull=(held('gull_sit'), .6), t_fish=(held('fish', y=.1), .6), t_boat=(held('boat', y=.1), 6.0))
 SHOW.update(chandelier=(lambda m, r: m.at((0, 1.9, 0)).__enter__() and (p.chandelier(m, r), m.stack.pop()), 2.2), pendant=(lambda m, r: m.at((0, .5, 0)).__enter__() and (p.pendant(m, .6), m.stack.pop()), 1.0), oar=(lambda m, r: m.at((-1.1, .3, 0), roll=-90).__enter__() and (p.oar(m, r), m.stack.pop()), 2.8), vessel=(lambda m, r: m.at((0, 3.0, 0)).__enter__() and (church.vessel(m, r, town.hull), m.stack.pop()), 2.6), sally_near=(held('sally', y=.30), .75), bookshelf=(lambda m, r: p.wall_shelf(m, r), 4.0), banner=(lambda m, r: m.at((0, 1.8, 0)).__enter__() and (church.banner(m, '#3f6f86'), m.stack.pop()), 2.6), broom=(p.broom, 1.6), left=(p.left, .5), hopper_near=(wetly(lambda m, r: m.at((.35, -.55, -.2)).__enter__() and (p.hopper(m, r), m.stack.pop())), 1.1), lectern_near=(lambda m, r: m.at((0, -.75, 0)).__enter__() and (p.lectern(m, r), m.stack.pop()), .9), ring_near=(lambda m, r: m.at((-.2, .2, 0)).__enter__() and (p.life_ring(m, r), m.stack.pop()), .7), ladder_near=(lambda m, r: m.at((0, -.9, 0)).__enter__() and (p.ladder(m, r), low(m, 1, .6), m.stack.pop()), .9), sign_near=(lambda m, r: m.at((-.5, .5, 0)).__enter__() and (p.shop_sign(m, 'pretzel', '#6d3527', r), m.stack.pop()), .9))
-def tipped(*ns, y=0.0, yaw=0, pitch=0, roll=0): return lambda m, r: m.at((0, y, 0), yaw=yaw, pitch=pitch, roll=roll).__enter__() and ([th.PARTS[n](m) for n in ns], m.stack.pop())
+def tipped(*ns, y=0.0, yaw=0, pitch=0, roll=0): return lambda m, r: m.at((0, y, 0), yaw=yaw, pitch=pitch, roll=roll).__enter__() and ([put(n, m) for n in ns], m.stack.pop())
 SHOW.update(t_bell2=(tipped('bell', y=.12, yaw=30, pitch=-125), .34), t_bell3=(held('bell', y=.21), .30), t_tin2=(tipped('tin', y=.10, yaw=30, pitch=55), .32), t_clock2=(tipped('clock', y=.15, yaw=30), .40))
 SHOW.update(t_satchel2=(tipped('satchel', y=.30, yaw=60), .55), t_satchel3=(tipped('satchel', y=.30, yaw=-30, pitch=0, roll=25), .55))
 def loaded(m, r):
-    with m.at((0, .03, 0), yaw=205): th.PARTS['cartridge_box'](m); [m.at((-.046 + .023 * (i // 3), .0505, .025 - .025 * (i % 3))).__enter__() and (th.PARTS['cartridge_head'](m), m.stack.pop()) for i in range(8)]
+    with m.at((0, .03, 0), yaw=205): put('cartridge_box', m); [m.at((-.046 + .023 * (i // 3), .0505, .025 - .025 * (i % 3))).__enter__() and (put('cartridge_head', m), m.stack.pop()) for i in range(8)]
 SHOW.update(t_pouch2=(loaded, .24), t_sally2=(tipped('sally', y=.30), .30), t_sally3=(tipped('sally', y=.95), .34))
+def upto(f, y, **k):
+    def g(m, r):
+        with m.at((0, y, 0), **k): f(m, r)
+    return g
+SHOW.update(lamp_near=(upto(lambda m, r: p.hanging_lamp(m, .75), .25), .62), lamp_under=(upto(lambda m, r: p.hanging_lamp(m, .75), 1.0), .72), ring_up=(upto(p.life_ring, .47), 1.0), ring_part=(upto(p.life_ring, .15), .60))
+SHOW.update(lamp_tip=(upto(lambda m, r: p.hanging_lamp(m, .36), .25, pitch=-75), .62))
+SHOW.update(lectern_back=(upto(p.lectern, -.95, yaw=0), .42), lectern_up=(upto(p.lectern, -.75), .72), lectern_side=(upto(p.lectern, -.75, yaw=75), .62), lectern_tip=(upto(p.lectern, .9, pitch=-110), .8))
+SHOW.update(kettle_near=(p.kettle, .36), left_near=(upto(p.left, .02, yaw=0), .30), left_tip=(upto(p.left, .16, pitch=40), .32))
+SHOW.update(kettle_spout=(lambda m, r: m.at((-.12, 0, 0), yaw=-70).__enter__() and (p.kettle(m, r), m.stack.pop()), .30))
+SHOW.update(kettle_mouth=(lambda m, r: m.at((-.17, -.03, 0)).__enter__() and (p.kettle(m, r), m.stack.pop()), .22), t_sally4=(tipped('sally', y=.93, yaw=30), .32))
+SHOW.update(t_satchel4=(tipped('satchel', y=.25, yaw=90, pitch=0, roll=50), .42), t_satchel5=(tipped('satchel', y=.22, yaw=0, roll=0, pitch=45), .40))
+def heron(m, r, at=(0, 0, 0), down=False, lift=None, look=(0, -.12, -1), gape=.06, lid=.42):
+    """A whole Heron, put together as game/heron.gd does it: facing -z, its feet where they rest. lift: a leg to hold up."""
+    H = [np.array(q, float) for q in ((-.32, -.38, -.40), (.32, -.38, -.40), (0, -.38, .62))]; F = [np.array(q, float) for q in ((-1.25, 0, -1.10), (1.25, 0, -1.10), (0, 0, 1.75))]; L1, L2 = 1.95, 3.3; B = np.array([0, 4.35, 0]); at = np.asarray(at, float); u_ = lambda v: v / np.linalg.norm(v)
+    made = {}
+    def put(n, x, y, z, t):                                   # each made at the origin, as the game has it, and moved whole
+        if n not in made: made[n] = Mesh(); th.PARTS[n](made[n])
+        R0, t0 = m.stack[-1]; q = made[n]; R, t_ = R0 @ np.stack([x, y, z], 1), t0 + R0 @ (np.asarray(t, float) + at); W = np.linalg.inv(R).T
+        for i in range(len(q.P)): m.P.append(q.P[i] @ R.T + t_); m.N.append(norm(q.N[i] @ W.T)); [getattr(m, k).append(getattr(q, k)[i].copy()) for k in 'CKSG']
+    def limb(n, a, b, l, s, x): y = (b - a) * s; k = np.linalg.norm(y); y = y / k; x = u_(x - y * (x @ y)); put(n, x, y * k / l, np.cross(x, y), a)
+    I = np.eye(3); put('h_body', *I, B); zf = -u_(np.array(look, float)); xh = u_(np.cross((0, 1, 0), zf)); yh = np.cross(zf, xh); hd = B + (0, 1.52, -1.80); hp = lambda q: hd + xh * q[0] + yh * q[1] + zf * q[2]
+    for n in ('h_head', 'h_eye'): put(n, xh, yh, zf, hd)
+    rx = lambda a: (xh, yh * math.cos(a) + zf * math.sin(a), zf * math.cos(a) - yh * math.sin(a)); put('h_lid', *rx(lid), hp((0, .02, -.33)))
+    put('h_beak', *rx(gape), hp((0, -.28, -.30))); x, y, z = rx(-gape); put('h_beak', x, -y, z, hp((0, -.32, -.30)))
+    a, e = B + (0, .12, -.98), hd + zf * .02; u, v = u_(np.array((0, .75, -.75))), u_(zf * .75 + (0, -.6, 0)); far = np.clip(np.linalg.norm(a - e) * 1.07, 1.84, 2.1 * 1.04); lo, hi = 0., 2.8
+    for _ in range(9):
+        k = (lo + hi) / 2; t = np.linspace(0, 1, 6)[:, None]; P = a * (1 - t) ** 3 + 3 * (a + u * k) * t * (1 - t) ** 2 + 3 * (e + v * k) * t * t * (1 - t) + e * t ** 3; lo, hi = (lo, k) if np.linalg.norm(np.diff(P, axis=0), axis=1).sum() > far else (k, hi)
+    for _ in range(3):
+        P[5] = e
+        for i in (4, 3, 2, 1): P[i] = P[i + 1] + u_(P[i] - P[i + 1]) * far / 5
+        P[0] = a
+        for i in range(5): P[i + 1] = P[i] + u_(P[i + 1] - P[i]) * far / 5
+    for i in range(5): limb('h_neck', P[i], P[i + 1], .42, 1, I[0] * (1 - i / 4) + xh * i / 4)
+    def ram(a, b, pin): y = u_(b - a); x = u_(pin - y * (pin @ y)); put('h_barrel', x, y, np.cross(x, y), a); put('h_rod', x, -y, -np.cross(x, y), b)
+    for i in range(3):
+        hip, foot = B + H[i], F[i] + (0, (1.15 if i == lift else 0) + .17, 0) + (0, 0, -.35 * (i == lift)); d = foot - hip; n = np.linalg.norm(d); d = d / n; out = u_(F[i]) + (0, .85, 0); out = u_(out - d * (out @ d)); pin = np.cross(d, out); x = (L1 ** 2 - L2 ** 2 + n * n) / 2 / n; knee = hip + d * x + out * math.sqrt(max(L1 ** 2 - x * x, 0))
+        limb('h_thigh', hip, knee, L1, -1, pin); limb('h_shin', knee, foot, L2, -1, pin); put('h_foot', *I, foot)
+        for j, w in enumerate((0, -math.tau / 3, math.tau / 3)):
+            R = town.rot(math.degrees(w)); q = R @ town.rot(0, -38 if i == lift else 0); put('h_toe', *q.T, foot + R @ (0, -.055, -.069))
+        s = u_(B + (0, -.38, .05) - hip); px = u_(pin); pz = u_(s - px * (s @ px)); put('h_yoke', px, np.cross(pz, px), pz, hip)
+        def fr(a, b, l): y = (a - b); k = np.linalg.norm(y); y = y / k; x = u_(pin - y * (pin @ y)); z = np.cross(x, y); return lambda q: a + x * q[0] + y * q[1] * k / l + z * q[2]
+        T, Sh = fr(hip, knee, L1), fr(knee, foot, L2); ram(B + H[i] * (.45, 1, .45) + (0, -.20, 0), T((0, -.70, .24)), px); ram(T((0, -.90, .24)), Sh((0, -.28, .25)), px)
+SHOW.update(heron=(heron, 9.0, [((-5.5, 1.6, -7.5), (0, 3.2, -.3), 48), ((6.5, 3.2, 6.0), (0, 3.2, 0), 48), ((1.6, 1.6, -4.6), (0, 5.4, -1.6), 42), ((-2.6, 1.6, 2.4), (0, 4.2, 0), 55)]),
+            heron_face=(lambda m, r: heron(m, r, look=(-.1, -.3, -1), gape=.20, lid=1.0), 9.0, [((-.9, 4.7, -5.6), (0, 5.8, -2.3), 26), ((-1.9, 5.4, -3.4), (0, 5.75, -2.3), 30), ((1.6, 6.9, -.4), (0, 5.8, -1.9), 34), ((.5, 4.2, -2.4), (0, 5.8, -2.3), 38)]),
+            heron_leg=(lambda m, r: heron(m, r, lift=0), 9.0, [((-3.2, 1.6, -2.6), (-1.0, .6, -1.2), 45), ((-2.7, 1.6, -3.2), (-.9, 3.6, -.7), 50), ((-1.2, 1.7, -.9), (1.0, .25, -1.0), 42), ((2.6, 2.6, .6), (.7, 4.0, -.4), 40)]))
+def worn(m, r):                                               # belt and holster where game/rig.gd hangs them
+    with m.at((0, .24, 0)):
+        put('belt', m)
+        with m.at((.215, 0, .03)): put('holster', m)
+def armed(m, r):                                              # and the revolver in it, as game/rig.gd's holster_it has it
+    worn(m, r); B = (0, 0.034, -0.108)
+    with m.at((.215, .29, .0975), pitch=-90 - 2.29):
+        put('gun_frame', m); [m.at(q).__enter__() and (put(n, m), m.stack.pop()) for n, q in (('gun_barrel', B), ('gun_cylinder', (B[0], B[1] + .044, B[2] + .066)), ('gun_hammer', (0, .058, .026)), ('gun_trigger', (0, .026, -.036)))]
+def swinging(m, r):                                           # the church bell with its clapper in it, from underneath
+    with m.at((0, 3.2, 0)):
+        put('churchbell', m)
+        with m.at((0, -.21, 0), pitch=12): put('clapper', m)
+SHOW.update(t_armed=(armed, .8, [((.62, .70, -.25), (.20, .22, .05), 26), ((.10, .95, -.02), (.21, .22, .06), 24), ((.80, .25, .05), (.215, .17, .04), 22), ((.0, .20, .55), (.21, .20, .04), 26)]), t_worn=(worn, .8, [((.55, .75, -.25), (.17, .20, .02), 26), ((-.1, .85, -.45), (.05, .22, -.08), 34)]), bell_under=(swinging, 4.0, [((1.6, 1.0, 1.8), (.1, 2.8, 0), 36), ((-1.6, 3.6, -1.9), (.1, 3.1, 0), 36)]),
+            buoy_near=(lambda m, r: m.at((0, .7, 0)).__enter__() and (put('buoy', m), m.stack.pop()), 2.0, [((1.3, 1.5, 1.1), (0, 1.0, 0), 34), ((1.2, .4, -1.2), (0, .55, 0), 34)]), t_cat2=(held('ironcat', y=.16), .62, [((-.12, .33, -.50), (0, .20, 0), 32), ((.35, .30, .45), (0, .14, 0), 32)]))
+SHOW.update(heron_lit=(lambda m, r: heron(m, r, look=(-.05, -.62, -1), gape=.12, lid=.42), 9.0, [((-.4, 1.65, -7.0), (0, 5.6, -2), 30), ((-3.2, 1.65, -5.0), (0, 5.6, -2), 32), ((.3, 1.65, -9.0), (0, 4.0, 0), 50), ((-.6, 4.6, -5.0), (0, 5.8, -2.2), 22)])); LIT = {'heron_lit'}
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):
-        m = Mesh(); f, d = SHOW[n]; x = 30.0 * (i % 12); z = 30.0 * (i // 12)
+        m = Mesh(); f, d, *cams = SHOW[n]; x = 30.0 * (i % 12); z = 30.0 * (i // 12)
         with m.at((x, Y, z)):
             m.quad((-6, 0, 6), (6, 0, 6), (6, 0, -6), (-6, 0, -6), '#8f8a80', PLAIN)
             f(m, np.random.default_rng(5))
         P = np.concatenate(m.P); q = P[2:]; lo, hi = q.min((0, 1)), q.max((0, 1))
-        res[n] = finish(m, Scene(P, np.concatenate(m.C)), .5, 48, soft=.25, weld=2e-5 if n[:2] == 't_' else 1e-3); meta[n] = dict(at=[x, Y, z], hi=float(hi[1] - Y), d=d, tris=len(P) - 2)
+        res[n] = finish(m, Scene(P, np.concatenate(m.C)), .5, 48, soft=.25, weld=2e-5 if n[:2] == 't_' else 1e-3); meta[n] = dict(at=[x, Y, z], hi=float(hi[1] - Y), d=d, tris=len(P) - 2, lamp=float(n in LIT), **(dict(cams=cams[0]) if cams else {}))
     write('../build/show.bin', res, meta); print({k: v['tris'] for k, v in meta.items()})

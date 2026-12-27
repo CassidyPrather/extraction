@@ -31,6 +31,7 @@ var flat_yaw := PI
 var flat_pitch := 0.0
 var flat_at: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var flat_drag := Vector2.ZERO
+var flat_near := false                          # leaning in, to read something
 var move_in := Vector2.ZERO            # flat and bots: x right, y forward
 var run_in := false
 var depth := 0.0                       # water over the feet
@@ -61,7 +62,7 @@ func _ready() -> void:
 			for pose in ["aim", "grip"]:
 				var x := XRController3D.new(); x.tracker = "right_hand" if s2 > 0 else "left_hand"; x.pose = pose; origin.add_child(x)
 				(ctrl if pose == "aim" else grips).append(x)
-	add_child(belt); var strap := World.thing("belt", belt); strap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; strap.set_instance_shader_parameter("inside", 0.8); holster = World.thing("holster", belt, Vector3(0.215, 0.0, 0.03)); satchel = World.thing("satchel", belt, Vector3(-0.24, -0.03, 0.04)); pouch = World.thing("cartridge_box", belt, Vector3(0.075, -0.05, -0.155))
+	add_child(belt); var strap := World.thing("belt", belt); strap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; strap.set_instance_shader_parameter("inside", 0.8); holster = World.thing("holster", belt, Vector3(0.215, 0.0, 0.03)); satchel = World.thing("satchel", belt, Vector3(-0.24, -0.03, 0.04)); pouch = World.thing("cartridge_box", belt, Vector3(0.075, -0.05, -0.190))
 	pouch.rotation.x = 0.0; rounds = World.block(pouch)
 	for m in [holster, satchel, pouch]: m.set_instance_shader_parameter("inside", 0.8); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# a shell round the eyes: fades, the dark after a blow, the red of a lamp on you
@@ -371,6 +372,7 @@ func forget(i: Item) -> void:
 func flat_hands(d: float) -> void:
 	var turned := Vector2(angle_difference(cam.rotation.y, flat_yaw), flat_pitch - cam.rotation.x) / maxf(d, 0.001); flat_drag = flat_drag.lerp((turned * 0.012).limit_length(0.05), 1.0 - exp(-14.0 * d))      # they trail a turn a little, never enough to show where a sleeve ends
 	cam.rotation = Vector3(flat_pitch, flat_yaw, 0); cam.position.y = eye_h
+	if flat_near or cam.fov < 77.9 and not cam.top_level: cam.fov = lerpf(cam.fov, 36.0 if flat_near else 78.0, 1.0 - exp(-9.0 * d))
 	for i in 2:
 		var h := hands[i]; var s := h.side; var at := Vector3(0.20 * s, -0.24, -0.46); var b := Basis(Vector3.UP, 0.06 * s)
 		if h.item is Revolver: at = Vector3(0.13 * s, -0.19, -0.50); b = Basis.IDENTITY
@@ -383,10 +385,11 @@ func flat_hands(d: float) -> void:
 		h.global_transform = cam.global_transform * Transform3D(Basis.from_euler(Vector3(-flat_drag.y, -flat_drag.x, 0)), Vector3.ZERO) * flat_at[i]
 
 func desk_event(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: flat_yaw -= e.relative.x * 0.0022; flat_pitch = clampf(flat_pitch - e.relative.y * 0.0022, -1.4, 1.4)
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: var m := 0.0022 * cam.fov / 78.0; flat_yaw -= e.relative.x * m; flat_pitch = clampf(flat_pitch - e.relative.y * m, -1.4, 1.4)
 	var r := hands[0]
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT: r.trigger = 1.0 if e.pressed else 0.0
+		if e.button_index == MOUSE_BUTTON_RIGHT: flat_near = e.pressed
 		if e.pressed: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if e is InputEventKey and e.pressed and not e.echo and not busy:
 		match e.keycode:
