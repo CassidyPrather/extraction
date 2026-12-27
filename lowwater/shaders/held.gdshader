@@ -48,6 +48,7 @@ void fragment() {
 	ALBEDO = p.albedo * (1.0 - 0.26 * knit); float far = smoothstep(7.0, 32.0, distance(eye, wp));      // struts a pixel wide would only twinkle
 	ROUGHNESS = mix(settle(p.rough, p.normal), 0.9, far); SPECULAR = mix(0.4, 0.12, far); METALLIC = k == 7 ? 0.75 * close : 0.0;
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
-	EMISSION = p.emit + glow.rgb * glow.a;
-	EMISSION *= mix(g_eyes, g_out, smoothstep(0.10, 0.42, light.r) * (1.0 - inside)); FOG = air(wp, eye);
+	bool lamp = k == 8 || k == 9;                            // a lamp shines; anything else is only lifted, in its own colour, and no more in a dark room than out of doors
+	EMISSION = (p.emit + (lamp ? glow.rgb * glow.a : vec3(0.0))) * mix(g_eyes, g_out, smoothstep(0.10, 0.42, light.r) * (1.0 - inside));
+	if (!lamp) EMISSION += glow.rgb * glow.a * min(p.albedo * 2.6 + 0.04, vec3(1.0)); FOG = air(wp, eye);
 }

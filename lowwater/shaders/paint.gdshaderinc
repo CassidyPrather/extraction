@@ -7,6 +7,7 @@ global uniform sampler2D g_cobble : repeat_enable, filter_linear_mipmap_anisotro
 global uniform sampler2D g_sett : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_grit : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_drift : repeat_enable, filter_linear_mipmap_anisotropic;
+global uniform sampler2D g_turf : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_mud : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_leaf : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_ashlar : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -106,7 +107,10 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 	bed = mix(bed, green, grown); nn = normalize(nn + vec3(a.b - 0.5, 0.0, b.b - 0.5) * 0.5 * grown);
 	float t0 = smoothstep(0.53 - e, 0.53 + e, far.g * 0.6 + mid.b * 0.28 + a.r * 0.12), t2_ = smoothstep(0.62 - e, 0.62 + e, far.r * 0.64 + mid.g * 0.24 + a.g * 0.12);
 	vec3 turf = c * mix(mix(vec3(0.96, 0.94, 0.80), vec3(0.72, 0.77, 0.66), t0), vec3(1.18, 0.86, 0.56), t2_) * (0.86 + 0.28 * broad.r);
-	turf *= (0.70 + 1.1 * (max(t1.b, t2.b) - 0.35)); nn = normalize(nn + vec3(t1.r - 0.5, 0.0, t2.r - 0.5) * 0.5 * lawn);
+	// near to, it is blades: two lays of them at different turns, so the eye finds no repeat. The brown ones are last year's
+	vec4 g1 = texture(g_turf, p / 1.75), g2 = texture(g_turf, vec2(p.x * 0.80 + p.y * 0.60, p.y * 0.80 - p.x * 0.60) / 2.3 + 0.37); float two = smoothstep(0.46, 0.54, a.a * 0.5 + mid.r * 0.5); vec4 tf = mix(g1, g2, two);
+	float near_ = smoothstep(0.030, 0.006, px); vec3 blade = mix(vec3(1.0), mix(vec3(0.86, 1.02, 0.80), vec3(1.42, 1.14, 0.78), smoothstep(0.70, 0.95, tf.a)), near_);
+	turf *= mix(0.70 + 1.1 * (max(t1.b, t2.b) - 0.35), 0.34 + 1.30 * tf.b, max(near_, 0.35)) * blade; nn = normalize(nn + mix(vec3(t1.r - 0.5, 0.0, t2.r - 0.5) * 0.5, vec3(tf.r - 0.5, 0.0, tf.g - 0.5) * 1.1, near_) * lawn);
 	float beach = exp(-(wp.y - 0.1) * (wp.y - 0.1) * 1.6); c = mix(mix(bed, c * (0.80 + 0.40 * fine.b), 0.75 * beach), turf, lawn);
 	return mix(c, mix(vec3(0.30, 0.27, 0.23), vec3(0.62, 0.56, 0.46), fract(pb.a * 13.0)), peb * 0.75);
 }

@@ -274,11 +274,17 @@ func lake(d: float) -> void:
 	swim = swim + d if deep > rig.draught() - 0.1 else maxf(swim - d, 0.0)
 	if swim > 0.3 and rig.global_position.distance_to(boat.global_position) < 4.6 and boat.floats(): haul()
 	elif swim > 9.0:
-		if clock < 0.0 or clock > 730: swim = 0.0; wait = -1.0; boat.go_home(); rig.place(Vector3(0, 1.3, -86), PI); rig.dark = 1.0; rig.fade(0.0, 1.5); save()      # washed up at home, and the boat with you
+		if clock < 0.0 or clock > 730: wait = -1.0; boat.go_home(); pulled_out(self, Vector3(0, 1.3, -86), PI, 2.0)      # washed up at home, and the boat with you
 		else: swept()
 	if clock >= 722.0 and not boat.aboard and rig.global_position.z > -50.0 and swim <= 0.0 and rig.is_on_floor() and rig.global_position.distance_to(boat.global_position) > 7.0:       # dry, on top of the tower: not on the plank, or just out of the lake
 		sleep()
-func haul() -> void: stats.hauled += 1; swim = 0.0; Sound.at("splash", rig.global_position, -2); rig.place(boat.global_transform * Vector3(0, 0.45, 0.3), rig.facing()); rig.dark = 1.0; rig.fade(0.0, 0.8)
+func haul() -> void: stats.hauled += 1; pulled_out(boat, Vector3(0, 0.45, 0.3))
+## Out of the water by your own arms: your eyes shut, a heave, boards under your knees, the lake running off you.
+func pulled_out(onto: Node3D, p: Vector3, yaw := INF, slow := 1.0) -> void:
+	swim = 0.0; rig.busy = true; Sound.at("splash", rig.global_position, -2); await rig.fade(1.0, 0.35).finished
+	rig.place(onto.global_transform * p, rig.facing() if yaw == INF else yaw); if onto == self: save()
+	Sound.at("creak", rig.global_position, -4); Sound.at("cloth", rig.global_position, -6)
+	await get_tree().create_timer(0.45, false).timeout; Sound.at("thud", rig.global_position, -9); Sound.at("splash", rig.global_position, -13); rig.busy = false; rig.fade(0.0, slow); for h in rig.hands: h.buzz(0.4, 0.08)
 
 ## ---- desk help, and keeping up with a headset ----
 func add_hint() -> void:

@@ -117,8 +117,8 @@ func _ready() -> void:
 		var b := StaticBody3D.new(); b.collision_layer = Boat.RAIL; b.collision_mask = 0; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(q[2], 90.0, q[3]); c.shape = x; b.add_child(c); b.position = Vector3(q[0], 0, q[1]); add_child(b)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.12
-	sun.shadow_blur = 1.0; sun.shadow_normal_bias = 1.2; sun.shadow_bias = 0.03          # any more and shadows start a hand away from the feet that cast them
+	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.07
+	sun.shadow_blur = 1.0; sun.shadow_normal_bias = 3.0; sun.shadow_bias = 0.045          # any less and a low sun stripes every board and page with its own shadow; it's the short first split that keeps shadows at the feet that cast them
 	add_child(sun)
 	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = Sky.new()
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY

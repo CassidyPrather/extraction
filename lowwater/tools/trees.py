@@ -69,12 +69,13 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope
             m.G[-1] = m.G[-1] + .3                            # the shader paints it in dabs
         m.tags.extend(('shades', i, i + 1) for i in range(j, len(m.P)))
         # leaves, standing off the boughs, and at their edges out past them
-        n = (260, 900, 2300, 4600)[detail]; big = (.125, .085, .070, .064)[detail] * (.82 if form == 'birch' else 1)
+        n = (300, 1500, 3800, 6200)[detail]; big = (.130, .098, .082, .072)[detail] * (.82 if form == 'birch' else 1)
         k = rng.choice(len(B), n * 2, p=bw[:, 0] ** 2 / (bw[:, 0] ** 2).sum()); a = rng.random(n * 2) * 6.28318; e = rng.uniform(-.55, 1, n * 2); d = np.stack([np.cos(a) * np.sqrt(1 - e * e), e, np.sin(a) * np.sqrt(1 - e * e)], -1); c, f = swell(k, d)
         q = (c[:, None] - bc) / np.stack([bw[:, 0], bw[:, 1], bw[:, 0]], -1); hid = (np.linalg.norm(q, axis=2) + 9 * (np.arange(len(B)) == k[:, None])).min(1) < .80; i = np.flatnonzero(~hid)[:n]; k, d, c, f = k[i], d[i], c[i], f[i]; n = len(i)          # none inside another bough
         out = norm(d * np.stack([1 / bw[k, 0], 1 / bw[k, 1], 1 / bw[k, 0]], -1)); spray = rng.random(n) < (.5, .17, .12, .08)[detail]; L = big * (rng.uniform(.70, 1.35, n) * np.where(spray, 2.1, 1))[:, None];          # a few are whole sprays: thin.py keeps the big ones longest, so the edge of a crown stays ragged from across the bay
-        side = norm(np.cross(out, rng.normal(0, 1, (n, 3)))); fly = (rng.random(n) < .34) | spray & (rng.random(n) < .7)          # some stand straight out
-        t = norm(side + out * np.where(fly, 1.5, rng.uniform(-.1, .75, n))[:, None] + (0, -.35, 0)); face = norm(np.cross(t, np.cross(out + rng.normal(0, .35, (n, 3)), t))); b = np.cross(face, t); o = c + out * rng.uniform(-.06, .04, n)[:, None]; pt = lambda u, v, w: o + b * L * u + t * L * v + face * L * w
+        side = norm(np.cross(out, rng.normal(0, 1, (n, 3)))); fly = (rng.random(n) < .48) | spray & (rng.random(n) < .7)          # some stand straight out
+        t = norm(side + out * np.where(fly, 1.5, rng.uniform(-.1, .75, n))[:, None] + (0, -.35, 0)); face = norm(np.cross(t, np.cross(out + rng.normal(0, .35, (n, 3)), t))); b = np.cross(face, t); o = c + out * np.where(fly, rng.uniform(-.04, .17, n), rng.uniform(-.06, .05, n))[:, None]          # the edge is loose, so you never see the bough's own outline
+        pt = lambda u, v, w: o + b * L * u + t * L * v + face * L * w
         S = [pt(0, -1, 0), pt(.50, -.05, .16), pt(0, 1.25, -.12), pt(-.50, -.05, .16)]; T = np.stack([np.stack([S[0], S[1], S[2]], 1), np.stack([S[0], S[2], S[3]], 1)], 1)
         C = shade(k, d, f, c) * (rng.uniform(.86, 1.20, n) * np.where(rng.random(n) < .06, 1.35, 1))[:, None]; w = T.shape[1]; tip = np.array([.80, 1.0, 1.12])
         N = norm(out * .75 + face * .45); T1, N1, C1 = T.reshape(-1, 3, 3), np.repeat(np.repeat(N, w, 0)[:, None], 3, 1), np.repeat(C, w, 0)[:, None] * tip[None, :, None]

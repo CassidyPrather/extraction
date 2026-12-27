@@ -268,7 +268,7 @@ func t_vr() -> void:                                   # fingers that never leav
 	m.boat.s = 0.0; m.boat.place(); m.world.set_water(World.LOW); m.rig.place(m.world.ground(Vector3(28.0, -16.5, 7.4)), 0.0); await settle(0.4)
 	var hit := m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(r.head(), r.head() + Vector3.RIGHT * 12.0, 1)); r.place(Vector3(hit.position.x - 0.4, r.global_position.y + 0.05, hit.position.z), 0.0); await settle(0.4)
 	ok(await lean(Vector3.RIGHT, 0.9) < 0.02 and r.dim > 0.8, "a head in a wall goes dark (%.2f), it isn't thrown out" % r.dim); ok(await lean(Vector3.LEFT, 0.8) < 0.02 and r.dim < 0.1, "and comes out again")
-	m.world.set_water(-10.0); m.clock = 680.0; m.boat.s = 1.0; m.boat.place(); r.place(m.boat.global_transform * Vector3(2.6, -0.8, 0), 0.0); r.turn(2.0); var y := r.facing(); await until(func() -> bool: return m.stats.hauled > 0, 4); await settle(0.1); ok(m.boat.aboard and absf(wrapf(r.facing() - y, -PI, PI)) < 0.05, "climbing in leaves you facing the way you were")
+	m.world.set_water(-10.0); m.clock = 680.0; m.boat.s = 1.0; m.boat.place(); r.place(m.boat.global_transform * Vector3(2.6, -0.8, 0), 0.0); r.turn(2.0); var y := r.facing(); await until(func() -> bool: return m.stats.hauled > 0 and not r.busy, 4); await settle(0.1); ok(m.boat.aboard and absf(wrapf(r.facing() - y, -PI, PI)) < 0.05, "climbing in leaves you facing the way you were")
 	# the bell, by its rope
 	m.world.set_water(World.LOW); m.clock = 210.0; var b := m.life.bell.position; r.place(Vector3(b.x + 1.0, 0.2, b.z + 1.2), 0.0); await settle(0.4); var rope := Vector3(b.x + 0.72, 1.5, b.z + 0.60); hold(0, rope); squeeze(0, 0.0, 0.0); await settle(0.2); squeeze(0, 1.0, 0.0); await settle(0.2); m.life.swing = 0.0
 	ok(h.tug == "bell", "the bell rope is there to be pulled"); for k in 20: hold(0, rope + Vector3.DOWN * 0.02 * k); await settle(0.02)
@@ -346,7 +346,7 @@ func t_ashore() -> void:                              # home on foot, the edge o
 	# only the iron cat, home first, and by way of the lake
 	var L := m.letters; var h := m.rig.hands[0]; m.saving = true; m.started = true; m.clock = 735.0; m.world.set_water(World.FULL); m.rig.place(Vector3(20, -6, 20), 0.0); h.take(L.finds.ironcat); m.rig.put_in_bag(h)
 	ok(await until(func() -> bool: return m.rig.global_position.z < -80.0, 14), "the lake takes you home"); await settle(0.2); ok("ironcat" in m.recall().back, "and what is in your bag is yours even if you stop there"); m.saving = false
-	L.shelve(L.finds.ironcat); m.rig.bag.clear(); m.life.boats_out(); m.sleep(); await m.woke; await settle(0.3); ok(L.board.any(func(l: Letters.Letter) -> bool: return l.text == Letters.ALL[4].reply), "Oskar answers, though he was the first"); ok(m.life.boats.is_empty(), "the paper boats have gone by morning")
+	await until(func() -> bool: return not m.rig.busy, 3); L.shelve(L.finds.ironcat); m.rig.bag.clear(); m.life.boats_out(); m.sleep(); await m.woke; await settle(0.3); ok(L.board.any(func(l: Letters.Letter) -> bool: return l.text == Letters.ALL[4].reply), "Oskar answers, though he was the first"); ok(m.life.boats.is_empty(), "the paper boats have gone by morning")
 	# what is in the gun is in the gun tomorrow
 	for i in 6: m.gun.chamber[i] = 2
 	m.saving = true; m.rig.ammo = 12; m.save(); var s := m.recall(); ok(s.gun == 0.0 and s.ammo == 12.0, "an empty gun is saved empty"); m.saving = false

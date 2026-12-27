@@ -247,7 +247,7 @@ func _process(d: float) -> void:
 	for h in hands: hot = hot or h.global_position.distance_to(grip_of(holster)) < 0.22; filling = filling or ammo > 0 and (near_pouch(h) if h.item == null else h.item is Revolver and (h.item as Revolver).opening and (h.item as Revolver).breech().distance_to(pouch.global_position) < 0.24)
 	var bagging := near_bag(hands[0]) or near_bag(hands[1])
 	rounds.visible_instance_count = mini(ammo, 15)
-	for q in [[holster, 0.25 if hot else 0.0], [satchel, 0.18 if bagging else 0.0], [pouch, 0.22 if filling else 0.0]]: q[0].set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, q[1]))
+	for q in [[holster, 0.25 if hot and vr else 0.0], [satchel, 0.22 if bagging and vr else 0.0], [pouch, 0.22 if filling and vr else 0.0]]: q[0].set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, q[1]))
 	lay_out_bag(bagging, d); shade_to("dark", maxf(dark, maxf(dim, lids)))
 	tired = move_toward(tired, 0.0, d * 0.07); shade_to("edge", maxf(clampf(tired, 0, 1) * 0.9, blinker)); shade_to("lens", lens)
 
@@ -378,6 +378,8 @@ func flat_hands(d: float) -> void:
 		if h.item is Revolver: at = Vector3(0.13 * s, -0.19, -0.50); b = Basis.IDENTITY
 		if h.item is Revolver and (h.item as Revolver).opening: at = Vector3(0.10 * s, -0.17, -0.36); b = Basis(Vector3.FORWARD, 0.3 * s) * Basis(Vector3.RIGHT, 0.5)
 		if h.item and h.item.has_method("desk"): at += h.item.desk()
+		var ask := PhysicsRayQueryParameters3D.create(cam.global_transform * Vector3(at.x * 0.5, at.y * 0.5, 0.0), cam.global_transform * Vector3(at.x, at.y, at.z - 0.26), 1); var wall := get_world_3d().direct_space_state.intersect_ray(ask)
+		if wall: var back := minf(ask.to.distance_to(wall.position), 0.36); at += Vector3(-0.05 * s, -0.35, 1.0) * back          # up against a wall you fold your arms in
 		var t := cam.global_transform * Transform3D(b, at)
 		if i == 0 and aim_at != Vector3.INF: t.basis = Basis.looking_at(aim_at - (t.origin + Vector3.UP * Revolver.BORE), Vector3.UP)
 		elif h.item is Revolver and not (h.item as Revolver).opening: t.basis = Basis.looking_at(cam.global_position - cam.global_basis.z * 30.0 - (t.origin + cam.global_basis.y * Revolver.BORE), Vector3.UP)
@@ -408,7 +410,7 @@ func desk_take() -> void:                              # E: pick up, or put away
 		if r.item: stow(r)
 		if i is Letters.Find and i.can_bag() and bag.size() < BAG and i.where == "" and i.part != "cornet": r.take(i); put_in_bag(r)
 		else: r.take(i)
-		r.grip = 1.0; r.gripped = true
+		r.gripped = r.item != null; r.grip = 1.0 if r.item else 0.0          # what went into the bag has left the hand
 	elif bag.size() > 0 and Main.it.at_shelf():
 		if r.item: stow(r)
 		var j: Item = bag[-1]; r.take(j); Main.it.shelve(r, j)

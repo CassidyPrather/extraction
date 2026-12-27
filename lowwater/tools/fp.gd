@@ -18,6 +18,9 @@ func _ready() -> void:
 			"note": r.hands[0].take(m.letters.board[0])
 			"lantern": m.lantern_to_hand()
 			"belt": r.flat_pitch = -1.15
+			"wall": r.place(Vector3(3.62, 1.2, -89.25), -PI / 2)          # as close as you can stand to it
+			"wallgun": r.place(Vector3(3.62, 1.2, -89.25), -PI / 2); r.desk_draw()
+			"bagged": r.flat_pitch = -1.15; r.hands[0].take(m.letters.finds.tin); r.put_in_bag(r.hands[0])
 			"empty": pass
 			_: r.hands[0].take(m.letters.finds[k])
 		for h in r.hands: h.gripped = h.item != null; h.grip = 1.0 if h.item else 0.0

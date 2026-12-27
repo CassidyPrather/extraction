@@ -15,7 +15,7 @@ from meshoptimizer import simplifier
 
 TILE, WEED = 4, 6
 LEAVES = [1, 1, 1, .85, .6, .42, .28, .15, .06]             # leaves can't be merged: a tree further off has fewer. But across the lake a tree is one lump, and all of them stay
-CROWNS = [1, .85, .45, .24, .13, .06, 0, 0, 0]            # a tree's boughs are whole without them, and have leaves painted on
+CROWNS = [1, 1, .90, .74, .50, .20, .04, 0, 0]            # a tree's boughs are whole without them, and have leaves painted on
 FLANKS = .06
 STEPS = [.0022, .008, .02, .045, .1, .22, .5, 1.1, 2.5]
 OPT = mo.SIMPLIFY_ERROR_ABSOLUTE

@@ -107,3 +107,23 @@ for i in range(3600):
     tone = q.random(); J, I = J[on], I[on]; e, s_ = e[on], s[on]; T_[J, I] = tone; H_[J, I] = (.10 * s_ + .16 * e - .10 * e ** 6); L_[J, I] = (.80 + .16 * s_ + .06 * (t[on] > 0)) * np.where(e < .07, .80, 1); C_[J, I] = i
 gx, gy = np.gradient(gaussian_filter(H_, .8, mode='wrap'), axis=1), np.gradient(gaussian_filter(H_, .8, mode='wrap'), axis=0); same = gaussian_filter((np.abs(np.gradient(C_, axis=0)) + np.abs(np.gradient(C_, axis=1)) > 0) * 1.0, .7, mode='wrap') < .3
 Image.fromarray((np.stack([np.clip(.5 - gx * 11 * same, 0, 1), np.clip(.5 - gy * 11 * same, 0, 1), np.clip(L_, 0, 1), T_], -1) * 255).astype('uint8'), 'RGBA').save('build/leaf.png')
+
+# turf looked down on: blades fallen over one another, dark where they go in, a dead one here and there, clover between. A metre and three quarters, a blade about a hand long
+q = np.random.default_rng(61); L_, C_, T_, H_ = np.zeros((M, M)) + .16, np.zeros((M, M)), np.zeros((M, M)) + .3, np.zeros((M, M)); lie = gaussian_filter(np.random.default_rng(62).normal(size=(M, M)), M / 9, mode='wrap'); lie = lie / lie.std(); thin_ = gaussian_filter(np.random.default_rng(63).normal(size=(M, M)), M / 14, mode='wrap'); thin_ = thin_ / thin_.std()
+for i in range(15000):
+    f = i / 15000; cx, cy = q.integers(0, M, 2)
+    if q.random() < .30 * np.clip(thin_[cy, cx], 0, 1.6): continue          # and thinner in places, where the ground is seen
+    if q.random() < .018:                                      # a clover: three leaves about a stalk
+        a0 = q.random() * 6.28; r0 = q.uniform(5.5, 8.5)
+        for j in range(3):
+            a = a0 + j * 2.094; R = int(r0 * 1.3); v, u = np.mgrid[-R:R + 1, -R:R + 1]; d_ = np.hypot(u, v * 1.0) / r0; on = d_ < 1; J, I = int(cy + math.sin(a) * r0 * .95) + v, int(cx + math.cos(a) * r0 * .95) + u; J, I = J % M, I % M
+            L_[J, I] *= 1 - .4 * (d_ < 1.25) * ~on; w_ = np.abs(d_ - .62) < .11; J, I = J[on], I[on]; L_[J, I] = np.where(w_[on], .66, .50 + .10 * d_[on]); T_[J, I] = .06; H_[J, I] = .5 + .05 * (1 - d_[on] ** 2); C_[J, I] = i * 4 + j
+        continue
+    a = lie[cy, cx] * .9 + q.normal(0, .62); L = q.uniform(40, 86) * (.7 + .3 * f); w = q.uniform(1.7, 3.1); bend = q.normal(0, .30); n = int(L * 1.2); s = np.linspace(0, 1, n); th = a + bend * s * 2; px, py = cx + np.cumsum(np.cos(th)) * L / n, cy + np.cumsum(np.sin(th)) * L / n; nx, ny = -np.sin(th), np.cos(th)
+    tone = q.random(); ht = .25 + .75 * f
+    for off in np.arange(-w - 1.6, w + 1.61, .55):
+        half = w * (1 - s ** 2.2) ** .8 + .25; J, I = np.round(py + ny * off).astype(int) % M, np.round(px + nx * off).astype(int) % M; on = np.abs(off) <= half; e = np.clip(off / half, -1, 1); sh = ~on & (np.abs(off) < half + 1.6) & (s > .10)
+        L_[J[sh], I[sh]] = np.minimum(L_[J[sh], I[sh]], L_[J[sh], I[sh]] * .90); J, I, s_, e_ = J[on], I[on], s[on], e[on]
+        L_[J, I] = (.22 + .60 * s_ ** .55 * ht + .14 * f) * (1.0 + .13 * e_) * np.where(np.abs(e_) < .16, .86, 1); T_[J, I] = tone; H_[J, I] = .3 * f + .12 * s_ + .10 * (1 - e_ ** 2); C_[J, I] = i * 4 + 3
+H_ = gaussian_filter(H_, .7, mode='wrap'); L_ = gaussian_filter(L_, .45, mode='wrap'); gx, gy = np.gradient(H_, axis=1), np.gradient(H_, axis=0)
+Image.fromarray((np.stack([np.clip(.5 - gx * 2.4, 0, 1), np.clip(.5 - gy * 2.4, 0, 1), np.clip(L_, 0, 1), T_], -1) * 255).astype('uint8'), 'RGBA').save('build/turf.png')
