@@ -2,9 +2,11 @@
 
 A triangle goes only where shape, colour and baked light stay as they were. Each block then gets versions for further
 off, each with the size of its worst mistake in metres, so the game can pick the one whose mistakes are under a pixel or two."""
-import ctypes, json, struct, sys, time
+import ctypes, json, math, struct, sys, time
 from multiprocessing import Pool
 import numpy as np
+from embreex.rtcore_scene import EmbreeScene
+from embreex.mesh_construction import TriangleMesh
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 from scipy.sparse.csgraph import connected_components
@@ -47,6 +49,16 @@ def delicate(i, p, kind):
     k = np.floor(kind[T[:, 0]] + .5); far = np.linalg.norm(hi - lo, axis=1); return (((far < .5) | (edge < .035)).astype(int) + ((far < .2) & (edge < .02)))[l] * ~np.isin(k, (WEED, TILE))
 
 
+def slender(i, p):
+    """Which triangles belong to something as thin as a rope: from inside it the way out is near, both straight through and to one side."""
+    T = i.reshape(-1, 3); c = p[T]; n = np.cross(c[:, 2] - c[:, 0], c[:, 1] - c[:, 0]); L = np.linalg.norm(n, axis=1, keepdims=True); n = n / np.maximum(L, 1e-12); g = c.mean(1)
+    s = EmbreeScene(); TriangleMesh(s, c.astype(np.float32)); go = lambda o, d: s.run(o.astype(np.float32), d.astype(np.float32), query='DISTANCE')
+    a = go(g - n * 4e-4, -n); mid = g - n * (np.minimum(a, .2) / 2)[:, None]; best = np.full(len(T), 9.)
+    u = np.cross(n, np.where(np.abs(n[:, 1:2]) < .8, [[0., 1, 0]], [[1., 0, 0]])); u /= np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-9); v = np.cross(n, u)
+    for k in range(6): d = u * math.cos(k * math.pi / 6) + v * math.sin(k * math.pi / 6); best = np.minimum(best, go(mid, d) + go(mid, -d))
+    return (a < .10) & (best < .13)
+
+
 def recorner(i, p, a, more):
     """A slab's top, simplified, may be left standing on the corners of its rounded rim, and is then shaded as if it were folded.
     Where a corner leans well away from its triangle and a point close by lies as the triangle does, it gets a copy of its own:
@@ -87,10 +99,11 @@ def thin(job):
             fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e) for k, e in ((fine == 0, .0015), (fine == 1, .0004), (fine == 2, .00012)) if k.any()])
         lods, more = [], {}
         if not small and len(i) > 900:
-            last = len(i); kind = np.floor(a[i[::3], 9] + .5); twig, roof, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, (kind != WEED) & (kind != TILE))); r = leaves(twig, p) if len(twig) else None
+            last = len(i); kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; body = (kind != WEED) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (kind == WEED, kind == TILE, body & rod, body & ~rod)); r = leaves(twig, p) if len(twig) else None
             for e, part_ in zip(STEPS, LEAVES):
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1), e, part != 'ground', part == 'ground') if len(rest) else rest
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
+                if len(rods): j = np.r_[j, fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True)]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e, .02), .3, .04), min(e, .02))]          # tiles get plainer but never go, or there'd be holes
                 if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
                 j = j.astype(np.uint32)

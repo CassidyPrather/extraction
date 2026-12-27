@@ -7,21 +7,30 @@ import numpy as np
 from kit import *
 import props as pr
 
-WALL, PIER, TRIM = '#c9bfaa', '#b3aa98', '#d6cfbc'
+WALL, PIER, TRIM = '#b3a892', '#a69c88', '#cfc6b0'
 BAYS, TOP, FOOT, LEAN = 25, 6.0, -42.0, .24
 HOUSES = {8: 0, 12: 1, 16: 0}                          # bay -> is it the tall one
 at_t = lambda t: np.array([254 + 46 * math.cos(math.radians(t)), 0, 58 + t * 3.9])
 
 
+def aged(m, seed):
+    """What a hundred years of a lake going up and down leave on the last thing built: dark to where it mostly stood, pale above that, and streaks under every ledge."""
+    P = np.asarray(m.P[-1]); w = np.array([m.point(q) for q in P.reshape(-1, 3)]); a = w[:, 2]; y = w[:, 1]
+    n = lambda f, g, k: fbm(np.stack([a * f, y * g, a * 0 + seed * 7.1 + k], 1), 3) - .5
+    line = 1.2 + 2.2 * n(.05, 0, 1); wet = np.clip((line - y) / .9 + .5, 0, 1); streak = np.clip(n(.55, .02, 2) * 5, 0, 1); k = (1 - .40 * wet) * (1 - .34 * streak * np.clip((y + 14) / 14, .25, 1)); pale = np.exp(-((y - line - 1.0) / .7) ** 2)
+    m.C[-1] = np.asarray(m.C[-1]) * (k * (1 + .22 * pale)).reshape(-1, 3, 1) * (1 - wet.reshape(-1, 3, 1) * np.array([.02, -.03, .06]))
+
+
 def lamps_lit(m, w, h, color='#5e4526'): m.quad((-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h, 0), (-w / 2, h, 0), color, GLOW, (0, 0, 1), solid=False)
 
 
-def battered(m, w0, w1, y0, y1, out, color, kind, nx, ny):
+def battered(m, w0, w1, y0, y1, out, color, kind, nx, ny, spread=0.0):
     """A pier against the leaning face: w0 wide at the bottom, w1 at the top, standing `out` proud of the wall."""
     z = lambda y: (TOP - y) * LEAN
     w = lambda y: w0 + (w1 - w0) * (y - y0) / (y1 - y0)
-    m.grid(lambda u, v: (lambda y: np.stack([(u - .5) * w(y), y, z(y) + out], -1))(y0 + v * (y1 - y0)), nx, ny, color, kind, solid=False)
-    for s in (-1, 1): m.grid(lambda u, v: (lambda y: np.stack([s * w(y) / 2 + 0 * u, y, z(y) + out * (1 - u if s > 0 else u)], -1))(y0 + v * (y1 - y0)), 1, ny, color, kind, solid=False)
+    deep = lambda y: out * (1 + spread * np.clip((y1 - y) / (y1 - y0), 0, 1))          # they stand further out the lower they go
+    m.grid(lambda u, v: (lambda y: np.stack([(u - .5) * w(y), y, z(y) + deep(y)], -1))(y0 + v * (y1 - y0)), nx * 3, ny * 2, color, kind, solid=False); aged(m, 2)
+    for s in (-1, 1): m.grid(lambda u, v: (lambda y: np.stack([s * w(y) / 2 + 0 * u, y, z(y) + deep(y) * (1 - u if s > 0 else u)], -1))(y0 + v * (y1 - y0)), 1, ny * 2, color, kind, solid=False); aged(m, 2)
 
 
 def sash(m, w, h, arch, color=CHALK):
@@ -82,7 +91,7 @@ def build(m, rng, dial, marks):
         t0, t1 = -48 + b * 96 / BAYS, -48 + (b + 1) * 96 / BAYS; p, q = at_t(t0), at_t(t1); d = q - p; L = float(np.linalg.norm(d)); c = (p + q) / 2
         yaw = math.degrees(math.atan2(-d[2], d[0]))
         with m.at((c[0], 0, c[2]), yaw=yaw):
-            m.grid(lambda u, v: (lambda y: np.stack([(u - .5) * (L + .4), y, (TOP - y) * LEAN], -1))(FOOT + v * (TOP - FOOT)), 5, 16, WALL, ASHLAR, **o)
+            m.grid(lambda u, v: (lambda y: np.stack([(u - .5) * (L + .4), y, (TOP - y) * LEAN], -1))(FOOT + v * (TOP - FOOT)), 22, 34, WALL, ASHLAR, **o); aged(m, 1)
             m.box((L, .55, .7), TRIM, STONE, .1, pos=(0, 1.7, (TOP - 1.7) * LEAN + .1), **o); m.box((L, .4, .5), TRIM, STONE, .1, pos=(0, -13.0, (TOP + 13) * LEAN + .1), **o)
             n = 6; w = L / n
             with m.at((-L / 2, 3.6, 1.55)): m.wall(L, 2.3, [((i + .5) * w - .86, 0, (i + .5) * w + .86, 1.65, .86) for i in range(n)], 1.6, TRIM, PIER, STONE, STONE, False, **o)
@@ -100,7 +109,7 @@ def build(m, rng, dial, marks):
         if b in HOUSES or b - 1 in HOUSES: continue
         t = -48 + b * 96 / BAYS; p = at_t(t); d = at_t(t + .5) - at_t(t - .5); yaw = math.degrees(math.atan2(-d[2], d[0]))
         with m.at((p[0], 0, p[2]), yaw=yaw):
-            battered(m, 3.6, 2.7, FOOT, 5.0, 1.9, PIER, ASHLAR, 1, 14)
+            battered(m, 3.6, 2.7, FOOT, 5.0, 1.9, PIER, ASHLAR, 1, 14, 1.1)
             for y, w, h, z in ((5.2, 3.2, .7, 2.0), (6.3, 2.5, 1.6, 1.75), (7.4, 3.1, .5, 1.75), (8.0, 2.4, .9, 1.75), (8.55, 2.9, .4, 1.75)): m.box((w, h, w + .4), TRIM if h < .75 else PIER, STONE, .10, pos=(0, y, z - .6), **o)
             if b % 2:
                 with m.at((0, 8.75, 1.15)): m.lathe([(.55, 0), (.55, .35), (.26, .6), (.13, 1.0), (.10, 3.6), (.24, 3.8), (.24, 3.95)], '#33474a', METAL, 8, **o); m.ball(.46, '#8a6c40', GLOW, (0, 4.35, 0), 1, 10, 7, solid=False); m.lathe([(.5, 4.62), (.3, 4.85), (.06, 5.1), (0, 5.2)], '#33474a', METAL, 8, **o)

@@ -27,27 +27,61 @@ def flags(m, L, D, rng, y=.04):
     m.quad((-L / 2, y, D / 2), (L / 2, y, D / 2), (L / 2, y, -D / 2), (-L / 2, y, -D / 2), STN, STONE, (0, 1, 0)); pr.drop(m)
 
 
-def glazing(m, c, y0, w, spring, r, rng, keep=.5):
-    """Leaded lights in a round-headed window, z = 0 in the middle of the wall: what glass is left still takes the light."""
-    top = lambda x: spring + math.sqrt(max(r * r - (x - c) ** 2, 0)) if r > 0 else spring
+def cut(poly, o, d):
+    """A convex pane cut along the line through o in direction d: what lies to its left, and to its right."""
+    out = []
+    for s in (1, -1):
+        q = []
+        for a, b in zip(poly, poly[1:] + poly[:1]):
+            u, v = (s * (d[0] * (p[1] - o[1]) - d[1] * (p[0] - o[0])) for p in (a, b))
+            if u >= 0: q.append(a)
+            if u * v < 0: k = u / (u - v); q.append((a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k))
+        out.append(q if len(q) > 2 else None)
+    return out
+
+
+def glazing(m, c, y0, w, spring, r, rng, keep=.80, what=0):
+    """A round-headed window of leaded glass, z = 0 in the middle of the wall: one big plain picture in each, with the lake's work in it.
+    what: 0 the sun over the water, 1 a boat, 2 a fish, 3 a heron and the moon."""
     e = r - .012; pr.rod(m, [(c + e, y0, 0), *[(c + e * math.cos(t), spring + e * math.sin(t), 0) for t in np.linspace(0, math.pi, 17)], (c - e, y0, 0)], .028, STN, STONE)          # the rebate it's all set in
-    nx = 4; dx = w / nx; dy = .30
-    for i in range(1, nx): x = c - w / 2 + i * dx; m.box((.035 if i == nx // 2 else .016, top(x) - y0, .04 if i == nx // 2 else .016), IRONB if i != nx // 2 else STN, METAL if i != nx // 2 else STONE, .003, pos=(x, (top(x) + y0) / 2, 0), solid=False)
-    y = y0 + dy
-    while y < spring + r - .1:
-        h = w / 2 if y < spring else math.sqrt(max(r * r - (y - spring) ** 2, 0)); k = round((y - y0) / dy) % 4 == 0
-        m.box((h * 2, .03 if k else .014, .03 if k else .014), IRONB, METAL, .003, pos=(c, y, 0), solid=False); y += dy
-    for i in range(nx):
-        for j in range(int((spring + r - y0) / dy) + 1):
-            xa, xb = c - w / 2 + i * dx + .010, c - w / 2 + (i + 1) * dx - .010; ya, yb = y0 + j * dy + .008, y0 + (j + 1) * dy - .008; low = min(top(xa), top(xb))
-            edge = 1.35 - .5 * abs((j + .5) * dy / (spring + r - y0) - .15)              # what the water couldn't reach round the edges stayed in best
-            if ya > low - .03 or rng.random() > keep * edge: continue
-            yb1, yb2 = min(yb, top(xa)), min(yb, top(xb)); col = np.asarray(rgb(PANES[(i * 2 + j * 3 + int(c * 7)) % 6 if (i + j) % 2 else 4])) * rng.uniform(.8, 1.1)
-            P = [(xa, ya), (xb, ya), (xb, yb2), (xa, yb1)]
-            if rng.random() < .3: P.pop(int(rng.integers(0, 4)))                          # half a pane
-            for s in (1, -1):
-                q = [(p[0], p[1], .002 * s) for p in (P if s > 0 else P[::-1])]
-                m.tris([[q[0], q[a], q[a + 1]] for a in range(1, len(q) - 1)], [[(0, 0, s)] * 3] * (len(q) - 2), col, WEED, solid=False)
+    for k in (.27, .55, .82): m.box((w, .03, .03), IRONB, METAL, .003, pos=(c, y0 + (spring - y0) * k * 1.16, -.012), solid=False)          # iron across, to hold it against the wind
+    e = r - .03; frame = [(-e, 0), (e, 0)] + [(e * math.cos(t), spring - y0 + e * math.sin(t)) for t in np.linspace(0, math.pi, 13)]; top = spring - y0 + r
+    lead = lambda P, R=.009, shut=True: m.tube([(c + x, y0 + y, 0) for x, y in (list(P) + [P[0]] if shut else P)], R, '#3b3a38', METAL, 5, solid=False)
+    def pane(P, col, z=0.):
+        col = np.asarray(rgb(col)) * rng.uniform(.86, 1.10)
+        for s in (1, -1):
+            q = [(c + x, y0 + y, (.0015 + z) * s) for x, y in (P if s > 0 else P[::-1])]; m.tris([[q[0], q[a], q[a + 1]] for a in range(1, len(q) - 1)], [[(0, 0, s)] * 3] * (len(q) - 2), col, WEED, solid=False)
+    def split(cells, o, d, where=lambda q: True):
+        out = []
+        for q in cells: out += [a for a in cut(q, o, d) if a] if where(np.mean(q, 0)) else [q]
+        return out
+    sea = [.95, 1.0, .80, .62][what]; sun = [(0, 1.95), (.26, 2.85), (-.22, 2.72), (.20, 2.70)][what]; cells = split([frame], (0, sea), (1, .05))
+    for k, a in enumerate((8, 52, 97, 139)): cells = split(cells, sun, (math.cos(math.radians(a)), math.sin(math.radians(a))), lambda q: q[1] > sea)          # light goes out from it in rays
+    for k in range(1, 3): cells = split(cells, (0, sea * k / 3), (1, (-.10, .08)[k % 2]), lambda q: q[1] < sea)
+    cells = split(cells, (.12, 0), (.25, 1), lambda q: q[1] < sea / 3 or q[1] > sea * 2 / 3 and q[1] < sea); cells = split(cells, (-.2, 0), (-.2, 1), lambda q: sea / 3 < q[1] < sea * 2 / 3)
+    night = what == 3; sky, water = (['#3d5f8c', '#5a7fa6', '#4a5590', '#6d8fb0'], ['#27566e', '#2f7378', '#3a6a92']) if night else (['#e8cf86', '#efe0b2', '#e2b45c', '#f0d9a0'] if what == 0 else ['#a9cbd0', '#d9e2c8', '#8fb9c8', '#e6dcae'], ['#2f7d92', '#3f9a94', '#2d5f8a'])
+    for n, q in enumerate(cells):
+        lead(q); x, y = np.mean(q, 0)
+        if rng.random() > keep:                                      # knocked out, or a shard of it left in the lead
+            if rng.random() < .35: continue
+            a = rng.uniform(0, TAU); q = cut(q, (x + rng.normal(0, .06), y + rng.normal(0, .06)), (math.cos(a), math.sin(a)))[0]
+            if q is None: continue
+        pane(q, (water if y < sea else sky)[n % (3 if y < sea else 4)])
+    disc = lambda x, y, a, b, n=20, t0=0.: [(x + a * math.cos(t), y + b * math.sin(t)) for t in np.linspace(0, TAU, n + 1)[:-1] + t0]
+    def shape(P, col, z=.003): pane(P, col, z); lead(P, .011)
+    shape(disc(*sun, *[(.27, .27), (.13, .13), (.13, .13), (.19, .19)][what]), '#e9e4cf' if night else '#e8852e')
+    if what == 1:
+        shape([(-.44, .98), (-.30, .74), (.28, .74), (.46, 1.02)], '#a8362c', .005); lead([(0, .98), (0, 2.35)], .014, False)
+        shape([(.04, 1.10), (.45, 1.14), (.04, 2.24)], '#f2ead0'); shape([(-.04, 1.10), (-.04, 2.02), (-.38, 1.12)], '#d99a3a')
+    if what == 2:
+        a = math.radians(38); turn = lambda P: [(x * math.cos(a) - y * math.sin(a), 1.45 + x * math.sin(a) + y * math.cos(a)) for x, y in P]
+        shape(turn([(-.36, 0), (-.58, .20), (-.52, 0), (-.58, -.20)][:2] + [(-.50, 0)]), '#d9832f'); shape(turn([(-.36, 0), (-.50, 0), (-.58, -.20)]), '#c96a2a')
+        shape(turn(disc(0, 0, .42, .185, 22)), '#d8553a', .004); shape(turn([(-.02, .175), (.16, .15), (-.14, .33)][::1]), '#d9832f'); lead(turn([(.20, .15), (.14, 0), (.20, -.15)]), .010, False); shape(turn(disc(.29, .045, .035, .035, 10)), '#f2ead0', .007)
+    if what == 3:
+        for x in (-.10, .02): lead([(x, .18), (x + .02, .95)], .012, False)
+        shape([(-.40, 1.02), (-.10, .86), (.14, .98), (.18, 1.20), (.02, 1.32), (-.16, 1.26)], '#e4e2d4', .004); shape([(.06, 1.24), (.18, 1.14), (.27, 1.48), (.12, 1.84), (.04, 1.80), (.14, 1.50)][:3] + [(.17, 1.52)], '#d3d6cc', .005)
+        shape([(.17, 1.50), (.27, 1.48), (.16, 1.92), (.05, 1.92)], '#e4e2d4', .005); shape(disc(.13, 1.97, .10, .075, 12), '#e4e2d4', .006); shape([(.20, 2.01), (.20, 1.93), (.52, 1.90)], '#d9832f', .005)
+        for x, h in ((-.46, .95), (-.38, .72), (.40, .86)): lead([(x, .05), (x + .05, h)], .008, False); shape(disc(x + .06, h + .06, .025, .09, 8), '#8a5a34', .004)
 
 
 def truss(m, D, H, rise, rng):

@@ -37,7 +37,7 @@ def blob(m, start, amp, f, seed=0):
 def boat(m):
     rng = np.random.default_rng(2); L, B, H = 5.8, 2.15, .72
     with m.at(yaw=180): hull(m, L, B, H, BLUE, rng, CREAM)
-    for i in range(7): pr.plank(m, (.200, .032, 3.7 - .55 * abs(i - 3)), WOODL, (-.63 + i * .21, .24, 0), rng, .006, .12, solid=None)
+    for i in range(7): pr.plank(m, (.200, .032, 3.7 - .55 * abs(i - 3)), rgb('#a59680') * (1.12, 1.0, .84, .70)[abs(i - 3)] * rng.uniform(.94, 1.05), (-.63 + i * .21, .24, 0), rng, .006, .12, solid=None, kind=DEAD)          # bottom boards, scrubbed pale where people stand
     for z in (-1.0, .0, 1.0): m.box((1.35, .05, .07), WOODD, WOOD, .008, pos=(0, .20, z), solid=False)
     for x, z in ((.98, 1.0), (.98, -1.15)):                       # the two iron fairleads the rope runs through
         m.box((.10, .035, .30), IRON, METAL, .008, pos=(x, .80, z), fine=True, solid=False)

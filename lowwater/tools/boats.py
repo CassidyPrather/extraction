@@ -25,7 +25,7 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
     bottom = pr.tint('#7a3d31', rng)
     for side in (-1, 1):
         for i in range(N):
-            a, b = knots[i], knots[i + 1]; c = pr.tint(bottom if i < 2 else color, rng, .9, 1.08); w = pr.tint(WOODL, rng, .74, 1.0)
+            a, b = knots[i], knots[i + 1]; c = pr.tint(bottom if i < 2 else color, rng, .9, 1.08); w = pr.tint(WOODL, rng, .86, 1.04) * [.30, .42, .62, .82, .96, 1.04, 1.06][i]          # oiled at the top, black with bilge at the bottom
             lit = lambda V, c=c: np.broadcast_to(c, V.shape) * np.interp(np.linspace(0, 1, V.shape[1]), [0, .30, .75, 1], [1.12, 1.0, .92, .50 if i < N - 1 else .92])[None, :, None]          # each one shades the top of the next
             m.grid(lambda u, v: at(along(u), a + (b - a) * v, side, LAP * (1 - v)), 34, 4, lit, WOOD if bare(c) else PAINT, solid=False); face(axis)
             if i:                                             # copper rivets, clenched every span along the lap
@@ -53,7 +53,7 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
     _, k, h = lines(np.array(1.0)); m.box((.072, h - k + .17, .115), trim, WOOD, .014, pos=(0, (h + k) / 2 + .045, L / 2 + .012), solid=False, fine=True)          # the stem
     q = np.linspace(-1, 1, 33)
     for z in np.arange(-L / 2 + .06, L / 2 - .32, .345):      # ribs, bent in one piece from gunwale to gunwale
-        s = np.full(33, z * 2 / L); P = at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), -TH - .011); o = at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), 1.0) - at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), 0.0); bar(P, norm(o), (0, 0, 1), -.011, .012, -.018, .018, pr.tint(WOODC, rng, .85, 1.1), .005)
+        s = np.full(33, z * 2 / L); P = at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), -TH - .011); o = at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), 1.0) - at(s, np.abs(q) * .985, np.where(q < 0, -1, 1), 0.0); bar(P, norm(o), (0, 0, 1), -.018, .012, -.023, .023, pr.tint(WOODD, rng, .70, .92), .006)
     b, k, h = (float(x) for x in lines(np.array(-1.0))); top = H * 1.02; ys = np.linspace(k, top, 5)
     for y0, y1 in zip(ys, ys[1:]):                            # the stern board, four planks
         for dz, c, sg in ((-.006, pr.tint(color, rng, .9, 1.08), -1), (.034, pr.tint(WOODL, rng, .74, 1.0), 1)):

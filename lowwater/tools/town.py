@@ -334,14 +334,14 @@ def rooms(m, w, d, n, sh, kind, rng):
     f = lambda k, x, z, yaw=0, y=.03, **q: put(m, k, x, z, yaw, rng, y, **q)
     mark(m, 'rooms', kind, (0, 0, 0))
     if n > 1:      # an upstairs gallery across the back, with a stair up the side
-        gz = 0.2
+        gz = min(.2, idp - 3.69)          # how far out the gallery comes: there has to be room to step off the stair
         m.box((w - .7, .16, idp + gz), WOODC, WOOD, pos=(0, sh, -(idp - gz) / 2 - .02 + 0)); pr.drop(m); n_ = int((idp + gz) / .21)
         for i in range(n_): pr.plank(m, (w - .7, .045, (idp + gz) / n_ - .004), WOODL, (0, sh + .0575, gz - .02 - (i + .5) * (idp + gz) / n_), rng, .006, .03, solid=False)
         for i in range(int((w - 1) // .8)): m.box((.12, .20, idp + gz - .04), WOODD, WOOD, .012, pos=(-iw + .4 + i * .8, sh - .065, -(idp - gz) / 2 - .02), solid=False, fine=True)
         m.box((w - .7, .24, .10), WOODD, WOOD, .012, pos=(0, sh - .07, gz - .02), solid=False, fine=True)
         st, run = 13, .24; top, bot = gz, gz + .1 + st * run * .92; x0 = iw - 1.04
-        for i in range(st): pr.plank(m, (.98, .040, run + .045), WOODL, (iw - .52, (i + 1) * sh / st, gz + .1 + (st - i - .5) * run * .92), rng, .007, .1, solid=False); m.box((.96, sh / st - .03, .018), WOODC, WOOD, 0, pos=(iw - .52, (i + .5) * sh / st, gz + .1 + (st - i) * run * .92 - .03), solid=False)
-        for x in (x0 + .02, iw - .02): pr.beam(m, (x, -.10, bot + .02), (x, sh - .06, top + .10), .05, .30, WOODC, rng)          # strings carry the treads
+        for i in range(st): pr.plank(m, (1.00, .040, run + .045), WOODL, (iw - .51, (i + 1) * sh / st, gz + .1 + (st - i - .5) * run * .92), rng, .007, .1, solid=False); m.box((1.00, sh / st - .03, .018), WOODC, WOOD, 0, pos=(iw - .51, (i + .5) * sh / st, gz + .1 + (st - i) * run * .92 - .03), solid=False)
+        for x, e in ((x0 + .02, .05), (iw + .02, .062)): pr.beam(m, (x, -.10, bot + .02), (x, sh - .06, top + .10), e, .30, WOODC, rng)          # strings carry the treads, one of them against the wall
         m.col.append(np.array([[m.point(q) for q in t] for t in (((iw - 1.02, sh + .08, top), (iw, sh + .08, top), (iw, 0, bot)), ((iw - 1.02, sh + .08, top), (iw, 0, bot), (iw - 1.02, 0, bot)))]))
         def newel(x, y, z, h=1.08):
             with m.at((x, y, z)): m.box((.09, h, .09), WOODC, WOOD, .010, pos=(0, h / 2, 0), solid=False, fine=True); pr.turned(m, [(.030, h), (.040, h + .02), (.046, h + .05), (.036, h + .085), (0, h + .10)], WOODC, 12, solid=False)
@@ -661,15 +661,15 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
                         m.box((.29, o[3] - rng.uniform(0, .25), .06), np.asarray(rgb(dc)) * rng.uniform(.75, 1.1), WOOD, .012, pos=(o[0] + .16 + i * .305, o[3] / 2 - .1, -.62), solid=False)
                     for y in (.55, 1.75): m.box((2.4, .16, .05), WOODD, WOOD, .01, pos=(c, y, -.56), solid=False)
                 pr.arch(m, c, o[3] - 1.1, (o[2] - o[0]) / 2, 1.1, 11, .33, -.13, .17, STN, CHALK, rng, .028)
-            y, r = .25, 0
-            while y < H - .2:                       # proud blocks, not everywhere
-                x = .3 + (r % 2) * .4
-                while x < L - .5:
-                    bw = rng.uniform(.5, 1.0)
-                    if rng.random() < proud and x + bw < L and not any(o[0] - .5 < x + bw and x < o[2] + .5 and y < o[3] + .4 for o in holes):
-                        m.box((bw, .4, .16), STN if rng.random() < .4 else STN2, STONE, .05, pos=(x + bw / 2, y + .1, rng.uniform(-.055, -.02)), solid=False)
-                    x += bw + .04
-                y += .46; r += 1
+            ledge = [(q, H - .02, .06) for q in np.linspace(.3, L - .3, 9)] if parapet else []
+            for t, f, stones in courses(np.random.default_rng(3)):          # here and there one of the wall's own stones stands out from it
+                for y1 in np.arange(math.ceil((lo + t * 4) / 4) * 4 - t * 4, hi, 4) - lo:
+                    y0 = y1 - (f - t) * 4
+                    for c, d, _, _ in stones:
+                        for u in np.arange(math.floor(a / 4) * 4 + c * 4 - 4, b, 4) - a:
+                            v = u + (d - c) * 4
+                            if u < .05 or v > L - .05 or y0 < .1 or y1 > H - .05 or rng.random() > proud * 1.3 or any(o[0] - .5 < v and u < o[2] + .5 and y0 < o[3] + .4 for o in holes): continue
+                            e = rng.uniform(.03, .075); m.box((v - u - .03, y1 - y0 - .03, .2), STN, ASHLAR, .022, pos=((u + v) / 2, (y0 + y1) / 2, e - .1), solid=False); ledge += [(rng.uniform(u + .1, v - .1), y0 + .03, e * .5)]
             if parapet:
                 m.box((L, .8, .45), STN2, ASHLAR, .02, pos=(L / 2, H + .4, -.3))
                 k = max(1, round(L / 1.25))
@@ -677,7 +677,7 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
             if parapet and not arches:                       # flat stones along the top, behind the parapet
                 r2 = np.random.default_rng(int(L * 100)); x = 0.0; m.quad((0, H + .012, -.52), (L, H + .012, -.52), (L, H + .012, -1.12), (0, H + .012, -1.12), '#6d6455', STONE, (0, 1, 0), solid=False)
                 while x < L - .01: w = min(r2.uniform(.8, 1.45), L - x); w = L - x if L - x - w < .4 else w; m.box((w - .014, .12, .61), np.asarray(rgb(STN2)) * r2.uniform(.84, 1.08), STONE, .018, pos=(x + w / 2, H - .022 + r2.normal(0, .004), -.822), solid=False); x += w
-            weeds(m, [(q, H * rng.uniform(.3, .95), .1) for q in np.linspace(0, L, 24)], rng, int(L * 6), (.4, 1.6), .032, hang=True)
+            if ledge: weeds(m, ledge, rng, int(L * 6), (.4, 1.6), .032, hang=True)          # weed hangs where water drips
 
 
 def back_wall(m, rng):
@@ -726,7 +726,7 @@ def steps(m, x, z_top, y_top, y_bot, w, rng, run=.34, rise=.175):
 
 
 def dial(m):
-    """The church clock, a metre across the numerals: stone ring, enamel face, gilt hands. It stopped at the hour the valves closed."""
+    """The church clock, a metre across the numerals: stone ring, enamel face, and hands dark enough to read from the jetty. It stopped at the hour the valves closed."""
     INK = '#22262c'; o = dict(solid=False)
     m.lathe([(1.215, -.02), (1.215, .100), (1.195, .125), (1.150, .130), (1.120, .118), (1.075, .118), (1.050, .100), (1.045, .060)], CHALK, STONE, 72, **o)
     m.lathe([(1.050, .060), (1.0, .064), (.5, .068), (0, .070)], '#ddd6c2', METAL, 60, **o)
@@ -744,12 +744,12 @@ def dial(m):
                 w = W_[c] * k
                 for x0, x1, t in S_[c]: p0, p1 = x + x0 * w, x + x1 * w; L = math.hypot(p1 - p0, .236); h_ = m.at(((p0 + p1) / 2, 0, 0), yaw=math.degrees(math.atan2(p1 - p0, .236))); h_.__enter__(); m.box((t * k, .012, L), INK, METAL, 0, **o); h_.__exit__(None, None, None)
                 x += w
-    for an, l, wd, up in ((205, .56, .085, .088), (62, .86, .060, .108)):          # spade hands
+    for an, l, wd, up in ((205, .58, .150, .088), (62, .90, .105, .108)):          # spade hands
         with m.at((0, up, 0), yaw=an):
-            m.box((.030, .012, .55 * l + .19), '#c79a3e', METAL, .003, pos=(0, 0, (.19 - .55 * l) / 2), **o); m.box((.064, .014, .07), '#c79a3e', METAL, .004, pos=(0, 0, .17), **o)
+            m.box((.050, .012, .55 * l + .19), '#1d2836', METAL, .003, pos=(0, 0, (.19 - .55 * l) / 2), **o); m.box((.064, .014, .07), '#1d2836', METAL, .004, pos=(0, 0, .17), **o)
             z0, z1, z2 = -.54 * l, -.69 * l, -l; t = [[(0, .012, z0), (wd * .62, 0, z1), (0, .016, z1)], [(0, .012, z0), (0, .016, z1), (-wd * .62, 0, z1)], [(0, .016, z1), (wd * .62, 0, z1), (0, .002, z2)], [(0, .016, z1), (0, .002, z2), (-wd * .62, 0, z1)]]
-            m.tris(t, [[(s_ * .2, .98, 0)] * 3 for s_ in (1, -1, 1, -1)], '#c79a3e', METAL, solid=False)
-    m.lathe([(.055, .06), (.055, .118), (.045, .130), (0, .134)], '#c79a3e', METAL, 24, **o)
+            m.tris(t, [[(s_ * .2, .98, 0)] * 3 for s_ in (1, -1, 1, -1)], '#1d2836', METAL, solid=False)
+    m.lathe([(.055, .06), (.055, .118), (.045, .130), (0, .134)], '#1d2836', METAL, 24, **o)
 
 
 CHALKED = {0: ('#26221f', .16, '96 STEPS'), 1: ('#234a6b', .13, 'TOMAS GOT 97'), 2: ('#26221f', .10, 'TOMAS WAS LATE'), 6: ('#7d2f1d', .12, 'OSKAR SAT DOWN HERE'), 10: ('#26221f', .12, 'INES KNOWS A SHORT CUT'), 11: ('#7d2f1d', .13, "SHE WON'T TELL"), 12: ('#26221f', .13, 'NEARLY'), 13: ('#234a6b', .13, 'HOLD YOUR EARS!')}
@@ -848,14 +848,23 @@ def nave(m, x, z, rng):
                 with m.at((-L / 2, 0, D / 2)):
                     wi = [(L * (i + .5) / 4 - .6, 1.7, L * (i + .5) / 4 + .6, 5.2, .6) for i in range(4)]
                     m.wall(L, H, wi, .5, CREAM, CHALK, inset=.5)
-                    for o in wi:
+                    for i, o in enumerate(wi):
                         c = (o[0] + o[2]) / 2
                         pr.arch(m, c, 4.6, .6, .6, 9, .23, -.07, .13, STN, CHALK, rng)
                         for s in (-1, 1): m.box((.2, 2.9, .2), STN, STONE, .03, pos=(c + s * .7, 3.15, .02), solid=False)
                         m.box((1.8, .16, .4), STN, STONE, .04, pos=(c, 1.62, .06), solid=False)
-                        with m.at((0, 0, -.27)): church.glazing(m, c, 1.7, 1.2, 4.6, .6, rng)
+                        with m.at((0, 0, -.27)): church.glazing(m, c, 1.7, 1.2, 4.6, .6, rng, what=(i + (sz < 0) * 2) % 4)
                     for i in range(5):
-                        with m.at((L * i / 4, 0, .3)): m.box((.6, 4.6, .8), STN2, STONE, .06, pos=(0, 2.3, 0)); m.box((.7, .2, 1.0), STN, STONE, .05, pos=(0, 4.65, 0), solid=False)
+                        with m.at((L * i / 4, 0, 0)):             # a buttress in two stages, each with a sloped stone to throw the rain off
+                            for y0, y1, d, wd in ((0, .62, 1.02, .82), (.62, 2.7, .86, .66), (2.7, 4.55, .52, .60)): m.box((wd, y1 - y0, d + .1), STN2, ASHLAR, .025, pos=(0, (y0 + y1) / 2, d / 2 - .05))
+                            for y, d0, d1, wd in ((2.7, .86, .52, .74), (4.55, .52, 0, .68)):
+                                a = math.atan2(.42 if d1 else .55, d0 - d1); l_ = (d0 - d1) / math.cos(a) + .10
+                                with m.at((0, y + (d0 - d1) / 2 * math.tan(a) - .03, (d0 + d1) / 2 + .02), pitch=math.degrees(a)): m.box((wd, .11, l_), STN, STONE, .025, solid=False)
+                                P = np.array([(s * wd * .45, yy, zz) for s in (-1, 1) for yy, zz in ((y, d1 - .05), (y, d0 - .02), (y + (d0 - d1) * math.tan(a) - .04, d1 - .05))]); m.tris([P[[0, 1, 2]], P[[3, 5, 4]]], [[(-1, 0, 0)] * 3, [(1, 0, 0)] * 3], STN2, ASHLAR, solid=False)
+                            m.box((.90, .09, 1.10), STN, STONE, .03, pos=(0, .645, .49), solid=False)
+                    for a, b in zip([0, *[L * i / 4 + .33 for i in range(1, 4)]], [*[L * i / 4 - .33 for i in range(1, 4)], L]):          # between them a plinth, and a moulding under the eaves
+                        m.box((b - a, .62, .16), STN2, ASHLAR, .02, pos=((a + b) / 2, .31, .02), solid=False); m.box((b - a, .09, .24), STN, STONE, .03, pos=((a + b) / 2, .645, .03), solid=False)
+                    m.box((L, .13, .30), STN, STONE, .03, pos=(L / 2, 6.02, .05), solid=False); m.box((L, .10, .18), STN, STONE, .025, pos=(L / 2, 5.91, .03), solid=False)
         with m.at((0, 0, 0), yaw=90):
             with m.at((-D / 2, 0, L / 2)):
                 m.wall(D, H, [(D / 2 - 1, 0, D / 2 + 1, 3.4, 1.0)], .5, CREAM, CHALK, inset=.5)
@@ -1505,13 +1514,13 @@ if __name__ == '__main__':
                 elif isinstance(b, list): marks[a] = marks.get(a, []) + [q for q in b if q not in marks.get(a, [])]
         print('built %.1fs' % (time.time() - t), {n: sum(map(len, m.P)) for n, m, _ in built})
         # weeds don't block light; everything else does
-        occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, m.K) if k[0] != WEED or n in ('shore', 'meadow')]) for n, m, _ in built])
-        occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n in ('shore', 'meadow')]) for n, m, _ in built])
-        occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, m.K) if k[0] != WEED or n in ('shore', 'meadow')]) for n, m, _ in built])
+        occP = np.concatenate([np.concatenate([p for p, k in zip(m.P, m.K) if k[0] != WEED or n in ('shore', 'meadow')]).astype('f4') for n, m, _ in built])
+        occC = np.concatenate([np.concatenate([p for p, k in zip(m.C, m.K) if k[0] != WEED or n in ('shore', 'meadow')]).astype('f4') for n, m, _ in built])
+        occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, m.K) if k[0] != WEED or n in ('shore', 'meadow')]).astype('f4') for n, m, _ in built])
         fl = (np.cross(occP[:, 1] - occP[:, 0], occP[:, 2] - occP[:, 0]) * occN.sum(1)).sum(1) < 0; occP[fl] = occP[fl][:, ::-1]          # so a ray can tell the outside of a thing from the inside
         lamps = [(l, 4.4) for l in marks['lamps']]; gl = '../build/cache/glow.npy'
     ALL = Scene(occP, occC, lamps); ALL.s.run(np.zeros((1, 3), np.float32), np.array([[0, 1, 0]], np.float32))
-    with Pool(4) as pool:
+    with Pool(int(os.environ.get('JOBS', 4))) as pool:
         if same or not sys.argv[3:] or not os.path.exists(gl): glow(pool, occP, occN, gl); print('glow %.1fs' % (time.time() - t))
         res = dict(pool.imap_unordered(bake, [(n, m, rays, gl) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, 12, gl) for n, m in lite(built)], chunksize=1))
         if same or not sys.argv[3:]:                  # a stack of slices, buried points borrowing from their neighbours

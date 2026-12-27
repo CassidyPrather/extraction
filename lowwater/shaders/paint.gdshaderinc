@@ -139,8 +139,10 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 		tint = g.x * (1.0 - 0.6 * g.z); o.rough = 0.78;
 		if (k == 13) {                                   // paint: brush marks, then flaking off along the grain
 float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still paints the boathouse
-			float off = smoothstep(0.565 + kept, 0.60 + kept, broad.r * 0.40 + texture(g_noise, vec2(q.x * 0.33, q.y * 1.7)).r * 0.38 + texture(g_noise, vec2(q.x * 1.3, q.y * 7.0)).g * 0.22 + (1.0 - g.y) * 0.02);
-			c = mix(c * (0.90 + 0.30 * (g.x - 0.74)) * (0.86 + 0.28 * broad.g), vec3(0.225, 0.175, 0.125) * g.x, off); tint = 1.0 - 0.5 * g.z * off; o.rough = mix(0.55, 0.85, off);
+			// it goes where rain sits, where boots reach and where the lake has been at it: a few big places, each with a rim of primer. The rest is whole
+			float worn = broad.r * 0.46 + fine.r * 0.30 + texture(g_noise, vec2(q.x * 0.42, q.y * 1.5)).r * 0.20 + (0.5 - g.y) * 0.03 + 0.045 * up - kept, e = 0.003 + min(fwidth(worn), 0.03);
+			float off = smoothstep(0.545 - e, 0.545 + e, worn), prime = smoothstep(0.527 - e, 0.527 + e, worn), lip = smoothstep(0.012 + e, 0.0, worn - 0.545) * off;
+			vec3 coat = c * (0.95 + 0.20 * (g.x - 0.74)) * (0.88 + 0.24 * broad.g); c = mix(mix(coat, c * 0.30 + vec3(0.33, 0.29, 0.235), prime), vec3(0.225, 0.175, 0.125) * g.x * (1.0 - 0.45 * lip), off); tint = 1.0 - 0.5 * g.z * off; o.rough = mix(0.55, 0.85, off);
 		}
 	}
 	else if (k == 14) {                              // timber years in the lake: silver outside, split along the grain, its fibres standing up

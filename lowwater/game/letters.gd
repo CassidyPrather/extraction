@@ -145,11 +145,13 @@ func hang(l: Letter) -> void:
 	if l.hand: l.hand.item = null
 	Main.it.rig.forget(l); l.hand = null; l.reparent(self) if l.get_parent() != self else null; l.global_transform = l.slot; l.freeze = true; l.where = ""; l.visible = true; l.inside(0.3)
 
-## Their window: a warm square on the far shore, its glow, and the lake's copy of it.
+## Their windows: a warm square or two on the far shore, its glow, and the lake's copy of it.
 func window(a: Dictionary) -> void:
 	var h: Array = World.it.marks.homes[a.home]; var n := Node3D.new(); add_child(n); n.position = Vector3(h[0], h[1], h[2]); n.visible = false; windows[a.part] = n
 	var to := Vector3(0, 2, -70) - n.position; n.rotation.y = atan2(to.x, to.z)
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q in [Vector2(-1.7, -2.0), Vector2(1.7, 2.0), Vector2(1.7, -2.0), Vector2(-1.7, -2.0), Vector2(-1.7, 2.0), Vector2(1.7, 2.0)]: st.set_color(Color(1.0, 0.86, 0.58, 1)); st.set_normal(Vector3.BACK); st.set_uv(Vector2.ONE); st.set_uv2(Vector2(8, 0)); st.add_vertex(Vector3(q.x, q.y, 0.8))
+	var k := int(a.home) / 2; var warm := Color(1.0, 0.62 + 0.05 * (k % 4), 0.24 + 0.05 * (k % 3))          # nobody's lamp is quite like next door's
+	for r: Rect2 in [Rect2(-1.0, -1.3, 1.5 + 0.3 * (k % 3), 2.4), Rect2(5.0 if k % 2 == 0 else -6.4, -0.9, 1.3, 1.7), Rect2(1.9 if k % 2 == 0 else -2.7, -2.2, 0.8, 3.0)].slice(0, 1 + k % 3):
+		for q in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]: st.set_color(warm); st.set_normal(Vector3.BACK); st.set_uv(Vector2.ONE); st.set_uv2(Vector2(8, 0)); st.add_vertex(Vector3(r.position.x + r.size.x * q.x, r.position.y + r.size.y * q.y, 0.8))
 	var mesh := st.commit(); var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = World.it.paint; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); World.it.reflect(mesh, n)
 	n.add_child(Life.halo(Color(1.0, 0.60, 0.22), 24.0, 0.8))

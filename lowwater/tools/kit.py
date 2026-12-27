@@ -12,6 +12,14 @@ import numpy as np
 
 PLAIN, PLASTER, STONE, WOOD, TILE, GROUND, WEED, METAL, GLOW, GLASS, COBBLE, CLOTH, ASHLAR, PAINT, DEAD, LAID = range(16)          # DEAD: timber the lake has had for years, silver and split. LAID: rope, three strands twisted; only tubes can be
 GRAINED = WOOD, PAINT, DEAD, LAID
+
+
+def courses(q, rows=9):
+    """The laid stone of ASHLAR walls, 4 m square and then again: for each course its top and foot, and its stones (from, to, how proud, what tone), all 0 to 1."""
+    ys = np.cumsum(np.r_[0, q.uniform(.7, 1.3, rows)]); ys /= ys[-1]
+    for a, b in zip(ys, ys[1:]):
+        k = q.integers(4, 7); xs = np.cumsum(np.r_[0, q.uniform(.6, 1.5, k)]); xs = xs / xs[-1]; off = q.random()
+        yield a, b, [(c + off, d + off, q.uniform(.75, 1), q.random()) for c, d in zip(xs, xs[1:])]
 SUN = np.array([-0.88, 0.27, 0.39]); SUN = SUN / np.linalg.norm(SUN)   # towards the sun
 
 CREAM, ROSE, OCHRE, CHALK, SAGE, SKY = '#ecd8b2', '#dd9f86', '#e0ae5c', '#efe7d6', '#b3ba94', '#a9c0c4'
