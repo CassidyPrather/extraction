@@ -128,7 +128,7 @@ func t_home() -> void:                                # the whole evening, done 
 	while m.rig.bag.size(): m.rig.desk_take(); await settle(0.5)
 	ok(m.letters.back.size() == 2, "on the shelf: %s" % [m.letters.back]); await settle(4.0); ok(not m.letters.windows.tin.visible, "no window lights behind your back")
 	m.rig.flat_yaw = PI; await settle(1.0); ok(m.letters.windows.tin.visible and m.letters.windows.bell.visible, "turn to the lake, and two do"); ok(m.letters.board.size() == 4, "no post tonight")
-	m.sleep(); await m.woke; ok(m.day == 2 and m.world.water == 0.0 and m.boat.s == 0.0, "the next morning"); ok(m.letters.board.size() == 6, "two more letters came (%d)" % m.letters.board.size())
+	m.sleep(); await m.woke; ok(m.day == 2 and m.world.water == 0.0 and m.boat.s == 0.0, "the next morning"); ok(m.letters.board.size() == 6, "two more letters came (%d)" % m.letters.board.size()); ok(m.letters.board.all(func(l: Letters.Letter) -> bool: return l.find_children("*", "Label3D", true, false).is_empty()), "all of it written by hand")
 	ok(m.letters.board[1].text == Letters.ALL[0].reply and m.letters.board[2].text == Letters.ALL[1].reply and m.letters.board[3].text == Letters.ALL[2].text, "and two answers, where the letters were")
 
 func t_miss() -> void:                                # late, and the lake doesn't wait

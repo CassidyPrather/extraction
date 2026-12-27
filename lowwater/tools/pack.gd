@@ -8,9 +8,10 @@ const OLD := {"step_stone": "footsteps/concrete", "step_wood": "footsteps/wood",
 const LATE := {"clank": [1, 7, 8], "servo": [4], "open": [1], "step_stone": [5], "tin": [7]}          # takes that keep you waiting for the hit
 
 func _init() -> void:
-	var only := OS.get_cmdline_user_args()               # -- show: just that one; -- snd: just what you hear
+	var only := OS.get_cmdline_user_args()               # -- show: just that one; -- snd: just what you hear; -- ink: just the letters
 	for f in only:
 		if f == "snd": sounds()
+		elif f == "ink": ink()
 		else: pack(f)
 	if "town" in only: ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")
 	if only.size(): quit(); return
@@ -19,10 +20,16 @@ func _init() -> void:
 		img.generate_mipmaps()
 		ResourceSaver.save(ImageTexture.create_from_image(img), "res://build/%s.res" % n)
 	ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")       # headless Godot can't save 3D textures; world.gd slices it
-	sounds()
+	sounds(); ink()
 	for f in DirAccess.get_files_at("res://build"):
 		if f.ends_with(".bin") and f not in ["show.bin", "town_thin.bin"]: pack(f.get_basename())
 	quit()
+
+func ink() -> void:                                       # what tools/hand.py wrote
+	for f in DirAccess.get_files_at("res://build"):
+		if not (f.begins_with("ink.") and f.ends_with(".png")): continue
+		var img := Image.load_from_file("res://build/" + f); img.convert(Image.FORMAT_RG8); img.generate_mipmaps()
+		ResourceSaver.save(ImageTexture.create_from_image(img), "res://build/%s.res" % f.get_basename(), ResourceSaver.FLAG_COMPRESS)
 
 func sounds() -> void:
 	DirAccess.make_dir_recursive_absolute("res://build/snd")

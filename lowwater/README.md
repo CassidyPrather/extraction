@@ -27,11 +27,16 @@ runtime) is running, and at a desk if not. Add `-- --desk` to force the desk.
 
     pip install numpy scipy embreex Pillow scikit-image meshoptimizer
     python3 tools/textures.py && python3 tools/sounds.py
+    cd tools && python3 hand.py && cd ..                      # the letters, in everybody's own hand
     cd tools && python3 things.py ../build/things.bin && python3 town.py ../build/town.bin 32 && python3 thin.py ../build/town.bin ../build/town_thin.bin && cd ..
     godot --headless --path . -s tools/pack.gd
     godot --headless --path . --export-release Windows export/LowWater.exe
 
-Everything in `build/` is made by those scripts, in about two minutes.
+Everything in `build/` is made by those scripts, in about three minutes.
+
+The words of the letters are in `game/letters.gd`. After changing any, run `python3 hand.py` in `tools/` and then
+`godot --headless --path . -s tools/pack.gd -- ink`; until you do, that letter is shown typed. `python3 hand.py look.png`
+draws all twelve side by side instead.
 
 ## Check
 
@@ -39,4 +44,4 @@ Everything in `build/` is made by those scripts, in about two minutes.
     tests/vr.sh out.png      the headset path, under Monado's pretend headset
     tools/shoot.sh out/      the fixed views in tools/views.json
     godot --path . res://tools/birds.tscn     what gulls must not do (tools/walk.tscn: the same for a Heron)
-    tools/fp.sh out/ gun+    what your own hands look like
+    tools/fp.sh out/ gun+ letter3 reply3    what your own hands look like, and what is in them

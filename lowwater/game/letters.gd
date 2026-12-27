@@ -17,8 +17,9 @@ const ALL := [
 		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay, so it's the first to flood. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar",
 		reply = "I rowed over to see him. He looked at me the way he always did.\n\nPut him by your door if you like. He'll be back on that shelf by morning. We never worked out how he did it either.\n\nOskar"},
 ]
-const HANDS := [["Ink Free", 1.0, "1d2433"], ["Segoe Print", 1.0, "4a2a22"], ["Segoe Script", 1.0, "1f2c5c"], ["Bradley Hand ITC", 1.0, "20242c"], ["Ink Free", 1.0, "2b2a33"], ["Segoe Print", 1.0, "2a1c10"]]      # every writer has a hand and an ink
-const PITCH := 0.0095; const FIRST := 0.0645          # from line to line, and the first line: ruled so in tools/things.py
+const INKS := ["161d38", "45200f", "142a80", "101218", "1c1a22", "1a110a"]           # their hands are in tools/hand.py, which writes these out. Oskar's is a pencil
+const SPILT := ["7a4a20", "8a3558", "ffffff", "8fa3ab", "9c7a44", "4a3218"]
+const PITCH := 0.0095; const FIRST := 0.0645          # from line to line, and the first line, when they have to be typed
 const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake.\n\nOne horn later on: start back. Two: run. Miss the boat and you'll wake up here with an empty bag. If you're early, haul on the rope and they'll hurry the water.\n\nThe Herons only see what their lamp touches. They hear everything. They leave the boat alone, I never found out why.\n\nBag's on your left hip, gun's on your right. Thumb the catch and it breaks open. Six from your belt, flick it shut.\n\nWhat you bring home goes on the long shelf. Bed's there when you're done, pull the quilt over.\n\nM."
 const AGAIN := "Still at it, then.\n\nWhat a Heron takes off you it holds on to. Sit it down, that's three knees, and it lets go. Leave it be and it puts the thing back where you found it. They're tidy like that.\n\nThere's a rope in the top of the church and it still rings. They all go and look. Be somewhere else.\n\nNothing rots down there, don't ask me how. I had an apple off the stall once. It was fine.\n\nM."          # once something has come home
 
@@ -35,6 +36,13 @@ class Letter extends Item:
 	var slot := Transform3D.IDENTITY
 	func desk() -> Vector3: return Vector3(-0.20, 0.13, 0.13)
 	func can_bag() -> bool: return true
+	var lag := Vector2.ZERO                # paper comes after the hand, and flutters
+	var flap := Vector2.ZERO
+	func tick(h: Hand, d: float) -> void:
+		var v := global_basis.inverse() * (h.vel - Main.it.rig.velocity - Main.it.rig.carried); var to := Vector2(0.8, 0.45) + Vector2(v.z, v.z * 0.7).clampf(-1.6, 1.6); var k := minf(d, 0.03)
+		flap += ((to - lag) * 260.0 - flap * 13.0) * k; lag += flap * k; var p := transform.affine_inverse() * Vector3.ZERO; set_bend(Vector4(clampf(p.x, -0.075, 0.075), clampf(p.y, -0.105, 0.105), lag.x, lag.y))
+	func set_bend(b: Vector4) -> void: mesh.set_instance_shader_parameter("bend", b)
+	func dropped() -> void: super(); set_bend(Vector4.ZERO)
 	func inside(k: float) -> void: super(k); glow(0.30 if k >= 1.0 else 0.08, Color(0.95, 0.86, 0.68))
 
 class Find extends Item:
@@ -125,22 +133,29 @@ func far() -> void:
 	for k: String in (["handbell", "handbell", "handbell"] if say == "bell" else ["cornet_1", "cornet_2", "cornet_3", "cornet_2", "cornet_4"]): Sound.at(k, p, -5 if say == "bell" else -10, 1, 120); await get_tree().create_timer(0.62).timeout
 
 func pin(text: String, i: int) -> void:
-	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.072, 0.118, -0.05)); add_child(l)
-	var t := Label3D.new(); var f := SystemFont.new(); f.font_names = PackedStringArray([HANDS[i][0], "Ink Free", "Segoe Print", "Bradley Hand", "Noteworthy", "Liberation Serif", "serif"]); t.font = f; t.font_size = 64
-	var left := -0.054 if i == 2 else -0.066; var right := 0.066; var room: int = [18, 17, 17, 16, 13, 16][i]       # Bruno needs the foot of the page for his tune
+	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.050, 0.122, -0.018)); add_child(l)
+	l.mesh.visibility_range_end = 9.0; var path := "res://build/ink.%s.res" % text.md5_text().left(8)          # named after the words: change them and it is typed until tools/hand.py has been run again
+	if ResourceLoader.exists(path):
+		var p: ShaderMaterial = World.it.held.duplicate(); p.shader = load("res://shaders/paper.gdshader"); p.set_shader_parameter("ink", load(path)); p.set_shader_parameter("ink_colour", Color(INKS[i])); p.set_shader_parameter("spilt", Color(SPILT[i])); p.set_shader_parameter("lead", 1.0 if i == 5 else 0.0); l.mesh.material_override = p
+	else: type(l, text, i)
+	var m: Array = World.it.marks.rooms.letters; var b := Basis(Vector3.UP, deg_to_rad(m[3])); var row := i / 3; var col := i % 3
+	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.208 - row * 0.40, 0.012 + 0.002 * i)); hang(l)
+	if i < board.size(): board[i] = l
+	else: board.append(l)
+
+## With nobody to write it out, a letter is typed.
+func type(l: Letter, text: String, i: int) -> void:
+	var t := Label3D.new(); var f := SystemFont.new(); f.font_names = PackedStringArray(["Ink Free", "Segoe Print", "Bradley Hand", "Noteworthy", "Liberation Serif", "serif"]); t.font = f; t.font_size = 64
+	var left := -0.054 if i == 2 else -0.066; var right := 0.066; var room: int = [18, 17, 17, 16, 13, 16][i]
 	var parts := text.split("\n\n"); var line := ""
 	for k in parts.size(): line += ("" if k == 0 else "\n") + ("\u00a0".repeat(16) if k == parts.size() - 1 else "" if k == 0 else "\u00a0".repeat(5)) + parts[k]
 	var px := 0.0100 / 64
 	while px > 0.0055 / 64:                               # as large as the page allows
 		if f.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, (right - left) / px, 64).y <= f.get_height(64) * (room + 0.5): break
 		px *= 0.97
-	l.mesh.visibility_range_end = 9.0; t.visibility_range_end = 9.0
-	t.text = line; t.pixel_size = px; t.width = (right - left) / px; t.line_spacing = PITCH / px - f.get_height(64); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.autowrap_trim_flags = 0; t.modulate = Color(HANDS[i][2]); t.outline_size = 0
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.vertical_alignment = VERTICAL_ALIGNMENT_TOP; t.position = Vector3(left, FIRST + f.get_ascent(64) * px, 0.0016); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
-	var m: Array = World.it.marks.rooms.letters; var b := Basis(Vector3.UP, deg_to_rad(m[3])); var row := i / 3; var col := i % 3
-	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.22 - row * 0.40, 0.012 + 0.002 * i)); hang(l)
-	if i < board.size(): board[i] = l
-	else: board.append(l)
+	t.visibility_range_end = 9.0
+	t.text = line; t.pixel_size = px; t.width = (right - left) / px; t.line_spacing = PITCH / px - f.get_height(64); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.autowrap_trim_flags = 0; t.modulate = Color(INKS[i]); t.outline_size = 0
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT; t.vertical_alignment = VERTICAL_ALIGNMENT_TOP; t.position = Vector3(left, FIRST + f.get_ascent(64) * px, 0.013); t.shaded = false; t.double_sided = false; t.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.add_child(t)
 
 func hang(l: Letter) -> void:
 	if l.hand: l.hand.item = null
