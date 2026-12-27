@@ -217,7 +217,7 @@ func reach(h: Hand) -> void:
 	if h.full(): h.felt = null; return
 	var p := h.holder.global_position; var best := 1e9
 	for i: Item in get_tree().get_nodes_in_group("items"):
-		if i.where == "creel" or i.where == "hand" and (i.hand == null or i is Revolver) or not i.is_inside_tree() or not i.visible: continue
+		if i.is_queued_for_deletion() or i.where == "creel" or i.where == "hand" and (i.hand == null or i is Revolver) or not i.is_inside_tree() or not i.visible: continue
 		if i.where == "bag" and i.get_meta("out", 0.0) < 0.5: continue
 		var c := i.global_position; var r := i.reach
 		if i.mesh and i.where != "holster": var bx := i.mesh.mesh.get_aabb(); var l := i.global_transform.affine_inverse() * p; c = i.global_transform * l.clamp(bx.position, bx.end)
@@ -254,7 +254,9 @@ func feel(h: Hand) -> void:
 	if h.gripped and (squeeze or not was) and not h.full(): h.squeezed = was; grab(h)
 	elif was and not h.gripped or h.squeezed and not hard and h.item == null: h.squeezed = false; let_go(h)
 	if h.tug == "bell":                                    # a good pull down tolls it; then up again for the next
-		var y := h.global_position.y; var b := Main.it.life.bell.position; h.pulled = maxf(h.pulled, y); h.snap = Vector3(b.x + 0.70, y, b.z + 0.62)
+		var y := h.global_position.y; var b := Main.it.life.bell.position; var off := h.holder.global_position - b - Vector3(0.70, 0, 0.62)
+		if Vector2(off.x, off.z).length() > 0.7 or off.y < -4.4: h.tug = ""; return          # walked away from
+		h.pulled = maxf(h.pulled, y); h.snap = Vector3(b.x + 0.70, y, b.z + 0.62)
 		if y < h.pulled - 0.22: h.pulled = y; Main.it.life.toll(0.7); Main.it.noise(b, 70.0); h.buzz(0.6, 0.12)
 
 ## Hands meet things: a tap off a wall, a finger in the lake.

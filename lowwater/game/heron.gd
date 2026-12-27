@@ -49,6 +49,7 @@ var gaze := Vector3.ZERO         # where the lamp points
 var look_yaw := 0.0
 var low := 0.0                   # how far it has sat down
 var creel: Array[Item] = []
+var lifting: Tween
 var prize: MeshInstance3D          # the light on what it took
 var whine: AudioStreamPlayer3D
 var voice := 6.0
@@ -137,11 +138,12 @@ func steal(i: Item) -> void:
 	Main.it.rig.forget(i)
 	if i.hand: i.hand.item = null
 	i.hand = null; i.where = "creel"; i.freeze = true; i.visible = true; i.reparent(head); i.inside(0.0); i.glow(0.18); creel.append(i); prize.visible = true; Sound.at("whoosh", i.global_position, 0, 1, 10); rattle(4.0)
-	create_tween().tween_property(i, "transform", Transform3D(Basis.IDENTITY, Vector3(0, -0.34, -1.5 + 0.3 * creel.size())), 0.45)
+	lifting = create_tween(); lifting.tween_property(i, "transform", Transform3D(Basis.IDENTITY, Vector3(0, -0.34, -1.5 + 0.3 * creel.size())), 0.45)
 	await get_tree().create_timer(1.3).timeout; if creel: Sound.at("heron_idle", head.global_position, 2, 1.5, 12); rattle(0.0)
 func rattle(db: float) -> void: if creel: Sound.at("handbell" if creel[-1].part == "bell" else creel[-1].soft, head.global_position, db, 1, 10)
 
 func empty_creel() -> void:
+	if lifting: lifting.kill()
 	var from := body.global_position; var to := head.global_position - head.global_basis.z * 1.15; var room := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1)).is_empty(); rattle(6.0)
 	for i in creel: i.where = ""; i.visible = true; i.reparent(get_parent()); i.global_position = (to if room else from) + Vector3(randf_range(-.2, .2), 0.0, 0); i.freeze = false
 	creel.clear(); prize.visible = false

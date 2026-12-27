@@ -134,6 +134,7 @@ func tick(d: float) -> void:
 		for h in hist: vel += h[0] / hist.size(); spin += h[1] / hist.size()
 	last = g
 	var off := (global_transform.affine_inverse() * snap - holder.position).limit_length(0.4) if snap.is_finite() else Vector3.ZERO; vis.position = vis.position.lerp(off, 1.0 - exp(-30.0 * d))
+	if item == null: dip = 0.0
 	var closing := gripped or item != null or rope
 	for f in 5:
 		var w := (stops[f] if item else (0.86 if rope else 1.0)) if closing else 0.10 + 0.04 * f

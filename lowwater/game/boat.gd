@@ -79,6 +79,7 @@ func _physics_process(d: float) -> void:
 	for h in rig.hands: h.snap = Vector3.INF
 	for i in 2:                                            # measured in the boat, so its own speed never counts
 		var h: Hand = rig.hands[i]; var z := (global_transform.affine_inverse() * h.global_position).z
+		if h.rope and (not aboard or h.holder.global_position.distance_to(line_at(z)) > 0.7): h.rope = false          # you can't take it home with you
 		pull[i] = lerpf(pull[i], (z - at_z[i]) / d if h.rope and had[i] else 0.0, 1.0 - exp(-25.0 * d)); at_z[i] = z; had[i] = h.rope
 		if h.rope:
 			held = true; h.snap = line_at(z); felt[i] += absf(pull[i]) * d
@@ -90,7 +91,7 @@ func _physics_process(d: float) -> void:
 		speed *= exp(-0.32 * d); var to := 0.0 if Main.it.clock >= 0.0 or s < 0.5 else 1.0          # it drifts in by itself, over the last few metres
 		if can_go() and not aboard and s < 1.0 and Main.it.clock < 0.0: speed = move_toward(speed, -1.2, d * 0.6)          # nobody in it: it goes home
 		elif can_go() and absf(s - to) * length < 4.0 and (Main.it.clock >= 0.0 or to > 0.5 or speed < -0.05): speed = move_toward(speed, 0.6 if to > 0.5 else -0.6, d * 0.6)
-	var haste := minf(absf(want), 2.2) * 7.0 if held and work else 0.0
+	var haste := minf(minf(absf(want), 2.2) * 7.0, maxf(640.0 - Main.it.clock, 0.0) * 0.35) if held and work else 0.0          # less as it nears the keel: it lifts you, it doesn't throw you
 	if haste > 3.0 and Main.it.haste < 0.1: Sound.at("groan", Vector3(293, 6, 58), 8, 0.5, 160)          # the gates answer
 	Main.it.haste = move_toward(Main.it.haste, haste, d * (12.0 if haste > Main.it.haste else 6.0))
 	if held and absf(want) > 0.6 and randf() < d * 1.6: Sound.at("rope", line_at(0), -12)
@@ -103,13 +104,10 @@ func _physics_process(d: float) -> void:
 	left = aground and (left or not aboard); if lap: lap.volume_db = move_toward(lap.volume_db, -14.0 if floats() else -80.0, d * 20.0)
 	delta = global_position - was; rig.carried = delta / d if aboard else Vector3.ZERO
 	if aboard and delta != Vector3.ZERO: rig.global_position += delta
-	for i: Item in get_tree().get_nodes_in_group("items"):       # loose things in the boat come along
-		if i.where == "" and i.get_parent() == get_parent():
-			var q := global_transform.affine_inverse() * i.global_position
-			if absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5:
-				i.global_position += delta
-				i.still = i.still + d if not i.freeze and absf(i.linear_velocity.y) < 0.05 and self in i.get_colliding_bodies() and minf(i.linear_velocity.length(), (i.linear_velocity - delta / d).length()) < 1.5 else 0.0
-				if i.still > 0.15: i.still = 0.0; i.freeze = true          # and once put down, it stays put: the moving boards would drag it
+	for i: Item in cargo():
+		i.global_position += delta
+		i.still = i.still + d if not i.freeze and absf(i.linear_velocity.y) < 0.05 and self in i.get_colliding_bodies() and minf(i.linear_velocity.length(), (i.linear_velocity - delta / d).length()) < 1.5 else 0.0
+		if i.still > 0.15: i.still = 0.0; i.freeze = true          # and once put down, it stays put: the moving boards would drag it
 	if s >= 1.0 and s0 < 1.0: arrived.emit()
 	var down := (s <= 0.0) or aground
 	if (plank_a > 0.5) != down and absf(plank_a - (0.0 if down else 1.0)) < 0.01: Sound.at("creak", global_position, -8)
@@ -120,6 +118,12 @@ func _physics_process(d: float) -> void:
 	if creak < 0.0:
 		creak = randf_range(5, 14)
 		if floats() and aboard: Sound.at("creak", global_position, -20, 0.7)
+
+## Loose things in the boat: they come along.
+func cargo() -> Array:
+	return get_tree().get_nodes_in_group("items").filter(func(i: Item) -> bool: var q := global_transform.affine_inverse() * i.global_position; return i.where == "" and i.get_parent() == get_parent() and absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5)
+func go_home() -> void:
+	var with := cargo(); var was := global_position; s = 0.0; speed = 0.0; place(); for i: Item in with: i.global_position += global_position - was
 
 func swing() -> void:
 	var tilt := -0.16 * (1.0 - plank_a * plank_a) + plank_a * plank_a * plank_down()
