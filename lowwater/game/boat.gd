@@ -141,11 +141,11 @@ func _physics_process(d: float) -> void:
 	if plank_a == (0.0 if down else 1.0): Sound.at("creak", global_position, -8)
 	var a0 := plank_a; plank_a = move_toward(plank_a, 1.0 if down else 0.0, d * 1.1)
 	if a0 < 1.0 and plank_a >= 1.0: Sound.at("thud", plank.global_position, -4)
-	swing()
-	creak -= d
+	swing(); creak -= d
 	if creak < 0.0:
-		creak = randf_range(5, 14)
+		creak = randf_range(5, 14) * (0.6 if work else 1.0)
 		if floats() and aboard: Sound.at("creak", global_position, -14, 0.7)
+		if work and not held: lifted = 0.18; Sound.at("rope", line_at(0), -9)          # it gives a jump on the rail: there is somebody at the other end
 
 ## Loose things in the boat: they come along.
 func cargo() -> Array:

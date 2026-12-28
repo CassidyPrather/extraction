@@ -259,4 +259,4 @@ def woodpile(m, rng, W=1.0, H=.50, L=.35):
                 with m.at((x, y + r.normal(0, .004), L / 2 + r.normal(0, .012)), roll=r.uniform(0, 360), yaw=r.normal(0, 1.5)): pr.billet(m, r, L + r.normal(0, .012), q * 1.22)
             x += q * 1.92
         y += .083; j += 1
-    m.box((W, H * .9, L * .9), WOODC, WOOD, pos=(0, H * .45, 0)); pr.drop(m, .03); m.quad((-W / 2 + .06, .0, .06), (W / 2 - .06, .0, .06), (W / 2 - .06, H * .8, .06), (-W / 2 + .06, H * .8, .06), '#1c140e', PLAIN, solid=False)
+    m.box((W, H * .9, L * .9), WOODC, WOOD, pos=(0, H * .45, 0)); pr.drop(m, .03); m.quad((-W / 2 + .11, .0, .06), (W / 2 - .13, .0, .06), (W / 2 - .13, H * .8, .06), (-W / 2 + .11, H * .8, .06), '#1c140e', PLAIN, solid=False)

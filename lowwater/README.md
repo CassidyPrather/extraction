@@ -57,4 +57,5 @@ What `town.py` last built can be gone over without looking at it (from `tools/`;
     python3 seams.py         can you see through where pieces meet?   python3 flicker.py    do two faces share one plane?
     python3 strays.py        have the loose things room to lie?       python3 ghost.py      is what is drawn also solid?
     python3 glowcheck.py     does a thing in your hand take the light of the place it's in?
+    python3 bare.py          what is still bare colour, with no wood, stone or cloth to it? (after whence.py)
     python3 slivers.py       does anything poke through by a hair?

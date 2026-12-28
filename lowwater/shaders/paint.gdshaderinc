@@ -126,8 +126,8 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 // Timber: q = metres along and across the grain. Returns a tint, how open the grain is there, and a crack.
 vec2 cut_end(vec2 q) {                              // a sawn end shows the rings of the tree it came from, round a heart that is hardly ever in the board
 	if (q.x < 900.0) return q;
-	float id = floor((q.x - 1000.0) * 0.5); vec2 l = vec2(q.x - 1001.0 - id * 2.0, q.y) - vec2((fract(id * 0.618) - 0.5) * 0.14, 0.02 + 0.10 * fract(id * 0.382));
-	return vec2(atan(l.x, -l.y) * 0.03 + id * 0.37, length(l) * 1.6);
+	float id = floor((q.x - 1000.0) * 0.5); vec2 l = vec2(q.x - 1001.0 - id * 2.0, q.y) - (id < 200.0 ? vec2((fract(id * 0.618) - 0.5) * 0.14, 0.02 + 0.10 * fract(id * 0.382)) : vec2(0.004, -0.003));
+	return vec2(atan(l.x, -l.y) * 0.03 + id * 0.37, length(l) * (id < 200.0 ? 1.6 : 3.6));
 }
 vec3 grain(vec2 q, float px) {
 	vec4 slow = texture(g_noise, vec2(q.x * 0.13, q.y * 0.9)), mid = texture(g_noise, vec2(q.x * 0.55, q.y * 5.0 + slow.r * 0.4)), fib = texture(g_noise, vec2(q.x * 1.7, q.y * 23.0));

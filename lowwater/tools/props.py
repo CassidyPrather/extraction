@@ -2616,14 +2616,29 @@ def peel(m, rng, L=1.36):
     m.tube(loop(.017, 9, 'xy', (0, .052, z)), .0028, ROPE, LAID, 5, solid=False); m.tube([(0, .066, -.03), (0, .066, z + .012), (0, .086, z + .022)], .0048, IRONB, METAL, 6, solid=False)
 
 def billet(m, rng, L, r, c='#b98f5e'):
-    """Firewood lying along z, its near end at z = 0: a round split in halves or quarters, bark on the outside."""
-    k = rng.choice([2, 4, 4, 3]); n = 6; a = np.linspace(0, TAU / k, n) - math.pi / k + math.pi / 2; w = r * (1 + .07 * rng.normal(0, 1, n)); o = np.vstack([[(0, 0)], np.column_stack([w * np.cos(a), w * np.sin(a)])]); o = o - o.mean(0); q = len(o); tw = rng.normal(0, .02); col = tint(c, rng, .85, 1.12); bark = tint('#4a392b', rng, .8, 1.2); far = o * rng.uniform(.88, 1.08) + rng.normal(0, .004, 2)
-    P, N, Cc = [], [], []
-    for i in range(q):
-        j = (i + 1) % q; A, B, C_, D_ = (*o[i], 0), (*o[j], 0), (*far[j], -L), (*far[i], -L); nn = norm(np.array([o[j][1] - o[i][1], -(o[j][0] - o[i][0]), 0.])); v = col * rng.uniform(.88, 1.1) if i in (0, q - 1) else bark * rng.uniform(.75, 1.25); P += [[A, B, C_], [A, C_, D_]]; N += [[nn] * 3] * 2; Cc += [[v] * 3] * 2
-    for z, s, O in ((0, 1, o), (-L, -1, far)):
-        for i in range(1, q - 1): P.append([(*O[0], z), (*O[i], z), (*O[i + 1], z)]); N.append([(0, 0, s)] * 3); Cc.append([col * 1.2, col * .92, col * .92])
-    P = np.array(P); m.tris(P, N, np.array(Cc), PLAIN, solid=False)
+    """Firewood lying along z, its near end at z = 0: a round split in halves or quarters, bark on the outside, its ends checked from the heart outward."""
+    g = own(rng); k = rng.choice([2, 4, 4, 3]); n = 6; a = np.linspace(0, TAU / k, n) - math.pi / k + math.pi / 2; w = r * (1 + .07 * rng.normal(0, 1, n)); col = tint(c, rng, .85, 1.12); bark = tint('#4a392b', rng, .8, 1.2)
+    n = 5 + 24 // k; b = np.linspace(a[0], a[-1], n); w = np.interp(b, a, w); T_ = .0045 * g.uniform(.7, 1.3); heart = np.array([w.mean() * .55 * (1 if k > 2 else .7)]) * (0, 1); s_ = np.linspace(0, -L, 4); drift = g.normal(0, .002, (4, 2)); burr = g.normal(0, .0016, (4, n)) + .0022 * (-1.) ** np.arange(n)
+    o = [np.column_stack([(w + burr[i]) * np.cos(b), (w + burr[i]) * np.sin(b)]) * (1 - .10 * i / 3 * g.uniform(.3, 1)) - heart + drift[i] for i in range(4)]; q = [e * (1 - T_ / r) - heart * T_ / r for e in o]; hub = [-heart + drift[i] for i in range(4)]; at = lambda e, i: np.array([*e, s_[i]])
+    P, N, A, B, Cc = [], [], [], [], []; mid = np.column_stack([np.cos(b), np.sin(b), b * 0])
+    for i in range(3):
+        for j in range(n - 1):
+            P += [[at(o[i][j], i), at(o[i][j + 1], i), at(o[i + 1][j + 1], i + 1)], [at(o[i][j], i), at(o[i + 1][j + 1], i + 1), at(o[i + 1][j], i + 1)]]; N += [[mid[j], mid[j + 1], mid[j + 1]], [mid[j], mid[j + 1], mid[j]]]
+            A += [[s_[i], s_[i], s_[i + 1]], [s_[i], s_[i + 1], s_[i + 1]]]; B += [[b[j], b[j + 1], b[j + 1]], [b[j], b[j + 1], b[j]]]; Cc += [[np.array([.72, 1.18, 1.18])[[j % 2, 1 - j % 2, 1 - j % 2]]], [np.array([.72, 1.18, 1.18])[[j % 2, 1 - j % 2, j % 2]]]]
+    m.tris(np.array(P), N, bark * np.array(Cc).reshape(-1, 3, 1), DEAD, solid=False, grain=(np.array(A), np.array(B) * r))
+    for j, sg in ((0, 1), (n - 1, -1)):                          # where the axe went through, a little hollow and never flat
+        P, N, A, B = [], [], [], []; belly = [0, *g.normal(0, .0026, 2), 0]
+        for i in range(3):
+            h0, h1, e0, e1 = at(hub[i], i), at(hub[i + 1], i + 1), at(o[i][j], i), at(o[i + 1][j], i + 1); u = norm(e0 - h0); nn = np.array([u[1], -u[0], 0]) * sg; f0, f1 = (h0 + e0) / 2 + (nn[0] * belly[i], nn[1] * belly[i], 0), (h1 + e1) / 2 + (nn[0] * belly[i + 1], nn[1] * belly[i + 1], 0)
+            for p0, p1, p2, p3, t0, t1 in ((h0, f0, f1, h1, 0, .5), (f0, e0, e1, f1, .5, 1)):
+                fc = norm(np.cross(p1 - p0, p2 - p0)); fc = fc if fc @ nn > 0 else -fc; P += [[p0, p1, p2], [p0, p2, p3]]; N += [[fc] * 3] * 2; A += [[p0[2], p1[2], p2[2]], [p0[2], p2[2], p3[2]]]; B += [[t0, t1, t1], [t0, t1, t0]]
+        m.tris(np.array(P), N, col * g.uniform(.86, 1.06), WOOD, solid=False, grain=(np.array(A), np.array(B) * r))
+    for i, sg in ((0, 1), (3, -1)):
+        nn = [(0, 0, sg)] * 3; h = at(hub[i], i); f = [[h, at(q[i][j], i), at(q[i][j + 1], i)] for j in range(n - 1)]; P = np.array(f); m.tris(P, [nn] * len(P), col * 1.28, WOOD, solid=False, grain=(1001 + P[..., 0] - h[0], P[..., 1] - h[1]))
+        P = np.array([t for j in range(n - 1) for t in ([at(q[i][j], i), at(o[i][j], i), at(o[i][j + 1], i)], [at(q[i][j], i), at(o[i][j + 1], i), at(q[i][j + 1], i)])]); m.tris(P, [nn] * len(P), bark * .9, PLAIN, solid=False)
+        P = []
+        for t in g.uniform(b[0] + .15, b[-1] - .15, int(g.integers(1, 4))): d = np.array([math.cos(t), math.sin(t), 0]); e = np.array([-d[1], d[0], 0]) * g.uniform(.0005, .0011); l0, l1 = r * g.uniform(.12, .3), r * g.uniform(.6, .88); P.append([h + d * l0, h + d * l1 + e, h + d * l1 - e])
+        m.tris(np.array(P) + (0, 0, sg * .0015), [nn] * len(P), col * .22, PLAIN, solid=False)
 
 def bread_rack(m, rng, W=1.1, H=1.7):
     """A slatted rack to cool the loaves on, pegged and wedged like the rest of his furniture, a floured cloth over one of its shelves."""

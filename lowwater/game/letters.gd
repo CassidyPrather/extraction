@@ -115,7 +115,7 @@ func shelve(f: Item) -> void:
 	if not back.has(f.part): back.append(f.part); lit(f.part)
 	elif not due.has(f.part): windows[f.part].visible = true
 
-func lit(part: String) -> void: due.append(part); hush = 0.0; Sound.at("wood", finds[part].global_position, -4)
+func lit(part: String) -> void: due.append(part); hush = 0.0; var p: Vector3 = finds[part].global_position; var v: Array = {tin = ["tin", 0.9], bell = ["handbell", 1.0], clock = ["handbell", 1.7], cornet = ["cornet_1", 1.0], ironcat = ["thud", 1.2]}[part]; Sound.at("wood", p, -4); Sound.after(0.35, v[0], p, -13, v[1]); for i in 6: Fx.mote(p, Vector3(randf_range(-0.3, 0.3), randf_range(0.02, 0.16), randf_range(0.05, 0.3)), 0.025, Color(0.80, 0.72, 0.60, 0.22) * Fx.it.light_here(), randf_range(0.9, 1.8), 0.05, 4.0)          # the dust gets up, and each says a word as it's set down
 
 ## A window waits to be seen: it lights when you turn to the lake, or after ten seconds if you don't. Several share one tune.
 var sat := 0.0          # how long you've stayed at home this morning

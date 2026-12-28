@@ -135,8 +135,12 @@ class Mesh:
                 G = np.where(end[:, None], ((P - mid) * side[:, None]).sum(2), G)
                 sway = P[..., ax] - mid[ax]; sway[end] = ((P[end] - mid) * np.cross(e, side[end])[:, None]).sum(2)
                 if kind == WOOD: c = np.broadcast_to(c, P.shape) * np.where(end, .74, 1)[:, None, None]
-            else: sway, G = (np.broadcast_to(np.asarray(g, float), P.shape[:2]) for g in grain)
-            rings = grain is None and kind != PAINT; cuts = np.clip(sway[end], -.95, .95) + 1001 + 2 * (n % 200) if rings else 0          # over a thousand: the shader draws rings, for this board's own tree
+            else:
+                sway, G = (np.broadcast_to(np.asarray(g, float), P.shape[:2]) for g in grain); end = sway[:, 0] > 900          # a maker says which of its faces are cut ends
+                if end.any():
+                    sway = np.where(end[:, None], sway - 1001, sway)
+                    if kind == WOOD: c = np.broadcast_to(c, P.shape) * np.where(end, .74, 1)[:, None, None]
+            rings = kind != PAINT and end.any(); cuts = np.clip(sway[end], -.95, .95) + 1001 + 2 * (n % 200) + 400 * (grain is not None) if rings else 0          # over a thousand: the shader draws rings, for this board's own tree. Another four hundred: the whole tree, its heart in the middle
             sway = sway + (n * .61803 % 1) * 40; G = np.clip(G, -4.5, 4.5) * .1
             if rings: sway[end] = cuts
         N = norm(N @ R.T)
@@ -235,7 +239,7 @@ class Mesh:
                 N += [[nq[0], nq[1], nq[2]], [nq[0], nq[2], nq[3]]]; A += [[a[s], a[s], a[s + 1]], [a[s], a[s + 1], a[s + 1]]]
         g = None
         if kind in GRAINED:
-            P = np.array(P); g = P[..., 1].copy(), np.array(A) * prof[:, 0].max(); flat = np.repeat(np.abs(sn[:, 1]) > .8, 2 * seg); g[0][flat], g[1][flat] = P[flat][..., 0], P[flat][..., 2]          # across a flat face it runs straight, not out from the middle
+            P = np.array(P); g = P[..., 1].copy(), np.array(A) * prof[:, 0].max(); flat = np.repeat(np.abs(sn[:, 1]) > .8, 2 * seg); g[0][flat], g[1][flat] = P[flat][..., 0] + 1001 * (np.ptp(prof[:, 1]) > 3 * np.abs(prof[:, 0]).max()), P[flat][..., 2]          # across a flat face it runs straight, not out from the middle, and the end of something long is a cut one
         self.tris(P, N, color, kind, 0, solid, g)
 
     def tube(self, pts, r, color, kind=PLAIN, seg=8, solid=None, flat=1.0, sway=0.0):
@@ -262,7 +266,7 @@ class Mesh:
             if r[e] > 1e-3:
                 for s in range(seg):
                     tri = [pts[e], V[e, s], V[e, s + 1]] if sgn > 0 else [pts[e], V[e, s + 1], V[e, s]]
-                    P.append(tri); N.append([t[e] * sgn] * 3); S.append([sw[e]] * 3); A.append([0, .5 * r[e], .5 * r[e]]); B.append([0, a[s], a[s + 1]])
+                    P.append(tri); N.append([t[e] * sgn] * 3); S.append([sw[e]] * 3); A.append([1001 + (o - pts[e]) @ fr[e][0] for o in tri] if kind != LAID else [0, .5 * r[e], .5 * r[e]]); B.append([(o - pts[e]) @ fr[e][1] / r.max() for o in tri] if kind != LAID else [0, a[s], a[s + 1]])
         self.tris(P, N, color, kind, np.array(S), solid, None if kind not in GRAINED else (np.array(A) / (10.5 * r.max()), (np.array(B) / (2 * np.pi) - .5) * 9) if kind == LAID else (np.array(A), np.array(B) * r.max()))          # rope counts in turns
 
     def ball(self, r, color, kind=PLAIN, pos=(0, 0, 0), squash=1.0, seg=12, rings=7, solid=None):
