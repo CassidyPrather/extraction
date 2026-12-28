@@ -96,13 +96,13 @@ func fit(i: Item) -> void:
 		if i.tri == null: continue
 		var before: Array = []; var inv := i.mesh.global_transform.affine_inverse()
 		for s in 22:
-			var c := s / 21.0; pose(f, c)
+			var c := s / 21.0 if f < 4 else s / 13.0 - 0.6; pose(f, c)          # a thumb can stand further out than it lies
 			var now := [inv * tip(f), inv * ((joints[f][-1] as Node3D).global_transform * Vector3(-0.0085, 0, 0))]
 			if s > 0:
 				var hit := false
 				for k in 2:
-					if i.tri.intersect_segment(before[k], now[k]): hit = true
-				if hit: stops[f] = maxf(c - 0.045, 0.0); break
+					if i.tri.intersect_segment(before[k] * 100.0, now[k] * 100.0): hit = true
+				if hit: stops[f] = maxf(c - 0.07, 0.0 if f < 4 else -0.6); break
 			before = now
 		pose(f, curl[f])
 

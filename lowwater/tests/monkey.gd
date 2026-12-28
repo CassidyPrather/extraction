@@ -268,7 +268,7 @@ func chaos() -> void:
 		await wait(rng.randf_range(2, 40)); if rec: continue
 		var x := rng.randf()
 		if x < 0.15: await pause()
-		elif desk: r.eye_h = rng.randf_range(0.9, 1.9) if x < 0.3 else 1.65
+		elif desk: r.low = x < 0.3
 		elif x < 0.30: say("recentred"); var o := Vector3(rng.randfn(0, 1), 0, rng.randfn(0, 1)); r.cam.position += o; head_to += o; for i in 2: palm[i] += o
 		elif x < 0.45: say("lost"); var i := rng.randi() % 2; var was: Vector3 = palm[i]; palm[i] += Vector3(rng.randfn(0, 1), rng.randfn(0, 1), rng.randfn(0, 1)); await wait(rng.randf_range(0.02, 1.0)); palm[i] = was
 		elif x < 0.75: head_to = Vector3(rng.randf_range(-0.9, 0.9), rng.randf_range(0.5, 1.9) if rng.randf() < 0.4 else 1.65, rng.randf_range(-0.9, 0.9)); say("lean")

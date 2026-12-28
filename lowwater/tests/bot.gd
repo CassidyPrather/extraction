@@ -363,6 +363,49 @@ func t_ashore() -> void:                              # home on foot, the edge o
 		while not hen.struck and t < 4.0: await get_tree().physics_frame; t += get_physics_process_delta_time(); m.rig.global_position += Vector3(v, 0, 0) * get_physics_process_delta_time()
 		await settle(0.1); ok(hen.struck and (m.stats.hurt > was) == (v == 0.0), "standing still it has you" if v == 0.0 else "a brisk step to the side and it hasn't"); m.herons.clear(); hen.queue_free(); await settle(1.5)
 
+func t_odds() -> void:                                 # small things nobody asked for: they stand on something, break, bounce, skip, and are back in the morning
+	var r := m.rig; var h := r.hands[0]; var w := m.world; w.set_water(World.LOW); m.clock = -5.0; await settle(0.3); var space := m.get_world_3d().direct_space_state; var one := func(k: String) -> Odd: return m.odds.filter(func(o: Odd) -> bool: return o.part == k)[0]
+	for o in m.odds:          # what is under it, and how far
+		var low := INF; for q: Array in w.things.hulls[o.part]: low = minf(low, (o.global_transform * Vector3(q[0], q[1], q[2])).y)
+		var c := o.to_global(o.mid); var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(c, c + Vector3.DOWN * 2.0, 1)); var gap: float = low - hit.position.y if hit else 9.0
+		if absf(gap) > 0.022: ok(false, "%s at %s hangs or sinks by %.3f" % [o.part, o.home.origin.snappedf(0.01), gap])
+	var moved := 0
+	for o in m.odds: o.freeze = false; o.set_physics_process(true)
+	await settle(3.0)
+	for o in m.odds:
+		if o.global_position.distance_to(o.home.origin) > (0.5 if o.part == "redball" else 0.12): moved += 1; print("  moved %.2f  %s %s to %s" % [o.global_position.distance_to(o.home.origin), o.part, o.home.origin.snappedf(0.01), o.global_position.snappedf(0.01)])
+	ok(moved == 0, "%d of %d roll or fall when let go" % [moved, m.odds.size()]); for o in m.odds: o.lie()
+	var free := func(o: Odd, p: Vector3, v: Vector3) -> void: h.take(o); h.drop(false); o.global_position = p; o.force_update_transform(); o.linear_velocity = v
+	var fl := w.ground(Vector3(6, -14, 12)); r.place(w.ground(Vector3(9, -14, 14)), 0.0); await settle(0.3)
+	var hen := Heron.new(["M"]); m.add_child(hen); hen.start("M"); m.herons.append(hen); await settle(0.5)
+	var b: Odd = one.call("bottle"); free.call(b, fl + Vector3.UP * 0.12, Vector3.ZERO); await settle(1.0); ok(b.where == "" and b.visible, "a bottle put down stays whole")
+	free.call(b, fl + Vector3.UP * 1.4, Vector3(0, -2, -5)); await settle(1.2); ok(b.where == "gone" and not b.visible, "a bottle thrown breaks"); ok(hen.state != Heron.WALK if "WALK" in hen else true, "and is heard")
+	m.herons.erase(hen); hen.queue_free()
+	var a: Odd = one.call("redball"); free.call(a, fl + Vector3.UP * 1.5, Vector3.ZERO); var top := -99.0; var low := false
+	for k in 180: await get_tree().physics_frame; low = low or a.global_position.y < fl.y + 0.2; if low: top = maxf(top, a.global_position.y - fl.y)
+	ok(top > 0.5, "the ball bounces: %.2f m" % top)
+	w.set_water(0.0); var s: Odd = one.call("stone1"); free.call(s, Vector3(12, 0.9, -84), Vector3(0.5, 0.5, 11)); await settle(4.0); ok(s.skips >= 3 and s.skips < 14, "a flat stone skips %d times" % s.skips)
+	free.call(s, Vector3(12, 2.5, -84), Vector3(0, 0, 1)); await settle(1.5); ok(s.skips == 0 and s.global_position.y < -0.4, "a dropped one sinks")
+	var y: Odd = one.call("yacht"); free.call(y, Vector3(14, 0.3, -80), Vector3.ZERO); y.global_basis = Basis(Vector3.BACK, 1.1); var from := y.global_position; await settle(5.0); ok(y.global_position.y > -0.12 and y.global_basis.y.y > 0.93 and from.distance_to(y.global_position) > 0.3, "the little boat rights itself and sails: %.2f m, %.2f up" % [from.distance_to(y.global_position), y.global_basis.y.y])
+	w.set_water(World.LOW); var c: Odd = one.call("cup"); var n: Odd = one.call("novel"); var d: Odd = one.call("dish"); free.call(c, Vector3(20, -17, 6), Vector3.ZERO); free.call(n, Vector3(0.5, 1.4, -90.5), Vector3.ZERO); m.boat.s = 1.0; m.boat.place(); free.call(d, m.boat.global_transform * Vector3(0, 0.25, 0.5), Vector3.ZERO); await settle(0.8); ok(d.where == "", "a plate rides in the boat"); var lay := n.global_position
+	m.sleep(); await m.woke; await settle(0.3); ok(n.global_position.distance_to(lay) < 0.05, "a book left at home lies where you left it"); ok(c.global_position.distance_to(c.home.origin) < 0.01 and b.visible and b.collision_layer == 2 and b.global_position.distance_to(b.home.origin) < 0.01, "a cup left in the square is back, and the bottle is whole"); ok(d.global_position.distance_to(Odd.TIDY) < 0.5, "a plate in the boat is on the bench")
+	m.saving = true; m.save(); var back: Dictionary = m.recall(); m.saving = false; ok(back.odds.size() == 2, "and what is at home is written down: %d" % back.odds.size())
+	r.place(w.ground(Vector3(6, -14, 12)), 0.0); await settle(0.3); h.take(c); await settle(0.2); h.trigger = 1.0; await settle(0.1); h.trigger = 0.0; await settle(0.1); ok(m.vr or h.item == c or c.linear_velocity.length() > 1.0, "a click throws"); m.morning()
+
+func t_peek() -> void:                                 # a roof is no hiding place, but a counter is
+	var r := m.rig; var w := m.world; w.set_water(World.LOW); m.clock = 100.0; await settle(0.3)
+	var go := func(at: Vector3, low: float, name_: String) -> Array:          # stand there, having been seen going in, and see what it does
+		var h := Heron.new(["N", "O"]); m.add_child(h); h.start("N"); m.herons.append(h); r.place(w.ground(at), PI / 2); r.flat_pitch = 0.0; r.low = low > 0.5; await settle(0.4); h.last_seen = r.global_position; h.enter(Heron.HUNT); var hits: int = m.stats.hurt; var near := 99.0; var saw := 0.0; var peeks := 0; var was := -1; var foot := 99.0
+		for k in 45 * 90:
+			await get_tree().physics_frame
+			if h.state == Heron.PEEK and was != Heron.PEEK: peeks += 1
+			was = h.state; if h.bow > 0.95: near = minf(near, h.head.global_position.distance_to(h.pane)); saw = maxf(saw, h.alarm)
+			if h.state == Heron.WALK and peeks > 0 or m.stats.hurt > hits: break
+		var res := [peeks, near, saw, m.stats.hurt - hits, h.state, h.tried.size()]; print("  ", name_, " ", res); m.herons.erase(h); h.queue_free(); await settle(4.0 if res[3] else 0.2); return res
+	var a: Array = await go.call(Vector3(38.9, -17.0, -3.4), 0.0, "in the middle of the back"); ok(a[0] > 0 and a[1] < 2.4, "it looks in at a window: %.2f m from it" % a[1])
+	var b: Array = await go.call(Vector3(33.9, -17.0, -5.85), 0.0, "at the window"); ok(b[2] > 0.9 and b[3] > 0, "and finds who stands before it")
+	var c: Array = await go.call(Vector3(33.4, -17.0, -7.4), 1.0, "in the corner, crouched"); ok(c[2] < 0.5 and c[3] == 0, "but not in the corner beside it")
+
 func t_days() -> void:                                 # what is left where, what comes back, and what a bad save can do
 	var r := m.rig; var L := m.letters; var h := r.hands[0]; var f := L.finds; var free := func(i: Item, p: Vector3) -> void: h.take(i); h.drop(); i.global_position = p
 	h.take(L.board[1]); r.put_in_bag(h); h.take(f.cornet); r.put_in_bag(h); m.swept(); await m.woke; ok(L.board[1].global_position.distance_to(L.board[1].slot.origin) < 0.01 and r.bag.is_empty(), "a letter in a lost bag is back on the board"); ok(f.cornet.global_position.distance_to(f.cornet.home.origin) < 0.01, "and the cornet up its tower")

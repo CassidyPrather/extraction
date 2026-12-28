@@ -1,7 +1,7 @@
 class_name Heron extends Node3D
 ## A tall wading machine. What its lamp touches it sees; what it can't see it may hear.
 ## Shoot out the lens and it is blind. Break its knees and it sits down for the night.
-enum {WALK, LOOK, PICK, HUNT, SEARCH, STRIKE, BLIND, DOWN, LEAVE}
+enum {WALK, LOOK, PICK, HUNT, SEARCH, STRIKE, BLIND, DOWN, LEAVE, PEEK}
 static var NODES := {A = [-30, 43], B = [-8, 41.5], C = [10, 44.3], C2 = [14.25, 43.5], D = [21, 44.2], E = [-41, 23], F = [-20, 23], G = [0, 22], H = [14.25, 26], H2 = [23.3, 26.4], I = [40, 23], Z = [72, 23], J = [-41, 0], K = [-24, 6], K2 = [-18, 11.5], L = [-8, 8], M = [11, 10], M2 = [14.25, 14.6], N = [28, 9.5], O = [28.5, -4], O2 = [14.3, -7], P = [8, -9.5], Q = [-15, -9],
 	R = [-41, -41], S = [-20, -41.5], T = [0, -41.5], V = [38, -41.5], J2 = [-41, -20], E2 = [-41, 43], Y = [-34, 1], X = [74, -41.5]}
 const LINKS := ["AB", "BC", "CD", "CC2", "C2H", "AE2", "E2E", "EF", "FG", "GH", "HH2", "H2I", "IZ", "HM2", "M2M", "EJ", "JY", "YK", "YQ", "KK2", "K2L", "LM", "MN", "NO", "OO2", "O2P", "PQ", "PL", "QL", "JJ2", "J2R", "RS", "ST", "TV", "VX"]
@@ -72,6 +72,13 @@ var haste := 2.0
 var shy := Vector3.ZERO          # what keeps the head out of a wall
 var peck := Vector3.ZERO
 var rouse := 0.0
+var pane := Vector3.ZERO; var faces := Vector3.ZERO          # the window it looks in at, and which way that faces
+var eye_to := Vector3.ZERO       # what of the room it is looking at
+var bow := 0.0                   # how far it has stooped to it
+var stare := 0.0; var fuss := 0.0          # how long it has looked, and how long it took to get there
+var jab := 0.0                   # seconds into putting its beak through
+var cue := 0.0                   # it heard something in there
+var tried: Array[int] = []       # windows it has looked in at already
 var landed := 0.0                # seconds since it hit the ground
 var tick := 0
 var toes: MultiMeshInstance3D
@@ -245,6 +252,7 @@ func hear(p: Vector3, r: float) -> void:
 	heard = p
 	if state == HUNT: return
 	last_seen = p
+	if state == PEEK and p.distance_to(pane) < 7.0 and not open_air(p + Vector3.UP * 1.3): cue = 1.6; return          # something moved in there
 	if blind and d < 9.0 and open_air(p + Vector3.UP * 0.4): due = p; enter(SEARCH)          # not through a roof
 	elif state != SEARCH or t > 1.5: enter(SEARCH); if r > 30: Sound.after(randf_range(0.0, 0.9), "heron_idle", head.global_position, -12, 1.2, 10)          # one after another
 
@@ -297,14 +305,35 @@ func _physics_process(d: float) -> void:
 			if not blind: gaze_to(last_seen + Vector3(sin(t * 1.3) * 2.2 * minf(t * 0.3, 1.0), 0.8, cos(t * 0.9) * 1.6 * minf(t * 0.3, 1.0)), 4.0)
 			if flat.call(global_position, last_seen) > 8.0: to = last_seen; want = 1.8
 			if alarm >= 1.0: enter(HUNT)
-			elif t > 9.0: path = []; enter(BLIND if blind else WALK)
+			elif not blind and not sees and t > 2.0 and tick % 20 == 0 and peep(): enter(PEEK)
+			elif t > 9.0: path = []; tried.clear(); enter(BLIND if blind else WALK)
 		HUNT:
 			gaze_to(last_seen + Vector3.UP * 1.1, 6.0); lost = 0.0 if sees else lost + d
 			var q: float = flat.call(global_position, last_seen)
 			if q > 3.6: to = last_seen; want = 3.1
 			under = q < 1.4 and t > 1.2 and lost < 2.0 and clear_to(global_position + global_basis.z * 3.0)          # too close to peck at: it backs off you
 			if q < 4.6 and lost < 1.0 and t > 1.2 and not under and off(rig.global_position) < 0.6 and open_air(): strike(rig.global_position)
-			if lost > 5.0: enter(SEARCH)
+			if sees: tried.clear()
+			if (lost > 1.6 or sees and not open_air()) and t > 1.2 and tick % 20 == 0 and peep(): enter(PEEK)
+			elif lost > 5.0: enter(SEARCH)
+		PEEK:
+			var post := pane + faces * 4.15; fuss += d; cue -= d; var near: bool = flat.call(global_position, post) < 0.5
+			if not near and bow < 0.1: to = post; want = 1.7; stare = 0.0; gaze_to(pane, 4.0)
+			else:
+				if off(pane) > 0.12: face(pane, d, 1.6)
+				if off(pane) < 0.3: stare += d
+				var a := sin(glance(maxf(stare - 1.6, 0.0) * 0.8)) * 0.52; var in_ := Basis(Vector3.UP, a) * -faces + Vector3.DOWN * (0.16 + 0.10 * sin(stare * 0.7))
+				if sees or alarm > 0.3 or cue > 0.0: in_ = pane.direction_to(last_seen + Vector3.UP * (1.7 if jab > 0.0 else 1.1)); stare = minf(stare, 4.5)
+				eye_to = eye_to.slerp(in_.normalized(), 1.0 - exp(-3.0 * d)) if eye_to != Vector3.ZERO else -faces; gaze = pane + eye_to * 5.0
+				if jab > 0.0:
+					jab += d
+					if jab > 0.62 and jab - d <= 0.62: Sound.at("clank", pane, 0, 0.9, 9); Fx.puff(pane, faces)
+					if jab > 0.55 and jab < 1.0 and not struck and reached(rig): struck = true; Main.it.hurt(self)
+					if jab > 2.4: jab = 0.0; fuss += 7.0
+				elif alarm >= 1.0 and sees and bow > 0.95 and flat.call(last_seen, pane) < 3.4: jab = 0.001; struck = false; Sound.at("heron_see", head.global_position, -7, 1, 14); Sound.at("servo", head.global_position, -2, 0.7, 10)
+			if (stare > 8.5 or fuss > 40.0 or (fuss > 12.0 and stare == 0.0)) and jab == 0.0: alarm = 0.0; if not peep(): path = []; tried.clear(); enter(WALK)
+			if Main.it.rig.busy: path = []; tried.clear(); enter(WALK)
+			elif sees and alarm > 0.5 and open_air(): enter(HUNT)          # you came out
 		STRIKE:
 			if t < 0.55 and not blind and sees: strike_at = rig.global_position
 			gaze_to(strike_at, 9.0); face(strike_at, d, 2.0)
@@ -317,7 +346,8 @@ func _physics_process(d: float) -> void:
 			if path.is_empty(): path = route(nearest(global_position), beat[randi() % beat.size()])
 			if path.size(): to = spot(path[0]); want = 0.8; if flat.call(global_position, to) < 1.2: path.pop_front()
 			gaze_to(global_position + Vector3(sin(sway * 2.1), 0.2 * sin(sway * 3.3), cos(sway * 1.3)) * 6.0 + Vector3.UP * 3.0, 3.0)
-	if state != STRIKE: veer = 0.0
+	if state != STRIKE and not (state == PEEK and want == 0.0): veer = 0.0
+	bow = move_toward(bow, 1.0 if state == PEEK and stare > 0.3 else 0.0, d / 1.5); if state != PEEK: jab = 0.0
 	var turn_to := due if blind else last_seen
 	if state in [SEARCH, HUNT] and want == 0.0 and turn_to.is_finite() and off(turn_to) > (0.4 if state == HUNT or blind else 0.9): face(turn_to, d, 1.6)          # it can't look behind it, nor strike there
 	want *= 0.72 if knees else 1.0; aim = Vector3.ZERO                    # it is heavy: it leans into a walk, and out of one
@@ -336,9 +366,9 @@ func room_for(v: Vector3) -> Vector3:
 	var was := v
 	for h in Main.it.herons:
 		if h == self: continue
-		var o: Vector3 = global_position - h.global_position; o.y = 0; var l := o.length(); var wide := 7.5 if state in [HUNT, SEARCH, LOOK] or h.state in [HUNT, SEARCH] else 5.0; if l > wide or l < 0.1: continue
+		var o: Vector3 = global_position - h.global_position; o.y = 0; var l := o.length(); var wide := 7.5 if state in [HUNT, SEARCH, LOOK, PEEK] or h.state in [HUNT, SEARCH] else 5.0; if l > wide or l < 0.1: continue
 		o /= l; var mine := global_position.distance_to(last_seen if state in [HUNT, SEARCH] else h.global_position); var its: float = h.global_position.distance_to(h.last_seen if h.state in [HUNT, SEARCH] else global_position)
-		var in_ := -v.dot(o); if in_ > 0.0: v += o.cross(Vector3.UP) * in_ * 0.7 * smoothstep(wide, wide - 1.0, l) + o * in_ * (1.0 if mine > its or h.state in [DOWN, STRIKE] or mine == its and get_instance_id() > h.get_instance_id() else 0.6) * smoothstep(wide, wide - 1.0, l)
+		var in_ := -v.dot(o); if in_ > 0.0: v += o.cross(Vector3.UP) * in_ * 0.7 * smoothstep(wide, wide - 1.0, l) + o * in_ * (1.0 if mine > its or h.state in [DOWN, STRIKE, PEEK] or mine == its and get_instance_id() > h.get_instance_id() else 0.6) * smoothstep(wide, wide - 1.0, l)
 		if state != STRIKE: v += o * 0.9 * smoothstep(wide - 0.5, wide - 1.5, l)
 	return v if v == was or clear_to(global_position + v.normalized() * 2.5) else was
 
@@ -363,7 +393,21 @@ func curious() -> float:
 	if l > 30.0 or Main.it.boat.aboard: return 0.0
 	return clampf(wrapf(atan2(-v.x, -v.z) - rotation.y, -PI, PI), -1.3, 1.3) * 0.55 * smoothstep(30.0, 12.0, l)
 
+## You went indoors. The nearest window onto the floor you are on, if it can stand before it, and hasn't yet.
+func peep() -> bool:
+	if open_air(last_seen + Vector3.UP * 1.3): return false
+	var all: Array = World.it.marks.panes; var best := -1; var least := 7.5; var space := get_world_3d().direct_space_state
+	for i in all.size():
+		var q: Array = all[i]; var p := Vector3(q[0], q[1], q[2]); var n := Vector3(q[3], q[4], q[5]) - p; var v := last_seen - p; var l := Vector2(v.x, v.z).length()
+		if l > least or i in tried or tried.size() >= 2 or absf(v.y + 1.6) > 0.9 or v.dot(n) > -0.2: continue
+		var post := p + n * 4.15; var up := p.y - World.it.ground(post + Vector3.UP * 1.0).y; if up < 0.8 or up > 6.0 or absf(p.y - up - ground_y) > 1.2 or global_position.distance_to(post) > 16.0 or not clear_to(post): continue
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(p + n * 0.6, Vector3(post.x, p.y, post.z) + n * 0.8, 1)): continue
+		best = i; least = l; pane = p; faces = n.normalized()
+	if best < 0: return false
+	tried.append(best); fuss = 0.0; stare = 0.0; eye_to = Vector3.ZERO; jab = 0.0; var w: float = all[best][6]; var side := faces.cross(Vector3.UP); pane += side * w * 0.25 * (1.0 if (last_seen - pane).dot(side) < 0.0 else -1.0) + Vector3.UP * 0.04; return true          # between the bars
+
 func open_air(p := Main.it.rig.head()) -> bool:
+	for r in World.it.indoors: if r.has_point(p): return false          # a hole in the roof doesn't make it a street
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.UP * 9.0, 1)).is_empty()
 
 func face(p: Vector3, d: float, rate: float) -> void:
@@ -454,6 +498,7 @@ func ride(d: float) -> void:
 		SEARCH: rise = 0.32; off.y += 0.10
 		HUNT: var s := smoothstep(0.35, 0.9, t); rise = lerpf(0.45, -0.45, s); out = 0.45 * s; off.y += lerpf(0.12, -0.35, s); lean.x -= 0.08 * s                                         # up on its toes to be sure of you, then low
 		BLIND: rise = -0.25; out = 0.2; off.y -= 0.12
+		PEEK: off += Vector3(0, clampf(pane.y - ground_y + 0.80 - TALL, -1.8, 0.4), 0) * smoothstep(0.0, 1.0, bow) + Vector3(0, 0, 0.35 * smoothstep(0.0, 0.4, jab) - 1.35 * smoothstep(0.45, 0.62, jab) * (1.0 - smoothstep(1.1, 1.9, jab)) - 0.35 * smoothstep(1.1, 1.9, jab)); w = 14.0 if jab > 0.0 and jab < 1.2 else 5.0; z = 0.9
 		PICK: var q := smoothstep(0.15, 1.3, t) - smoothstep(3.3, 4.4, t); off += Vector3(0, -1.75, -0.45) * q; lean.x -= 0.42 * q
 		STRIKE:
 			var v := (strike_at - global_position) * me; var far := Vector2(v.x, v.z).length(); v.y = 0; v = v.normalized(); var a := smoothstep(0.0, 0.45, t); var b := smoothstep(0.44, 0.84, t); var c := 1.0 - smoothstep(1.3, 2.1, t)
@@ -477,8 +522,10 @@ func ride(d: float) -> void:
 		for q: float in [1.6, 2.0, 2.9]: tip = maxf(tip, clampf((t - q) / 0.07, 0.0, 1.0) * exp(-6.0 * maxf(t - q - 0.07, 0.0)))
 	elif state == STRIKE:
 		var v := strike_at - global_position; v.y = 0; h = h.lerp(body.global_position + v.normalized() * 0.62 + Vector3.UP * 1.62, 1.0 - smoothstep(1.4, 2.1, t)); if t > 1.32: hw = 4.5
+	if bow > 0.0:
+		var by := (0.30 * smoothstep(0.0, 0.4, jab) - 1.62 * smoothstep(0.47, 0.62, jab)) * (1.0 - smoothstep(1.1, 1.9, jab)); h = h.lerp(pane - (eye_to if eye_to != Vector3.ZERO else -faces) * (1.80 + by), smoothstep(0.0, 1.0, bow)); if jab > 0.45 and jab < 1.1: hw = 22.0
 	if tick % 2 == 0:                                      # it knows where its head is
-		var to := h + (-turn.z) * 1.5; var space := get_world_3d().direct_space_state; var a := space.intersect_ray(PhysicsRayQueryParameters3D.create(body.global_position + Vector3.UP * 0.7, h, 1)); var b := space.intersect_ray(PhysicsRayQueryParameters3D.create(h, to, 1)) if a.is_empty() and state not in [PICK, STRIKE] else {}
+		var to := h + (-turn.z) * 1.5; var space := get_world_3d().direct_space_state; var a := space.intersect_ray(PhysicsRayQueryParameters3D.create(body.global_position + Vector3.UP * 0.7, h, 1)); var b := space.intersect_ray(PhysicsRayQueryParameters3D.create(h, to, 1)) if a.is_empty() and state not in [PICK, STRIKE] and bow < 0.05 else {}
 		shy = shy.lerp(a.position + a.normal * 0.35 - h if a else (b.position as Vector3) - to if b else Vector3.ZERO, 1.0 - exp(-14.0 * d))
 	hold_v = sprung(hold_v, h + shy - hold, hw, 0.85, d); hold = tethered(hold + (hold_v + going + Vector3.UP * climb) * d)
 	if state == STRIKE and t > 0.74 and t < 1.32:                                            # it falls on what it is after, quicker all the way, and stops dead
@@ -530,7 +577,7 @@ func carry(d: float) -> void:
 	if blink < 0.0: blink = randf_range(2.5, 7.0)
 	var open := 0.42 + 0.05 * sin(sway * 0.8) + 0.55 * alarm                  # half asleep until it thinks it has seen you
 	if state in [HUNT, STRIKE]: open = 1.05
-	elif state == SEARCH: open = 0.75
+	elif state in [SEARCH, PEEK]: open = 0.75
 	elif state == PICK: open = 0.30
 	elif state == BLIND: open = 0.15
 	elif state == DOWN: open = -0.55
@@ -555,11 +602,11 @@ func carry(d: float) -> void:
 		ram(i, body.global_transform * (HIPS[i] * Vector3(0.45, 1, 0.45) + Vector3(0, -0.20, 0)), th * Vector3(0, -0.70, 0.24), px); ram(i + 3, th * Vector3(0, -0.90, 0.24), sh * Vector3(0, -0.28, 0.25), px)
 	var e := World.it.evening; var on := 0.0 if blind or state == DOWN else 1.0; var hot := 1.0 if state in [HUNT, STRIKE] else smoothstep(0.1, 1.0, alarm) * 0.7
 	if head.global_position.y < World.it.water + 0.1: on = 0.0          # a lamp doesn't burn under water
-	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.25, 0.08), hot); var to_you := Main.it.rig.head() - lamp.global_position; var at_you := to_you.normalized().dot(-head.global_basis.z); var within := smoothstep(0.935, 0.975, at_you) * smoothstep(27.0, 21.0, to_you.length()); lamp.light_color = c; var shut := smoothstep(-0.55, 0.05, lift) * (0.45 if state == LEAVE else 1.0); lamp.light_energy = World.it.eyes * on * shut * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0; lens.visible = on > 0; dark_lens.visible = on == 0.0 and not blind
+	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.25, 0.08), hot); var to_you := Main.it.rig.head() - lamp.global_position; var at_you := to_you.normalized().dot(-head.global_basis.z); var within := smoothstep(0.935, 0.975, at_you) * smoothstep(27.0, 21.0, to_you.length()); lamp.light_color = c; var shut := smoothstep(-0.55, 0.05, lift) * (0.45 if state == LEAVE else 1.0); lamp.light_energy = lerpf(1.0, 0.4, bow) * World.it.eyes * on * shut * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0; lens.visible = on > 0; dark_lens.visible = on == 0.0 and not blind
 	if on > 0.0:                                          # a wall stops the haze as it stops the light
 		var i := tick % 8; var a := i * TAU / 8.0; var o := lamp.global_position; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + head.global_basis * Vector3(cos(a) * 0.2, -sin(a) * 0.2, -1.0) * 24.0, 1)); far[i] = o.distance_to(r.position) if r else 24.0; beam_mat.set_shader_parameter("far", far)
-	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot) * shut * lerpf(1.0, 0.28, within));          # from inside it you see the lamp, not the haze
-	glare.visible = on > 0.0 and at_you > 0.80; if glare.visible: (glare.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g * 1.15, c.b * 1.3, 0.95 * shut * World.it.eyes * pow(smoothstep(0.80, 0.99, at_you), 2.0))
+	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot) * shut * lerpf(1.0, 0.28, within) * (1.0 - 0.9 * bow));          # from inside it you see the lamp, not the haze
+	glare.visible = on > 0.0 and at_you > 0.80; glare.scale = Vector3.ONE * lerpf(1.0, 0.3, bow); if glare.visible: (glare.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g * 1.15, c.b * 1.3, 0.95 * shut * World.it.eyes * pow(smoothstep(0.80, 0.99, at_you), 2.0))
 	lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
 	if whine: whine.volume_db = lerpf(-60.0, -8.0, sqrt(alarm)) if on > 0 else -80.0; whine.pitch_scale = 0.7 + alarm * 0.7
 

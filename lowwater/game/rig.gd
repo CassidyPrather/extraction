@@ -38,6 +38,7 @@ var move_in := Vector2.ZERO            # flat and bots: x right, y forward
 var run_in := false
 var depth := 0.0                       # water over the feet
 var eye_h := 1.65
+var low := false                     # crouching, at a desk
 var shade: MeshInstance3D
 var tired := 0.0
 var aim_at := Vector3.INF               # bots: point the right hand here
@@ -58,7 +59,7 @@ func _ready() -> void:
 	cam = XRCamera3D.new() if vr else Camera3D.new(); cam.near = 0.04; cam.far = 1500; cam.fov = 78; origin.add_child(cam); cam.make_current()
 	for s2 in [1.0, -1.0]:
 		var h := Hand.new(s2); h.rig = self; hands.append(h); add_child(h)
-		if not vr: World.thing("arm", h.vis).set_instance_shader_parameter("inside", 1.0)      # out of the picture, not cut off in it
+		if not vr: var arm := World.thing("arm", h.vis); arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; arm.set_instance_shader_parameter("inside", 1.0)      # out of the picture, not cut off in it
 		h.visible = not vr                             # till its controller has been seen
 		if vr:
 			for pose in ["aim", "grip"]:
@@ -225,7 +226,7 @@ func footstep(run: bool) -> void:
 	if run: for i in bag + hands.map(func(h: Hand) -> Item: return h.item): if i and i.part == "bell": Main.it.noise(global_position, 22.0); if randf() < 0.6: Sound.at("handbell", i.global_position, randf_range(-23, -15), 1, 9, i)      # like carrying soup
 	if Main.it.lantern: Main.it.lantern.nudge(1.0 if run else 0.45)
 	if depth > 0.04: Fx.splash(global_position + Vector3.UP * depth, 0.4)
-	Main.it.noise(global_position, 13.0 if run else 5.0)
+	Main.it.noise(global_position, 13.0 if run else 5.0 if cam.position.y > 1.2 else 2.5)
 
 func _process(d: float) -> void:
 	var a := [false, false]; var b := [false, false]
@@ -275,7 +276,7 @@ func reach(h: Hand) -> void:
 	var p := h.holder.global_position; var best := 1e9
 	for i: Item in get_tree().get_nodes_in_group("items"):
 		if i.is_queued_for_deletion() or i.where == "creel" or i.where == "hand" and (i.hand == null or i is Revolver) or not i.is_inside_tree() or not i.visible: continue
-		if i.where == "bag" and i.get_meta("out", 0.0) < 0.5: continue
+		if i.where == "bag" and i.get_meta("out", 0.0) < 0.5 or i is Odd and i.global_position.distance_squared_to(p) > 1.0: continue
 		var c := i.global_position; var r := i.reach
 		if i.mesh and i.where != "holster": var bx := i.mesh.mesh.get_aabb(); var l := i.global_transform.affine_inverse() * p; c = i.global_transform * l.clamp(bx.position, bx.end)
 		if i.where == "holster": c = grip_of(holster); r = 0.20
@@ -297,7 +298,7 @@ func pointed() -> Item:
 		var v := i.global_position - cam.global_position; var l := v.length()
 		if l > 2.4: continue
 		var off := (v - -cam.global_basis.z * v.dot(-cam.global_basis.z)).length()
-		if v.dot(-cam.global_basis.z) > 0 and off / l < score: score = off / l; best = i
+		if v.dot(-cam.global_basis.z) > 0 and off / l * (1.7 if i is Odd else 1.0) < score: score = off / l * (1.7 if i is Odd else 1.0); best = i          # what somebody asked for comes first
 	return best
 
 ## At a desk: the bell rope in front of you, near enough to take. Vector3.INF when it isn't.
@@ -384,7 +385,7 @@ func flat_hands(d: float) -> void:
 		if h.had and h.item == null: h.grip = 0.0; h.gripped = false
 		h.had = h.item != null
 	var turned := Vector2(angle_difference(cam.rotation.y, flat_yaw), flat_pitch - cam.rotation.x) / maxf(d, 0.001); flat_drag = flat_drag.lerp((turned * 0.012).limit_length(0.05), 1.0 - exp(-14.0 * d))      # they trail a turn a little, never enough to show where a sleeve ends
-	cam.rotation = Vector3(flat_pitch, flat_yaw, 0); cam.position.y = eye_h
+	eye_h = lerpf(eye_h, 0.92 if low else 1.65, 1.0 - exp(-9.0 * d)); cam.rotation = Vector3(flat_pitch, flat_yaw, 0); cam.position.y = eye_h
 	if flat_near or cam.fov < 77.9 and not cam.top_level: cam.fov = lerpf(cam.fov, 36.0 if flat_near else 78.0, 1.0 - exp(-9.0 * d))
 	for i in 2:
 		var h := hands[i]; var s := h.side; var at := Vector3(0.20 * s, -0.24, -0.46); var b := Basis(Vector3.UP, 0.06 * s)
@@ -393,6 +394,8 @@ func flat_hands(d: float) -> void:
 		if h.item and h.item.has_method("desk"): at += h.item.desk()
 		var ask := PhysicsRayQueryParameters3D.create(cam.global_transform * Vector3(at.x * 0.5, at.y * 0.5, 0.0), cam.global_transform * Vector3(at.x, at.y, at.z - 0.26), 1); var wall := get_world_3d().direct_space_state.intersect_ray(ask)
 		if wall: var back := minf(ask.to.distance_to(wall.position), 0.36); at += Vector3(-0.05 * s, -0.35, 1.0) * back          # up against a wall you fold your arms in
+		ask = PhysicsRayQueryParameters3D.create(cam.global_transform * Vector3(0, at.y * 0.8, at.z * 0.6), cam.global_transform * Vector3(at.x + 0.11 * s, at.y, at.z), 1); wall = get_world_3d().direct_space_state.intersect_ray(ask)
+		if wall: at.x -= s * minf(ask.to.distance_to(wall.position), 0.2)          # and beside one, your elbows
 		var t := cam.global_transform * Transform3D(b, at)
 		if i == 0 and aim_at != Vector3.INF: t.basis = Basis.looking_at(aim_at - (t.origin + Vector3.UP * Revolver.BORE), Vector3.UP)
 		elif h.item is Revolver and not (h.item as Revolver).opening: t.basis = Basis.looking_at(cam.global_position - cam.global_basis.z * 30.0 - (t.origin + cam.global_basis.y * Revolver.BORE), Vector3.UP)
@@ -439,6 +442,7 @@ func desk_put(h: Hand) -> void:
 	if h.item is Revolver: stow(h)
 	elif not Main.it.shelve(h, h.item):
 		if h.item.can_bag() and bag.size() < BAG: put_in_bag(h)
+		elif h.item is Odd: h.item.set_down(h)
 		else: h.drop(false)
 	h.grip = 0.0; h.gripped = false
 func desk_draw() -> void:

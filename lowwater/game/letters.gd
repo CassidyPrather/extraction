@@ -1,19 +1,19 @@
 class_name Letters extends Node3D
 ## What people wrote, what they asked for, and which window is theirs.
 const ALL := [
-	{part = "tin", at = "bakery", home = 12, who = "Ines", mass = 0.5, soft = "tin", hold = [Vector3(-0.02, 0, -0.03), Vector3(0, PI / 2, 0)],
+	{part = "tin", at = "bakery", home = 12, who = "Ines", mass = 0.5, soft = "tin", hold = [Vector3(-0.076, -0.014, 0.006), Vector3.ZERO],
 		text = "To whoever has the boat now,\n\nMy mother's recipes are in a red tin on the bakery counter. Look for the pretzel, on the side of the square where the last sun falls.\n\nPeople keep asking me for the plum loaf and for six years I've said it's a secret. It isn't. I just don't have it.\n\nInes",
 		reply = "To whoever has the boat,\n\nI came over while you slept and copied out the plum loaf. The tin looks right where it is, so I left it.\n\nThe secret was lard. Six years of being asked, and it was lard.\n\nInes"},
 	{part = "bell", at = "school", home = 18, who = "Miss Adair", mass = 0.6, soft = "metal", hold = [Vector3(0.006, 0.0, 0.0), Vector3(0, 0, 0)],
 		text = "Dear ferry,\n\nThe school handbell, please. All the way up Long Hill, on my desk.\n\nI rang it for twenty-two years, so I can tell you it rings whether you want it to or not. Walk as if you were carrying soup.\n\nMiss Adair",
 		reply = "Dear ferry,\n\nThank you. Do keep it. I bought another the week we moved and never cared for the tone, but it will do to answer with.\n\nWhen I see your boat go out I shall ring. You needn't line up.\n\nMiss Adair"},
-	{part = "clock", at = "blue", home = 8, who = "Tomas", mass = 0.9, soft = "wood", hold = [Vector3(-0.10, 0.02, -0.02), Vector3(-0.25, 0.2, 0)],
+	{part = "clock", at = "blue", home = 8, who = "Tomas", mass = 0.9, soft = "wood", hold = [Vector3(-0.103, 0.039, -0.008), Vector3(-0.25, 0.2, 0)],
 		text = "Hello,\n\nThe clock from the front room. Lower street, blue door.\n\nIt never told the right time. Dad set it by the noon bus and the bus was always late. I'd like to be late like that again.\n\nTomas",
 		reply = "Hello,\n\nI came to fetch it, wound it, and sat down for a minute to listen. I missed my bus.\n\nSo it still works. I've left it going on your shelf. You'll want to be late for something one day.\n\nTomas"},
-	{part = "cornet", at = "belfry", home = 22, who = "Bruno", mass = 0.8, soft = "metal", hold = [Vector3(-0.012, 0.035, 0.0), Vector3(0, 0, 0)],
+	{part = "cornet", at = "belfry", home = 22, who = "Bruno", mass = 0.8, soft = "metal", hold = [Vector3(-0.019, 0.047, -0.006), Vector3(0, 0, 0)],
 		text = "I left my cornet at the top of the church tower. I was going to play everyone out on the last night, and then I couldn't.\n\nIt's ninety-six steps. If there's a note left in it, play it once up there. I'll be listening.\n\nBruno",
 		reply = "You carried it down ninety-six steps, so it's yours. The fire brigade lent me theirs. It has a dent and so have I.\n\nI'll play a bit at dusk, for whoever's still down there. That's you.\n\nBruno"},
-	{part = "ironcat", at = "mill", home = 4, who = "Oskar", mass = 5.0, soft = "metal", hold = [Vector3(-0.07, 0.05, -0.02), Vector3(0, PI + 0.3, 0)],
+	{part = "ironcat", at = "mill", home = 4, who = "Oskar", mass = 5.0, soft = "metal", hold = [Vector3(-0.051, 0.026, 0.010), Vector3(0, PI + 0.3, 0)],
 		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay, so it's the first to flood. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar",
 		reply = "I rowed over to see him. He looked at me the way he always did.\n\nPut him by your door if you like. He'll be back on that shelf by morning. We never worked out how he did it either.\n\nOskar"},
 ]
@@ -21,7 +21,7 @@ const INKS := ["161d38", "45200f", "142a80", "101218", "1c1a22", "1a110a"]      
 const SPILT := ["7a4a20", "8a3558", "ffffff", "8fa3ab", "9c7a44", "4a3218"]
 const PITCH := 0.0095; const FIRST := 0.0645          # from line to line, and the first line, when they have to be typed
 const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake, high streets first.\n\nOne horn later on: start back. Two: lean on that stick and run. Miss the boat and you'll wake up here with an empty bag. If you're early, haul on the rope and they'll hurry the water.\n\nThe Herons only see what their lamp touches. They hear everything. They won't touch you in the boat, I never found out why.\n\nBag's on your left hip. Gun's on your right, for knees. Thumb the catch and it breaks open. Six from your belt, flick it shut.\n\nWhat you bring home goes on the long shelf. Bed's there when you're done, pull the quilt over.\n\nM."
-const AGAIN := "Still at it, then.\n\nWhat a Heron takes off you it holds on to. Sit it down, that's three knees, and it lets go. Leave it be and it puts the thing back where you found it. They're tidy like that.\n\nThere's a rope in the top of the church and it still rings. They all go and look. Be somewhere else.\n\nNothing rots down there, don't ask me how. I had an apple off the stall once. It was fine.\n\nM."          # once something has come home
+const AGAIN := "Still at it, then.\n\nWhat a Heron takes off you it holds on to. Sit it down, that's three knees, and it lets go. Leave it be and it puts the thing back where you found it. They're tidy like that.\n\nThey don't come in after you, but they'll look in at the window. Get down under the sill.\n\nThere's a rope in the top of the church and it still rings. They all go and look. Be somewhere else. A bottle down a side street does for one.\n\nNothing rots down there, don't ask me how. I had an apple off the stall once. It was fine.\n\nM."          # once something has come home
 
 const LOST := ["Found you at the waterline, sound asleep.\n\nYou talk. Mostly about soup.\n\nM.", "Waterline again. I turned the bag out to dry and hung it back up.\n\nM.", "You're heavier than you look.\n\nM.", "I've stopped asking.\n\nM."]          # after a night that ended badly, over the first note on the board
 
@@ -103,6 +103,7 @@ func rest(f: Item, p: Vector3, yaw: float) -> Transform3D:
 
 func put_back(f: Item) -> void:                       # where they left it
 	if f is Letter: hang(f); return
+	if f is Odd: f.lie(); return
 	if f.hand: f.hand.item = null
 	Main.it.rig.forget(f); f.dropped(); f.reparent(self); f.scale = Vector3.ONE; f.global_transform = f.home; f.freeze = true; f.visible = true; f.glow(0.0)
 

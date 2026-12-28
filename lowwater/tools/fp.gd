@@ -22,7 +22,8 @@ func _ready() -> void:
 			"wallgun": r.place(Vector3(3.62, 1.2, -89.25), -PI / 2); r.desk_draw()
 			"bagged": r.flat_pitch = -1.15; r.hands[0].take(m.letters.finds.tin); r.put_in_bag(r.hands[0])
 			"empty": pass
-			_: r.hands[0].take(m.letters.finds[k])
+			_ when k.begins_with("at:"): var q := k.substr(3).split_floats(","); r.place(Vector3(q[0], q[1], q[2]), deg_to_rad(q[3])); r.flat_pitch = deg_to_rad(q[4]); m.world.set_water(q[5] if q.size() > 5 else World.LOW); r.set_physics_process(false)          # stand here and look there
+			_: r.hands[0].take(m.letters.finds[k] if m.letters.finds.has(k) else m.odds.filter(func(q: Odd) -> bool: return q.part == k)[0])
 		for h in r.hands: h.gripped = h.item != null; h.grip = 1.0 if h.item else 0.0
 		await wait(12)
 		if side:                                      # and from the side, close
@@ -35,4 +36,4 @@ func _ready() -> void:
 func wait(n: int) -> void: for i in n: await get_tree().process_frame
 func shot(dir: String, k: String) -> void:
 	for i in 3: await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, k])
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, k.replace(":", "_")])

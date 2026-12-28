@@ -21,6 +21,7 @@ var gun: Revolver
 var lantern: Lantern
 var lamp: OmniLight3D
 var loose: Array[Item] = []            # rounds a Heron dropped
+var odds: Array[Odd] = []
 var clock := -1.0                      # seconds since the first horn; < 0 before
 var wait := -1.0                       # the boat has arrived: the horn is coming
 var pace := 1.0
@@ -63,6 +64,7 @@ func _ready() -> void:
 	boat.grounded.connect(func() -> void: life.strand(); Sound.at("descent", boat.global_position, -8, 1, 30))
 	await get_tree().physics_frame; await get_tree().physics_frame
 	var s := recall(); day = int(s.day); letters.start(s.back, s.due)
+	odds = Odd.strew(); for a: Array in s.odds: if a[0] < odds.size(): odds[a[0]].lie(Transform3D(Basis(Quaternion(a[4], a[5], a[6], a[7])), Vector3(a[1], a[2], a[3])))
 	gun = Revolver.create(); add_child(gun); rig.holster_it(gun); for i in 6: gun.chamber[i] = 1 if i < int(s.gun) else 0
 	gun.show_rounds(); rig.ammo = int(s.ammo) - gun.live()
 	lantern = Lantern.create(); add_child(lantern); lamp = lantern.lamp; for q in lantern.get_children(): if q.name == "flame": world.reflect(q.mesh, q)          # brightest of all in the water
@@ -101,6 +103,11 @@ func morning() -> void:
 		if f.where == "shelf": continue
 		if f.where == "bag" or letters.back.has(f.part) or brought(f.global_position): letters.shelve(f)      # somebody has tidied up
 		else: letters.put_back(f)
+	var n := 0
+	for o in odds:          # what you put down at home is yours; what you brought and forgot is stood on the bench; the rest goes back
+		var here := o.where == "" and o.global_position.z < -87.0 and o.global_position.y > 0.2
+		if not here and (o.where == "bag" or o.where == "" and brought(o.global_position) and o.global_position.distance_to(o.home.origin) > 0.05) and n < 7: o.lie(Odd.on(o.part, Odd.TIDY + Vector3(0, 0, 0.27 * n), 0.4 * n, o.flat)); n += 1
+		elif not here: o.lie()
 	# the last of them home, and nobody has seen its window lit: you wake again the same night, and see it from your bed
 	var night := letters.back.size() == Letters.ALL.size() and not letters.due.is_empty(); if night: clock = 760.0; if was_up: day -= 1
 	was_up = true; lag = 0.0; letters.sat = 0.0
@@ -120,23 +127,25 @@ func save() -> void:
 	if not saving: return
 	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE); if f == null: push_warning("can't write to " + OS.get_user_data_dir()); return
 	var with := letters.finds.values().filter(func(i: Item) -> bool: return clock >= 720.0 and boat.s <= 0.0 and i.where != "creel" and not letters.back.has(i.part) and (i.where == "bag" or brought(i.global_position))).map(func(i: Item) -> String: return i.part)          # home again with it: it's yours, even if you stop here
-	var text := JSON.stringify({day = day, lost = letters.lost, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live() + rig.hands.reduce(func(a: int, h: Hand) -> int: return a + ((h.item as Rounds).n if h.item is Rounds else 0), 0), gun = gun.live()}); f.store_string(text); f.close()
+	var mine := []; for i in odds.size(): var o := odds[i]; var p := o.global_position; if o.where == "" and p.z < -87.0 and p.y > 0.2 and p.distance_to(o.home.origin) > 0.05: var q := o.global_basis.orthonormalized().get_rotation_quaternion(); mine.append([i, p.x, p.y, p.z, q.x, q.y, q.z, q.w])
+	var text := JSON.stringify({odds = mine, day = day, lost = letters.lost, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live() + rig.hands.reduce(func(a: int, h: Hand) -> int: return a + ((h.item as Rounds).n if h.item is Rounds else 0), 0), gun = gun.live()}); f.store_string(text); f.close()
 	if FileAccess.get_file_as_string(SAVE + ".new") != text: push_warning("the save was not written"); return
 	DirAccess.rename_absolute(SAVE, SAVE + ".old"); DirAccess.rename_absolute(SAVE + ".new", SAVE)          # all of it or none of it, and the one before it is still there
 
 ## What was saved, as far as it makes sense. One that doesn't is kept to one side, and never stops the game.
 func recall() -> Dictionary:
-	var s := {day = 1.0, lost = 0.0, back = [], due = [], ammo = 24.0, gun = 6.0}; var r := {}; var bad := false; if not saving: return s
+	var s := {day = 1.0, lost = 0.0, back = [], due = [], odds = [], ammo = 24.0, gun = 6.0}; var r := {}; var bad := false; if not saving: return s
 	for p: String in [SAVE, SAVE + ".new", SAVE + ".old"]:          # the machine may have stopped halfway through writing one
 		var j := JSON.new(); if FileAccess.file_exists(p) and j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary: r = j.data; break
 		bad = bad or p == SAVE and FileAccess.file_exists(p)
 	if r.is_empty() and not FileAccess.file_exists(SAVE): return s
 	for k in s:
 		if typeof(r.get(k)) == typeof(s[k]): s[k] = r[k]
-		elif k not in ["due", "gun", "lost"] or r.has(k): bad = true                    # older saves don't have them
+		elif k not in ["due", "gun", "lost", "odds"] or r.has(k): bad = true                    # older saves don't have them
 	var known := Letters.ALL.map(func(a: Dictionary) -> String: return a.part); var back: Array[String] = []
 	for k: Variant in s.back: if k is String and k in known and k not in back: back.append(k)
 	s.due = s.due.filter(func(k: Variant) -> bool: return k is String and k in back); s.back = back; s.day = clampf(s.day, 1.0, 1e6); s.ammo = clampf(s.ammo, 0.0, 999.0); s.gun = clampf(s.gun, 0.0, minf(s.ammo, 6.0))
+	s.odds = s.odds.filter(func(a: Variant) -> bool: return a is Array and a.size() == 8 and a.all(func(q: Variant) -> bool: return q is float and is_finite(q)) and a[0] >= 0 and a[0] < 200 and Vector3(a[1], a[2] - 1.0, a[3] + 95.0).length() < 40.0 and absf(Quaternion(a[4], a[5], a[6], a[7]).length() - 1.0) < 0.01)
 	if bad: DirAccess.copy_absolute(SAVE, SAVE + ".bad")
 	return s
 
@@ -147,8 +156,15 @@ func sleep(lost := false) -> void:
 	Sound.hush("descent", 1.5)
 	await rig.fade(1.0, 1.6).finished
 	if lost: for i in rig.bag.duplicate(): letters.put_back(i)
+	if lost and health <= 0: await carried()
 	letters.bad = lost; letters.lost += int(lost)
 	day += 1; await get_tree().create_timer(0.8, false).timeout; morning()
+
+## In the dark, after the third blow: you are picked up, and walked down to the water, and put down. They're tidy like that.
+func carried() -> void:
+	var p := rig.head(); Sound.at("step_mud", p + Vector3.DOWN, 2, 0.7); Sound.after(0.5, "servo", p + Vector3.UP, -4, 0.7); Sound.after(0.9, "creak", p, -6, 0.8)
+	for i in 6: Sound.after(1.5 + i * 0.7, "thud", p + Vector3(0.8 - i % 2 * 1.6, -3.0, 0), -5, 0.8); Sound.after(1.5 + i * 0.7, "clank" if i < 3 else "splash", p + Vector3(0.8 - i % 2 * 1.6, -3.0, 0), -8, 0.65); Sound.after(1.85 + i * 0.7, "tin", p + Vector3.UP * 0.5, -20, 0.9)
+	Sound.after(5.7, "servo", p + Vector3.UP, -6, 0.6); Sound.after(6.3, "step_mud", p + Vector3.DOWN, -2, 0.8); await get_tree().create_timer(6.8, false).timeout
 
 func swept() -> void:
 	if rig.busy: return
@@ -302,10 +318,10 @@ func _process(d: float) -> void:
 	if not vr:
 		var mv := Vector2(Input.get_axis("ui_left", "ui_right"), 0) if false else Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
 		if DisplayServer.get_name() != "headless" and rig.aim_at == Vector3.INF and not "--bot" in OS.get_cmdline_user_args():
-			rig.move_in = mv; rig.run_in = Input.is_physical_key_pressed(KEY_SHIFT); boat.pull_in = (1.0 if Input.is_physical_key_pressed(KEY_SPACE) else 0.0) * (1.0 if clock < 0.0 and rig.cam.global_basis.z.z < 0.3 else -1.0)      # out, unless you look back at the jetty
+			rig.low = Input.is_physical_key_pressed(KEY_C) or Input.is_physical_key_pressed(KEY_CTRL); rig.move_in = mv * (0.55 if rig.low else 1.0); rig.run_in = Input.is_physical_key_pressed(KEY_SHIFT) and not rig.low; boat.pull_in = (1.0 if Input.is_physical_key_pressed(KEY_SPACE) else 0.0) * (1.0 if clock < 0.0 and rig.cam.global_basis.z.z < 0.3 else -1.0)      # out, unless you look back at the jetty
 			if at_bed() and late() and Input.is_physical_key_pressed(KEY_B): sleep()
 		var i := rig.pointed(); var held := rig.hands[0].item
-		hint.text = "Space  pull the rope" if boat.aboard and boat.can_go() and (boat.s < 1.0 if clock < 0.0 else boat.s > 0.0) else ("Space  haul on the rope, to have the water gone sooner" if boat.going_down() else "Space  haul on the rope, to have the water back sooner") if boat.can_haul() else "E  " + i.title if i and i.title != "" and held == null else "E  put on the shelf" if held is Letters.Find and at_shelf() or rig.bag.size() and at_shelf() else "E  pull the bell rope" if held == null and rig.rope_ahead() != Vector3.INF else "B  sleep" if at_bed() and late() else ""
+		hint.text = "C  get down" if not rig.low and herons.any(func(h: Heron) -> bool: return h.state == Heron.PEEK and h.stare > 0.0) else "Space  pull the rope" if boat.aboard and boat.can_go() and (boat.s < 1.0 if clock < 0.0 else boat.s > 0.0) else ("Space  haul on the rope, to have the water gone sooner" if boat.going_down() else "Space  haul on the rope, to have the water back sooner") if boat.can_haul() else "E  " + i.title if i and i.title != "" and held == null else "click  throw      E  put down" if held is Odd else "E  put on the shelf" if held is Letters.Find and at_shelf() or rig.bag.size() and at_shelf() else "E  pull the bell rope" if held == null and rig.rope_ahead() != Vector3.INF else "B  sleep" if at_bed() and late() else ""
 	if vr:
 		var x := XRServer.primary_interface as OpenXRInterface; var hz := x.display_refresh_rate if x else 0.0; var fps := Engine.get_frames_per_second()
 		if hz <= 40.0 and fps > 66.0: for r: float in [72.0, 75.0, 80.0, 90.0, 120.0, 144.0]: if absf(r - fps) < 2.0: hz = r          # it won't say: go by what we see

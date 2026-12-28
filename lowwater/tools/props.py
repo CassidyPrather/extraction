@@ -250,6 +250,7 @@ def arch(m, cx, y0, rx, ry, n, t, z0, z1, color, key=None, rng=None, b=.018, lap
         P = [np.stack([on(i_[:-1], z), on(i_[1:], z), on(o_[1:], z)], 1), np.stack([on(i_[:-1], z), on(o_[1:], z), on(o_[:-1], z)], 1)]; M = [np.tile((0., 0., 1.), (k, 3, 1))] * 2
         for (A, za, B, zb, na, nb) in ((l, z, L, z - b, N, norm(side + N * .5)), (L, z - b, L, z0, norm(side + N * .5), side)):
             a, b_, c_, d_ = on(A, za), on(B, zb), on(r(B), zb), on(r(A), za); P += [np.stack([a, b_, c_], 1), np.stack([a, c_, d_], 1)]; M += [np.stack([na, nb, nb], 1), np.stack([na, nb, na], 1)]
+        P += [np.stack([on(I[1:], z0), on(I[:-1], z0), on(O[1:], z0)], 1), np.stack([on(O[1:], z0), on(I[:-1], z0), on(O[:-1], z0)], 1)]; M += [np.tile((0., 0., -1.), (k, 3, 1))] * 2          # and a back: where the wall behind stands further off you see them from within
         m.tris(np.concatenate(P), np.concatenate(M), c, STONE, solid=False)
 
 

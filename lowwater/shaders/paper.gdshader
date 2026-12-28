@@ -30,5 +30,5 @@ void fragment() {
 	vec4 c = COLOR; c.a = sqrt(clamp(light.b * (0.5 + 0.5 * n.y), 0.0, 1.0)) * 0.5 * UV.x; c.rgb *= sqrt(tint * (1.0 + dot(tilt, vec2(0.45, 0.9))));             // folds show by how each third takes the light
 	Paint p = paint_at(wp, n, op * 11.0, m, eye, c, vec2(UV.x * max(light.r, inside * 0.3 / max(g_eyes * g_eyes, 1.0)), UV.y * light.r + UV.x * light.g), UV2, false);
 	ALBEDO = p.albedo; ROUGHNESS = mix(p.rough, 0.45, wet * lead); SPECULAR = 0.4; NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
-	EMISSION = (p.emit + glow.rgb * glow.a * min(COLOR.rgb * COLOR.rgb * tint * 1.25, 1.0)) * mix(g_eyes, g_out, smoothstep(0.10, 0.42, light.r) * (1.0 - inside)); FOG = air(wp, eye);
+	EMISSION = p.emit + glow.rgb * glow.a * min(COLOR.rgb * COLOR.rgb * tint * 1.25, 1.0); EMISSION *= seen(EMISSION, smoothstep(0.10, 0.42, light.r) * (1.0 - inside)); FOG = air(wp, eye);
 }

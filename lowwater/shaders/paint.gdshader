@@ -51,5 +51,5 @@ void fragment() {
 		ALBEDO *= 1.0 - 0.42 * smoothstep(0.012, -0.004, d - rock - 0.018) * (1.0 - flat_);
 		EMISSION += (g_amb * 0.9 + g_bounce * 0.25) * UV.x * mix(line, shore * 0.55 * smoothstep(130.0, 25.0, distance(wp, eye)), smoothstep(0.72, 0.90, abs(n.y)));          // no brighter than the evening it's in
 	}
-	EMISSION *= mix(g_eyes, g_out, smoothstep(0.10, 0.42, UV.x)); FOG = air(wp, eye);
+	EMISSION *= seen(EMISSION, smoothstep(0.10, 0.42, UV.x)); FOG = air(wp, eye);
 }

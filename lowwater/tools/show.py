@@ -110,6 +110,8 @@ def upto(f, y, **k):
 SHOW.update(lamp_near=(upto(lambda m, r: p.hanging_lamp(m, .75), .25), .62), lamp_under=(upto(lambda m, r: p.hanging_lamp(m, .75), 1.0), .72), ring_up=(upto(p.life_ring, .47), 1.0), ring_part=(upto(p.life_ring, .15), .60))
 SHOW.update(lamp_tip=(upto(lambda m, r: p.hanging_lamp(m, .36), .25, pitch=-75), .62))
 SHOW.update(lectern_back=(upto(p.lectern, -.95, yaw=0), .42), lectern_up=(upto(p.lectern, -.75), .72), lectern_side=(upto(p.lectern, -.75, yaw=75), .62), lectern_tip=(upto(p.lectern, .9, pitch=-110), .8))
+import small
+SHOW.update({'o_' + f.__name__: ((lambda f: lambda m, r: m.at((0, .15, 0)).__enter__() and (f(m), m.stack.pop()))(f), .30) for f in small.ALL})
 SHOW.update(kettle_near=(p.kettle, .36), left_near=(upto(p.left, .02, yaw=0), .30), left_tip=(upto(p.left, .16, pitch=40), .32))
 SHOW.update(kettle_spout=(lambda m, r: m.at((-.12, 0, 0), yaw=-70).__enter__() and (p.kettle(m, r), m.stack.pop()), .30))
 SHOW.update(kettle_mouth=(lambda m, r: m.at((-.17, -.03, 0)).__enter__() and (p.kettle(m, r), m.stack.pop()), .22), t_sally4=(tipped('sally', y=.93, yaw=30), .32))

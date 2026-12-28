@@ -298,8 +298,9 @@ class Mesh:
     def wall(self, w, h, holes, thick, outer, inner, kind=PLASTER, ikind=PLASTER, cap=True, solid=None, inset=0.0, bare=None, low=0.0):
         """A wall in the xy plane, x in 0..w, outside facing +z at z=0. `bare`: where its outside is left off, as something else will be the surface; `low`: how far up its inside is.
         holes: (x0, y0, x1, y1, arch) with arch = rise of a curved head."""
-        xs = sorted({0.0, w, *[q for o in [*holes, *([bare] if bare else [])] for q in (o[0], o[2])]})
-        ys = sorted({0.0, h, *([low] if low else []), *[q for o in [*holes, *([bare] if bare else [])] for q in (o[1], o[3])]})
+        heads = [o for o in holes if len(o) > 4 and o[4] > 0]          # cut the wall where a curved head's own corners come, or hairs of daylight show between the two
+        xs = sorted({0.0, w, *[q for o in [*holes, *([bare] if bare else [])] for q in (o[0], o[2])], *[(o[0] + o[2]) / 2 for o in heads]})
+        ys = sorted({0.0, h, *([low] if low else []), *[q for o in [*holes, *([bare] if bare else [])] for q in (o[1], o[3])], *[o[3] - o[4] for o in heads]})
         # inset: the inner face stops where the next wall begins, or its last corners are out in the daylight
         def inside(x, y): return any(o[0] < x < o[2] and o[1] < y < o[3] for o in holes)
         for x0, x1 in zip(xs, xs[1:]):
@@ -312,8 +313,8 @@ class Mesh:
             x0, y0, x1, y1 = o[:4]; arch = o[4] if len(o) > 4 else 0
             t = thick
             if y0 > 0: self.quad((x0, y0, 0), (x1, y0, 0), (x1, y0, -t), (x0, y0, -t), inner, kind, (0, 1, 0), solid=solid)
-            self.quad((x0, y0, -t), (x0, y1, -t), (x0, y1, 0), (x0, y0, 0), inner, kind, (1, 0, 0), solid=solid)
-            self.quad((x1, y0, 0), (x1, y1, 0), (x1, y1, -t), (x1, y0, -t), inner, kind, (-1, 0, 0), solid=solid)
+            ys_ = y1 - max(arch, 0); self.quad((x0, y0, -t), (x0, ys_, -t), (x0, ys_, 0), (x0, y0, 0), inner, kind, (1, 0, 0), solid=solid)
+            self.quad((x1, y0, 0), (x1, ys_, 0), (x1, ys_, -t), (x1, y0, -t), inner, kind, (-1, 0, 0), solid=solid)
             if arch <= 0:
                 self.quad((x0, y1, -t), (x1, y1, -t), (x1, y1, 0), (x0, y1, 0), inner, kind, (0, -1, 0), solid=solid)
             else:                                # fill the corners above a curved head
@@ -321,10 +322,12 @@ class Mesh:
                 cx, rx = (x0 + x1) / 2, (x1 - x0) / 2
                 q = np.linspace(math.pi, 0, n + 1)
                 X, Y = cx + rx * np.cos(q), y1 - arch + arch * np.sin(q)
+                for c, A in ((x0, range(n // 2 + 1)), (x1, range(n, n // 2 - 1, -1))):          # each corner a fan, which takes every cut the wall round it has
+                    A = [(X[i], Y[i]) for i in A]; A[0], A[-1] = (c, y1 - arch), (cx, y1); side = [(c, y) for y in ys if y1 - arch < y < y1]; top = sorted([(x, y1) for x in xs if min(c, cx) < x < max(c, cx)], reverse=c > cx)
+                    fan = [(p, r, o_) for o_, L in ((A[1], [A[0], *side, (c, y1)]), ((c, y1), A[1:-1]), (A[-2], [(c, y1), *top, A[-1]])) for p, r in zip(L, L[1:])]
+                    for z, nz, col, k in ((0, 1, outer, kind), (-t, -1, inner, ikind)): self.tris([[(*p, z) for p in f] for f in fan], [[(0, 0, nz)] * 3] * len(fan), col, k, 0, solid)
                 for i in range(n):
                     a, b = (X[i], Y[i]), (X[i + 1], Y[i + 1])
-                    self.quad((a[0], a[1], 0), (b[0], b[1], 0), (b[0], y1, 0), (a[0], y1, 0), outer, kind, (0, 0, 1), solid=solid)
-                    self.quad((b[0], b[1], -t), (a[0], a[1], -t), (a[0], y1, -t), (b[0], y1, -t), inner, ikind, (0, 0, -1), solid=solid)
                     na = np.array([-math.cos(q[i]) / rx, -math.sin(q[i]) / arch, 0]); nb = np.array([-math.cos(q[i + 1]) / rx, -math.sin(q[i + 1]) / arch, 0])
                     P = [[(a[0], a[1], -t), (b[0], b[1], -t), (b[0], b[1], 0)], [(a[0], a[1], -t), (b[0], b[1], 0), (a[0], a[1], 0)]]
                     self.tris(P, [[na, nb, nb], [na, nb, na]], inner, kind, 0, solid)

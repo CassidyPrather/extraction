@@ -7,6 +7,11 @@ global uniform float g_out;       // and how much brighter what lies outside get
 global uniform float g_eyes;      // how far eyes have opened to the dark. Applied here, not after: the picture is kept in ten bits, and the dark would come out in bands
 global uniform sampler2D g_noise : repeat_enable, filter_linear_mipmap;
 
+// How much brighter this looks to eyes used to the dark. What is bright already gains less: a window's jamb is not a lamp.
+float seen(vec3 e, float outside) {
+	float l = dot(e, vec3(0.30, 0.59, 0.11)), g = mix(g_eyes, g_out, outside), y = g * l, over = max(y - 0.42, 0.0);
+	return g * max(min(y, 0.42) + over / (1.0 + over * 1.7), min(y, g_out * l)) / max(y, 1e-5);
+}
 vec3 sky_base(vec3 d) {
 	float h = max(d.y, 0.0);
 	vec3 c = mix(g_hor, g_mid, smoothstep(0.0, 0.24, h));

@@ -45,6 +45,15 @@ func t_tower() -> void:                               # at a desk: the cornet of
 	m.rig.desk_take(); print("cornet in hand: ", m.rig.hands[0].item == c); look(at + Vector3(0, 1.5, -20)); await settle(1.2); m.rig.hands[0].trigger = 1.0; await settle(0.5); m.rig.hands[0].trigger = 0.0; await settle(1.0); m.rig.hands[0].drop(false)
 	m.rig.place(Vector3(b.x, at.y + 0.1, b.z - 0.75), PI); await settle(0.4); look(Vector3(b.x + 0.1, m.rig.head().y - 0.2, b.z)); await settle(0.6); m.rig.desk_take(); print("rope in hand: ", m.rig.hands[0].tug); await settle(1.6); print("let go: ", m.rig.hands[0].tug == "")
 
+func t_window() -> void:                              # one looks in at the baker's, from inside and from the street
+	every = 0.5; m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 330.0; var c := Camera3D.new(); c.fov = 62; m.add_child(c)
+	for v: Array in [[Vector3(38.6, -17.0, -3.0), false], [Vector3(38.6, -17.0, -3.0), true], [Vector3(33.9, -17.0, -5.85), false], [Vector3(33.9, -17.0, -5.85), true]]:
+		foe = Heron.new(["N", "O"]); m.add_child(foe); foe.start("N"); m.herons.append(foe); m.rig.place(m.world.ground(v[0]), PI / 2); await settle(0.4); foe.last_seen = m.rig.global_position; foe.pane = Vector3(32.7, -15.8, -5.85); foe.enter(Heron.HUNT)
+		if v[1]: c.make_current(); c.look_at_from_position(Vector3(27.0, -15.6, -11.0), Vector3(31.5, -15.4, -5.2))
+		else: m.rig.cam.make_current()
+		since = -99.0; await until(func() -> bool: look(foe.pane + Vector3.UP * 0.2); return foe.bow > 0.6, 25); since = 0.4; await until(func() -> bool: look(foe.pane + Vector3.UP * 0.2); return false, 6.0)
+		m.herons.erase(foe); foe.queue_free(); m.health = 3; await settle(0.3)
+
 func t_knees() -> void:                               # what a shot does, from where you'd be standing
 	every = 0.25; m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 330.0; m.rig.place(m.world.ground(Vector3(-8, -14, 12)), 0.0); await settle(0.5)
 	foe = Heron.new(["L", "M", "P"]); m.add_child(foe); foe.start("M"); m.herons.append(foe); await settle(1.0); look(foe.body.global_position + Vector3.DOWN); foe.shot("body", foe.body.global_position + (m.rig.head() - foe.body.global_position).normalized() * 0.8); await settle(1.0)

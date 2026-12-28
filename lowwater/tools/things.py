@@ -1167,6 +1167,10 @@ def paperboat_far(m):          # the same from thirty metres
             m.tube([(a, .016, a), (b, H + .012, b)], .0042, WOODC, WOOD, 3, solid=False)
 
 
+import small
+for f in small.ALL + small.BITS: part(f)
+FINE |= {f.__name__ for f in small.ALL}; SOLID += [f.__name__ for f in small.ALL]
+
 def one(n):
     m = Mesh()
     if n in FINE: turn = m.lathe; m.lathe = lambda prof, color, kind=PLAIN, seg=12, **q: turn(prof, color, kind, max(seg, 26), **q)

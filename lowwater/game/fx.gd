@@ -68,6 +68,13 @@ static func tracer(a: Vector3, b: Vector3) -> void:
 	it.add_child(m); var d := b - a; m.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())) * Basis.from_scale(Vector3(1, d.length(), 1)), (a + b) * 0.5)
 	var t := it.create_tween(); t.tween_property(s, "albedo_color:a", 0.0, 0.12); t.tween_callback(m.queue_free)
 
+## What is left of a bottle.
+static func shards(part: String, p: Vector3, v: Vector3) -> void:
+	if it == null: return
+	for i in 9:
+		var m := World.thing(part, it); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.global_transform = Transform3D(Basis.from_euler(Vector3(randf() * TAU, randf() * TAU, randf() * TAU)) * Basis.from_scale(Vector3.ONE * randf_range(0.5, 1.5)), p + Vector3(randf_range(-0.03, 0.03), randf_range(-0.03, 0.06), randf_range(-0.03, 0.03)))
+		it.bits.append([m, v * randf_range(0.05, 0.3) + Vector3(randf_range(-1.3, 1.3), randf_range(0.4, 2.2), randf_range(-1.3, 1.3)), 9.8, 0.0, randf_range(9.0, 14.0), 0.0, -1.0, World.it.ground(p + Vector3.DOWN * 1.45).y + 0.004])
+
 static func casing(g: Transform3D, v: Vector3) -> void:
 	if it == null: return
 	var m := World.thing("casing", it); m.global_transform = g; it.bits.append([m, v, 9.8, 0.0, 1.4, 0.0, -1.0]); var y := World.it.ground(g.origin).y; var wet := World.it.water > y + 0.02 and not Main.it.boat.holds(g.origin); it.bits[-1].append(-99.0 if wet else y + 0.006); it.bits[-1][4] = 1.4 if wet or Main.it.boat.aboard and absf(Main.it.boat.speed) > 0.05 else 9.0; Sound.after(randf_range(0.55, 0.8), "dip" if wet else "casing", g.origin - Vector3.UP, -14 if wet else -6, 1.8 if wet else 1.0)          # when it lands

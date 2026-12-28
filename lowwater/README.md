@@ -13,8 +13,10 @@ right hip and the bag on the left, whichever hand you use.
 | | Headset | Desk |
 | - | - | - |
 | Walk, turn | left stick, right stick | WASD, mouse |
+| Crouch | crouch | hold C or Ctrl |
 | Run | click the stick; you run till you let go of it | Shift |
 | Pick up, hold | close your hand on it, or squeeze if your fingers rest on the controller; open your hand to let go | E |
+| Throw | let go as you swing | left mouse button, for bottles, cups and such |
 | Ferry rope | grip it and pull, hand over hand. Back in the boat early, the same brings the water sooner | hold Space; look back at the jetty to go back |
 | Revolver | right hip | 1, or G to put away |
 | Look closer | bring it to your face | hold the right mouse button |

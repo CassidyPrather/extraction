@@ -205,7 +205,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
     """Front faces local +z. `door` is where along the front, 0..1, or None."""
     rng = np.random.default_rng(seed)
     start = len(m.P)
-    c0 = len(m.col); old = {k: {n: list(v) for n, v in MARKS[k].items()} for k in ('finds', 'rooms')}
+    c0 = len(m.col); old = {k: {n: list(v) for n, v in MARKS[k].items()} for k in ('finds', 'rooms', 'odds')}
     MARKS.setdefault('lots', []).append([x, z, base, w, d, yaw, seed])
     H = n * sh; T = .35
     lime, dado, line = ROOMS.get(inside, (CHALK if inside else DARK, None, None)); inner = lime
@@ -249,7 +249,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         n_ = max(0, math.ceil((drop - .06) / .17)); foot = -.07 - .17 * n_ + .015; hw_, zo = .75 + .12 * n_, .45 + .28 * n_          # the lowest is bedded on the street, however the street slopes
                         low = min(float(lies(*m.point((dx + s_ * hw_, 0, z_))[[0, 2]])) for s_ in (-1, 0, 1) for z_ in (.1, zo)) - base - .06
                         if low < foot: m.box((2 * hw_, foot - low + .03, .5 + .28 * n_), STN2, STONE, .02, pos=(dx, (foot + .03 + low) / 2, .2 + .14 * n_))
-                        plank_door(m, q0, 0.05, 1.12, 2.24, door_color or shut, 72 if inside else 0, rng, solid=not inside, arch=(1.9 - .05, .58, .4))
+                        plank_door(m, q0, 0.05, 1.12, 2.24, door_color or shut, 135 if inside else 0, rng, arch=(1.9 - .05, .58, .4))
                     # plinth, string courses
                     segs = [(0, L)] if dx is None else [(0, dx - .78), (dx + .78, L)]
                     for a, b in segs: m.box((b - a, .6, .14), STN2, STONE, .04, pos=((a + b) / 2, .3, .02), solid=False)
@@ -370,7 +370,8 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
 
 
 WINS = {}                # of the house being built: where along each side the ground floor's windows are
-MARKS = {'cupboards': [], 'finds': {}, 'lamps': [], 'rooms': {}}
+MARKS = {'cupboards': [], 'finds': {}, 'lamps': [], 'rooms': {}, 'odds': {}}
+LOOSE = {'plate': 'dish', 'tinplate': 'loaftin', 'balsam': 'balsam', 'mug': 'cup2'}          # what isn't fixed to the table: the game makes these, and you can have them
 
 
 def mark(m, kind, name, p, yaw=0):
@@ -417,6 +418,8 @@ def rooms(m, w, d, n, sh, kind, rng):
     def sit(fn, x, y, z, yaw=0, *a, **q):
         j = len(m.P)
         if fn == 'herbs' and y == beamy: k = min(max(round((x + iw - .4) / .8), 0), int((w - 1) // .8) - 1); x = -iw + .4 + k * .8 + float(np.clip(x + iw - .4 - k * .8, -.035, .035))          # from a joist, not from between two
+        if fn in LOOSE:
+            getattr(pr, fn)(Mesh(), rng, *a, **q); rng.uniform(.22, .42); k = 'cup' if q.get('c') else LOOSE[fn]; mark(m, 'odds', '%s~%s~%d' % (k, kind, len(MARKS['odds'])), (x, y, z), yaw); return
         with m.at((x, y, z), yaw=yaw), m.tag(fn): getattr(pr, fn)(m, rng, *a, **q)
         pr.weather(m, j, float(rng.uniform(.22, .42)))            # years at the bottom of a lake, though out of the sun
     if n > 1:
@@ -1548,7 +1551,8 @@ def boathouse():
                 e = min(D / 2, z + cut); e = D / 2 if D / 2 - e < .7 else e
                 m.box((.246, .08, e - z - .004), np.asarray(rgb(['#c99a63', '#b9824f', '#d6ad78', '#a87447'][rng.integers(4)])) * rng.uniform(.85, 1.1), WOOD, .014, pos=(-W / 2 + .125 + i * .25, -.04, (z + e) / 2), solid=False)
                 z = e; cut = rng.uniform(1.8, 3.4)
-        m.quad((-W / 2, -.02, D / 2), (W / 2, -.02, D / 2), (W / 2, -.02, -D / 2), (-W / 2, -.02, -D / 2), WOODC, WOOD, (0, 1, 0))
+        m.quad((-W / 2, -.02, D / 2), (W / 2, -.02, D / 2), (W / 2, -.02, -D / 2), (-W / 2, -.02, -D / 2), WOODC, WOOD, (0, 1, 0), solid=False)
+        m.col.append(m.point(np.array([[(-W / 2, 0, D / 2), (W / 2, 0, D / 2), (W / 2, 0, -D / 2)], [(-W / 2, 0, D / 2), (W / 2, 0, -D / 2), (-W / 2, 0, -D / 2)]])))          # what lies on the boards lies on top of them
         # what holds it up: piles on stone pads, bearers, joists, and braces where it stands over water
         rp = np.random.default_rng(77); xs_, zs_ = (-3.85, -1.3, 1.3, 3.85), (-3.35, -1.1, 1.15, 3.35); g = lambda x, z: float(height(x, z + z0)) - 1.15
         for z in zs_:
@@ -1833,7 +1837,7 @@ def watch(pool):
 
 
 def make(name):
-    MARKS.clear(); MARKS.update(cupboards=[], finds={}, lamps=[], rooms={}, lots=[])       # a worker builds several
+    MARKS.clear(); MARKS.update(cupboards=[], finds={}, lamps=[], rooms={}, odds={}, lots=[])       # a worker builds several
     m = CHUNKS[name]()
     return name, slim(m), dict(MARKS)
 

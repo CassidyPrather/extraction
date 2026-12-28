@@ -25,9 +25,9 @@ void vertex() {
 	POSITION.z *= front;
 }
 void fragment() {
-	if (cut < (pools ? 0.002 : 0.03)) discard;          // in a pool a wall meets itself, or a line of sky shows at its foot
 	float hold = 1.0;
 	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;
+	if (cut < (pools ? 0.002 : 0.03 - 0.01 * max(distance(wp, eye) - 15.0, 0.0))) discard;          // in a pool a wall meets itself, or a line of sky shows at its foot; and so it does along a far shore, where a pixel is a hand high
 	float g = pools ? level : g_water, he = max(eye.y - g, 0.01);
 	vec3 s = eye + (vec3(wp.x, g - cut, wp.z) - eye) * he / (he + cut);                 // where on the water you see it
 	if (!pools && in_boat(s * vec3(1.0, 0.0, 1.0) + vec3(0.0, g_water + 0.02, 0.0))) discard;
