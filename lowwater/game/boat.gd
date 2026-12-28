@@ -67,7 +67,8 @@ func box(size: Vector3, t: Transform3D, to: Node = self) -> void:
 
 func floats() -> bool: return World.it.water > World.it.marks_y - 0.1
 func can_go() -> bool: return World.it.water > -0.25 and Main.it.may_sail()
-func can_haul() -> bool: return aground and aboard and left and Main.it.clock >= 0.0          # they hear the rope at the dam, and send the water sooner
+func can_haul() -> bool: return aboard and (aground and left and Main.it.clock >= 0.0 or going_down())          # they hear the rope at the dam, and send the water sooner, or let it go faster
+func going_down() -> bool: return floats() and Main.it.clock > 3.0 and Main.it.clock < 72.0
 func line_at(z: float) -> Vector3:                     # the rope over the rail, in the world; past the rings it goes down to the lake
 	return visual.global_transform * Vector3(RING.x, RING.y - maxf(absf(z + 0.07) - 1.07, 0.0) * 0.3, z)
 
@@ -103,6 +104,7 @@ func _physics_process(d: float) -> void:
 		if can_go() and not aboard and s < 1.0 and Main.it.clock < 0.0: speed = move_toward(speed, -1.2, d * 0.6)          # nobody in it: it goes home
 		elif can_go() and absf(s - to) * length < 4.0 and (Main.it.clock >= 0.0 or to > 0.5 or speed < -0.05): speed = move_toward(speed, 0.6 if to > 0.5 else -0.6, d * 0.6)
 	var haste := minf(minf(absf(want), 2.2) * 7.0, maxf(640.0 - Main.it.clock, 0.0) * 0.35) if held and work else 0.0          # less as it nears the keel: it lifts you, it doesn't throw you
+	if work and going_down(): haste = minf(haste * 0.24, (72.0 - Main.it.clock) * 0.25)
 	if haste > 3.0 and Main.it.haste == 0.0: Sound.at("groan", Vector3(268, 6, 58), 0, 0.5, 160)          # the gates answer
 	Main.it.haste = move_toward(Main.it.haste, haste, d * (12.0 if haste > Main.it.haste else 6.0))
 	tug -= d; if held and absf(want) > 0.6 and tug < 0.0:          # each new hold sounds in rig.gd; at a desk there are none

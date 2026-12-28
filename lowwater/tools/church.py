@@ -432,6 +432,24 @@ GLYPHS = {'A': '0,0 .27,1 .56,0|.10,.36 .46,.38', 'B': '.04,0 .04,1 .34,.94 .40,
           '9': '.44,.70 .30,.52 .08,.58 .03,.80 .18,1 .38,.94 .44,.70 .40,.0', '6': '.38,1 .12,.70 .03,.34 .12,.04 .34,.02 .45,.24 .36,.46 .10,.42', '7': '0,.98 .46,1 .16,0', "'": '.06,1 .03,.80', '!': '.10,1 .08,.34|.075,.06 .08,0', '?': '.02,.80 .14,.98 .32,.98 .42,.80 .36,.62 .22,.50 .20,.30|.195,.06 .20,0', 'F': '.46,.98 .04,1 .04,0|.05,.52 .36,.54'}
 
 
+def ringers(m):
+    """What the bell ringers kept at the foot of the tower, on the wall by the door (z = 0, facing +z): their rules, their pegs, the spare rope, somewhere to sit and argue."""
+    rng = np.random.default_rng(1874); O = dict(solid=False, fine=True); g, c = '#2d4a3f', '#e8d9ae'
+    with m.at((-.62, 1.62, 0), roll=1.2):
+        m.box((.86, .60, .024), g, PAINT, .003, pos=(0, 0, .016), **O)
+        for x, y, w, h in ((0, .306, .92, .036), (0, -.306, .92, .036), (-.442, 0, .036, .60), (.442, 0, .036, .60)): m.box((w, h, .040), pr.OAK, WOOD, .006, pos=(x, y, .020), **O)
+        col = lambda V: rgb(c) * (.82 + .3 * noise(V * 9))[..., None]
+        for text, y, h in (('RINGERS', .125, .105), ('ONE PULL EACH', -.030, .062), ('SMALLEST FIRST', -.135, .062), ('NO SOUP', -.240, .062)): pr.lettered(m, text, 0, y, h, col, .0300, gap=.18, thick=1.15)
+        m.box((.52, .004, .001), c, PLAIN, 0, pos=(0, .092, .0290), **O)
+    with m.at((.72, 1.52, 0)): pr.pegs(m, rng, 1.1, 5)
+    with m.at((-.10, .045, .26)):                              # a plank on two boards, pegged through
+        m.box((1.55, .045, .30), pr.OAK, WOOD, .010, pos=(0, .43, 0), fine=True)
+        for k in (-1, 1):
+            m.box((.045, .41, .25), pr.OAK, WOOD, .006, pos=(k * .56, .205, 0), **O); m.box((.050, .003, .10), '#8a5f36', WOOD, 0, pos=(k * .56, .4535, 0), **O)
+        m.box((1.10, .075, .028), pr.OAK, WOOD, .006, pos=(0, .27, 0), **O)
+    with m.at((1.36, .045, .42), yaw=40): pr.ropecoil(m, .24, 5, .030, rng)
+
+
 def chalk(m, text, h, rng, color, room=9.0):
     """Block letters by a child with a lump of chalk, along +x from the origin and flat against z = 0."""
     x, out = 0.0, []

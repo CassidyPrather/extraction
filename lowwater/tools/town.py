@@ -201,7 +201,7 @@ def skirt(m, L, T, doors, lime, dado, line, up, side):
 
 
 def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, door=0.5, inside=None,
-          ridge='x', holes=(), chimney=True, balcony=False, sign=None, sh=2.9, door_color=None, back=True, ad=None):
+          ridge='x', holes=(), chimney=True, balcony=False, sign=None, sh=2.9, door_color=None, back=True, ad=None, name=None):
     """Front faces local +z. `door` is where along the front, 0..1, or None."""
     rng = np.random.default_rng(seed)
     start = len(m.P)
@@ -263,6 +263,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         with m.at((px, py, 0)): pr.fallen(m, wall, rng, a, b)
                         if len(got) == 2: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
+                    if side == 0 and name: pr.house_name(m, L, sh, wall, name)
         m.box((w + .23, 3.4, d + .23), STN2, ASHLAR, .02, pos=(0, -1.71, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
@@ -944,6 +945,17 @@ def tower(m, x, z, rng):
             with m.at((0, 2.05, 0), yaw=28):
                 m.box((.9, .05, .05), MUST, METAL, .01, solid=False); m.tris([[(.4, .22, 0), (.4, -.22, 0), (.75, 0, 0)], [(.4, -.22, .01), (.4, .22, .01), (.75, 0, .01)]], [[(0, 0, 1)] * 3, [(0, 0, -1)] * 3], MUST, METAL, solid=False)
                 m.grid(lambda u, v: np.stack([-.45 - u * .45, (v - .5) * (.1 + .55 * u), np.sin(u * 5) * .04], -1), 5, 3, MUST, METAL, True, solid=False)
+        # the foot of the stair: big worn flags in courses, no two the same length, hollowed a little where everyone turns
+        rf = np.random.default_rng(961); half = W / 2 - .54; m.quad((-half, .020, half), (half, .020, half), (half, .020, -half), (-half, .020, -half), '#2c2620', PLAIN, (0, 1, 0)); z_ = -half
+        while z_ < half - .01:
+            dz = min(rf.uniform(.50, .74), half - z_); dz = half - z_ if half - z_ - dz < .35 else dz; x_ = -half
+            while x_ < half - .01:
+                dx = min(rf.uniform(.55, 1.05), half - x_); dx = half - x_ if half - x_ - dx < .40 else dx; q = np.array([x_ + dx / 2, z_ + dz / 2]); low_ = .012 * math.exp(-(np.linalg.norm(q - (-1.2, 1.2)) / .9) ** 2)
+                with m.at((q[0], .012 - low_ + rf.normal(0, .0025), q[1]), yaw=rf.normal(0, .25), pitch=rf.normal(0, .25), roll=rf.normal(0, .25)): m.box((dx - .014, .06, dz - .014), pr.tint(['#b8a98c', '#a89a82', '#c2b190', '#9c9284'][int(rf.integers(4))], rf, .84, 1.08), STONE, .011, solid=False, fine=True)
+                x_ += dx
+            z_ += dz
+        m.quad((-half, .04, half), (half, .04, half), (half, .04, -half), (-half, .04, -half), STN, STONE, (0, 1, 0)); pr.drop(m)
+        with m.at((-W / 2 + .55, 0, .55), yaw=90): church.ringers(m)
         # belfry floor with a stair well, and the bell frame
         fy = 17.65
         for (a, b, c, d) in ((-1.05, 2.1, -2.1, 1.05), (1.05, 2.1, 1.05, 2.1), (-2.1, -1.05, -2.1, -1.3)):
@@ -1129,7 +1141,7 @@ def houses(which):
     a = dict(
         upper=[
             dict(x=-30, z=-51, base=U, w=8, d=7, n=2, yaw=0, wall=OCHRE, shut=GREEN, seed=1, door=.3),
-            dict(x=-20.6, z=-52, base=U, w=9, d=8, n=2, yaw=0, wall=CHALK, shut=BLUE, seed=2, door=.75, inside='school', door_color='#a4412f', roof=TERRA2, holes=[(.7, .55, .13, 1)]),
+            dict(x=-20.6, z=-52, base=U, w=9, d=8, n=2, yaw=0, wall=CHALK, shut=BLUE, seed=2, door=.75, inside='school', door_color='#a4412f', roof=TERRA2, name='SCHOOL', holes=[(.7, .55, .13, 1)]),
             dict(x=-11, z=-51, base=U, w=7.4, d=7, n=2, yaw=0, wall=ROSE, shut=SAGE, seed=3, door=.3, balcony=True, ridge='z'),
             dict(x=-1.5, z=-52, base=U, w=9.4, d=8, n=2, yaw=0, wall=SAGE, shut=PLUM, seed=4, door=.5),
             dict(x=8.6, z=-51, base=U, w=8, d=7, n=2, yaw=0, wall=CREAM, shut=GREEN, seed=5, door=.7, roof=TERRA2),

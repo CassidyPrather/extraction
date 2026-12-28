@@ -43,6 +43,7 @@ SHOW.update(pile=(lambda m, r: [(m.at((x, y, z), yaw=a).__enter__(), p.sack(m, r
 G = ['#d9a441', '#c98a35', '#7f8c45']
 SHOW.update(poplar=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 3, G, True, 2), 13.0), oak=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 4, G, False, 2), 9.0), oak1=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 7, G, False, 1), 9.0), oak0=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 8, G, False, 0), 9.0), poplar0=(lambda m, r: town.leaf_tree(m, 0, 0, 0, 1, 3, G, True, 0), 13.0), rock=(lambda m, r: town.rock(m, 0, .3, 0, 1, 5), 3.6))
 import trees
+SHOW.update(ringers=(lambda m, r: (m.quad((-1.6, 0, 0), (1.6, 0, 0), (1.6, 2.2, 0), (-1.6, 2.2, 0), '#e6dcc4', town.PLASTER, solid=False), church.ringers(m)), 2.6))
 SHOW.update({f'{f}{d}': (lambda m, r, f=f, d=d: trees.leaf_tree(m, 0, 0, 0, 1, 3 + d, dict(birch=['#d9a441', '#c98a35'], cherry=['#b9623a', '#c9793f']).get(f, ['#7f8c45', '#94994e']), detail=d, form=f), 9.0 if f in ('oak', 'cherry') else 11.0) for f in ('oak', 'cherry', 'birch', 'poplar') for d in range(4)})
 def afield(f, x, z):              # something that stands on the ground out there, stood on the showroom's floor
     def g(m, r): t = m.stack[-1][1]; y = float(town.lies(x, z)); m.stack.append((np.eye(3), t - (x, y, z))); f(m, r); m.stack.pop(); m.quad((-9, -2.5, 9), (9, -2.5, 9), (9, 2.5, -9), (-9, 2.5, -9), '#8a7f63', town.GROUND, solid=False) if False else None

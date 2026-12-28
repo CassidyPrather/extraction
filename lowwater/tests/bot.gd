@@ -103,6 +103,10 @@ func ride() -> void:
 	ok(await until(func() -> bool: c[0] += get_physics_process_delta_time(); return m.boat.s >= 1.0, 60), "pulled across in %.0f s" % c[0]); m.boat.pull_in = 0.0
 	ok(await until(func() -> bool: return m.clock >= 0.0, 6), "horn"); await until(func() -> bool: return m.boat.aground, 90); await settle(1.5)
 	ok(m.boat.aground and m.boat.aboard, "aground at %.0f s, boat at %s, me at %s" % [m.clock, m.boat.global_position.snappedf(0.01), m.rig.global_position.snappedf(0.01)])
+func hurried() -> void:                                # the same with your hands on the rope all the way down
+	var c := [0.0, 0.0]; m.boat.pull_in = 1.0; ok(await until(func() -> bool: return m.clock > 0.0, 70), "pulled across, and the horn")
+	var y := m.rig.head().y; while not m.boat.aground and c[0] < 90.0: await get_tree().physics_frame; var d := get_physics_process_delta_time(); c[0] += d; c[1] = maxf(c[1], (y - m.rig.head().y) / d); y = m.rig.head().y
+	m.boat.pull_in = 0.0; ok(c[0] > 15.0 and c[0] < 40.0 and c[1] < 1.3 and m.boat.aboard, "hauling on the rope, aground %.0f s after the horn, never faster than %.1f m/s" % c); await until(func() -> bool: return m.haste < 0.1, 5); await settle(1.5)
 func ashore() -> void:
 	m.rig.flat_yaw = m.boat.rotation.y + PI; m.rig.move_in = Vector2(0, 1); await until(func() -> bool: return not m.boat.aboard and m.rig.is_on_floor(), 8.0); await settle(0.6); m.rig.move_in = Vector2.ZERO
 	ok(not m.boat.aboard and m.rig.global_position.y < -17.2, "down the plank, at %s" % m.rig.global_position.snappedf(0.01))
@@ -132,7 +136,7 @@ func t_home() -> void:                                # the whole evening, done 
 	ok(m.letters.board[1].text == Letters.ALL[0].reply and m.letters.board[2].text == Letters.ALL[1].reply and m.letters.board[3].text == Letters.ALL[2].text, "and two answers, where the letters were")
 
 func t_miss() -> void:                                # late, and the lake doesn't wait
-	strict = true; await bake(); await aboard(); await ride(); await ashore(); await fetch("tin"); await walk(Vector3(20, -17.5, 6), 1.0)
+	strict = true; await bake(); await aboard(); await hurried(); await ashore(); await fetch("tin"); await walk(Vector3(20, -17.5, 6), 1.0)
 	m.pace = 8.0; await until(func() -> bool: return m.clock > 200.0, 100)
 	for h: Heron in m.herons: h.queue_free()                      # nobody lasts nine minutes in the open with one about, and this is about the lake
 	m.herons.clear(); await until(func() -> bool: return m.clock > 636.0, 100); m.pace = 1.0; ok(await until(func() -> bool: return m.stats.swept > 0, 60), "swept away at %.0f s, %s, hurt %d times" % [m.clock, m.rig.global_position.snappedf(0.1), m.stats.hurt]); await m.woke; await settle(0.3)

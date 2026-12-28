@@ -382,6 +382,14 @@ def ad_balsam(m, L, sh, H, wall):
     painted(m, L, sh + .22, H - .30, wall, 11, '#e6c98c', '#9c3b2a', [('ELDER BALSAM', L / 2 - .92, sh + 1.42, .72, .92), ('COUGHS, CHILLS & MONDAYS', L / 2 - .92, sh + .60, .42, .92)], bottle)
 
 
+def house_name(m, L, sh, wall, name, ink='#2f5a7c'):
+    """What the house is, in letters two hands high between its floors, with a line under them. Faded where the rain ran."""
+    wall, ink = rgb(wall), rgb(ink)
+    def col(V): q = V * (1, 1, 0); g = np.clip(.10 + .9 * (fbm(q * .7 + 5, 3) - .42) + .6 * (noise(q * (6, .5, 1) + 40) - .45), .04, .55)[..., None]; return (ink * (.9 + .2 * noise(V * 3)[..., None])) * (1 - g) + wall * g
+    lettered(m, name, L / 2, sh + .22, .48, col, .0095, gap=.26, thick=1.55, wide=1.08)
+    m.grid(lambda u, v: np.stack([L / 2 + (u - .5) * 2.5, sh + .115 + .035 * v, 0 * u + .0095], -1), 26, 1, col, PLASTER, solid=False)
+
+
 def shutter(m, sx, w, h, c, rng):
     """A louvred shutter, hinged at x = 0 and reaching to sx * w. Here and there a slat has gone, and one or two have slipped."""
     c = tint(c, rng, .92, 1.06); st, cx = .062, sx * w / 2; mid = h * rng.choice([.5, .56]); rails = [(0, .105), (mid - .04, mid + .04), (h - .085, h)]
