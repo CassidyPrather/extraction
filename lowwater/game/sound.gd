@@ -18,8 +18,7 @@ func _ready() -> void:
 	for i in 28: var p := Near.new(); add_child(p); pool.append(p)
 
 static var low := AudioEffectLowPassFilter.new()
-static func muffle(k: float) -> void:                       # ears under the lake
-	AudioServer.set_bus_effect_enabled(0, 0, k > 0.01); low.cutoff_hz = lerpf(7000.0, 420.0, sqrt(k))
+static func muffle(k: float) -> void: AudioServer.set_bus_effect_enabled(0, 0, k > 0.01); low.cutoff_hz = lerpf(7000.0, 420.0, sqrt(k))
 
 ## From far off it comes late, and with the edge taken off it. With `on` it goes where that goes.
 static func at(k: String, pos: Vector3, db := 0.0, pitch := 1.0, reach := 6.0, on: Node3D = null, now := false) -> void:

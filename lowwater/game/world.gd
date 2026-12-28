@@ -108,8 +108,9 @@ func _ready() -> void:
 		var o := MeshInstance3D.new(); var f := PlaneMesh.new(); var z: Vector2 = STREETS[y]; f.size = Vector2(83.0, z.y - z.x); o.mesh = f; o.position = Vector3(5.5, y + 0.03, (z.x + z.y) * 0.5); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var s_ := ShaderMaterial.new(); s_.shader = load("res://shaders/poolsky.gdshader"); s_.render_priority = 2; o.material_override = s_; add_child(o)
 	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = 1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
-	var both := StandardMaterial3D.new(); both.cull_mode = BaseMaterial3D.CULL_DISABLED; both.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var both := StandardMaterial3D.new(); both.cull_mode = BaseMaterial3D.CULL_DISABLED; both.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; var film := ShaderMaterial.new(); film.shader = load("res://shaders/sits.gdshader"); film.set_shader_parameter("taken", load("res://build/sits.res"))
 	for f in ResourceLoader.list_directory("res://build"):
+		if f.begins_with("sits.") and f != "sits.res": var q := MeshInstance3D.new(); q.mesh = load("res://build/" + f); q.material_override = film; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visibility_range_end = 17.0; add_child(q); q.name = f.replace(".", "_"); continue
 		if not f.begins_with("town.") or not f.ends_with(".res"): continue
 		var r := load("res://build/" + f)
 		if r is Shape3D:

@@ -10,16 +10,17 @@ const LATE := {"clank": [1, 2, 6, 7, 8], "servo": [4], "dry": [2, 6], "step_ston
 func _init() -> void:
 	var only := OS.get_cmdline_user_args()               # -- show: just that one; -- snd: just what you hear; -- ink: just the letters
 	for f in only:
-		if f == "touch": continue
+		if f in ["touch", "sits"]: continue
 		if f == "snd": sounds()
 		elif f == "ink": ink()
 		else: pack(f)
 	if "town" in only or "touch" in only: picture("touch")
+	if "town" in only or "sits" in only: sits()
 	if "town" in only: ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")
 	if only.size(): quit(); return
 	for n in ["noise", "cobble", "sett", "ashlar", "grit", "drift", "mud", "leaf", "turf", "touch"]: picture(n)
 	ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")       # headless Godot can't save 3D textures; world.gd slices it
-	sounds(); ink()
+	sounds(); ink(); sits()
 	for f in DirAccess.get_files_at("res://build"):
 		if f.ends_with(".bin") and f not in ["show.bin", "town_thin.bin", "stuff.bin"]: pack(f.get_basename())
 	quit()
@@ -27,6 +28,14 @@ func _init() -> void:
 func picture(n: String) -> void:
 	var img := Image.load_from_file("res://build/%s.png" % n); img.generate_mipmaps()
 	ResourceSaver.save(ImageTexture.create_from_image(img), "res://build/%s.res" % n, ResourceSaver.FLAG_COMPRESS if n == "touch" else 0)
+
+func sits() -> void:                                      # what tools/sits.py found: a film for the furniture of each room
+	picture("sits"); var all: Array = JSON.parse_string(FileAccess.get_file_as_string("res://build/sits.json")); for f in DirAccess.get_files_at("res://build"): if f.begins_with("sits.") and f.get_extension() == "res" and f != "sits.res": DirAccess.remove_absolute("res://build/" + f)
+	for n in all.size():
+		var p := PackedVector3Array(); var uv := PackedVector2Array(); var i := PackedInt32Array(); var m := ArrayMesh.new(); var a := []; a.resize(Mesh.ARRAY_MAX)
+		for q: Array in all[n]: i.append_array([0, 1, 2, 0, 2, 3].map(func(k: int) -> int: return k + p.size())); for c: Array in q: p.append(Vector3(c[0], c[1], c[2])); uv.append(Vector2(c[3], c[4]))
+		a[Mesh.ARRAY_VERTEX] = p; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = i; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); ResourceSaver.save(m, "res://build/sits.%d.res" % n)
+	print("packed sits ", all.size())
 
 func ink() -> void:                                       # what tools/hand.py wrote
 	for f in DirAccess.get_files_at("res://build"):
