@@ -81,7 +81,8 @@ def joint(m, w, d, r=.004, wide=.016):
         a = math.radians(90 * k); c = np.array([cx * (w / 2 - r), cz * (d / 2 - r)]); e = np.array([[math.cos(a + t), math.sin(a + t)] for t in ((0, math.pi / 2) if r < .03 else (0, math.pi / 4, math.pi / 2))]); P += list(c + e * r); N += list(e); o = np.array(((-1, 1), (-1, -1), (1, -1), (1, 1))[k]) * (w / 2 - r, d / 2 - r); j = n[k % 2]
         P += [(P[-1] + (o + e[-1] * r - P[-1]) * i / j) for i in range(1, j)]; N += [e[-1]] * (j - 1)
     P, N = np.array(P + P[:1]), np.array(N + N[:1]); R, t = m.stack[-1]; g = noise((np.column_stack([P[:, 0], P[:, 0] * 0, P[:, 1]]) @ R.T + t) * 13); q = lambda o, y: np.column_stack([P[:, 0] + N[:, 0] * o, P[:, 0] * 0 + y, P[:, 1] + N[:, 1] * o])
-    V = np.array([q(-.007, .0052), q(.0015, .0052), q(.006 + wide * 2.4 * np.clip(g - .25, 0, 1), -.0012)]); mud = rgb('#8a7c5d'); pr.skin(m, V, lambda T: mud + (rgb(JOINT) - mud) * np.clip((T[..., 1:2] + .0012) / .0060, 0, 1), PLAIN, 80); up(m); m.S[-1][:] = 1.
+    V = np.array([q(-.007, .0040), q(.0022, .0040), q(.0045, .0066), q(.0080 + wide * .3 * g, .0046), q(.0110 + wide * 1.3 * np.clip(g - .2, 0, 1), -.0012)]); mud = rgb('#8a7c5d')          # a black line, and then dirt, up to the brim: a dark slope all the way out looks like the side of a thing that stands on the street
+    pr.skin(m, V, '#ffffff', PLAIN, 80); up(m); k = np.repeat(np.array([[0, 1, 2, 3], [1, 2, 3, 4]]).T, 2 * (len(P) - 1), 0); T = pr.local(m, -1); m.C[-1] = mud + (rgb(JOINT) - mud) * (np.abs(T[..., 1:2] - .0040) < 1e-5); m.S[-1][:] = 1.
 
 def foul(m, j, silt=.5, rust=.3, low=None, scale=17):
     """What years on the bottom did to iron: rust in blooms and mud in the hollows, everything below `low` full of it."""
@@ -105,7 +106,7 @@ def twig(m, p, a, L, rng, r=.0045):
     d, s = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)]); k = rng.normal(0, .07 * L, 2); q = np.array([p + d * L * t + s * o for t, o in ((-.5, 0), (-.12, k[0]), (.2, k[1]), (.5, 0))]); q[:, 1] = p[1] + np.array([0, .002, .001, .004]); m.tube(q, r * np.array([1, .95, .8, .45]), tint('#6b5a43', rng, .7, 1.35), DEAD, 4)
     if L > .22: b = q[2]; m.tube([b, b + (d * .7 + s * rng.choice([-1, 1]) * .7) * L * .30 + (0, .004, 0)], [r * .6, r * .3], '#66553f', DEAD, 3)
 
-def bank(m, rng, rx, rz, h, y=0., n=18, c=MUD, wide=1.7, at=(0, 0)):
+def bank(m, rng, rx, rz, h, y=0., n=30, c=MUD, wide=1.7, at=(0, 0)):
     """Silt gathered round a thing that lies in it, or a patch of it on its own: thin, and ragged where it stops."""
     s = rng.uniform(0, 40)
     def f(u, v): a = u * TAU; e = np.clip(noise(np.stack([np.cos(a) * 1.7 + s, a * 0, np.sin(a) * 1.7], -1)) * 1.6 - .35, 0, 1.1) + .35 * noise(np.stack([np.cos(a) * 2.8 + s, a * 0 + 4, np.sin(a) * 2.8], -1)); q = v * (1 + (wide - 1) * e); hh = np.interp(v, [0, .45, .72, 1], [.9, 1, .5, -.35]) * h; x, z = rx * q * np.cos(a), rz * q * np.sin(a); return np.stack([at[0] + x, y + hh * (.75 + .5 * noise(np.stack([x * 30 + s, a * 0, z * 30], -1))), at[1] + z], -1)
@@ -176,7 +177,7 @@ def cover(m, rng, R=.165, look='rose', stone=.56, c=STN, weed=0):
 
 def sett(m, rng, w, d, c=STN, y=.0125):
     """One pale dressed stone let in among the others."""
-    joint(m, w, d, .014, .013); slab(m, w, d, .016, [(0, -.004), (.002, y - .0055), (.012, y)], tint(mix(c, STN2, .4), rng, .66, .88), STONE)
+    joint(m, w, d, .014, .013); slab(m, w, d, .016, [(0, -.004), (.002, y - .0055), (.012, y)], tint(mix(c, STN2, .4), rng, .98, 1.18), STONE)
 
 def inlay(m, pts, w, y, c, kind=METAL):
     """A strip let into a stone, seen from above: pts are (right, away from you)."""
@@ -356,7 +357,7 @@ def toyboat(m, rng):
 def lostboot(m, rng, c='#55573a'):
     """The mud wanted it more than he did: gone over on its side, and silted along the back of it."""
     with m.at((-.02, -.010, 0), pitch=-2): pr.boot(m, c, tip=90)
-    with m.at((-.10, 0, .05), yaw=12): bank(m, rng, .15, .075, .020, n=20, wide=1.9)
+    with m.at((-.10, 0, .05), yaw=12): bank(m, rng, .15, .075, .020, n=48, wide=1.9)
     B = [ribbon(m, np.column_stack([.10 * np.cos(t + u) * k, u * 0 + .026 + .001 * i, .06 + .16 * np.sin(t + u) * k]), .016 * np.array([.4, 1, 1, .9, .6, .1]), weedy(rng)) for i, (t, k) in enumerate(zip(rng.uniform(2.6, 4.4, 7), rng.uniform(.95, 1.35, 7))) for u in [np.linspace(0, .9, 6)]]; blades(m, B)
 
 def mussels(m, rng, n=11, r=.17):

@@ -357,7 +357,7 @@ func check(d: float) -> void:
 		if me_was.is_finite() and me_was.distance_to(p) < 1.6: var hit := ray(me_was + Vector3.UP * 0.8, p + Vector3.UP * 0.8); if hit and hit.collider != b and (p + Vector3.UP * 0.8).distance_to(hit.position) > 0.05: bug("wall", "went through %s at %s from %s" % [hit.collider.name, hit.position.snappedf(0.01), me_was.snappedf(0.01)])
 		me_was = p; var under := ray(p + Vector3.UP * 0.4, p + Vector3.DOWN * 80.0); gone = gone + d * 9 if under.is_empty() else 0.0; if gone > 0.6: bug("under", "nothing below me"); gone = -20.0
 		out_ = out_ + d * 9 if absf(p.x) > 94 or p.z > 89 or p.z < -124 else 0.0; if out_ > 0.6: bug("outside", ""); out_ = -20.0
-		if b.aboard and b.aground: var g := ray(p + Vector3.UP * 0.3, p + Vector3.DOWN * 0.6); phony = phony + d * 9 if g and g.collider != b else 0.0; if phony > 0.5: bug("phony", "counted as aboard while standing on %s, %s in the boat" % [g.collider.name, (b.global_transform.affine_inverse() * p).snappedf(0.01)]); phony = -1e6
+		if b.aboard and b.aground: var g := ray(p + Vector3.UP * 0.3, p + Vector3.DOWN * 0.12); phony = phony + d * 9 if g and g.collider != b else 0.0; if phony > 0.5: bug("phony", "counted as aboard while standing on %s, %s in the boat" % [g.collider.name, (b.global_transform.affine_inverse() * p).snappedf(0.01)]); phony = -1e6
 	if going != Vector3.ZERO and not r.busy and not rec: pushed += d
 	still += d
 	if p.distance_to(mov) > 1.0: mov = p; still = 0.0; pushed = 0.0

@@ -40,7 +40,7 @@ void fragment() {
 	int k = int(UV2.x + 0.5);
 	float knit = 0.0;
 	if (k == 11 && UV2.y > 0.5) {                            // a jersey: UV2.y counts the ribs round it, and the wool lies in a V on each
-		float r = (UV2.y - 1.0) * 88.0, w = 1.0 - smoothstep(0.35, 0.9, fwidth(r)), x = fract(r) - 0.5, row = op.z * 290.0 - abs(x) * 1.6, up = 1.0 - smoothstep(0.35, 0.9, fwidth(op.z * 290.0));
+		float r = (UV2.y - 1.0) * 88.0, w = 1.0 - smoothstep(0.10, 0.36, fwidth(r)), x = fract(r) - 0.5, row = op.z * 290.0 - abs(x) * 1.6, up = 1.0 - smoothstep(0.12, 0.42, fwidth(op.z * 290.0));
 		vec3 about = normalize(mat3(MODEL_MATRIX) * cross(vec3(0.0, 0.0, 1.0), m) + 1e-5), along = normalize(mat3(MODEL_MATRIX) * vec3(0.0, 0.0, 1.0));
 		n = normalize(n + about * sin(x * 6.2832) * 0.21 * w + along * cos(row * 6.2832) * 0.08 * up * w); knit = w * (0.5 - 0.5 * cos(x * 6.2832) + 0.22 * up * sin(row * 6.2832));          // pale on the rib, dark between
 	} else if (close > 0.5 && k == 11) { vec4 a = tri(g_noise, op * 24.0, m); n = normalize(n + (a.rgb - a.gbr) * 0.34); }            // leather and cloth have a tooth

@@ -572,12 +572,12 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
     for s in (1, -1):
         with m.at((0, 0, 0), yaw=0 if s > 0 else 180), m.at((-L / 2 + T, 0, -D / 2 + T + .002)):
             lo, hi = (-.10, L - T * 2) if s > 0 else (0, L - T * 2 + .10); n = lo if s > 0 else hi - .10          # the west wall is thinner: the corner goes that much further
-            m.quad((n, 0, -.002), (n + .10, 0, -.002), (n + .10, 6.6, -.002), (n, 6.6, -.002), CHALK, PLASTER, (0, 0, 1), solid=False)
+            m.quad((n, 0, -.0005), (n + .10, 0, -.0005), (n + .10, 6.6, -.0005), (n, 6.6, -.0005), CHALK, PLASTER, (0, 0, 1), solid=False)
             for c, a, b in band: m.quad((lo, a, 0), (hi, a, 0), (hi, b, 0), (lo, b, 0), c, PLASTER, (0, 0, 1), solid=False)
             m.box((hi - lo, .16, .07), STN2, STONE, .02, pos=((lo + hi) / 2, .10, .02), solid=False)
             for x in wins:                                                                              # stone round each window, inside too
                 x = x - T
-                m.box((1.55, .10, .16), STN, STONE, .025, pos=(x, 1.65, .05), solid=False)
+                m.box((1.55, .115, .16), STN, STONE, .025, pos=(x, 1.6545, .05), solid=False)
                 for k in (-1, 1): m.box((.15, 2.95, .06), STN, STONE, .02, pos=(x + k * .685, 3.16, .012), solid=False)
                 pr.arch(m, x, 4.6, .6, .6, 9, .16, -.02, .045, STN, CHALK, rng, .014)
     e = D / 2 - T
@@ -611,8 +611,8 @@ def gate(m, W, D, rng, tiles=True):
     P, R, sp = 1.05, W / 2, 2.65; T = W / 2 + P; top = sp + R + .95
     for s in (-1, 1):
         x = s * (W / 2 + P / 2)
-        m.box((P, top, D), '#c98a72', PLASTER, .02, pos=(x, top / 2, 0))
-        m.box((P + .14, .62, D + .14), STN2, STONE, .05, pos=(x, .31, 0), solid=False)
+        m.box((P, top, D), '#c98a72', PLASTER, .02, pos=(x, top / 2 + .02, 0))
+        m.box((P + .14, .63, D + .14), STN2, STONE, .05, pos=(x, .305, 0), solid=False)
         m.box((P + .16, .20, D + .16), STN, STONE, .05, pos=(x, sp - .06, 0), solid=False); m.box((P + .08, .08, D + .08), STN, STONE, .02, pos=(x, sp - .20, 0), solid=False)
         y, k = .66, 0
         while y < top - .5:

@@ -343,15 +343,15 @@ class Mesh:
         th = np.radians(np.linspace(arc[0], arc[1], 7)); D = np.cos(th)[:, None] * out + np.sin(th)[:, None] * up; P, N, C = [], [], []
         for i in range(k):
             if i in skip: continue
-            p0, p1 = a + t * (L * i / k - .045 + rng.normal(0, .008)), a + t * (L * (i + 1) / k); lift = rng.normal(0, .004); R0, R1 = p0 + D * (r + .008) + up * lift, p1 + D * (r - .014); I0 = p0 + D * (r - .012) + up * lift
+            p0, p1 = a + t * (L * i / k - .045 + rng.normal(0, .008) * (i > 0)), a + t * (L * (i + 1) / k); lift = rng.normal(0, .004); R0, R1 = p0 + D * (r + .008) + up * lift, p1 + D * (r - .014); I0 = p0 + D * (r - .012) + up * lift
             tint = base * (1 + rng.normal(0, var)) * (1 + np.array([.05, 0, -.05]) * rng.normal())
             for j in range(6):
                 P += [[R0[j], R0[j + 1], R1[j + 1]], [R0[j], R1[j + 1], R1[j]], [I0[j], I0[j + 1], R0[j + 1]], [I0[j], R0[j + 1], R0[j]]]; N += [[D[j], D[j + 1], D[j + 1]], [D[j], D[j + 1], D[j]]] + [[-t] * 3] * 2; C += [[tint] * 3] * 2 + [[tint * .7] * 3] * 2
             if under: q = R0[0], R1[0], R1[6], R0[6]; P += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]; N += [[-norm(D[0] + D[6])] * 3] * 2; C += [[tint * .5] * 3] * 2      # seen from below, hanging over a gable
         self.tris(P, N, np.array(C), TILE, 0, False)
         if close:                                       # mortar in the open ends
-            for p, s in ((a - t * .02, -1), (b - t * .01, 1)):
-                e = p + D * (r - .006); self.tris([[p, e[j], e[j + 1]] for j in range(6)], [[t * s] * 3] * 6, '#b9a98c', PLASTER, 0, False)
+            for p, s, q in ((a - t * .041, -1, .010), (b - t * .01, 1, .017)):          # flush with the first tile's lip: set back, you'd see sky between the two
+                e = p + D * (r - q); self.tris([[p, e[j], e[j + 1]] for j in range(6)], [[t * s] * 3] * 6, '#b9a98c', PLASTER, 0, False)
 
     def tiles(self, a, b, c, d, color, rng, pitch=0.30, row=0.42, holes=(), var=0.16, verge=True):
         """Barrel tiles over the slope a-b (eave) to d-c (ridge). Each tile is a
@@ -378,7 +378,7 @@ class Mesh:
                 r1 = [p1 + side * (w * 0.86 * x + tilt) + n * (lift1 + 0.06 * hh * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
                 nn = [norm(n * math.sqrt(max(0.05, 1 - x * x)) + side * x * 0.9) for x in q]
                 if j == 0 and H > .5:                   # the mouths along the eave are stopped with mortar, or you see sky through them
-                    top = [x + up * .006 - n * .002 for x in r0]; foot = [x - n * ((x - e0) @ n + .03) for x in top]
+                    top = [x + up * max(.006, slip + .003) - n * .002 for x in r0]; foot = [x - n * ((x - e0) @ n + .03) for x in top]
                     for k in range(5): M += [[foot[k], foot[k + 1], top[k + 1]], [foot[k], top[k + 1], top[k]]]
                 if any((u - hu) ** 2 * (L / H) ** 2 + (v - hv) ** 2 < (hr * 1.1 + .6 / H) ** 2 for hu, hv, hr in holes):          # beside a hole you see their undersides
                     for k in range(5): P += [[r0[k] - n * .012, r0[k + 1] - n * .012, r1[k + 1] - n * .012], [r0[k] - n * .012, r1[k + 1] - n * .012, r1[k] - n * .012]]; N += [[-nn[k]] * 3] * 2; C += [[tint * .45] * 3] * 2
@@ -386,7 +386,7 @@ class Mesh:
                     P += [[r0[k], r0[k + 1], r1[k + 1]], [r0[k], r1[k + 1], r1[k]]]
                     N += [[nn[k], nn[k + 1], nn[k + 1]], [nn[k], nn[k + 1], nn[k]]]
                     C += [[tint] * 3] * 2
-                    lip = [r0[k] - n * 0.05, r0[k + 1] - n * 0.05]
+                    t_ = n * (.05 if j else .022); lip = [r0[k] - t_, r0[k + 1] - t_]          # deep enough to close on the tile below; along the eave, as thick as a tile
                     P += [[lip[0], lip[1], r0[k + 1]], [lip[0], r0[k + 1], r0[k]]]; N += [[-up] * 3] * 2; C += [[tint * 0.7] * 3] * 2
         if M: self.tris(M, [[-up] * 3] * len(M), '#a8957a', PLASTER, 0, False)
         self.tris(P, N, np.array(C), TILE, 0, False)

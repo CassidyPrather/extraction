@@ -82,7 +82,7 @@ def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK, room=9.)
         if h > 1.9:                                          # a pair of glazed doors: panels below, and a knob
             for sx in (-1, 1): m.box((w / 2 - .05, .46, .040), frame, WOOD, .006, pos=(sx * w / 4, .28, -.2)); m.box((w / 2 - .17, .30, .012), frame, WOOD, .004, pos=(sx * w / 4, .29, -.176))
             m.ball(.022, pr.BRASS, METAL, (.045, 1.02, -.145), .8, 9, 6)
-        for q in (0.03, h - 0.03): m.box((w, 0.06, 0.07), frame, WOOD, 0.01, pos=(0, q, -0.2))
+        for q in (0.03, h - 0.03): m.box((w, 0.06, 0.064), frame, WOOD, 0.01, pos=(0, q, -0.2))
         if glass:
             m.quad((-w / 2, 0, -0.21), (w / 2, 0, -0.21), (w / 2, h, -0.21), (-w / 2, h, -0.21), '#26363c', GLASS, (0, 0, 1))
         if shut:
@@ -248,10 +248,11 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         for i in range(1, 1 + max(0, math.ceil((drop - .06) / .17))): m.box((1.5 + .24 * i, .17, .5 + .28 * i), STN2 if i % 2 else STN, STONE, .02, pos=(dx, .07 - .17 * i - .085 + .015, .2 + .14 * i))
                         n_ = max(0, math.ceil((drop - .06) / .17)); foot = -.07 - .17 * n_ + .015; hw_, zo = .75 + .12 * n_, .45 + .28 * n_          # the lowest is bedded on the street, however the street slopes
                         low = min(float(lies(*m.point((dx + s_ * hw_, 0, z_))[[0, 2]])) for s_ in (-1, 0, 1) for z_ in (.1, zo)) - base - .06
-                        if low < foot: m.box((2 * hw_, foot - low + .03, .5 + .28 * n_), STN2, STONE, .02, pos=(dx, (foot + .03 + low) / 2, .2 + .14 * n_))
+                        if low < foot: m.box((2 * hw_ + .03, foot - low + .03, .53 + .28 * n_), STN2, STONE, .02, pos=(dx, (foot + .03 + low) / 2, .2 + .14 * n_))
                         plank_door(m, q0, 0.05, 1.12, 2.24, door_color or shut, 135 if inside else 0, rng, arch=(1.9 - .05, .58, .4))
+                        if not inside: m.quad((dx - .85, -.05, -.43), (dx + .85, -.05, -.43), (dx + .85, 2.55, -.43), (dx - .85, 2.55, -.43), '#100c0a', PLAIN, (0, 0, 1), solid=False)          # a shut house is dark, and it shows between the boards
                     # plinth, string courses
-                    segs = [(0, L)] if dx is None else [(0, dx - .78), (dx + .78, L)]
+                    segs = [(0, L)] if dx is None else [(0, dx - .775), (dx + .775, L)]
                     for a, b in segs: m.box((b - a, .6, .14), STN2, STONE, .04, pos=((a + b) / 2, .3, .02), solid=False)
                     for f in range(1, n): m.box((L + .06, .11, .09), STN, STONE, .025, pos=(L / 2, f * sh, .02), solid=False)
                     # stains of bare brick where plaster has gone
@@ -264,7 +265,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         if len(got) == 2: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
                     if side == 0 and name: pr.house_name(m, L, sh, wall, name)
-        m.box((w + .23, 3.4, d + .23), STN2, ASHLAR, .02, pos=(0, -1.71, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
+        m.box((w + .23, 3.4, d + .23), STN2, ASHLAR, .02, pos=(0, -1.712 if inside else -1.688, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
         for f in range(n + (0 if inside else 1)):
@@ -306,16 +307,16 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 A_, U_, V_ = np.array(a), np.array(b) - a, np.array(e) - a; k = np.linalg.norm(V_) / np.linalg.norm(U_)          # sheathing under the tiles, all round any hole
                 for (u0, v0, u1, v1) in ([(0, 0, 1, 1)] if not hs else [r_ for hu, hv, hr, _ in hs[:1] for r_ in ((0, 0, 1, hv - hr * 1.15), (0, hv + hr * 1.15, 1, 1), (0, hv - hr * 1.15, hu - hr * 1.2 * k, hv + hr * 1.15), (hu + hr * 1.2 * k, hv - hr * 1.15, 1, hv + hr * 1.15))]):
                     q = [A_ + U_ * u + V_ * v for u, v in ((u1, v0), (u0, v0), (u0, v1), (u1, v1))]; m.quad(q[1], q[0], q[3], q[2], np.asarray(rgb(roof)) * .7, WOOD, nrm); q = [x_ - np.array(nrm) * .1 for x_ in q]
-                    if inside: boards(m, *q, max(2, round(12 * (v1 - v0))), rng, back=.05)
+                    if inside: boards(m, *q, max(2, round(12 * (v1 - v0))), rng, back=.044)
                     else: m.quad(*q, WOODC, WOOD, -np.array(nrm), solid=False)
                 k = int(L // .75)
                 for i in range(k + 1):              # rafters show at the eaves, and through the holes
                     rx = -L / 2 + i * L / k
                     if inside == 'bakery' and sz < 0 and FLUE[0] - .47 < rx < FLUE[0]: rx = FLUE[0] - .48          # clear of the flue
-                    p0, p1 = np.array((rx, ey - .02, ez * .985)), np.array((rx, rise - .1, 0))
+                    up_ = lambda t: ey + (rise + .06 - ey) * t - .13 / math.cos(pitch); p0, p1 = np.array((rx, up_(.015), ez * .985)), np.array((rx, up_(1), 0))          # a hand of each below the boards it carries
                     mid = (p0 + p1) / 2
                     with m.at(mid, pitch=math.degrees(pitch) * sz): m.box((.1, .14, np.linalg.norm(p1 - p0)), WOODD, WOOD, .015, solid=False)
-                m.box((L + over * 1.4, .16, .05), WOODD, WOOD, .015, pos=(0, ey + .02, ez), solid=False)
+                m.box((L + over * 1.4, .13, .05), WOODD, WOOD, .015, pos=(0, ey + .005, ez), solid=False)          # its top under the tiles, not through them
                 for sx in (-1, 1):                       # a board closes the edge under the tiles
                     p0, p1 = np.array((0, ey - .035, ez)), np.array((0, rise + .025, 0)); mid = (p0 + p1) / 2
                     with m.at((sx * (L / 2 + over * .7 - .005), mid[1], mid[2]), pitch=math.degrees(pitch) * sz): m.box((.045, .20, np.linalg.norm(p1 - p0) + .04), WOODD, WOOD, .012, solid=False)
@@ -437,9 +438,9 @@ def rooms(m, w, d, n, sh, kind, rng):
         for x in (-2.6, -1.8, 0): sit('herbs', x, beamy, -1.4)
         with m.at((0, sh + .08, 0)):                          # up here he slept against the warm chimney, and the flour kept to the far end
             f('bed', 1.22, -idp + 1.20, y=.002); q = H - sh - .08 + (idp + .4 - abs(FLUE[1])) * math.tan(math.radians(31)) + .02; m.box((.74, q, .52), '#cdbfa6', PLASTER, .02, pos=(FLUE[0], q / 2, FLUE[1]), fine=True); m.box((.80, .09, .58), '#b9aa92', PLASTER, .012, pos=(FLUE[0], .045, FLUE[1]), solid=False)          # the oven's flue goes on up, and keeps the loft dry
-            stand(m, 'chair', .42, .002, -idp + .42, 8, rng); sit('candle', .36, .462, -idp + .40); sit('mug', .50, .462, -idp + .46)
+            stand(m, 'chair', .42, .002, -idp + .42, 8, rng); sit('candle', .36, .447, -idp + .40); sit('mug', .50, .462, -idp + .46)
             for x, y, z, l, a in ((-iw + .76, .070, -idp + .28, 1, 2), (-iw + .79, .070, -idp + .74, 1, -3), (-iw + 1.10, .002, -idp + .32, 0, 60), (-iw + 1.60, .002, -idp + .40, 0, 200)): sit('sack', x, y, z, a, lying=l)          # two down, one across them, two still to stack
-            sit('sack', -iw + .77, .425, -idp + .51, 4, lying=1); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
+            sit('sack', -iw + .77, .380, -idp + .51, 4, lying=1); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
             t = np.linspace(0, 1, 25); A, B = np.array((-iw - .04, 2.08, -1.15)), np.array((FLUE[0] - .37, 2.14, FLUE[1] + .10)); cord = lambda t: A + (B - A) * np.asarray(t)[..., None] - np.array((0, .15, 0)) * np.sin(np.asarray(t) * math.pi)[..., None]          # where the cloths dry that the dough proved under
             m.tube(cord(t), .0055, '#a08a62', CLOTH, 5, solid=False); [pr.nail(m, tuple(p_), 0, s_, .010, pr.IRONB) for p_, s_ in ((A, 1), (B, -1))]; r5 = np.random.default_rng(55)
             for t_, c in ((.17, CREAM), (.36, CHALK), (.55, '#cdbb93')):
@@ -478,7 +479,7 @@ def rooms(m, w, d, n, sh, kind, rng):
             with wall(1.32 + i % 3 * .385 + r8.normal(0, .012), 1.83 - i // 3 * .285 + r8.normal(0, .010)): places.drawing(m, r8, what)
         with wall(-.6, 1.62): pr.blackboard(m, rng)
         with wall(-iw + .95, 1.0, z=.0) if False else m.at((iw + .046, 2.15, -1.7), yaw=-90): pr.wallmap(m, rng)
-        f('shelf', iw - .85, -idp + .2, books=.95); sit('globe', .35, .995, -idp + 1.15, 20)
+        f('shelf', iw - .85, -idp + .2, books=.95); sit('globe', .24, .995, -idp + 1.11, 20)
         for j in range(3):
             with m.at((-1.25 + j * .004, .995 + j * .037, -idp + 1.2), yaw=8 - j * 9): pr.bookflat(m, rng, .23 - j * .01, .034, .16)
         clear = [c for c in np.arange(-idp + .75, idp - .74, .05) if all(b < c - .78 or a > c + .78 for a, b in WINS.get(3, ()))]; at = min(clear, key=lambda c: abs(c - .15)) if clear else None; print('pegs at', at, WINS)
@@ -545,7 +546,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-.6 + .9, .893, -.6 + .3))
 
         with m.at((0, sh + .08, 0)):                         # where the grain waited
-            for i, (x, z, y, l) in enumerate(((-iw + .78, -idp + .28, .068, 1), (-iw + 1.12, -idp + .34, 0, 0), (-iw + 1.62, -idp + .36, 0, 0), (-iw + .76, -idp + .74, .068, 1), (iw - .5, -idp + .4, 0, 0), (-iw + .78, -idp + .51, .423, 1))): sit('sack', x, .002 + y, z, i * 47 if not l else i * 3 - 7, lying=l)
+            for i, (x, z, y, l) in enumerate(((-iw + .78, -idp + .28, .068, 1), (-iw + 1.12, -idp + .34, 0, 0), (-iw + 1.62, -idp + .36, 0, 0), (-iw + .76, -idp + .74, .068, 1), (iw - .5, -idp + .4, 0, 0), (-iw + .78, -idp + .51, .378, 1))): sit('sack', x, .002 + y, z, i * 47 if not l else i * 3 - 7, lying=l)
             with m.at((-2.2, 0, -1.42), scale=1.7): pr.hopper(m, np.random.default_rng(17))          # the bin: what is tipped in here runs down to the stones by itself
             with m.at((iw - 1.6, .0, -idp + .10), pitch=-3): pr.ladder(m, rng, 2.3)
             with wall(0, 1.32): places.tallies(m, np.random.default_rng(18), ((-.62, .25, 20), (-.60, .02, 25), (.62, .13, 15), (.60, -.12, 8)))
@@ -858,7 +859,7 @@ def steps(m, x, z_top, y_top, y_bot, w, rng, run=.34, rise=.175):
     n = round((y_top - y_bot) / rise); rise = (y_top - y_bot) / n
     for i in range(n):
         y = y_top - (i + 1) * rise
-        m.box((w + rng.uniform(-.03, .03), .22, run + .07), STN if i % 4 else CREAM, STONE, .03, pos=(x + rng.normal(0, .012), y - .11 + rng.normal(0, .006), z_top + (i + .5) * run), solid=False)
+        m.box((w + rng.uniform(-.03, .03), .22, run + .07), STN if i % 4 else CREAM, STONE, .03, pos=(x + rng.normal(0, .012), y - .11 + rng.normal(0, .006) + .014 * (i == n - 1), z_top + (i + .5) * run), solid=False)          # the last stands a finger proud of the street
         m.box((w, 1.0, run), STN2, STONE, .01, pos=(x, y - .7, z_top + (i + .5) * run), solid=False)
     z1 = z_top + n * run
     r2 = np.random.default_rng(int(abs(z_top) * 10)); cut = [-w / 2, -w / 2 + w * r2.uniform(.28, .38), w / 2 - w * r2.uniform(.28, .38), w / 2]          # the stones at the head of them, worn like the rest
@@ -870,7 +871,7 @@ def steps(m, x, z_top, y_top, y_bot, w, rng, run=.34, rise=.175):
         for i in range(k):
             a, b = i / k, (i + 1) / k
             yt = y_top + (y_bot - y_top) * a + .75
-            m.box((.4, yt - y_bot + .5, (z1 - z_top) / k), STN2, ASHLAR, 0, pos=(x + sx * (w / 2 + .2), (yt + y_bot - .5) / 2, z_top + (a + b) / 2 * (z1 - z_top)))
+            m.box((.4, yt - y_bot + .5, (z1 - z_top) / k), STN2, ASHLAR, 0, pos=(x + sx * (w / 2 + .207), (yt + y_bot - .5) / 2, z_top + (a + b) / 2 * (z1 - z_top)))
             m.box((.54, .14, (z1 - z_top) / k + .1), STN, STONE, .04, pos=(x + sx * (w / 2 + .2), yt + .05, z_top + (a + b) / 2 * (z1 - z_top)), solid=False)
     return z1
 
@@ -970,7 +971,7 @@ def tower(m, x, z, rng):
             for i in range(1, 11):
                 with m.at((a + (b - a) * i / 11, fy, c + (d - c) * i / 11)): m.box((.034, .92, .034), WOODC, WOOD, .006, pos=(0, .46, 0), solid=False, fine=True)
         for s in (-1, 1):                                          # the frame the bell hangs in
-            m.box((.26, .30, 4.5), WOODD, WOOD, .025, pos=(s * 1.10, 21.24, 0), solid=False, fine=True); m.box((.30, .16, .34), WOODC, WOOD, .02, pos=(s * 1.10, 21.42, 0), solid=False, fine=True); m.box((.22, .10, .20), pr.IRONB, METAL, .012, pos=(s * 1.06, 21.50, 0), solid=False, fine=True)
+            m.box((.26, .30, 4.5), WOODD, WOOD, .025, pos=(s * 1.10, 21.24, 0), solid=False, fine=True); m.box((.30, .16, .34), WOODC, WOOD, .02, pos=(s * 1.10, 21.42, 0), solid=False, fine=True); m.box((.23, .10, .20), pr.IRONB, METAL, .012, pos=(s * 1.06, 21.50, 0), solid=False, fine=True)
         for t in (-1, 1): m.box((2.0, .20, .20), WOODD, WOOD, .02, pos=(0, 21.24, t * 1.55), solid=False, fine=True)
         mark(m, 'rooms', 'bell', (0, 21.45, 0))          # its rope is a thing of its own: game/life.gd
         # a stone stair winds up the inside: 4 flights a storey
@@ -982,7 +983,7 @@ def tower(m, x, z, rng):
                 m.box((.36, .25, 1.06), pr.tint(STN2, rng, .86, 1.0), STONE, .006, pos=(-1.05 + (j + .5) * .35 + .012, -.185, -1.592), solid=False)
                 if j == 5:
                     m.box((1.08, .24, 1.08), STN2, STONE, .012, pos=(1.59, -.182, -1.59), solid=False)          # landing: both its walls carry it
-                    for a_, b_, c_, d_ in ((-.02, .466, -.08, 1.02), (.464, 1.08, -.08, .506), (.464, 1.08, .504, 1.02)): m.box((b_ - a_, .070, d_ - c_), pr.tint(STN, rng, .88, 1.08), STONE, .014, pos=(1.05 + (a_ + b_) / 2, -.035, -2.05 + (c_ + d_) / 2), solid=False, fine=True)
+                    for a_, b_, c_, d_ in ((-.02, .466, -.08, 1.02), (.464, 1.08, -.08, .506), (.464, 1.08, .504, 1.02)): m.box((b_ - a_, .070, d_ - c_), pr.tint(STN, rng, .88, 1.08), STONE, .014, pos=(1.05 + (a_ + b_) / 2, -.030, -2.05 + (c_ + d_) / 2), solid=False, fine=True)
                 if j == 5:                                    # pointed with mortar
                     for a_, b_, c_, d_ in ((.449, .481, -.08, 1.0), (.47, 1.06, .489, .521)): m.box((b_ - a_, .012, d_ - c_), '#6a6152', STONE, 0, pos=(1.05 + (a_ + b_) / 2, -.0115, -2.05 + (c_ + d_) / 2), solid=False)
                 if j == 0 and k in CHALKED:                   # written on the way up, by people who write to you now
@@ -1023,8 +1024,8 @@ def nave(m, x, z, rng):
                     for i, o in enumerate(wi):
                         c = (o[0] + o[2]) / 2
                         pr.arch(m, c, 4.6, .6, .6, 9, .23, -.07, .13, STN, CHALK, rng)
-                        for s in (-1, 1): m.box((.2, 2.9, .2), STN, STONE, .03, pos=(c + s * .7, 3.15, .02), solid=False)
-                        m.box((1.8, .16, .4), STN, STONE, .04, pos=(c, 1.62, .06), solid=False)
+                        for s in (-1, 1): m.box((.215, 2.9, .2), STN, STONE, .03, pos=(c + s * .6925, 3.15, .02), solid=False)
+                        m.box((1.8, .172, .4), STN, STONE, .04, pos=(c, 1.626, .06), solid=False)
                         with m.at((0, 0, -.27)): church.glazing(m, c, 1.7, 1.2, 4.6, .6, rng, what=(i + (sz < 0) * 2) % 4)
                     for i in range(5):
                         with m.at((L * i / 4, 0, 0)):             # a buttress in two stages, each with a sloped stone to throw the rain off
@@ -1034,9 +1035,10 @@ def nave(m, x, z, rng):
                                 with m.at((0, y + (d0 - d1) / 2 * math.tan(a) - .03, (d0 + d1) / 2 + .02), pitch=math.degrees(a)): m.box((wd, .11, l_), STN, STONE, .025, solid=False)
                                 P = np.array([(s * wd * .45, yy, zz) for s in (-1, 1) for yy, zz in ((y, d1 - .05), (y, d0 - .02), (y + (d0 - d1) * math.tan(a) - .04, d1 - .05))]); m.tris([P[[0, 1, 2]], P[[3, 5, 4]]], [[(-1, 0, 0)] * 3, [(1, 0, 0)] * 3], STN2, ASHLAR, solid=False)
                             m.box((.90, .09, 1.10), STN, STONE, .03, pos=(0, .645, .49), solid=False)
-                    for a, b in zip([0, *[L * i / 4 + .33 for i in range(1, 4)]], [*[L * i / 4 - .33 for i in range(1, 4)], L]):          # between them a plinth, and a moulding under the eaves
+                    for a, b in zip([0, *[L * i / 4 + .33 for i in range(1, 4)]], [*[L * i / 4 - .33 for i in range(1, 4)], L]):
+                        a, b = a - .02 * (a == 0), b + .02 * (b == L)          # and round the corner, or its end lies in the face of the next wall          # between them a plinth, and a moulding under the eaves
                         m.box((b - a, .62, .16), STN2, ASHLAR, .02, pos=((a + b) / 2, .31, .02), solid=False); m.box((b - a, .09, .24), STN, STONE, .03, pos=((a + b) / 2, .645, .03), solid=False)
-                    m.box((L, .13, .30), STN, STONE, .03, pos=(L / 2, 6.02, .05), solid=False); m.box((L, .10, .18), STN, STONE, .025, pos=(L / 2, 5.91, .03), solid=False)
+                    m.box((L + .04, .13, .30), STN, STONE, .03, pos=(L / 2, 6.02, .05), solid=False); m.box((L + .03, .10, .18), STN, STONE, .025, pos=(L / 2, 5.91, .03), solid=False)
         with m.at((0, 0, 0), yaw=90):
             with m.at((-D / 2, 0, L / 2)):
                 m.wall(D, H, [(D / 2 - 1, 0, D / 2 + 1, 3.4, 1.0), (D / 2 - .6, 4.7, D / 2 + .6, 5.9, .6)], .5, CREAM, CHALK, inset=.5)
@@ -1046,7 +1048,7 @@ def nave(m, x, z, rng):
                 for s in (-1, 1): m.box((.31, 2.4, .26), STN, STONE, .03, pos=(D / 2 + s * 1.145, 1.2, .04), solid=False)
                 with m.at((D / 2, 5.3, -.012), pitch=90): m.lathe([(0, 0), (.62, 0), (.62, .08), (.85, .1), (.88, 0)][1:], STN, STONE, 32, solid=False)
                 with m.at((D / 2, 5.3, -.488), pitch=-90): m.lathe([(.60, 0), (.60, .06), (.85, .08), (.88, 0)], STN, STONE, 32, solid=False)          # the same inside
-                with m.at((D / 2, 5.3, 0), pitch=90): m.lathe([(.60, .02), (.60, -.52)], CHALK, PLASTER, 32, solid=False, flip=False)
+                with m.at((D / 2, 5.3, 0), pitch=90): m.lathe([(.608, .02), (.608, -.52)], CHALK, PLASTER, 32, solid=False, flip=False)
                 with m.at((D / 2, 5.3, -.25)): church.rose(m, .60, np.random.default_rng(53))
         rise = D / 2 * math.tan(math.radians(34))
         m.tris([[(L / 2, H, -D / 2), (L / 2, H, D / 2), (L / 2, H + rise, 0)]], [[(1, 0, 0)] * 3], CREAM, PLASTER); m.tris([[(L / 2 - .5, H, D / 2), (L / 2 - .5, H, -D / 2), (L / 2 - .5, H + rise, 0)]], [[(-1, 0, 0)] * 3], CHALK, PLASTER)
@@ -1118,7 +1120,7 @@ def walls():
     for z in zs:
         r, t = float(height(-37, z + 1)), max(float(terrace(z + q)) for q in (.1, .5, 1)); lo, hi = min(r, float(terrace(z + 1))), max(r, t)          # as high as its higher end, or the terrace walls stand open there
         if hi - lo < .5: continue
-        m.box((1.1, hi - lo + 1.3 + .8, 2.0), STN, ASHLAR, .01, pos=(-35.55, (lo + hi + .8 - 1.3) / 2, z + 1)); m.box((1.25, .16, 2.02), STN, STONE, .05, pos=(-35.55, hi + .88, z + 1), solid=False)
+        m.box((1.1, hi - lo + 1.3 + .8, 1.976), STN, ASHLAR, .01, pos=(-35.55, (lo + hi + .8 - 1.3) / 2, z + 1)); m.box((1.25, .16, 2.02), STN, STONE, .05, pos=(-35.55, hi + .88, z + 1), solid=False)
     z = steps(m, 14.2, -23.6, UPPER, SQUARE, 4.0, rng); z = steps(m, 14.2, 16.2, SQUARE, LOWER, 3.8, rng); steps(m, 14.2, 35.2, LOWER, QUAY, 3.8, rng)
     with m.at((14.2, UPPER, -23.75)): church.gate(m, 4.0, 1.15, rng)
     # the bridge over the old river
@@ -1129,7 +1131,7 @@ def walls():
             with m.at((-L / 2, -3.6, s * 2.6)):
                 with m.at((0, 0, 0) if s > 0 else (L, 0, 0), yaw=0 if s > 0 else 180): m.wall(L, 4.4, [(1.5, 0, 9.6, 3.3, 3.1), (12.4, 0, 20.5, 3.3, 3.1)], .6, STN, STN2, ASHLAR, STONE)
         for c in (-5.45, 5.45): m.grid(lambda u, v: np.stack([c + 4.06 * np.cos(math.pi * u), -3.4 + 3.11 * np.sin(math.pi * u), (v - .5) * 4.2], -1), 28, 6, STN2, ASHLAR, two_sided=True, solid=False, sway=lambda u, v: 10 + 3.62 * math.pi * u)          # the vaults, whose courses follow the curve
-        m.box((L, .40, 5.2), STN2, STONE, .05, pos=(0, -.08, 0)); m.box((1.6, 3.4, 5.2), STN2, STONE, .05, pos=(0, -2, 0))
+        m.box((L - .04, .40, 5.16), STN2, STONE, .05, pos=(0, -.08, 0)); m.box((1.6, 3.4, 5.14), STN2, STONE, .05, pos=(0, -2, 0))          # inside the walls, not in their faces
         m.box((.9, 5.0, 5.9), STN2, ASHLAR, .04, pos=(-L / 2 + .3, -2.41, 0))          # what the far end stands on
         m.grid(lambda u, v: np.stack([(u - .5) * (L - .04), .124 + .055 * (1 - np.abs(2 * v - 1) ** 2.2), (.5 - v) * 4.06], -1), 24, 14, STN2, COBBLE, sway=lambda u, v: .10 + .75 * np.abs(2 * v - 1) ** 3 + .22 * np.sin(u * 19 + 3 * v) ** 2 + .25 * np.abs(2 * u - 1) ** 6, solid=False)          # cobbled, higher in the middle, with the river's silt left along both sides
         for i in range(15):
@@ -1212,7 +1214,7 @@ def town_walls_foot(m):
         j = len(m.P); pr.cart(m, r); pr.weather(m, j, .30)
         with m.at((.16, .735, -.50), yaw=7): furniture(m, 'crate', r, lid=True, s=.52)
         with m.at((-.20, .735, .36), yaw=-22, roll=0): pr.basket(m, r, .22, .18)
-        toppled(m, 'chair', .10, 1.273, -.42, 24, r, pitch=180)          # it all came this far
+        toppled(m, 'chair', .175, .768, -.395, 7, r, pitch=180)          # seat down on the crate, its back hanging in front. It all came this far
         for s_ in (-1, 1): m.box((.16, .17, .22), pr.tint(STN, r), STONE, .03, pos=(s_ * .65, .075, -.12 - .50), solid=False)          # a stone behind each wheel
     zb = -20.6; top = float(lies(-47.0, zb - 1.2)) + .05          # somewhere level to sit, by the dead tree
     for i in range(3): m.box((1.15, .9, .84), pr.tint(STN2, r, .9, 1.05), STONE, .03, pos=(-47.05, top - .45, zb + (i - 1) * .85))
@@ -1560,7 +1562,7 @@ def boathouse():
             for x in xs_:
                 y = g(x, z); pr.turned(m, [], WOODD) if False else None
                 if y > -.5: m.box((.62, 1.0, .62), pr.tint(STN, rp), STONE, .05, pos=(x, min(-.42, y) - .48 + .06, z)); continue
-                pr.log(m, (x, y - .5, z), (x, -.38, z), .140, .118, rp, bend=.02, cap=False); m.box((.55, .22, .55), pr.tint(STN2, rp), STONE, .05, pos=(x, y + .02, z), solid=False)
+                zi = z - .07 * (z == zs_[0]); pr.log(m, (x, y - .5, zi), (x, -.38, zi), .140, .118, rp, bend=.02, cap=False); m.box((.55, .22, .55), pr.tint(STN2, rp), STONE, .05, pos=(x, y + .02, z), solid=False)
                 if x > 0 and y < -1.2: pr.beam(m, (x, y + .4, z + .13), (x - 2.4 if x > 3 else -1.3, -.45, z + .13), .07, .12, WOODD, rp)
         for x in np.linspace(-3.9, 3.9, 14): pr.beam(m, (x, -.14, -3.45), (x, -.14, 3.45), .08, .13, WOODD, rp)
         for i in range(11):                                  # a dry stone footing where the bank meets the back wall
@@ -1580,10 +1582,10 @@ def boathouse():
                 with m.at((-L / 2, 0, off)):
                     planks(L, H, holes, '#4f8a94')
                     for o in holes:
-                        for a, b, c, d in ((o[0] - .06, o[1], .12, o[3] - o[1]), (o[2] + .06, o[1], .12, o[3] - o[1])): m.box((c, d + .2, .14), CHALK, WOOD, .015, pos=(a, b + d / 2, -.02), solid=False)
+                        for a, b, c, d in ((o[0] - .055, o[1], .13, o[3] - o[1]), (o[2] + .055, o[1], .13, o[3] - o[1])): m.box((c, d + .2, .14), CHALK, WOOD, .015, pos=(a, b + d / 2, -.02), solid=False)
                         for y in (o[1] - .05, o[3] + .05): m.box((o[2] - o[0] + .3, .12, .16), CHALK, WOOD, .015, pos=((o[0] + o[2]) / 2, y, 0), solid=False)
                         MARKS.setdefault('glazed', []).append([list(map(float, m.point(p))) for p in ((o[0], o[1], -.03), (o[2], o[1], -.03), (o[2], o[3], -.03), (o[0], o[3], -.03))])
-                        m.box((.05, o[3] - o[1], .05), CHALK, WOOD, .01, pos=((o[0] + o[2]) / 2, (o[1] + o[3]) / 2, -.03), solid=False); m.box((o[2] - o[0], .05, .05), CHALK, WOOD, .01, pos=((o[0] + o[2]) / 2, (o[1] + o[3]) / 2, -.03), solid=False)
+                        m.box((.05, o[3] - o[1], .05), CHALK, WOOD, .01, pos=((o[0] + o[2]) / 2, (o[1] + o[3]) / 2, -.03), solid=False); m.box((o[2] - o[0], .05, .044), CHALK, WOOD, .01, pos=((o[0] + o[2]) / 2, (o[1] + o[3]) / 2, -.03), solid=False)
         for sx in (-1, 1):
             for sz in (-1, 1):                               # the post is outside; what shows in the room is a piece of its own, or daylight runs along it into the corner
                 m.box((.2, H + .1, .2), CHALK, WOOD, .02, pos=(sx * (W / 2 + .05), H / 2, sz * (D / 2 + .05)))
@@ -1600,7 +1602,7 @@ def boathouse():
         for z in (D / 2, -D / 2):
             m.tris([[(-W / 2, H, z), (W / 2, H, z), (0, H + rise - .1, z)]], [[(0, 0, 1)] * 3], '#4f8a94', WOOD); m.tris([[(W / 2, H, z - .06), (-W / 2, H, z - .06), (0, H + rise - .1, z - .06)]], [[(0, 0, -1)] * 3], '#4f8a94' if z < 0 else WOODC, WOOD)
         for z in np.linspace(-D / 2 + .5, D / 2 - .1, 5):       # trusses: tie beam, king post in an iron strap, two struts
-            m.box((W, .17, .15), WOODD, WOOD, .014, pos=(0, H, z), solid=False, fine=True); m.box((.13, rise - .16, .13), WOODD, WOOD, .012, pos=(0, H + rise / 2 - .02, z), solid=False, fine=True); m.box((.145, .16, .165), pr.IRONB, METAL, .006, pos=(0, H + .10, z), solid=False, fine=True)
+            m.box((W - .02, .17, .15), WOODD, WOOD, .014, pos=(0, H, z), solid=False, fine=True); m.box((.13, rise - .16, .13), WOODD, WOOD, .012, pos=(0, H + rise / 2 - .02, z), solid=False, fine=True); m.box((.145, .16, .165), pr.IRONB, METAL, .006, pos=(0, H + .10, z), solid=False, fine=True)
             for s in (-1, 1):
                 pr.beam(m, (s * .05, H + .22, z), (s * 1.75, H + .96, z), .09, .09, WOODD, rng); pr.beam(m, (s * (W / 2 - .02), H - .02, z), (s * .05, H + rise - .26, z), .12, .16, WOODD, rng)       # what the struts hold up
         # the long shelf where things people asked for wait, and the bench
@@ -1710,7 +1712,7 @@ def boathouse():
             tall = x > wx; y = float(height(x, z)); pr.log(m, (x, y - .5, z), (x, 2.06 if tall else wy - .20, z), .098, .080, rj, bend=.01, cap=tall)
             if tall: tops.append((x, 1.98, z))
         pr.beam(m, (wx - .62, wy - .255, z - .11), (wx + .74, wy - .255, z - .11), .09, .15, '#75634f', rj, .012, 0, DEAD)
-    for a, b in zip(tops, tops[1:]): pr.beam(m, (a[0] - .11, a[1], a[2] + .10), (b[0] - .11, b[1], b[2] - .10), .06, .10, '#8f7b63', rj, .010, .004, DEAD)          # something to hold on to in the dark
+    for k, (a, b) in enumerate(zip(tops, tops[1:])): e = .11 + .006 * (k % 2); pr.beam(m, (a[0] - e, a[1] + .004 * (k % 2), a[2] + .10), (b[0] - e, b[1] + .004 * (k % 2), b[2] - .10), .06, .10, '#8f7b63', rj, .010, .004, DEAD)          # something to hold on to in the dark
     # jetty
     m2 = 0
     for i in range(74):
@@ -1725,7 +1727,7 @@ def boathouse():
     for a_, b_ in zip(cuts, cuts[1:]):                       # stringers under the boards, scarfed over a bearer at each pair of posts
         for sx in (-1, 1):
             ks = np.linspace(a_ - .10, b_ + .10, 5 if a_ < -79 else 2)
-            for c_, d_ in zip(ks, ks[1:]): pr.beam(m, (sx * 1.14, deck(c_) - .085, c_), (sx * 1.14, deck(d_) - .085, d_), .09, .17, '#7d6b56', rj, .010, .03, DEAD)
+            for k, (c_, d_) in enumerate(zip(ks, ks[1:])): e = 1.14 + .006 * (k % 2); pr.beam(m, (sx * e, deck(c_) - .085, c_), (sx * e, deck(d_) - .085, d_), .09, .17, '#7d6b56', rj, .010, .03, DEAD)
     for z in np.arange(-87, -65, 3.3):
         for sx in (-1, 1):
             y = float(height(sx * 1.2, z)); t = 1.75 if (round(z * 10) // 33) % 2 else 1.0
@@ -1750,6 +1752,8 @@ def plainer(P, N, err):
     return first[fewer(i, np.ascontiguousarray(p[first], np.float32), np.ascontiguousarray(n[first], np.float32), np.full(3, .004), err).astype(int)]
 
 
+STOUT = 'lamp', 'barrel', 'well', 'crate', 'trestle'
+
 def lite(built):
     """The town twice more, without weed or trim: `lite` shows in the pools, `cast` is shape alone and stops the sun."""
     for part, names in dict(square=('civic', 'h_square', 'h_middle', 'props', 'walls'), low=('h_lower', 'h_quay', 'h_upper', 'h_west', 'boathouse')).items():
@@ -1762,10 +1766,10 @@ def lite(built):
             piece = np.repeat(np.arange(len(src.P)), [len(p) for p in src.P])
             size = np.bincount(piece, a)[piece]
             stout = np.zeros(len(src.P), bool)
-            for t, i, e in src.tags: stout[i:e] |= t in ('lamp', 'barrel', 'well', 'crate')          # what stands in a pool is small, and still has to be in it
+            for t, i, e in src.tags: stout[i:e] |= t in STOUT          # what stands in a pool is small, and still has to be in it
             k = (K != WEED) & (K != TILE) & ((size > .45) | stout[piece] & (size > .012)) & (a > np.where(stout[piece], 4e-5, 6e-3))
             for l, x in zip('PNCKSG', all_): getattr(m, l).append(x[k & ~stout[piece]])
-            for i, e in ((i, e) for t, i, e in src.tags if t in ('lamp', 'barrel', 'well', 'crate')):          # those in few faces: a pool shows no more
+            for i, e in ((i, e) for t, i, e in src.tags if t in STOUT):          # those in few faces: a pool shows no more
                 q = np.flatnonzero(k & (piece >= i) & (piece < e) & stout[piece])
                 if len(q) == 0: continue
                 c_ = plainer(P[q], N[q], .02); w = (q[c_ // 3], c_ % 3); m.K.append(K[w[0][::3]])
@@ -1894,6 +1898,10 @@ if __name__ == '__main__':
     with Pool(4) as pool:
         watch(pool)
         fresh = [pickle.load(open(f'../build/cache/{n}.mesh', 'rb')) for n in CHUNKS] if same else pool.map(make, only, chunksize=1)
+        if not same:
+            from stands import settle, soup
+            for b in fresh:
+                if b[0] in ('props', 'boathouse', 'civic'): settle(b[0], b[1], soup((next((q for q in fresh if q[0] == 'ground'), None) or pickle.load(open('../build/cache/ground.mesh', 'rb')))[1]) if b[0] == 'props' else None)
         for b in fresh: pickle.dump(b, open(f'../build/cache/{b[0]}.mesh', 'wb'))
         load = lambda n: (b := pickle.load(open(f'../build/cache/{n}.mesh', 'rb')), slim(b[1]))[0]
         built = fresh + [load(n) for n in CHUNKS if n not in only]
