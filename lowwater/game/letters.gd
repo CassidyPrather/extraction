@@ -149,7 +149,7 @@ func post(night := false) -> Letter:
 			hang(board[i]); if board[i].text == text: continue
 			board[i].queue_free()
 		pin(text, i); if had: board[i].unread = 1.0; new = board[i] if new == null or i > 0 and known.has(ALL[i - 1].part) else new          # an answer before a new request
-	if scrap: scrap.queue_free(); scrap = null
+	if scrap: Main.it.rig.forget(scrap); scrap.queue_free(); scrap = null
 	if bad and lost <= LOST.size(): pin(LOST[lost - 1], -1); new = scrap
 	bad = false
 	if known.has("clock") and not finds.clock.has_meta("goes"): finds.clock.set_meta("goes", true); Sound.loop("tick", finds.clock, -4.0, 2.0)

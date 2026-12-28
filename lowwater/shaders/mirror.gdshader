@@ -11,7 +11,8 @@ instance uniform float level = 0.0;
 instance uniform float there = 1.0;     // fades in and out with the water
 instance uniform float front = 1.0;     // over 1: wins from what it is set in. A slice this thin can't tell a window from its wall
 global uniform vec3 g_sunlight;
-const float room = 0.05;                // how thick a slice of depth reflections get. The same for all, or the far would cover the near; more, and they creep over what stands in the water
+// How thick a slice of depth reflections get. The same for all, or the far would cover the near; more, and they creep over what stands in the water: by this much of the way to you, so a pool, with things standing all about in it, gets less
+const float room = 0.05, room_pool = 0.010;
 varying vec3 wp; varying vec3 wn; varying float cut;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -21,7 +22,7 @@ void vertex() {
 	float he = max(eye.y - g, 0.01);
 	vec3 m = vec3(wp.x, g - cut, wp.z);
 	vec4 d = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(m - eye, 0.0)), e = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(eye, 1.0));
-	POSITION = eye.y < g + 0.05 ? vec4(2.0, 2.0, 2.0, 1.0) : d + e * ((he + cut) / he * 1.003 + room);      // nothing to see from below
+	POSITION = eye.y < g + 0.05 ? vec4(2.0, 2.0, 2.0, 1.0) : d + e * ((he + cut) / he * (pools ? 1.0015 : 1.003) + (pools ? room_pool : room));      // nothing to see from below
 	POSITION.z *= front;
 }
 void fragment() {

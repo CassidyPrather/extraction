@@ -255,7 +255,14 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 			float foot = wp.z > 0.0 ? -25.0 : wp.z > -40.0 ? -17.5 : -10.5, v = foot + 0.86 - wp.y, u = abs(fract((wp.x + 33.5) / 4.6 + 0.5) - 0.5) * 4.6 + (texture(g_noise, vec2(wp.x * 1.7, wp.y * 0.35)).r - 0.5) * 0.16, w = 0.07 + 0.13 * v;
 			float on_ = smoothstep(-0.02, 0.06, v); c = mix(c, c * vec3(0.36, 0.40, 0.33), on_ * smoothstep(w * 2.6, w * 1.1, u) * 0.75); c = mix(c, vec3(0.60, 0.57, 0.47) * (0.8 + 0.4 * fine.r), on_ * smoothstep(w, w * 0.35, u + (fine.g - 0.5) * 0.10) * smoothstep(1.0, 0.25, v) * 0.75);
 		}
-	} else if (k == 7) { o.rough = lake ? 0.45 : 0.30 + 0.34 * fine.r; tint = lake ? 0.85 + 0.3 * fine.r : 0.80 + 0.20 * fine.g + 0.22 * broad.r; }
+	} else if (k == 7) {
+		o.rough = lake ? 0.45 : 0.30 + 0.34 * fine.r; tint = lake ? 0.85 + 0.3 * fine.r : 0.80 + 0.20 * fine.g + 0.22 * broad.r;
+		float near_ = lake && op.y < 0.5 ? smoothstep(0.0040, 0.0010, length(fwidth(op))) * smoothstep(0.20, 0.10, max(c.r, max(c.g, c.b))) : 0.0;          // what's enamelled, or has never been under, keeps its face
+		if (near_ > 0.0) {                             // iron cast in sand, and painted: up close it has the sand's grain, and small places where the paint has let go
+			vec4 sand = tri(g_noise, op * 17.0, on), chip = tri(g_noise, op * 3.7, on); float off = smoothstep(0.655, 0.675, chip.r * 0.62 + fine.b * 0.26 + sand.g * 0.12), lip = smoothstep(0.630, 0.655, chip.r * 0.62 + fine.b * 0.26 + sand.g * 0.12) - off;
+			o.normal = normalize(o.normal + (sand.rgb - 0.5) * (0.26 + 0.30 * off) * near_); tint *= 1.0 + (sand.a - 0.5) * 0.30 * near_; c = mix(c, vec3(0.150, 0.062, 0.026) * (0.6 + 0.8 * sand.b), off * near_); c *= 1.0 + 0.55 * lip * near_; o.rough = mix(o.rough, 0.85, off * near_);
+		}
+	}
 	else if (k == 6) {
 		tint = 0.9 + 0.2 * fine.r;
 		if (kind.x > 6.2) {                            // a whole bough of leaves in one skin: dabs of a leaf each, lapping, dark where you see in between them

@@ -63,7 +63,7 @@ func _ready() -> void:
 	boat.arrived.connect(func() -> void: if clock < 0.0 and wait < 0.0: wait = 3.0)
 	boat.grounded.connect(func() -> void: life.strand(); Sound.at("descent", boat.global_position, -8, 1, 30))
 	await get_tree().physics_frame; await get_tree().physics_frame
-	var s := recall(); day = int(s.day); letters.start(s.back, s.due)
+	var s := recall(); day = int(s.day); letters.lost = int(s.lost); letters.start(s.back, s.due)
 	odds = Odd.strew(); for a: Array in s.odds: if a[0] < odds.size(): odds[a[0]].lie(Transform3D(Basis(Quaternion(a[4], a[5], a[6], a[7])), Vector3(a[1], a[2], a[3])))
 	gun = Revolver.create(); add_child(gun); rig.holster_it(gun); for i in 6: gun.chamber[i] = 1 if i < int(s.gun) else 0
 	gun.show_rounds(); rig.ammo = int(s.ammo) - gun.live()

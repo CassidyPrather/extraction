@@ -51,6 +51,22 @@ def delicate(i, p, kind):
     k = np.floor(kind[T[:, 0]] + .5); far = np.linalg.norm(hi - lo, axis=1); f = (((far < .5) | (edge < .035)).astype(int) + ((far < .2) & (edge < .02)))[l] * ~np.isin(k, (WEED, TILE)); f[(k == 0) & ((far > .5) & (edge < .035) & (np.sort(hi - lo, 1)[:, 0] < .25))[l]] = 3; return f
 
 
+def bodies(i, p):
+    """Which body each corner belongs to: what hangs together at the same points."""
+    T = i.reshape(-1, 3).astype(np.int64); q = np.unique(np.round(p * 1e4).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1); S = q[T]; n = q.max() + 1
+    return connected_components(coo_matrix((np.ones(len(S) * 2), (np.r_[S[:, 0], S[:, 1]], np.r_[S[:, 1], S[:, 2]])), (n, n)), directed=False)[1][q]
+
+
+def skin(j, p, l, m):
+    T = j.reshape(-1, 3); return np.bincount(l[T[:, 0]], np.linalg.norm(np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]), axis=1), m)
+
+
+def mended(j, was, p, l, first, long, e, small=2.5):
+    """A plainer body that has lost a third of its skin is not plainer, it is a ruin: a post become wires, a shutter without slats. It stays as it was one step nearer."""
+    bad = (skin(j, p, l, len(first)) < first * .66) & (long > e * small)
+    return np.r_[j.reshape(-1, 3)[~bad[l[j[::3]]]], was.reshape(-1, 3)[bad[l[was[::3]]]]].reshape(-1).astype(np.uint32)
+
+
 def slender(i, p):
     """Which triangles belong to something as thin as a rope: from inside it the way out is near, both straight through and to one side."""
     T = i.reshape(-1, 3); c = p[T]; n = np.cross(c[:, 2] - c[:, 0], c[:, 1] - c[:, 0]); L = np.linalg.norm(n, axis=1, keepdims=True); n = n / np.maximum(L, 1e-12); g = c.mean(1)
@@ -58,7 +74,8 @@ def slender(i, p):
     a = go(g - n * 4e-4, -n); mid = g - n * (np.minimum(a, .2) / 2)[:, None]; best = np.full(len(T), 9.)
     u = np.cross(n, np.where(np.abs(n[:, 1:2]) < .8, [[0., 1, 0]], [[1., 0, 0]])); u /= np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-9); v = np.cross(n, u)
     for k in range(6): d = u * math.cos(k * math.pi / 6) + v * math.sin(k * math.pi / 6); best = np.minimum(best, go(mid, d) + go(mid, -d))
-    return (a < .10) & (best < .13)
+    thin_ = (a < .10) & (best < .13); l = bodies(i, p)[T[:, 0]]; big = L[:, 0]          # all of a body or none of it: a post of which half the faces went another way came apart
+    return (np.bincount(l, big * thin_) / np.maximum(np.bincount(l, big), 1e-12))[l] > .35
 
 
 def recorner(i, p, a, more):
@@ -145,11 +162,14 @@ def thin(job):
         if len(i) > 900:
             last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; over = far and p[:, 2].mean() > 150; crown = (kind == WEED) & (a[i[::3], 9] % 1 > .2); flank = far & (kind == 2) & (a[i[::3], 9] % 1 > .05) & (a[i[::3], 9] % 1 < .2); body = ((kind != WEED) | over | crown) & (kind != TILE); part_g = a[i[::3], 9] % 1; sprig = (kind == WEED) & (part_g > .02) & (part_g < .07); near_ = i.reshape(-1, 3)[sprig].reshape(-1)          # a spray of leaves: seven of them near by, one blade that size from further off (trees.py)
             twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over) & ~crown & ~sprig, kind == TILE, body & rod, body & ~rod & ~crown & ~flank)); r = leaves(twig, p) if len(twig) else None; skins, sides = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (crown & ~rod, flank & ~rod))
+            small_ = 7 if part.startswith('cast') else 2.5; whole_ = part not in ('ground', 'meadow') and not far; was_ = [rest, rods]
+            if whole_: lab = bodies(i, p); m = lab.max() + 1; first = [skin(k, p, lab, m) for k in was_]; lo_, hi_ = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo_, lab, p); np.maximum.at(hi_, lab, p); long = np.linalg.norm(hi_ - lo_, axis=1)
             for e, part_ in list(zip(STEPS, CROWNS if far else LEAVES))[true_ > .001:3 if small else 4 if part.startswith('cast') else None]:          # what stops the sun may not be a hand out, or it comes in at the corners of rooms
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
+                if len(rest) and whole_: j = was_[0] = mended(j, was_[0], p, lab, first[0], long, e, small_)
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
                 if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=held); j = np.r_[j, ink]
-                if len(rods): j = np.r_[j, fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True, held=held)]          # a rope a pixel wide is still a rope: it stays three times as far
+                if len(rods): k_ = fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True, held=held); k_ = was_[1] = mended(k_, was_[1], p, lab, first[1], long, e, small_) if whole_ else k_; j = np.r_[j, k_]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e * .6, CAP), .3, .04), min(e * .6, CAP), held=held)]          # tiles get plainer, half as fast as the rest, being all edges, but never go, or there'd be holes
                 if len(skins): j = np.r_[j, fewer(skins, p, a, w(e, .16 + e * .5, .06 + e * .2), e, True, held=held)]          # boughs are lumps of leaves, and nobody knows their right shape
                 if len(sides) and e < FLANKS: j = np.r_[j, fewer(sides, p, a, w(e, .2 + e * .5, .03 + e * .1), e, True, held=held)]          # the sides of the stones in a field wall: five centimetres at most, and then only the fronts are left

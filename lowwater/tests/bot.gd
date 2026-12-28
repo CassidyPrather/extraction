@@ -180,6 +180,8 @@ func t_heron() -> void:                               # it sees you in its lamp,
 	ok(h.knees == 1, "the same knee three times is one knee"); h.shot("knee1", h.global_position); await settle(0.5)
 	var tin: Item = m.letters.finds.tin; m.rig.hands[0].take(tin); m.hurt(h); await settle(0.1); h.shot("knee2", h.global_position); await settle(0.6); ok(tin.where == "" and tin.global_position.distance_to(h.global_position) < 6.0, "what it had only just taken falls beside it")
 	ok(h.state == Heron.DOWN, "down on three knees"); await settle(3.0); ok(m.loose.size() == 2, "it dropped rounds")
+	m.rig.place(Vector3(0.5, 1.4, -90.5), 0.0); h.global_position = h.spot("M"); var g := Heron.new(["L", "N"]); m.add_child(g); m.herons.append(g); g.start("L"); g.path = ["M", "N"]          # and another's round goes over where it lies
+	var by := await until(func() -> bool: return g.global_position.distance_to(g.spot("N")) < 4.0, 60); ok(by, "one walks round another that is down: %.1f m from the next corner" % g.global_position.distance_to(g.spot("N")))
 
 func t_open() -> void:                                # stand upright 5 m off the end of its beat, just out of reach: it has to leave the path to get you
 	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 210.0; m.rig.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.5)
@@ -403,6 +405,7 @@ func t_peek() -> void:                                 # a roof is no hiding pla
 			if h.state == Heron.WALK and peeks > 0 or m.stats.hurt > hits: break
 		var res := [peeks, near, saw, m.stats.hurt - hits, h.state, h.tried.size()]; print("  ", name_, " ", res); m.herons.erase(h); h.queue_free(); await settle(4.0 if res[3] else 0.2); return res
 	var a: Array = await go.call(Vector3(38.9, -17.0, -3.4), 0.0, "in the middle of the back"); ok(a[0] > 0 and a[1] < 2.4, "it looks in at a window: %.2f m from it" % a[1])
+	var idle := Heron.new(["O", "P"]); m.add_child(idle); idle.start("P"); m.herons.append(idle); var e: Array = await go.call(Vector3(38.9, -17.0, -3.4), 0.0, "with another in the way"); ok(e[0] > 0 and e[1] < 2.4, "and so it does when another stands there: %.2f m" % e[1]); m.herons.erase(idle); idle.queue_free()
 	var b: Array = await go.call(Vector3(33.9, -17.0, -5.85), 0.0, "at the window"); ok(b[2] > 0.9 and b[3] > 0, "and finds who stands before it")
 	var c: Array = await go.call(Vector3(33.4, -17.0, -7.4), 1.0, "in the corner, crouched"); ok(c[2] < 0.5 and c[3] == 0, "but not in the corner beside it")
 
@@ -412,7 +415,7 @@ func t_days() -> void:                                 # what is left where, wha
 	var hen := Heron.new(["A"]); m.add_child(hen); hen.start("A"); m.herons.append(hen); h.take(f.tin); r.hands[1].take(f.clock); m.hurt(hen); ok(hen.creel.size() == 1 and (h.item == null) != (r.hands[1].item == null), "a blow costs you one of two"); await settle(0.6); ok(hen.creel[0].is_visible_in_tree() and hen.prize.visible and hen.creel[0].global_position.distance_to(hen.head.global_position) < 2.0, "it holds it up in its beak")
 	var took := hen.creel[0]; for k in 3: hen.shot("knee%d" % k, hen.global_position)
 	ok(took.where == "" and not took.freeze and hen.creel.is_empty(), "three knees, and it lets go"); for q in r.hands: r.let_go(q)
-	free.call(f.tin, Vector3(0.5, 1.4, -86)); free.call(f.bell, Vector3(20, -17, 6)); m.boat.s = 1.0; m.boat.place(); free.call(f.ironcat, m.boat.global_transform * Vector3(0, 0.5, 0.5)); free.call(f.clock, Vector3(20, -17, 6)); h.take(f.cornet); r.put_in_bag(h)
+	free.call(f.tin, Vector3(0.5, 1.4, -86)); free.call(f.bell, Vector3(20, -17, 6)); m.boat.s = 1.0; m.boat.place(); free.call(f.ironcat, m.boat.global_transform * Vector3(0, 0.5, 0.5)); free.call(f.clock, Vector3(20, -17, 6)); h.take(f.cornet); r.put_in_bag(h); h.take(L.scrap); r.put_in_bag(h); ok(r.bag.size() == 2, "the note about last night goes in the bag")
 	m.drop_rounds(r.head()); r.bag.append(m.loose[0]); m.loose[0].where = "bag"; h.take(m.lantern); ok(not m.lantern.can_bag(), "the lantern won't go in the bag"); m.sleep(); await m.woke; await settle(0.5)
 	ok(f.tin.where == "shelf" and f.ironcat.where == "shelf" and f.cornet.where == "shelf", "what was left in the house, the boat or the bag is on the shelf"); ok(f.bell.where == "" and f.bell.global_position.distance_to(f.bell.home.origin) < 0.01, "what was left in the town is not"); ok(r.bag.is_empty() and m.lantern.is_visible_in_tree(), "and nothing haunts the bag")
 	ok(L.board.size() == 6 and L.board[5].text == Letters.ALL[4].reply and L.board[0].text == Letters.AGAIN, "answers on the board"); r.flat_yaw = 0.0; await settle(8.0); ok(not L.windows.tin.visible, "the windows wait"); await settle(3.0); ok(L.windows.tin.visible and L.windows.ironcat.visible, "but not for ever")

@@ -312,11 +312,12 @@ class Mesh:
         for o in holes:
             x0, y0, x1, y1 = o[:4]; arch = o[4] if len(o) > 4 else 0
             t = thick
-            if y0 > 0: self.quad((x0, y0, 0), (x1, y0, 0), (x1, y0, -t), (x0, y0, -t), inner, kind, (0, 1, 0), solid=solid)
-            ys_ = y1 - max(arch, 0); self.quad((x0, y0, -t), (x0, ys_, -t), (x0, ys_, 0), (x0, y0, 0), inner, kind, (1, 0, 0), solid=solid)
-            self.quad((x1, y0, 0), (x1, ys_, 0), (x1, ys_, -t), (x1, y0, -t), inner, kind, (-1, 0, 0), solid=solid)
-            if arch <= 0:
-                self.quad((x0, y1, -t), (x1, y1, -t), (x1, y1, 0), (x0, y1, 0), inner, kind, (0, -1, 0), solid=solid)
+            ys_ = y1 - max(arch, 0); across, up = [x for x in xs if x0 <= x <= x1], [y for y in ys if y0 <= y <= ys_]          # cut where the wall round it is cut, or it opens there when the house is bent
+            for a, b in zip(across, across[1:]):
+                if y0 > 0: self.quad((a, y0, 0), (b, y0, 0), (b, y0, -t), (a, y0, -t), inner, kind, (0, 1, 0), solid=solid)
+                if arch <= 0: self.quad((a, y1, -t), (b, y1, -t), (b, y1, 0), (a, y1, 0), inner, kind, (0, -1, 0), solid=solid)
+            for a, b in zip(up, up[1:]): self.quad((x0, a, -t), (x0, b, -t), (x0, b, 0), (x0, a, 0), inner, kind, (1, 0, 0), solid=solid); self.quad((x1, a, 0), (x1, b, 0), (x1, b, -t), (x1, a, -t), inner, kind, (-1, 0, 0), solid=solid)
+            if arch <= 0: pass
             else:                                # fill the corners above a curved head
                 n = 14
                 cx, rx = (x0 + x1) / 2, (x1 - x0) / 2

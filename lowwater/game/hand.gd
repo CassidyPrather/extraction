@@ -110,7 +110,7 @@ func take(i: Item) -> void:
 	if item: drop()
 	if i.hand: i.hand.item = null
 	if i.where in ["bag", "holster", "shelf"]: rig.forget(i)
-	item = i; i.taken(self)
+	item = i; tug = ""; i.taken(self)
 	if i.get_parent(): i.reparent(holder, true)
 	else: holder.add_child(i)
 	var h := i.hold; if side < 0: h = Transform3D(Basis.FLIP_X, Vector3.ZERO) * h * Transform3D(Basis.FLIP_X, Vector3.ZERO)

@@ -60,16 +60,17 @@ def stood(m, j, h=.09, by=.62, color='#5d5443'):
         y = local(m, i)[..., 1].mean(1); c = m.C[i]; lo, line = (y < a)[:, None, None], ((y >= a) & (y < a + .010))[:, None, None]
         m.C[i] = np.where(lo, c * (1 - by) + rgb(color) * by * (.7 + .6 * noise(m.P[i] * 31)[..., None]), np.where(line, c * .62 + rgb('#b9ad90') * .38, c))
 
-def silt(m, x0, z0, x1, z1, rng, h=.020, against='lb', n=10, cut=.42, c=MUD, y=0.0):
+def silt(m, x0, z0, x1, z1, rng, h=.020, against='lb', n=16, cut=.42, c=MUD, y=0.0):
     """What the lake left on a board at y = 0: a drift, deepest against its walls (l, r, b, f), thinning to a ragged edge; or with none, a crust with its edges gone."""
     s = rng.uniform(0, 40, 3); W, D_ = x1 - x0, z1 - z0; L = min(W, D_)
     def H(x, z):
         d = dict(l=x - x0, r=x1 - x, b=z - z0, f=z1 - z); a = sum(np.exp(-np.abs(d[k] / (L * .42)) ** 1.5) for k in against) / len(against) ** .7 if against else 1.05 - 1.5 * np.hypot((x - x0) / W - .5, (z - z0) / D_ - .5) ** 1.5
-        a = a + (.46 if against else 1.5) * (fbm(np.stack([x * 3.4 / L, x * 0, z * 3.4 / L], -1) + s, 2) - .5) - cut
+        a = a + (.46 if against else 1.5) * (fbm(np.stack([x * 3.4 / L, x * 0, z * 3.4 / L], -1) + s, 3) - .5) - cut
         for k in 'lrbf':
             if k not in against: a = a - .9 * np.exp(-(d[k] / (L * .10)) ** 2)
-        return h * np.where(a > 0, 1 - np.exp(-a * 2.6), np.maximum(a * 3, -.3))
-    m.grid(lambda u, v: (lambda x, z: np.stack([x, y + H(x, z), z], -1))(x0 + W * v, z0 + D_ * u), n, n, lambda V: rgb(c) * (.55 + .55 * np.clip((V[..., 1] - y) / (h * .5), 0, 1) + .24 * (noise(V * 60 + s) - .5))[..., None], PLAIN, sway=lambda u, v: 0 * u + 1.0, solid=False)          # `sway` tells the shader it's mud
+        return h * np.where(a > 0, 1 - np.exp(-(a * 2.9) ** 1.7), np.maximum(a * 3, -.3))          # it thins to nothing, or it would lie there like a mat
+    R_, t_ = m.stack[-1]; deep = lambda V: ((V - t_) @ R_ / (R_[:, 0] @ R_[:, 0]))[..., 1:2] - y          # at its edge it is the film the water left on everything
+    m.grid(lambda u, v: (lambda x, z: np.stack([x, y + H(x, z), z], -1))(x0 + W * v, z0 + D_ * u), n, n, lambda V: mix(rgb('#a79a84'), rgb(c), np.clip(deep(V) / (h * .45), 0, 1)) * (.86 + .24 * np.clip(deep(V) / (h * .5), 0, 1) + .24 * (noise(V * 60 + s) - .5)[..., None]), PLAIN, sway=lambda u, v: 0 * u + 1.0, solid=False)          # `sway` tells the shader it's mud
     k = local(m, -1)[..., 1].max(1) > y + 2e-4
     for l in 'PNCKSG': getattr(m, l)[-1] = getattr(m, l)[-1][k]
 
@@ -799,8 +800,11 @@ def shelf(m, rng, books=.6, W=1.4, H=2.0, D=.30, goods=None):
             with m.at((-.44 + r.normal(0, .004), 1.062 + i * .017, .02), yaw=r.normal(0, 1.6)): tinplate(m, r, .32, .135, .085, -.05 + .25 * wt)
         for i in range(3):
             with m.at((-.02 + r.normal(0, .004), 1.062 + i * .015, .02), yaw=r.normal(0, 2)): tinplate(m, r, .24, .115, .075, -.05 + .25 * wt)
+        k = len(m.P)
         with m.at((.235, 1.062 + .062, -.03), roll=8, yaw=90, pitch=0):
             with m.at(roll=90 - 10): tinplate(m, r, .24, .115, .075, .3)
+        up = 1.0605 - min(local(m, i)[..., 1].min() for i in range(k, len(m.P)))          # on end, and standing on the shelf
+        for i in range(k, len(m.P)): m.P[i] = m.P[i] + m.stack[-1][0][:, 1] * up
         for x in (.36, .52):
             with m.at((x, 1.06, .02)): tin(m, r)
         for i in range(5):
@@ -3033,9 +3037,10 @@ def treebench(m, rng, r=1.75, n=8):
     for k in range(n):
         with m.at(yaw=k * 360 / n):
             t = math.tan(math.pi / n)
+            j = len(m.P); mitre = lambda c: (lambda p: np.stack([p[:, 0] * p[:, 2] / c, p[:, 1], p[:, 2]], 1))          # sawn to meet the next side's along the corner
             for i in range(4):
-                z = r + i * .118; plank(m, (2 * z * t - .008, .032, .108), WOODL, (0, .455 - .004 * i, z), rng, .006, .12, solid=False)
-            for i in range(3): z = r - .10 - i * .035; plank(m, (2 * z * t - .008, .085, .024), WOODL, (0, .60 + i * .125, z), rng, .005, .1, solid=False)
+                z = r + i * .118; plank(m, (2 * z * t - .008, .032, .108), WOODL, (0, .455 - .004 * i, z), rng, .006, .12, solid=False); m.bent(mitre(z), j); j = len(m.P)
+            for i in range(3): z = r - .10 - i * .035; plank(m, (2 * z * t - .008, .085, .024), WOODL, (0, .60 + i * .125, z), rng, .005, .1, solid=False); m.bent(mitre(z), j); j = len(m.P)
             m.box((2 * r * t, .05, .48), WOODL, WOOD, pos=(0, .45, r + .18)); drop(m, .040)
         with m.at(yaw=(k + .5) * 360 / n):
             q = 1 / math.cos(math.pi / n); a, b = (r - .06) * q, (r + .42) * q

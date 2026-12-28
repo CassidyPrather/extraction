@@ -50,3 +50,10 @@ draws all twelve side by side instead.
     tools/shoot.sh out/      the fixed views in tools/views.json
     godot --path . res://tools/birds.tscn     what gulls must not do (tools/walk.tscn: the same for a Heron, and tools/walk.sh out_dir films it)
     tools/fp.sh out/ gun+ letter3 reply3    what your own hands look like, and what is in them
+
+What `town.py` last built can be gone over without looking at it (from `tools/`; each says at its top what it asks):
+
+    python3 stands.py        does everything stand on something?      python3 clash.py      is anything pushed through anything?
+    python3 seams.py         can you see through where pieces meet?   python3 flicker.py    do two faces share one plane?
+    python3 strays.py        have the loose things room to lie?       python3 ghost.py      is what is drawn also solid?
+    python3 slivers.py       does anything poke through by a hair?

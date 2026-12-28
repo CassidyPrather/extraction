@@ -189,13 +189,15 @@ ROOMS = dict(school=('#dfe3cc', '#5f8071', '#c9b071'), bakery=('#f0dfb8', '#b060
 
 
 DADO = .92
-def skirt(m, L, T, doors, lime, dado, line, up, side):
+def skirt(m, L, T, doors, lime, dado, line, up, side, cuts=()):
     """What dresses the inside of a wall: a painted dado as high as the sills with a line along its top, and a skirting board on each floor."""
     e = T - .012; gaps = sorted((o[0], o[2]) for o in doors); xs = [e] + [q for g in gaps for q in g] + [L - e]; z = -T - .009
     for a, b in zip(xs[::2], xs[1::2]):
         if b - a < .05: continue
-        for y0, y1, c in ((0, .86, dado), (.86, .885, line), (.885, .91, lime), (.91, DADO, line)): m.quad((b, y0, z), (a, y0, z), (a, y1, z), (b, y1, z), c, PLASTER, (0, 0, -1))          # there's no wall behind it, or from far off the one would show through the other
-        m.quad((a, DADO, z), (b, DADO, z), (b, DADO, -T), (a, DADO, -T), line, PLASTER, (0, 1, 0), solid=False)
+        Q = [a, *(q for q in cuts if a + .001 < q < b - .001), b]          # in step with the wall above
+        for u, v in zip(Q, Q[1:]):
+            for y0, y1, c in ((0, .86, dado), (.86, .885, line), (.885, .91, lime), (.91, DADO, line)): m.quad((v, y0, z), (u, y0, z), (u, y1, z), (v, y1, z), c, PLASTER, (0, 0, -1))          # there's no wall behind it, or from far off the one would show through the other
+            m.quad((u, DADO, z), (v, DADO, z), (v, DADO, -T), (u, DADO, -T), line, PLASTER, (0, .35, -.94), solid=False)          # shaded as the wall is: a finger deep in its lee, no light from outside gets on it
         m.box((b - a, .13, .022), WOODC, WOOD, .006, pos=((a + b) / 2, .095, -T - .010), solid=False, fine=True)
     if up and side == 2: m.box((L - 2 * e, .15, .022), WOODC, WOOD, .006, pos=(L / 2, up + .125, -T - .010), solid=False, fine=True)
 
@@ -233,10 +235,10 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                             if inside and f == 0: ww, wh, y0 = 1.05, 1.4, .95
                             if f == 1 and q == bx: ww, wh, y0 = 1.0, 2.05, sh + .08; bal = q - L / 2
                             ops.append((q - ww / 2, y0, q + ww / 2, y0 + wh)); wins.append((q - ww / 2, y0, ww, wh))
-                    m.wall(L, H, ops, T, wall, inner, inset=T, bare=(.86, sh + .30, L - .86, H - .38) if side == 2 and ad else None, low=DADO if dado else 0)          # what is painted there is the wall
+                    m.wall(L, H, ops, T, wall, inner, inset=T - .02, bare=(.86, sh + .30, L - .86, H - .38) if side == 2 and ad else None, low=DADO if dado else 0)          # what is painted there is the wall
                     for a, b, ww, wh in wins: MARKS.setdefault('panes', []).append([*map(float, m.point((a + ww / 2, b + wh / 2, -.21))), *map(float, m.point((a + ww / 2, b + wh / 2, .79))), float(ww), float(wh)])
                     WINS[side] = [(a - L / 2, a + ww - L / 2) for a, b, ww, wh in wins if b < sh]
-                    if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], lime, dado, line, (n > 1) * sh, side)
+                    if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], lime, dado, line, (n > 1) * sh, side, sorted({q for o in ops for q in (o[0], o[2], *([(o[0] + o[2]) / 2] if len(o) > 4 else []))}))
                     for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8), room=L / (k + 1) / 2)
                     if dx is not None:
                         q0 = dx - .58
@@ -253,7 +255,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         if not inside: m.quad((dx - .85, -.05, -.43), (dx + .85, -.05, -.43), (dx + .85, 2.55, -.43), (dx - .85, 2.55, -.43), '#100c0a', PLAIN, (0, 0, 1), solid=False)          # a shut house is dark, and it shows between the boards
                     # plinth, string courses
                     segs = [(0, L)] if dx is None else [(0, dx - .775), (dx + .775, L)]
-                    for a, b in segs: m.box((b - a, .6, .14), STN2, STONE, .04, pos=((a + b) / 2, .3, .02), solid=False)
+                    for a, b in segs: m.box((b - a, .68, .14), STN2, STONE, .04, pos=((a + b) / 2, .26, .02), solid=False)
                     for f in range(1, n): m.box((L + .06, .11, .09), STN, STONE, .025, pos=(L / 2, f * sh, .02), solid=False)
                     # stains of bare brick where plaster has gone
                     got = []
@@ -265,7 +267,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         if len(got) == 2: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
                     if side == 0 and name: pr.house_name(m, L, sh, wall, name)
-        m.box((w + .23, 3.4, d + .23), STN2, ASHLAR, .02, pos=(0, -1.712 if inside else -1.688, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
+        m.box((w + .30, 3.4, d + .30), STN2, ASHLAR, .02, pos=(0, -1.712 if inside else -1.688, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
         for f in range(n + (0 if inside else 1)):
@@ -437,8 +439,8 @@ def rooms(m, w, d, n, sh, kind, rng):
         with m.at((.55, .996, .5)): pr.basket(m, rng, .19, .13)
         for x in (-2.6, -1.8, 0): sit('herbs', x, beamy, -1.4)
         with m.at((0, sh + .08, 0)):                          # up here he slept against the warm chimney, and the flour kept to the far end
-            f('bed', 1.22, -idp + 1.20, y=.002); q = H - sh - .08 + (idp + .4 - abs(FLUE[1])) * math.tan(math.radians(31)) + .02; m.box((.74, q, .52), '#cdbfa6', PLASTER, .02, pos=(FLUE[0], q / 2, FLUE[1]), fine=True); m.box((.80, .09, .58), '#b9aa92', PLASTER, .012, pos=(FLUE[0], .045, FLUE[1]), solid=False)          # the oven's flue goes on up, and keeps the loft dry
-            stand(m, 'chair', .42, .002, -idp + .42, 8, rng); sit('candle', .36, .447, -idp + .40); sit('mug', .50, .462, -idp + .46)
+            f('bed', 1.22, -idp + 1.20, y=.002); q = H - sh - .08 + (idp + .4 - abs(FLUE[1])) * math.tan(math.radians(31)) + .02; m.box((.74, q, .52), '#cdbfa6', PLASTER, 0, pos=(FLUE[0], q / 2, FLUE[1]), fine=True); m.box((.80, .09, .58), '#b9aa92', PLASTER, .012, pos=(FLUE[0], .045, FLUE[1]), solid=False)          # the oven's flue goes on up, and keeps the loft dry
+            stand(m, 'chair', .42, .002, -idp + .42, 8, rng); sit('candle', .36, .447, -idp + .40); sit('mug', .50, .462, -idp + .56)
             for x, y, z, l, a in ((-iw + .76, .070, -idp + .28, 1, 2), (-iw + .79, .070, -idp + .74, 1, -3), (-iw + 1.10, .002, -idp + .32, 0, 60), (-iw + 1.60, .002, -idp + .40, 0, 200)): sit('sack', x, y, z, a, lying=l)          # two down, one across them, two still to stack
             sit('sack', -iw + .77, .380, -idp + .51, 4, lying=1); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
             t = np.linspace(0, 1, 25); A, B = np.array((-iw - .04, 2.08, -1.15)), np.array((FLUE[0] - .37, 2.14, FLUE[1] + .10)); cord = lambda t: A + (B - A) * np.asarray(t)[..., None] - np.array((0, .15, 0)) * np.sin(np.asarray(t) * math.pi)[..., None]          # where the cloths dry that the dough proved under
@@ -684,22 +686,30 @@ def ground():
 
 
 def tracks(m, rng):
-    """Where the Herons walk every day (the network in game/heron.gd), and the mud lay deep enough to take a print: three long toes. It lies flat on the street, and only the way it takes the light says how deep it is."""
+    """Where the Herons walk every day (the network in game/heron.gd), and the mud lay deep enough to take a print: three long toes. It lies flat on the street, and only the way it takes the light says how deep it is.
+    As h_foot and h_toe in things.py would leave it: a rubber sole with its tread under each toe, and the point of the claw beyond it. The bones never touch, and the hub only where it sank."""
     src = open('../game/heron.gd').read(); at = {k: tuple(map(float, v)) for k, *v in re.findall(r'(\w+) = \[(-?[\d.]+), (-?[\d.]+)\]', src)}; links = re.findall(r'"([A-Z]2?)([A-Z]2?)"', src[src.index('LINKS'):src.index('HIPS')]); n = 0
-    net = Embree(m.P[0]); at_ = np.array([0, .60, .82, 1.0, 1.15, 1.5, 1.9]); deep_ = np.array([-.036, -.034, -.018, .003, .009, .003, 0.])          # across half a toe, in half-widths: floor, wall, a low lip, and out
-    across = np.concatenate([-at_[:0:-1], at_]); K = len(across) - 1
+    net = Embree(m.P[0]); at_ = np.array([0, .78, .90, 1.0, 1.12, 1.4, 1.9]); deep_ = np.array([-.034, -.034, -.026, 0, .007, .003, 0.])          # across half a mark, in half-widths: flat floor, wall, a low lip, and out
+    across = np.concatenate([-at_[:0:-1], at_]); K = len(across) - 1; WET = np.array([.072, .056, .038])          # down there the sun doesn't reach
+    PAD = np.array([[.440, .452, .466, .482, .500, .518, .536, .554, .572, .590, .608, .624, .638, .650], [.034, .052, .060, .062, .060, .062, .060, .062, .060, .062, .060, .060, .052, .034], [0, .8, 1.05, .9, 1.05, .9, 1.05, .9, 1.05, .9, 1.05, 1.05, .8, 0]])          # how far out, half as wide, how deep: the sole
+    CLAW = np.array([[.800, .830, .865, .900, .930, .950, .965], [.007, .013, .018, .021, .020, .014, .006], [0, .3, .7, 1.2, 1.3, .9, 0]])
+    def up_(by=.006):
+        P, N = m.P[-1], m.N[-1]; N = N * np.sign(N[..., 1:2]); y = net(P[..., 0], P[..., 2]); m.P[-1] = np.stack([P[..., 0], y + by, P[..., 2]], -1); m.N[-1] = N
+        t = m.P[-1]; f_ = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 1] < 0
+        if f_.mean() > .5:
+            for l in 'PNCSG': A = getattr(m, l)[-1]; setattr(m, l, getattr(m, l)[:-1] + [A[:, ::-1] if hasattr(A, 'ndim') and A.ndim > 1 else A])
     def toe(o, yaw, s, k_):
         c, z_ = math.cos(yaw), math.sin(yaw); w0 = rng.uniform(0, 60)
-        def f(u, v, k=k_):
-            u = 1 - u; r = -.03 + 1.05 * u; a = across[np.round(v * K).astype(int)]; w = np.interp(u, [0, .06, .14, .24, .34, .44, .54, .64, .74, .84, .90, .95, 1], [.045, .080, .092, .078, .072, .082, .078, .064, .064, .070, .048, .022, .008]) * (1 + .16 * (noise(np.stack([u * 9 + w0, u * 0, a * .3], -1)) - .5)) * s
-            q = np.sign(a) * (np.minimum(abs(a), 1) * w + np.maximum(abs(a) - 1, 0) * .085); x, z = o[0] + c * r - z_ * q, o[1] + z_ * r + c * q
-            h = np.interp(abs(a), at_, deep_) * np.interp(u, [0, .05, .9, 1], [.0, .8, 1, .2]) * (.8 + .5 * noise(np.stack([x * 7, x * 0, z * 7], -1))); return np.stack([x, h * k, z], -1)
-        for a, b, kind, sw in ((0, 4, COBBLE, 1.0), (4, 8, PLAIN, 1.0), (8, K, COBBLE, 1.0)):
-            m.grid(lambda u, v: f(u, (a + (b - a) * v) / K), 12, b - a, np.array([.30, .24, .165]) * (1 - .34 * k_) if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + sw, solid=False)          # the same mud, a shade wetter
-            P, N = m.P[-1], m.N[-1]; N = N * np.sign(N[..., 1:2]); y = net(P[..., 0], P[..., 2]); m.P[-1] = np.stack([P[..., 0], y + .006, P[..., 2]], -1); m.N[-1] = N
-            t = m.P[-1]; f_ = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])[:, 1] < 0
-            if f_.mean() > .5:
-                for l in 'PNCSG': A = getattr(m, l)[-1]; setattr(m, l, getattr(m, l)[:-1] + [A[:, ::-1] if hasattr(A, 'ndim') and A.ndim > 1 else A])
+        for (U, W, D), lip in ((PAD, .070), (CLAW, .034)):
+            def f(u, v, k=k_):
+                r = u; a = across[np.round(v * K).astype(int)]; w = np.interp(u, U, W) * (1 + .20 * (noise(np.stack([u * 14 + w0, u * 0, a * .5], -1)) - .5)) * s
+                q = np.sign(a) * (np.minimum(abs(a), 1) * w + np.maximum(abs(a) - 1, 0) * lip); x, z = o[0] + c * r - z_ * q, o[1] + z_ * r + c * q
+                h = np.interp(abs(a), at_, deep_) * np.interp(u, U, D) * (.85 + .4 * noise(np.stack([x * 7, x * 0, z * 7], -1))); return np.stack([x, h * k, z], -1)
+            for a, b, kind in ((0, 3, COBBLE), (3, 9, PLAIN), (9, K, COBBLE)): m.grid(lambda u, v: f(np.interp(1 - u, np.linspace(0, 1, len(U)), U), (a + (b - a) * v) / K), len(U) - 1, b - a, WET if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + 1., solid=False); up_()
+    def hub(o, k_):
+        for a, b, kind, n_ in ((0, .118, PLAIN, 3), (.118, .19, COBBLE, 3)):
+            def f(u, v, k=.55 * k_): r = a + (b - a) * v; t = 2 * math.pi * u; return np.stack([o[0] + r * np.cos(t), np.interp(r, [0, .05, .10, .118, .135, .16, .19], [-.030, -.030, -.030, 0, .007, .003, 0]) * k, o[1] + r * np.sin(t)], -1)
+            m.grid(f, 14, n_, WET if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + 1., solid=False); up_(.0076)
     trod = np.zeros((0, 2))
     for a, b in links:
         p, q = np.array(at[a]), np.array(at[b]); L = np.linalg.norm(q - p); d = (q - p) / L; side = np.array([-d[1], d[0]])
@@ -711,6 +721,7 @@ def tracks(m, rng):
                 own_ = np.concatenate([o + np.outer(np.linspace(0, 1.08, 9), (math.cos(g + j * 2.0944), math.sin(g + j * 2.0944))) for j in range(3)])
                 if len(trod) and np.linalg.norm(trod[:, None] - own_, axis=2).min() < .26: continue          # one trodden across another would only be a tangle
                 trod = np.concatenate([trod, own_]); n += 1
+                if deep > .7: hub(o, deep * .7)
                 for j in (0, 1, 2): toe(o, g + j * 2.0944, rng.uniform(.9, 1.05), deep)
     print('prints', n)
 
@@ -1120,7 +1131,7 @@ def walls():
     for z in zs:
         r, t = float(height(-37, z + 1)), max(float(terrace(z + q)) for q in (.1, .5, 1)); lo, hi = min(r, float(terrace(z + 1))), max(r, t)          # as high as its higher end, or the terrace walls stand open there
         if hi - lo < .5: continue
-        m.box((1.1, hi - lo + 1.3 + .8, 1.976), STN, ASHLAR, .01, pos=(-35.55, (lo + hi + .8 - 1.3) / 2, z + 1)); m.box((1.25, .16, 2.02), STN, STONE, .05, pos=(-35.55, hi + .88, z + 1), solid=False)
+        m.box((1.1, hi - lo + 1.3 + .8, 2.0), STN, ASHLAR, 0, pos=(-35.55, (lo + hi + .8 - 1.3) / 2, z + 1)); m.box((1.25, .16, 2.02), STN, STONE, .05, pos=(-35.55, hi + .88, z + 1), solid=False)
     z = steps(m, 14.2, -23.6, UPPER, SQUARE, 4.0, rng); z = steps(m, 14.2, 16.2, SQUARE, LOWER, 3.8, rng); steps(m, 14.2, 35.2, LOWER, QUAY, 3.8, rng)
     with m.at((14.2, UPPER, -23.75)): church.gate(m, 4.0, 1.15, rng)
     # the bridge over the old river
@@ -1737,7 +1748,7 @@ def boathouse():
     with m.at((-1.36, .75, -66.2)):
         pr.yard_lamp(m, rng, down=.75 - float(lies(-1.36, -66.2)) + .5)
         with m.at((.50, 2.51, 0)): MARKS['lamps'].append([*map(float, m.point((0, .0, 0)))])
-    weeds(m, [(x, float(lies(x, z)) - .02, z) for x in np.arange(-6, 6.1, .45) for z in np.arange(-92, -78, .5) if -1.9 < lies(x, z) < -.12], rng, 220, (.5, 1.2), .03, '#9a9a4a')
+    weeds(m, [(x, float(lies(x, z)) - .02, z) for x in np.arange(-6, 6.1, .45) for z in np.arange(-92, -78, .5) if -1.9 < lies(x, z) < -.12], rng, 220, (.3, .8), .026, '#8a8c48', on=lambda p: float(lies(p[0], p[2])) - .015)
     return m
 
 
@@ -1784,8 +1795,9 @@ def lite(built):
             k = np.concatenate(keep)
             for l, x in (('P', P + back * (np.isin(K, (PLASTER, STONE, ASHLAR, LAID)) * (N.mean(1) @ (-.88, .10, .39) > 0) * np.where(np.isin(piece, list(no)), 2.2, 1))[:, None, None]), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
             c.K.append(K[k[::3] // 3])
-            for _, q in src.proxy:
-                for l, x in zip('PNCKSG', q): getattr(m, l).append(x); getattr(c, l).append(x)
+            for i, q in src.proxy:
+                own_ = stout[min(i, len(stout) - 1)]          # what is drawn board by board needs no stand-in in a pool, least of all a solid block
+                for l, x in zip('PNCKSG', q): getattr(c, l).append(x); own_ or getattr(m, l).append(x)
         yield 'lite_' + part, m
         yield 'cast_' + part, c
     c = Mesh()                                                # and the trees, field walls and boulders, as far off as the sun's shadows reach

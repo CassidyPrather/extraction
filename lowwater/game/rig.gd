@@ -40,6 +40,7 @@ var depth := 0.0                       # water over the feet
 var eye_h := 1.65
 var low := false                     # crouching, at a desk
 var shade: MeshInstance3D
+var shades := {}
 var tired := 0.0
 var aim_at := Vector3.INF               # bots: point the right hand here
 var lag := 0.0                         # how far your eyes still have to rise after a step up
@@ -75,8 +76,8 @@ func _ready() -> void:
 	dark = 1.0 if vr else 0.0; shade_to("dark", dark); shade_to("edge", 0.0); shade_to("lens", 0.0)
 
 func shade_to(k: String, v: float) -> void:
-	(shade.material_override as ShaderMaterial).set_shader_parameter(k, v)
-	shade.visible = true
+	(shade.material_override as ShaderMaterial).set_shader_parameter(k, v); shades[k] = v
+	shade.visible = shades.values().max() > 0.003
 
 func fade(to: float, sec: float) -> Tween:
 	dark = maxf(dark, maxf(lids, dim)); lids = 0.0; var t := create_tween(); t.tween_property(self, "dark", to, sec); return t
@@ -310,9 +311,9 @@ func rope_ahead() -> Vector3:
 ## Things stay held until it opens. A rope that was taken by squeezing is let go by easing off, or hand over hand couldn't work.
 func feel(h: Hand) -> void:
 	if h.keep: h.keep = h.item != null and h.grip < 0.55 and h.force < 0.2; if h.keep: h.gripped = true; return          # back from the dashboard: held till you take hold again
+	if busy: return
 	var was := h.gripped; var hard := h.force > (0.1 if h.hard else 0.2); var squeeze := hard and not h.hard; h.hard = hard
 	h.gripped = hard or h.grip > (0.35 if was else 0.55)
-	if busy: return
 	reach(h)
 	if h.gripped and (squeeze or not was) and not h.full(): h.squeezed = was; grab(h)
 	elif was and not h.gripped or h.squeezed and not hard and h.item == null: h.squeezed = false; let_go(h)
@@ -365,7 +366,7 @@ func let_go(h: Hand) -> void:
 	if near_bag(h) and i.can_bag() and bag.size() < BAG and not i is Revolver: put_in_bag(h); return
 	if Main.it.shelve(h, i): return
 	h.drop()
-	if i is Revolver and holstered == null: holstered = null; drops += 1; var n := drops; get_tree().create_timer(6.0, false).timeout.connect(func() -> void: if n == drops and is_instance_valid(i) and i.where == "" and not busy: holster_it(i))   # a lost gun finds its way back
+	if i is Revolver and holstered == null: holstered = null; drops += 1; var n := drops; get_tree().create_timer(6.0, false).timeout.connect(func() -> void: if n == drops and is_instance_valid(i) and i.where == "": holster_it(i))   # a lost gun finds its way back
 
 func stow(h: Hand) -> void:
 	var i := h.item; h.item = null; holster_it(i); h.buzz(0.4, 0.05)

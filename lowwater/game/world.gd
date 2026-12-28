@@ -21,6 +21,7 @@ var sun: DirectionalLight3D; var sun_power := 1.0
 var env: Environment
 var lake: MeshInstance3D
 var paint: ShaderMaterial
+var rings: Array[ShaderMaterial] = []          # the same paint, to be drawn sooner or later: what is near first, or all that it hides is painted for nothing
 var mirror: ShaderMaterial
 var depth: ShaderMaterial
 var mirrored: Array[MeshInstance3D] = []
@@ -75,6 +76,7 @@ func _init() -> void: name = "World"
 func _ready() -> void:
 	marks = JSON.parse_string(FileAccess.get_file_as_string("res://build/town.json")); things = JSON.parse_string(FileAccess.get_file_as_string("res://build/things.json"))
 	paint = ShaderMaterial.new(); paint.shader = load("res://shaders/paint.gdshader")
+	for i in 8: var o: ShaderMaterial = paint.duplicate(); o.render_priority = i; rings.append(o)
 	globe = ShaderMaterial.new(); globe.shader = load("res://shaders/lampglass.gdshader")
 	held = ShaderMaterial.new(); held.shader = load("res://shaders/held.gdshader"); 
 	var g: Dictionary = marks.probe; var atlas: Image = load("res://build/probe.res"); air = atlas; var slices: Array[Image] = []; var h := atlas.get_height() / int(g.n[1])
@@ -110,7 +112,7 @@ func _ready() -> void:
 			var b := StaticBody3D.new(); var c := CollisionShape3D.new(); c.shape = r; b.add_child(c); b.name = f.replace(".", "_"); add_child(b)
 		else:
 			var part: String = f.split(".")[1]
-			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = paint; m.name = part; add_child(m, true)
+			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = rings[6 if part == "ground" else 7 if part == "shore" else 0]; m.name = part; add_child(m, true)
 			if part not in ["ground", "shore", "shade"] and not part.begins_with("lite"): town.append(m)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
@@ -128,11 +130,11 @@ func _ready() -> void:
 		var b := StaticBody3D.new(); b.collision_layer = Boat.RAIL; b.collision_mask = 0; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(q[2], 90.0, q[3]); c.shape = x; b.add_child(c); b.position = Vector3(q[0], 0, q[1]); add_child(b)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.07
+	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.07; sun.directional_shadow_blend_splits = true          # or a line goes over the street as you turn your head
 	sun.shadow_blur = 1.0; sun.shadow_normal_bias = 3.0; sun.shadow_bias = 0.045          # any less and a low sun stripes every board and page with its own shadow; it's the short first split that keeps shadows at the feet that cast them
 	add_child(sun)
 	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = Sky.new()
-	env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sky.gdshader"); env.sky.sky_material = sm
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
@@ -188,7 +190,7 @@ func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 		s = lerpf(s, maxf(s, glare), smoothstep(0.40, 0.75, out))
 		s = lerpf(s, maxf(s, 0.34), smoothstep(0.08, 0.45, sunny) * smoothstep(0.62, 0.40, evening))          # and in a room with the sun lying in it, that
 	var want := lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
-	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 2.2))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); var out := pow(eyes, 0.55); RenderingServer.global_shader_parameter_set("g_out", out); sun.light_energy = sun_power * out          # what's outside brightens less, or a window is a white hole
+	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 3.8))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); var out := pow(eyes, 0.55); RenderingServer.global_shader_parameter_set("g_out", out); sun.light_energy = sun_power * out          # what's outside brightens less, or a window is a white hole
 	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * out
 	var flame := Main.it.lamp.global_position if Main.it.lamp.is_inside_tree() else Vector3.ZERO; RenderingServer.global_shader_parameter_set("g_flame", Vector4(flame.x, flame.y, flame.z, float(Main.it.lamp.visible)))
 	var near := 0.7          # held up to a wall it would burn a white hole in it: eyes draw in
@@ -252,6 +254,7 @@ func drown(eye: Vector3) -> void:       # looking along the lake you see the sky
 	for m in town:
 		var b := m.get_aabb(); var p := Vector2(clampf(eye.x, b.position.x, b.end.x) - eye.x, clampf(eye.z, b.position.z, b.end.z) - eye.z)
 		m.visible = b.end.y > water - 0.05 or p.length() < 18.0 + up * 8.0
+		if m.layers == 1: var o := rings[clampi(int(p.length() / 10.0), 0, 5)]; if m.material_override != o: m.material_override = o
 
 func set_wet(y: float) -> void:
 	wet = y; RenderingServer.global_shader_parameter_set("g_wet", y)

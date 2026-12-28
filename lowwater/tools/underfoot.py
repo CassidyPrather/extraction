@@ -345,7 +345,7 @@ def toyboat(m, rng):
             def hull(u, v): a = (v - .5) * math.pi; w = b(u) * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .85; h = keel(u) + (top(u) - keel(u)) * (1 - np.cos(a) ** 1.15); return np.stack([X(u), h, w], -1)
             def paint(V): h = (V - m.stack[-1][1]) @ m.stack[-1][0][:, 1]; return np.where((h > .040)[..., None], rgb('#e3dcc8'), rgb('#2f6a8f')) * (.72 + .5 * noise(V * 45))[..., None]
             m.grid(hull, 14, 12, paint, PLAIN); pr.point_out(m, (0, .05, 0)); q = np.linspace(0, 1, 13); sheet(m, [np.array([(X(u), float(top(u)) - .006, s * float(b(u)) * .93) for s in (-1, 1)]) for u in q], '#a98a5d', DEAD)
-            z = np.array([-1, -.4, .4, 1]) * b(np.array(0.)); T = np.array([(X(0), .064, z[0]), (X(0), .020, z[1]), (X(0), .020, z[2]), (X(0), .064, z[3])]); m.tris([[T[0], T[1], T[2]], [T[0], T[2], T[3]]], [[(-1, 0, 0)] * 3] * 2, '#d0cab8', PLAIN)
+            T = hull(np.zeros(13), np.linspace(0, 1, 13)); m.tris([[T[0], T[k], T[k + 1]] for k in range(1, 12)], [[(-1, 0, 0)] * 3] * 11, '#d0cab8', PLAIN)          # the transom, planked across just where the sides end
             for s in (-1, 1): m.tube([(X(u), float(top(u)) + .001, s * float(b(u)) * .985) for u in q[:-1]] + [(X(1.), float(top(1.)), 0)], .0032, '#c9b88f', DEAD, 4)          # a rubbing strake
             m.box((.085, .026, .052), '#d3b25f', PLAIN, .004, pos=(-.055, .072, 0), fine=True); m.box((.094, .005, .060), '#2f6a8f', PLAIN, .002, pos=(-.055, .087, 0)); m.tube([(.045, .055, 0), (.045, .090, .001)], [.0052, .0046], '#b79a68', DEAD, 6)
         rest(m, j, .004)

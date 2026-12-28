@@ -287,7 +287,7 @@ func _physics_process(d: float) -> void:
 			if path.is_empty() and state == WALK: path = route(nearest(global_position), beat[randi() % beat.size()]); if path.size() < 2: enter(LOOK)
 			if path.size():
 				var n := spot(path[0]); to = n; want = 1.35 if state == WALK or blind else 2.2
-				if flat.call(global_position, n) < 1.0: path.pop_front(); if state == WALK and randf() < 0.45: enter(PICK if randf() < 0.4 else LOOK)
+				if flat.call(global_position, n) < roomy(n): path.pop_front(); if state == WALK and randf() < 0.45: enter(PICK if randf() < 0.4 else LOOK)
 			look_yaw = curious() + sin(glance(sway * 0.55 + phase)) * 0.75
 			gaze_to(global_position + Basis(Vector3.UP, look_yaw) * -global_basis.z * (9.0 + 3.0 * sin(sway * 0.23)), 2.0)
 			if alarm > 0.35 and state == WALK: enter(SEARCH)
@@ -321,7 +321,7 @@ func _physics_process(d: float) -> void:
 			if not near and bow < 0.1: to = post; want = 1.7; stare = 0.0; gaze_to(pane, 4.0)
 			else:
 				if off(pane) > 0.12: face(pane, d, 1.6)
-				if off(pane) < 0.3: stare += d
+				if off(pane) < 0.3 and (near or bow > 0.95): stare += d
 				var a := sin(glance(maxf(stare - 1.6, 0.0) * 0.8)) * 0.52; var in_ := Basis(Vector3.UP, a) * -faces + Vector3.DOWN * (0.16 + 0.10 * sin(stare * 0.7))
 				if sees or alarm > 0.3 or cue > 0.0: in_ = pane.direction_to(last_seen + Vector3.UP * (1.7 if jab > 0.0 else 1.1)); stare = minf(stare, 4.5)
 				eye_to = eye_to.slerp(in_.normalized(), 1.0 - exp(-3.0 * d)) if eye_to != Vector3.ZERO else -faces; gaze = pane + eye_to * 5.0
@@ -344,7 +344,7 @@ func _physics_process(d: float) -> void:
 			if t > 2.3: enter(SEARCH if blind or lost > 1 else HUNT); lost = 0.0
 		BLIND:
 			if path.is_empty(): path = route(nearest(global_position), beat[randi() % beat.size()])
-			if path.size(): to = spot(path[0]); want = 0.8; if flat.call(global_position, to) < 1.2: path.pop_front()
+			if path.size(): to = spot(path[0]); want = 0.8; if flat.call(global_position, to) < roomy(to): path.pop_front()
 			gaze_to(global_position + Vector3(sin(sway * 2.1), 0.2 * sin(sway * 3.3), cos(sway * 1.3)) * 6.0 + Vector3.UP * 3.0, 3.0)
 	if state != STRIKE and not (state == PEEK and want == 0.0): veer = 0.0
 	bow = move_toward(bow, 1.0 if state == PEEK and stare > 0.3 else 0.0, d / 1.5); if state != PEEK: jab = 0.0
@@ -361,15 +361,17 @@ func _physics_process(d: float) -> void:
 	spin = move_toward(spin, veer, d * (3.0 if state in [HUNT, STRIKE] else 1.6)); rotation.y += spin * d
 	stride(d); carry(d)
 
-## Two of them never stand in one place: the one that is farther from where it wants to be waits, and leans away.
+## Two of them never stand in one place: the one that is farther from where it wants to be waits, and leans away; and one that only does its round makes room for one that is after something.
+func roomy(n: Vector3) -> float: return 3.3 if Main.it.herons.any(func(h: Heron) -> bool: return h.state == DOWN and h.global_position.distance_to(n) < 3.0) else 1.1          # there's one lying on it: near enough
+
 func room_for(v: Vector3) -> Vector3:
 	var was := v
 	for h in Main.it.herons:
 		if h == self: continue
-		var o: Vector3 = global_position - h.global_position; o.y = 0; var l := o.length(); var wide := 7.5 if state in [HUNT, SEARCH, LOOK, PEEK] or h.state in [HUNT, SEARCH] else 5.0; if l > wide or l < 0.1: continue
+		var o: Vector3 = global_position - h.global_position; o.y = 0; var l := o.length(); var wide := 3.5 if h.state == DOWN else 4.0 if state in [HUNT, SEARCH, PEEK] and h.state in [WALK, LOOK, PICK] else 7.5 if state in [HUNT, SEARCH, LOOK, PEEK] or h.state in [HUNT, SEARCH, PEEK] else 5.0; if l > wide or l < 0.1: continue
 		o /= l; var mine := global_position.distance_to(last_seen if state in [HUNT, SEARCH] else h.global_position); var its: float = h.global_position.distance_to(h.last_seen if h.state in [HUNT, SEARCH] else global_position)
 		var in_ := -v.dot(o); if in_ > 0.0: v += o.cross(Vector3.UP) * in_ * 0.7 * smoothstep(wide, wide - 1.0, l) + o * in_ * (1.0 if mine > its or h.state in [DOWN, STRIKE, PEEK] or mine == its and get_instance_id() > h.get_instance_id() else 0.6) * smoothstep(wide, wide - 1.0, l)
-		if state != STRIKE: v += o * 0.9 * smoothstep(wide - 0.5, wide - 1.5, l)
+		if state != STRIKE and bow < 0.1: v += o * 0.9 * smoothstep(wide - 0.5, wide - 1.5, l)
 	return v if v == was or clear_to(global_position + v.normalized() * 2.5) else was
 
 ## Off the network it walks along it as far as it can, so it never tries a wall.

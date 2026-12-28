@@ -44,7 +44,7 @@ vec3 sky_with(vec3 d, float detail, float with_sun) {
 		c = mix(c, cl, cov * 0.9);
 		if (g_night > 0.01) {
 			vec3 s = floor(d * 190.0); float r = fract(sin(dot(s, vec3(12.98, 78.23, 37.7))) * 43758.5);
-			float tw = 0.7 + 0.3 * sin(TIME * (1.0 + r * 40.0) + r * 90.0);
+			float ph = fract(dot(s, vec3(0.1031, 0.3713, 0.2297))), tw = 0.7 + 0.3 * sin(TIME * (0.6 + 2.4 * ph) + ph * 90.0);          // each in its own time: r is much the same for all that are stars
 			float dotp = smoothstep(0.42, 0.1, length(fract(d * 190.0) - 0.5));
 			c += vec3(0.8, 0.88, 1.0) * step(0.9965, r) * dotp * tw * g_night * (1.0 - cov) * smoothstep(0.08, 0.3, d.y) * 1.4;
 		}
