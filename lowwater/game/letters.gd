@@ -167,7 +167,7 @@ func far() -> void:
 func pin(text: String, n: int) -> void:
 	var i := maxi(n, 0)
 	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.050, 0.122, -0.018)); add_child(l)
-	l.mesh.visibility_range_end = 9.0; var path := "res://build/ink.%s.res" % text.md5_text().left(8)          # named after the words: change them and it is typed until tools/hand.py has been run again
+	l.mesh.visibility_range_end = 25.0; var path := "res://build/ink.%s.res" % text.md5_text().left(8)          # named after the words: change them and it is typed until tools/hand.py has been run again
 	if ResourceLoader.exists(path):
 		var p: ShaderMaterial = World.it.held.duplicate(); p.shader = load("res://shaders/paper.gdshader"); p.set_shader_parameter("ink", load(path)); p.set_shader_parameter("ink_colour", Color(INKS[i])); p.set_shader_parameter("spilt", Color(SPILT[i])); p.set_shader_parameter("lead", 1.0 if i == 5 else 0.0); l.mesh.material_override = p
 	else: type(l, text, i)
@@ -195,7 +195,7 @@ func type(l: Letter, text: String, i: int) -> void:
 
 func hang(l: Letter) -> void:
 	if l.hand: l.hand.item = null
-	Main.it.rig.forget(l); l.hand = null; l.reparent(self) if l.get_parent() != self else null; l.global_transform = l.slot; l.freeze = true; l.where = ""; l.visible = true; l.inside(0.3)
+	Main.it.rig.forget(l); l.hand = null; l.reparent(self) if l.get_parent() != self else null; l.global_transform = l.slot; l.freeze = true; l.where = ""; l.visible = true; l.inside(0.3); l.set_bend(Vector4.ZERO)          # not as it curled in the hand: it would go into the cork
 
 ## Their windows: a warm square or two on the far shore, its glow, and the lake's copy of it.
 func window(a: Dictionary) -> void:

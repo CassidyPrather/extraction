@@ -45,7 +45,7 @@ def boat(m):
     for x, z in ((.98, 1.0), (.98, -1.15)):                       # the two iron fairleads the rope runs through
         m.box((.10, .035, .30), IRON, METAL, .008, pos=(x, .80, z), fine=True, solid=False)
         if z > 0: m.box((.125, .040, .36), WOODD, WOOD, .008, pos=(x, .765, z), fine=True, solid=False)          # a pad, where the gunwale has begun to fall away
-        with m.at((x, .96, z), pitch=90): m.lathe([(.070, -.028), (.085, -.034), (.104, -.020), (.104, .020), (.085, .034), (.070, .028), (.066, 0), (.070, -.028)], IRON, METAL, 26)
+        with m.at((x, .96, z), pitch=90): m.lathe([(.070, -.028), (.085, -.034), (.104, -.020), (.104, .020), (.085, .034), (.070, .028), (.066, 0), (.070, -.028)], IRON, METAL, 44)
         sweep(m, [(x - .055, .815, z), (x - .045, .845, z), (x - .035, .868, z)], .020, IRON, seg=8); sweep(m, [(x + .055, .815, z), (x + .045, .845, z), (x + .035, .868, z)], .020, IRON, seg=8)
         for q in (-.11, .11): pr.nail(m, (x, .818, z + q), 1, 1, .011)
     with m.at((-.6, .24, 1.35)):                                  # the lantern post

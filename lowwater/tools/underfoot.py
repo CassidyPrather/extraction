@@ -397,7 +397,7 @@ def links(m, rng, p, L=.118, w=.074, r=.0105):
 def mooring(m, rng):
     """A ring in the quay, two fathoms of chain, and the anchor nobody had time to ship."""
     ringbolt(m, rng, .058, 200); j = len(m.P); p = curve([(-.115, 0, -.03), (-.32, 0, .10), (-.62, 0, .02), (-.80, 0, -.28), (-.62, 0, -.52), (-.30, 0, -.50), (-.02, 0, -.66), (.30, 0, -.60), (.62, 0, -.36), (.92, 0, -.30)], 8); links(m, rng, p)
-    with m.at((.94, .024, -.30), yaw=-16):                      # it lies on one side, its stock folded along it
+    with m.at((.902, .024, -.30), yaw=-16):                      # it lies on one side, its stock folded along it
         m.tube(pr.loop(.034, 13, 'xz', (.030, 0, 0)), .0085, IRONL, METAL, 6); m.tube([(.055, 0, 0), (.25, .001, 0), (.62, 0, 0)], [.0165, .0185, .0225], IRONB, METAL, 8); m.tube(curve([(.42, 0, -.255), (.545, 0, -.185), (.622, 0, 0), (.545, 0, .185), (.42, 0, .255)], 4), np.interp(np.linspace(0, 1, 17), [0, .5, 1], [.010, .022, .010]), IRONB, METAL, 8)
         for s in (-1, 1):
             with m.at((.452, 0, s * .222), yaw=-s * 36): pad(m, [(-.060, 0), (-.012, -.046), (.055, -.030), (.062, 0), (.055, .030), (-.012, .046)], -.012, .013, IRONB, .006)

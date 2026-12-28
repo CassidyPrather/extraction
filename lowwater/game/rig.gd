@@ -215,8 +215,7 @@ static func underfoot(p: Vector3) -> String:
 	var h := Main.it.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.3, p + Vector3.DOWN * 0.5, 1))
 	return on(h.collider, p) if h else "step_stone"
 static func on(c: Node, p: Vector3) -> String:
-	if c.name.contains("boathouse"): return "step_wood"
-	if not c.name.contains("ground"): return "step_stone"
+	if not c.name.contains("ground"): return "step_wood" if World.it.made(p) == 0 else "step_stone"
 	if p.z < -62.0 or absf(p.x) > 60.0 or p.z > 62.0: return "step_grass" if p.y > 0.6 else "step_mud"
 	for q: Vector3 in POOLS: if Vector2(p.x - q.x, p.z - q.y).length() < q.z * 0.5: return "step_water"
 	return "step_mud" if World.it.marks.mud[clampi(roundi(p.z) + 62, 0, 124)][clampi(roundi(p.x) + 60, 0, 120)] == "1" else "step_stone"
@@ -339,13 +338,11 @@ func touch(h: Hand, d: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, p + to.normalized() * 0.05, 1))
 	if hit: h.tapped = 0.25; var k: String = h.item.soft if h.item else stuff(hit.collider, hit.position); var bell := k == "churchbell"; Sound.at(k, hit.position, clampf(-16.0 + to.length() / d * 4.0, -14, -4) - (14.0 if bell else 0.0), 1.0 if bell else 1.15, 3); h.buzz(0.4, 0.02)
 
-## What a wall sounds like, as far as anybody can tell from here.
+## What a thing sounds like, by what is painted there: a table in a stone house is a table.
 static func stuff(c: Node, p: Vector3) -> String:
 	if c.has_meta("bell"): return "churchbell"
-	if c.name.contains("props"):
-		if p.z > 49.8 or p.y < -20.4 and Vector2(p.x - 23.1, p.z - 23.0).length() < 1.3: return "hit_stone"          # the quay's edge; the well
-		for a: Array in World.it.marks.get("iron", []): if Vector2(p.x - a[0], p.z - a[2]).length() < 0.4 and p.y > a[1] - 0.2 and p.y < a[1] + 4.2: return "hit_metal"
-	if c is Boat or c.name.contains("boathouse") or c.name.contains("props"): return "hit_wood"
+	if c is Boat or c.has_meta("iron"): return "hit_wood" if c is Boat else "hit_metal"
+	var m := World.it.made(p); if m >= 0: return ["hit_wood", "hit_metal", "cloth", "hit_glass"][m]
 	var k := on(c, p); return "hit_stone" if k == "step_stone" else k
 
 func grab(h: Hand) -> void:
@@ -405,6 +402,9 @@ func flat_hands(d: float) -> void:
 			if flat_pull > 0.62 and not h.rung: h.rung = true; Main.it.life.toll(0.7); Main.it.noise(to if to != Vector3.INF else t.origin, 70.0)
 			if to == Vector3.INF or flat_pull > 1.1: h.tug = ""; h.grip = 0.0
 			else: t = Transform3D(cam.global_basis * Basis(Vector3.RIGHT, 0.35), to - Vector3.UP * dip)
+		var boat := Main.it.boat
+		if boat.pull_in != 0.0 and h.item == null and h.tug == "" and boat.aboard and (boat.can_go() or boat.can_haul()) and absf((boat.global_transform.affine_inverse() * head()).z) < 1.7: t = boat.hauling(i, head(), -cam.global_basis.z)
+		elif h.rope: h.rope = false; h.grip = 0.0
 		var l := cam.global_transform.affine_inverse() * t; flat_at[i] = flat_at[i].interpolate_with(l, 1.0 - exp(-22.0 * d)) if h.last != Transform3D.IDENTITY else l
 		h.global_transform = cam.global_transform * Transform3D(Basis.from_euler(Vector3(-flat_drag.y, -flat_drag.x, 0)), Vector3.ZERO) * flat_at[i]
 
@@ -439,6 +439,8 @@ func desk_take() -> void:                              # E: pick up, or put away
 	elif rope_ahead() != Vector3.INF and r.tug == "":
 		if r.item: stow(r)
 		r.tug = "bell"; r.rung = false; r.pulled = cam.global_position.y - 0.02; r.grip = 1.0; flat_pull = 0.0; Sound.at("rope", r.global_position, -12)
+	elif r.item == null and r.tug == "":                 # nothing there to take: the hand shuts on it all the same, and opens
+		Sound.at("cloth", r.global_position, -15); r.grip = 0.9; await get_tree().create_timer(0.22, false).timeout; if r.item == null and r.tug == "" and not r.rope: r.grip = 0.0
 func desk_put(h: Hand) -> void:
 	if h.item is Revolver: stow(h)
 	elif not Main.it.shelve(h, h.item):

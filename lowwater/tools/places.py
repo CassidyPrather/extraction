@@ -236,7 +236,7 @@ def globes(m, rng, W=1.0, cs=('#a8402f', '#2f7d5a')):
 
 
 # ---- boats ----
-def trestle(m, rng, W=.95, H=.62):
+def trestle(m, rng, W=1.62, H=.62):
     r = own(rng); c = '#8f7b63'; m.box((W, .10, .09), tint(c, r), WOOD, .010, pos=(0, H - .05, 0), solid=True, fine=True)
     for x in (-W / 2 + .10, W / 2 - .10):
         for s in (-1, 1): beam(m, (x * 1.10, 0, s * .23), (x, H - .03, s * .035), .055, .055, c, r)

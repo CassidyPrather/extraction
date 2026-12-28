@@ -8,14 +8,18 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	// UV2.y: how far along a weed this is, in metres. Under water weed stands up
-	// and sways; the lake leaves it limp. Negative means it hangs from above.
+	// and sways; the lake leaves it lying. Negative means it hangs from above.
 	if (abs(UV2.y) > 0.001 && UV2.x > 0.5 && abs(UV2.x - 10.0) > 0.5 && abs(UV2.x - 3.0) > 0.46 && abs(UV2.x - 13.5) > 1.96) {
 		float q = abs(UV2.y), under = smoothstep(0.1, -0.7, wp.y - g_water);
 		float t = TIME * mix(1.4, 0.7, under) + wp.x * 0.7 + wp.z * 0.5;
 		vec3 s = vec3(sin(t), 0.0, cos(t * 0.83)) * q * mix(0.03, 0.22, under);
 		if (UV2.x < 6.5) {
-			if (UV2.y > 0.0) { float limp = (1.0 - under) * 0.86; s.y -= q * 0.8 * limp; s.xz += normalize(wn.xz + 1e-4) * q * 0.55 * limp; }
+			if (UV2.y > 0.0) { s.y += q * 0.80 * under; s.xz -= normalize(wn.xz + 1e-4) * q * 0.62 * under; }          // it is built lying down
 			else s.y += q * 1.7 * under;
+			if (s.y > 0.0) {                                 // up to the top of the water, and along it from there
+				float over = s.y - clamp(g_water - 0.02 - wp.y, 0.0, s.y); s.y -= over;
+				s.xz += normalize(wn.xz + vec2(sin(wp.z * 9.0), cos(wp.x * 9.0)) * 0.5 + 1e-4) * over * 0.7;
+			}
 		}
 		VERTEX += (inverse(MODEL_MATRIX) * vec4(s, 0.0)).xyz; wp += s;
 	}
@@ -34,7 +38,7 @@ void fragment() {
 	if (abs(UV2.x - 7.0) > 0.5 && abs(UV2.x - 9.0) > 0.5) SPECULAR *= mix(smoothstep(0.04, 0.45, abs(dot(n, normalize(eye - wp)))), 1.0, smoothstep(0.85, 0.97, abs(n.y)));          // seen edge-on into the sun, a damp wall would flare white
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing(p.normal, normalize(eye - wp)), 0.0)).xyz);
 	EMISSION = p.emit + glow_add.rgb * glow_add.a;
-	if (wp.y < g_water) EMISSION += p.albedo * g_bounce * caustic(wp) * 0.7 * exp((wp.y - g_water) * 0.12) * smoothstep(0.1, 0.6, n.y + 0.3) * UV.x;
+	if (wp.y < g_water) ALBEDO *= 1.0 + caustic(wp) * 2.2 * exp((wp.y - g_water) * 0.12) * smoothstep(0.1, 0.6, n.y + 0.3);          // the ripples only gather what sun gets here
 	float flat_ = smoothstep(0.1, 0.8, abs(n.y)), d = wp.y - g_water;          // where the lake laps
 	if (d > -0.05 && (d < 0.8 || abs(wp.y) < 1.4) && flat_ < 0.9 && UV2.x < 14.6 && abs(UV2.x - 6.0) > 0.5 && !in_boat(wp) && !(max(abs(wp.x + 9.6), abs(wp.z + 17.2)) < 2.25 && wp.y > 0.0)) {            // (not on the walls inside the belfry) wet to where the ripples reach; and where the lake stands most of the day, slime, and a pale line above that
 		vec2 q = vec2(wp.x + wp.z, wp.y); float rag = (texture(g_noise, q * vec2(0.9, 0.22)).g - 0.5) * 0.22 + (texture(g_noise, q * vec2(3.1, 0.7)).r - 0.5) * 0.07, px = fwidth(d) + 0.004, w = 1.0 - flat_;
@@ -44,7 +48,8 @@ void fragment() {
 	if (abs(d) < 0.13) {
 		float ends = texture(g_noise, wp.xz * 0.21 + 0.3).r, edge = 0.10, e = abs(d - edge * 0.25);
 		float lace = abs(texture(g_noise, wp.xz * 0.55 + TIME * 0.011).g - texture(g_noise, wp.zx * 0.83 - TIME * 0.013).g) * 5.0;
-		float shore = smoothstep(edge, edge * 0.2, e) * (1.0 - smoothstep(0.10, 0.10 + 0.9 * max(1.0 - e / edge, 0.001), lace)) * smoothstep(0.25, 0.6, ends);
+		float fine = smoothstep(0.7, 0.15, fwidth(wp.x) + fwidth(wp.z));          // along the shore the holes in it are too small to see, and it is a white line no longer
+		float shore = smoothstep(edge, edge * 0.2, e) * mix(0.22, 1.0 - smoothstep(0.10, 0.10 + 0.9 * max(1.0 - e / edge, 0.001), lace), fine) * smoothstep(0.25, 0.6, ends);
 		// up a wall there is no room for lace: a wet band, and one thin bright line that rocks
 		float rock = (textureLod(g_noise, wp.xz * 0.045 + TIME * 0.009, 2.0).g + textureLod(g_noise, wp.zx * 0.08 - TIME * 0.012, 2.0).r - 1.0) * 0.022 + 0.004, px = max(fwidth(d), 0.0005);
 		float line = smoothstep(0.004 + px, 0.0, abs(d - rock)) * min(0.008 / px, 1.0) * smoothstep(0.30, 0.65, ends) * 0.30;

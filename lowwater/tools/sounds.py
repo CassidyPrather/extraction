@@ -85,3 +85,10 @@ for i in (1, 2, 3):
     x = rec(f'guns/shotgun_open_{i}'); a, b, f = int(.085 * SR), int(.30 * SR) + np.abs(x[int(.30 * SR):]).argmax() - int(.05 * SR), int(.005 * SR); u = np.linspace(0, 1, f); keep(f'open_{i}', np.r_[x[:a], x[a:a + f] * (1 - u) + x[b - f:b] * u, x[b:]])
 for i in range(1, 7):
     x = rec(f'lake/shot_{i}'); k = np.clip((np.arange(len(x)) / SR - .45) / .05, 0, 1); keep(f'shot_{i}', x * (1 - k) + lp(lp(x, 3500), 3500) * k); keep(f'far_shot_{i}', lp(lp(rec(f'guns/distant_shot_{i}'), 1100), 1100))
+# a small shut book lands: the clap of its cover, the air out from under it, and the pages after
+r_ = np.random.default_rng(12); t = T(.42); n = r_.normal(size=len(t))
+save('book', bp(n, 500, 3200) * np.exp(-t / .007) * 1.5 + (np.sin(2 * np.pi * 172 * t) + .6 * np.sin(2 * np.pi * 263 * t + 1)) * np.exp(-t / .028) * .8 + bp(n, 900, 5200) * np.clip((t - .035) / .01, 0, 1) * np.exp(-np.clip(t - .035, 0, 9) / .03) * .16)
+# and a rubber ball: hollow, and up again
+t = T(.34); f = 128 + 95 * np.exp(-t / .02); save('ball', np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / .055) + .35 * np.sin(2 * np.pi * np.cumsum(f * 2.72) / SR) * np.exp(-t / .022) + .35 * bp(r_.normal(size=len(t)), 700, 3000) * np.exp(-t / .004))
+# a knuckle on a pane: it rattles in its putty
+t = T(.30); x = sum(np.sin(2 * np.pi * f * t + f) * np.exp(-t / d) * g for f, d, g in ((610, .030, 1), (1340, .022, .7), (2480, .014, .5), (3910, .009, .35))); b = np.r_[np.zeros(int(.024 * SR)), x][:len(x)]; save('hit_glass', x + .30 * b + .5 * bp(r_.normal(size=len(t)), 1500, 6000) * np.exp(-t / .003))

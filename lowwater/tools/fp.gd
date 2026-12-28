@@ -22,6 +22,7 @@ func _ready() -> void:
 			"wallgun": r.place(Vector3(3.62, 1.2, -89.25), -PI / 2); r.desk_draw()
 			"bagged": r.flat_pitch = -1.15; r.hands[0].take(m.letters.finds.tin); r.put_in_bag(r.hands[0])
 			"empty": pass
+			_ when k.begins_with("haul"): r.place(m.boat.global_transform * Vector3(0.55, 0.45, 0.5), 0.0 if k.ends_with("b") else PI); r.flat_pitch = -0.35; m.boat.pull_in = 1.0; await wait(20 + 9 * int(k.substr(4, 1)))
 			_ when k.begins_with("lit:"): var q := k.substr(4).split_floats(","); r.place(Vector3(q[0], q[1], q[2]), deg_to_rad(q[3])); r.flat_pitch = deg_to_rad(q[4]); m.world.set_water(-27.4); await wait(4); r.hands[1].take(m.lantern)
 			_ when k.begins_with("at:"): var q := k.substr(3).split_floats(","); r.place(Vector3(q[0], q[1], q[2]), deg_to_rad(q[3])); r.flat_pitch = deg_to_rad(q[4]); m.world.set_water(q[5] if q.size() > 5 else World.LOW); r.set_physics_process(false)          # stand here and look there
 			_: r.hands[0].take(m.letters.finds[k] if m.letters.finds.has(k) else m.odds.filter(func(q: Odd) -> bool: return q.part == k)[0])

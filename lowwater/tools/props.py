@@ -797,9 +797,9 @@ def shelf(m, rng, books=.6, W=1.4, H=2.0, D=.30, goods=None):
             with m.at((x + h * .475, .59, .015), yaw=r.normal(0, 5)): crock(m, r, h, n)
             x += h * .95 + .012
         for i in range(5):                                     # tins, one in another
-            with m.at((-.44 + r.normal(0, .004), 1.062 + i * .017, .02), yaw=r.normal(0, 1.6)): tinplate(m, r, .32, .135, .085, -.05 + .25 * wt)
+            with m.at((-.44 + r.normal(0, .0005), 1.062 + i * .024, .02), yaw=r.normal(0, .12)): tinplate(m, r, .32, .135, .085, -.05 + .25 * wt)
         for i in range(3):
-            with m.at((-.02 + r.normal(0, .004), 1.062 + i * .015, .02), yaw=r.normal(0, 2)): tinplate(m, r, .24, .115, .075, -.05 + .25 * wt)
+            with m.at((-.02 + r.normal(0, .0005), 1.062 + i * .024, .02), yaw=r.normal(0, .12)): tinplate(m, r, .24, .115, .075, -.05 + .25 * wt)
         k = len(m.P)
         with m.at((.235, 1.062 + .062, -.03), roll=8, yaw=90, pitch=0):
             with m.at(roll=90 - 10): tinplate(m, r, .24, .115, .075, .3)
@@ -1128,7 +1128,7 @@ def pew(m, rng, W=1.6):
         with m.at((s * (W / 2 - .022), .24, -.02), yaw=90 * s): panel(m, .30, .26, WOODC, (0, 0, .018), rng, frame=.035, th=.012)
     for i in range(3): plank(m, (W - .05, .026, .135), WOODL, (0, .44, -.13 + i * .137), rng, .007, .05, solid=False)
     n = 6
-    for i in range(n): plank(m, ((W - .06) / n - .0012, .44, .016), WOODL, (-(W - .06) / 2 + (i + .5) * (W - .06) / n, .68, -.215), rng, .004, .05, solid=False, pitch=-6)
+    for i in range(n): plank(m, ((W - .06) / n + .0008, .44, .016), WOODL, (-(W - .06) / 2 + (i + .5) * (W - .06) / n, .68, -.215), rng, .004, .05, solid=False, pitch=-6)
     m.box((W - .03, .05, .055), WOODC, WOOD, .012, pos=(0, .915, -.24), fine=True, solid=False); m.box((W - .05, .06, .03), WOODC, WOOD, .006, pos=(0, .47, -.20), fine=True, solid=False)
     m.box((W - .26, .02, .13), WOODC, WOOD, .005, pos=(0, .72, -.295), fine=True, solid=False); m.box((W - .26, .035, .014), WOODC, WOOD, .004, pos=(0, .735, -.355), fine=True, solid=False)          # it stops short of the ends, on two brackets
     for s in (-1, 1): m.tris([[(s * (W / 2 - .24) + q, y, z) for y, z in p] for q, f in ((-.011, 1), (.011, -1)) for p in ([((.71, -.235), (.60, -.235), (.71, -.345))[::f]])], [[(-f, 0, 0)] * 3 for f in (1, -1)], WOODC, WOOD, solid=False); x = s * (W / 2 - .24); m.quad((x - .011, .60, -.235), (x + .011, .60, -.235), (x + .011, .71, -.345), (x - .011, .71, -.345), WOODC, WOOD, (0, -.707, -.707), solid=False)
@@ -2644,7 +2644,7 @@ def bread_rack(m, rng, W=1.1, H=1.7):
             with m.at((0, y + (.012 if (k, i) == (1, 1) else 0), z), roll=1.3 if (k, i) == (1, 1) else 0): m.box((W - .012, .015, .046), tint(PINE, r, .82, 1.06), WOOD, .0032, solid=False, fine=True)
         if k == 2:                                             # the cloth lies down between them
             def f(u, v):
-                x = (u - .5) * .74 + .04; L = .575 + .11 * np.clip((u - .72) / .28, 0, 1) ** 1.5 + .02 * np.sin(u * 5); d = v * L; lap = np.clip(d - .400, 0, 9); h = .0105 - .0055 * np.clip(np.cos((d - .187) / .068 * TAU), 0, 1) * (d < .37) + .0018 * np.sin(x * 38) * (d < .4); q = np.clip(lap / .016, 0, math.pi / 2)
+                x = (u - .5) * .74 + .04; L = .575 + .11 * np.clip((u - .72) / .28, 0, 1) ** 1.5 + .02 * np.sin(u * 5); d = v * L; lap = np.clip(d - .400, 0, 9); h = .0150 - .0050 * np.clip(np.cos((d - .187) / .068 * TAU), 0, 1) * (d < .37) + .0018 * np.sin(x * 38) * (d < .4); q = np.clip(lap / .016, 0, math.pi / 2)
                 return np.stack([x + .012 * np.sin(d * 9), y + h - .010 * (1 - np.cos(q)) - np.clip(lap - .0251, 0, 9), np.where(d < .400, -.187 + d, .213 + .010 * np.sin(q)) + (.014 * np.sin(x * 23 + 1) + .008 * np.sin(x * 41)) * np.clip(lap / .14, 0, 1) + .010 * np.clip(lap / .14, 0, 1)], -1)
             m.grid(f, 40, 34, lambda V: rgb('#e4dac4') * (.84 + .22 * noise(V * 14) - .10 * np.exp(-(((V[..., 0] - .04 + .37) % .74 - .012) / .006) ** 2))[..., None], CLOTH, True, solid=False)
             u = np.linspace(0, 1, 41); m.tube(f(u, np.ones(41)), .0024, '#d6cbb2', CLOTH, 5, solid=False)          # its hem
@@ -2945,8 +2945,8 @@ def waterwheel(m, rng, R=3.3, W=1.5):
         with m.at(roll=a):
             for k in range(3):
                 if rng.random() < .10: continue
-                with m.at((R - .13, .0, 0), roll=-52): plank(m, (.15, .028, W - .12), '#9a8468', (-.23 + k * .155, 0, 0), rng, .006, .15, solid=False, kind=DEAD)
-            if rng.random() > .08: plank(m, (.028, 2 * math.pi * (R - .44) / n - .01, W - .12), '#77634e', (R - .44, -.34, 0), rng, .006, .1, solid=False, kind=DEAD)
+                with m.at((R - .13, .0, 0), roll=-52): plank(m, (.15, .028, W - .085), '#9a8468', (-.23 + k * .155, 0, 0), rng, .006, .15, solid=False, kind=DEAD)
+            if rng.random() > .08: plank(m, (.028, 2 * math.pi * (R - .44) / n - .01, W - .085), '#77634e', (R - .44, -.34, 0), rng, .006, .1, solid=False, kind=DEAD)
     with m.at((0, 0, -W / 2 - .85), pitch=90): m.lathe([(0, 0), (.175, 0), (.19, .02), (.19, W + 1.33), (.175, W + 1.35), (0, W + 1.35)], '#7d6a55', DEAD, 20, solid=False); [m.lathe([(.19, y), (.215, y), (.215, y + .09), (.19, y + .09)], IRONB, METAL, 12, solid=False) for y in (.02, .5, .85, W + .75, W + 1.22)]
     for i in range(14):                                       # weed still hanging from the rim
         a = rng.uniform(0, TAU); z = float(rng.choice([-1, 1])) * W / 2; L = rng.uniform(.2, .6); x, y = (R - .02) * C(a), (R - .02) * Sn(a); m.tube([(x, y, z), (x + .02, y - L * .5, z + .02), (x, y - L, z)], [.014, .010, .004], WEEDC, CLOTH, 4, solid=False)

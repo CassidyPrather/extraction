@@ -144,8 +144,9 @@ float settle(float rough, vec3 n) {
 // The rooms that were under the lake: middle and half size, how high the floor is, and what colour the walls were before they were last whitened.
 const vec4 HALL[7] = vec4[](vec4(36.5, -3.6, 4.0, 4.5), vec4(-20.6, -52.0, 4.5, 4.0), vec4(-18.8, 31.2, 4.5, 3.5), vec4(2.4, 31.2, 4.8, 3.5), vec4(31.0, 43.4, 4.0, 4.5), vec4(1.2, -17.6, 8.6, 5.4), vec4(-9.6, -17.2, 3.4, 3.4));
 const vec4 WAS[7] = vec4[](vec4(0.52, 0.30, 0.15, -17.5), vec4(0.30, 0.40, 0.31, -10.5), vec4(0.55, 0.36, 0.27, -21.5), vec4(0.50, 0.42, 0.20, -21.5), vec4(0.42, 0.33, 0.20, -25.0), vec4(0.33, 0.40, 0.46, -17.5), vec4(0.45, 0.36, 0.24, -17.5));
-int hall(vec3 wp, vec3 n) {
-	for (int i = 0; i < 7; i++) { vec2 at = abs(wp.xz - HALL[i].xy), to = abs(wp.xz + n.xz * 0.5 - HALL[i].xy); if (max(to.x - HALL[i].z, to.y - HALL[i].w) < 0.0 && max(at.x - HALL[i].z, at.y - HALL[i].w) < -0.12) return i; }
+int hall(vec3 wp, vec3 n, out float deep) {
+	deep = 0.0;
+	for (int i = 0; i < 7; i++) { vec2 at = abs(wp.xz - HALL[i].xy), to = abs(wp.xz + n.xz * 0.5 - HALL[i].xy); deep = -0.12 - max(at.x - HALL[i].z, at.y - HALL[i].w); if (deep > 0.0 && max(to.x - HALL[i].z, to.y - HALL[i].w) < 0.0) return i; }
 	return -1;
 }
 float gone(vec2 q, float h) { return texture(g_noise, q * 0.062).r * 0.62 + texture(g_noise, q * 0.21 + 0.3).g * 0.20 + texture(g_noise, q * 0.9).r * 0.055 + texture(g_noise, q * 3.1).g * 0.022 + 0.085 * exp(-max(h, 0.0) * 0.8) - 0.012 * max(h - 2.6, 0.0); }          // a few big places, low down for the most part
@@ -186,7 +187,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 	float up = smoothstep(0.55, 0.9, n.y);
 	if (k == 1) {                                   // plaster: clouded, streaked by rain
 		tint = 0.93 + 0.10 * (broad.r - 0.5) + 0.035 * smoothstep(0.52, 0.55, broad.b * 0.75 + fine.g * 0.25) - 0.05 * smoothstep(0.60, 0.63, broad.a * 0.7 + fine.r * 0.3);
-		int in_ = lake && abs(n.y) < 0.5 ? hall(wp, n) : -1; if (in_ >= 0) c = drowned(c, wp, n, in_, fine, o.normal);
+		float deep; int in_ = lake && abs(n.y) < 0.75 ? hall(wp, n, deep) : -1; if (in_ >= 0) { vec3 b = n; float w = smoothstep(0.70, 0.50, abs(n.y)) * smoothstep(0.0, 0.04, deep); c = mix(c, drowned(c, wp, n, in_, fine, b), w); o.normal = normalize(mix(n, b, w)); }          // begun at a stroke, round the head of a door, it would show a row of dots
 	} else if (k == 2) tint = 0.74 + 0.30 * broad.g + 0.36 * (fine.r - 0.5) + 0.12;
 	else if (k == 3 || k == 13) {
 		vec2 q = cut_end(vec2(kind.y, (kind.x - float(k)) * 10.0)); vec3 g = grain(q, max(fwidth(q.x), fwidth(q.y)));

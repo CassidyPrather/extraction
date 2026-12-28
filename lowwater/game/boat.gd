@@ -22,7 +22,7 @@ var delta := Vector3.ZERO
 var length := A.distance_to(B)
 var by_hand := false             # tests
 var pull := [0.0, 0.0]; var at_z := [0.0, 0.0]; var had := [false, false]; var slack := 0.0          # just turned round: your hands came with you, they didn't pull
-var pull_in := 0.0              # desk and bots
+var pull_in := 0.0; var beat := 0.0; var lifted := 0.0; var lift := 0.0          # desk and bots; where their hands are in it, and how high they have the rope
 var corks: MultiMeshInstance3D
 var lines: Array[MeshInstance3D] = []
 var buoy: MeshInstance3D
@@ -54,7 +54,7 @@ func _ready() -> void:
 	buoy = World.thing("buoy", get_parent()); var bb := StaticBody3D.new(); var bc := CollisionShape3D.new(); bc.shape = Item.hull("buoy"); bb.add_child(bc); bb.set_meta("iron", true); buoy.add_child(bb); World.it.reflect(buoy.mesh, buoy)
 	corks = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; corks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; get_parent().add_child(corks)
-	for i in 9: var to := lines if i < 7 else stays; to.append(World.thing("line", get_parent()))
+	for i in 11: var to := lines if i < 9 else stays; to.append(World.thing("line", get_parent()))
 	mooring = World.thing("line", get_parent())
 	World.it.reflect(World.coarse(load("res://build/things.boat.0.res"), 0.011), visual); pools = World.it.dip([visual.get_child(0)])
 	lap = Sound.loop("hull", self, -14.0, 3.0); place()
@@ -70,12 +70,19 @@ func can_go() -> bool: return World.it.water > -0.25 and Main.it.may_sail()
 func can_haul() -> bool: return aboard and (aground and left and Main.it.clock >= 0.0 or going_down())          # they hear the rope at the dam, and send the water sooner, or let it go faster
 func going_down() -> bool: return floats() and Main.it.clock > 3.0 and Main.it.clock < 72.0
 func line_at(z: float) -> Vector3:                     # the rope over the rail, in the world; past the rings it goes down to the lake
-	return visual.global_transform * Vector3(RING.x, RING.y - maxf(absf(z + 0.07) - 1.07, 0.0) * 0.3, z)
+	var up := lift * clampf((1.07 - absf(z + 0.07)) / 0.62, 0.0, 1.0); return visual.global_transform * Vector3(RING.x - 0.12 * up, RING.y + 0.47 * up - maxf(absf(z + 0.07) - 1.07, 0.0) * 0.3, z)
 
 func rope_near(h: Hand) -> bool:
 	if not aboard or not (can_go() or can_haul()): return false
 	var p := global_transform.affine_inverse() * h.holder.global_position
 	return absf(p.x - RING.x) < 0.24 and absf(p.y - RING.y) < 0.26 and absf(p.z) < 1.7
+
+## At a desk: where a hand is, hand over hand, as fast as the rope goes by, overhand and with its elbow out. They lift the rope off the rail.
+func hauling(i: int, head: Vector3, ahead: Vector3) -> Transform3D:
+	var b := visual.global_basis; var p := visual.global_transform.affine_inverse() * head; var way := signf((b.inverse() * ahead).z); var k := fposmod(beat + 0.5 * i, 1.0); var back := smoothstep(0.62, 1.0, k)
+	var h: Hand = Main.it.rig.hands[i]; h.rope = k < 0.62; h.grip = 1.0 if h.rope else 0.35; lifted = 0.12
+	var at := line_at(clampf(p.z + way * 0.45 + (0.26 - 0.52 * minf(k / 0.62, 1.0) + 0.52 * back) * -signf(pull_in), -0.62, 0.55)); var arm := b * Vector3((0.24 if i == 0 else -0.40) * way, 0.16 + 0.22 * i, 0.20 * way)
+	return Transform3D(Basis.looking_at(arm, b.z * -way), at - arm * 0.3 * sin(PI * back))
 
 func _physics_process(d: float) -> void:
 	var rig := Main.it.rig; var w := World.it
@@ -97,7 +104,7 @@ func _physics_process(d: float) -> void:
 			held = true; h.snap = line_at(z); felt[i] += absf(pull[i]) * d
 			if felt[i] > 0.07: felt[i] = 0.0; h.buzz(0.14, 0.01)          # its strands go through the hand
 			if (rig.vr or by_hand) and absf(pull[i]) * 1.9 > absf(want): want = pull[i] * 1.9
-	var work := can_haul(); if pull_in != 0.0 and aboard and (can_go() or work): held = true; want = pull_in * 2.2
+	var work := can_haul(); lifted -= d; lift = move_toward(lift, 1.0 if lifted > 0.0 else 0.0, d * 3.0); beat += d * maxf(absf(speed), 0.55) * 1.03; if pull_in != 0.0 and aboard and (can_go() or work): held = true; want = pull_in * 2.2
 	if held: speed = lerpf(speed, clampf(want, -3.2, 3.2), 1.0 - exp(-5.0 * d))
 	else:
 		speed *= exp(-0.32 * d); var to := 0.0 if Main.it.clock >= 0.0 or s < 0.5 else 1.0          # it drifts in by itself, over the last few metres
@@ -183,20 +190,20 @@ func place() -> void:
 	var b1 := back; var b0 := front                       # from the post, and from the buoy, it goes down to the water within a few steps, and lies on it with its corks
 	if d1 != back: b1 = back + dir * minf(3.0, (d1 - back).dot(dir) * 0.5); b1.y = wy
 	if d0 != front: b0 = front - dir * minf(2.5, (front - d0).dot(dir) * 0.5); b0.y = wy
-	var pts := [back, b1, d1, r1, r0, d0, b0, front]
+	var k1 := line_at(0.38); var k0 := line_at(-0.52); var pts := [back, b1, d1, r1, k1, k0, r0, d0, b0, front]
 	if hung > 0.0:                                         # the lake is going from under it: it comes to hang over the roofs, from the jetty to the boat, or from the boat to the buoy
 		var e0 := EAVES[0] as Vector3; var e1 := EAVES[1] as Vector3; var home := r1.z < e0.z; var b := front if home else r1
 		if r1.z < e1.z and not home or e0.lerp(b, (e1.z - e0.z) / (b.z - e0.z)).y > e1.y: e1 = e0
-		var up := [back, back, back, r1, r0, e0, e1, front] if home else [back, e0, e1, r1, r0, front, front, front]
-		for i in 8: pts[i] = (pts[i] as Vector3).lerp(up[i], hung)
+		var up := [back, back, back, r1, k1, k0, r0, e0, e1, front] if home else [back, e0, e1, r1, k1, k0, r0, front, front, front]
+		for i in 10: pts[i] = (pts[i] as Vector3).lerp(up[i], hung)
 	for i in 30:
 		var q := A.lerp(B, i / 29.0) + Vector3(-RING.x, 0, 0); q.y = wy; var s_ := (q - A).dot(dir); var off := (q - global_position).dot(dir)
 		if hung > 0.0:
-			for j in 7: var a: float = (pts[j] - A).dot(dir); var b: float = (pts[j + 1] - A).dot(dir); if s_ >= a and s_ < b: q = q.lerp((pts[j] as Vector3).lerp(pts[j + 1], (s_ - a) / maxf(b - a, 0.01)), hung)
+			for j in 9: var a: float = (pts[j] - A).dot(dir); var b: float = (pts[j + 1] - A).dot(dir); if s_ >= a and s_ < b: q = q.lerp((pts[j] as Vector3).lerp(pts[j + 1], (s_ - a) / maxf(b - a, 0.01)), hung)
 		if hung < 1.0: q.y += sin(drift * 1.7 + i * 1.9) * 0.012 * (1.0 - hung)
 		var lie := Basis.looking_at(dir + Vector3.UP * 0.10 * sin(drift * 1.7 + i * 1.9 + 1.2)) * Basis(Vector3.BACK, i * 2.4)
 		corks.multimesh.set_instance_transform(i, Transform3D(lie if absf(off) > 5.4 else Basis.from_scale(Vector3.ONE * 0.001), q))
-	for i in 7:                                            # its twist stays where it is in the world: you see, and feel, that you go along it
+	for i in 9:                                            # its twist stays where it is in the world: you see, and feel, that you go along it
 		lines[i].visible = true; span(lines[i], pts[i], pts[i + 1]); lines[i].set_instance_shader_parameter("lay", Vector2((pts[i] - A).dot(dir) * 5.952, (pts[i + 1] - pts[i]).dot(dir)))
 
 static func span(m: MeshInstance3D, a: Vector3, b: Vector3) -> void:

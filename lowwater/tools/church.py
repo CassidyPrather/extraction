@@ -519,7 +519,7 @@ def clock_rods(m, y, wall):
     lo, hi = 13.9, 14.9; rod((x, y + .42, z), (x, lo, z)); bevel((x, hi, z)); bevel((x, lo, z))
     for (bx, bz), h, foot in (((x, wall - .10), lo, 12.90), ((-wall + .10, x), hi, 12.98)):
         a, b = np.array([x, h, z]), np.array([bx, h, bz]); rod(tuple(a), tuple(b)); bevel(tuple(b), .045); rod(tuple(b), (bx, foot, bz)); n = np.array([0, 0, 1.]) if bz > 1 else np.array([-1., 0, 0])
-        m.box((.20, .20, .11) if bz > 1 else (.11, .20, .20), I, METAL, .010, pos=(bx + n[0] * .045, foot, bz + n[2] * .045), solid=False, fine=True)          # behind the hands
+        m.box((.20, .20, .11) if bz > 1 else (.11, .20, .20), I, METAL, .010, pos=(bx + n[0] * .030, foot, bz + n[2] * .030), solid=False, fine=True)          # behind the hands
         m.box((.05, .24, .012) if bz > 1 else (.012, .24, .05), I, METAL, .003, pos=(bx + n[0] * .095, h, bz + n[2] * .095), solid=False, fine=True); c = b + n * .07; m.box((.03, .03, .08) if bz > 1 else (.08, .03, .03), I, METAL, .004, pos=tuple(c), solid=False, fine=True)
         k = a + (b - a) * .5; m.tube([(k[0], h, k[2]), (k[0], h + .001, k[2])], .02, I, METAL, 8, solid=False)
 
@@ -611,7 +611,7 @@ def gate(m, W, D, rng, tiles=True):
     P, R, sp = 1.05, W / 2, 2.65; T = W / 2 + P; top = sp + R + .95
     for s in (-1, 1):
         x = s * (W / 2 + P / 2)
-        m.box((P, top, D), '#c98a72', PLASTER, .02, pos=(x, top / 2 + .02, 0))
+        m.box((P, top, D), '#c98a72', PLASTER, 0, pos=(x, top / 2, 0))          # sharp, for the wall over the arch goes on from it: a rounded edge would leave a groove
         m.box((P + .14, .63, D + .14), STN2, STONE, .05, pos=(x, .305, 0), solid=False)
         m.box((P + .16, .20, D + .16), STN, STONE, .05, pos=(x, sp - .06, 0), solid=False); m.box((P + .08, .08, D + .08), STN, STONE, .02, pos=(x, sp - .20, 0), solid=False)
         y, k = .66, 0

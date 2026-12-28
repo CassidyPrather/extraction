@@ -9,7 +9,7 @@ uniform bool depth_only = false;
 uniform bool pools = false;            // reflect in the pools on a street at height `level`, not in the lake
 instance uniform float level = 0.0;
 instance uniform float there = 1.0;     // fades in and out with the water
-instance uniform float front = 1.0;     // over 1: wins from what it is set in. A slice this thin can't tell a window from its wall
+instance uniform float front = 1.0;     // 1.02: as if it stood a fiftieth nearer, to win from what it is set in. A slice this thin can't tell a window from its wall
 global uniform vec3 g_sunlight;
 // How thick a slice of depth reflections get. The same for all, or the far would cover the near; more, and they creep over what stands in the water: by this much of the way to you, so a pool, with things standing all about in it, gets less
 const float room = 0.05, room_pool = 0.010;
@@ -22,13 +22,12 @@ void vertex() {
 	float he = max(eye.y - g, 0.01);
 	vec3 m = vec3(wp.x, g - cut, wp.z);
 	vec4 d = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(m - eye, 0.0)), e = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(eye, 1.0));
-	POSITION = eye.y < g + 0.05 ? vec4(2.0, 2.0, 2.0, 1.0) : d + e * ((he + cut) / he * (pools ? 1.0015 : 1.003) + (pools ? room_pool : room));      // nothing to see from below
-	POSITION.z *= front;
+	POSITION = eye.y < g + 0.05 ? vec4(2.0, 2.0, 2.0, 1.0) : d + e * ((he + cut) / he * (pools ? 1.0015 : 1.003) + (pools ? room_pool : room) * front);      // nothing to see from below
 }
 void fragment() {
 	float hold = 1.0;
 	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;
-	if (cut < (pools ? 0.002 : 0.03 - 0.01 * max(distance(wp, eye) - 15.0, 0.0))) discard;          // in a pool a wall meets itself, or a line of sky shows at its foot; and so it does along a far shore, where a pixel is a hand high
+	if (cut < 0.002 - min(fwidth(cut), 0.4)) discard;          // a wall meets itself, to the pixel, or a line of sky shows at its foot
 	float g = pools ? level : g_water, he = max(eye.y - g, 0.01);
 	vec3 s = eye + (vec3(wp.x, g - cut, wp.z) - eye) * he / (he + cut);                 // where on the water you see it
 	if (!pools && in_boat(s * vec3(1.0, 0.0, 1.0) + vec3(0.0, g_water + 0.02, 0.0))) discard;

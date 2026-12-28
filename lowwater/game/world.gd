@@ -6,6 +6,7 @@ const FULL := 0.0
 const LOW := -27.4
 
 var marks: Dictionary
+var stuff: PackedInt32Array             # what is wood, iron, cloth or glass (tools/stuff.py)
 var things: Dictionary                # what tools/things.py says about the models: how the glove hangs on its bones
 var air: Image; var eyes := 1.0     # baked light in the air, and how far your eyes have opened
 const EYES := 13.0
@@ -74,7 +75,7 @@ const SMALL := [12.0, 28.0, 55.0, 0.0, 26.0]        # how far off a 5 cm, a 13 c
 func _init() -> void: name = "World"
 
 func _ready() -> void:
-	marks = JSON.parse_string(FileAccess.get_file_as_string("res://build/town.json")); things = JSON.parse_string(FileAccess.get_file_as_string("res://build/things.json"))
+	marks = JSON.parse_string(FileAccess.get_file_as_string("res://build/town.json")); things = JSON.parse_string(FileAccess.get_file_as_string("res://build/things.json")); stuff = FileAccess.get_file_as_bytes("res://build/stuff.bin").to_int32_array()
 	paint = ShaderMaterial.new(); paint.shader = load("res://shaders/paint.gdshader")
 	for i in 8: var o: ShaderMaterial = paint.duplicate(); o.render_priority = i; rings.append(o)
 	globe = ShaderMaterial.new(); globe.shader = load("res://shaders/lampglass.gdshader")
@@ -125,7 +126,7 @@ func _ready() -> void:
 				m.visible = false
 				for street in POOLS: if part in POOLS[street] and r.get_aabb().end.y > street + 0.3: pool(r, street)
 				var plain := reflect(r); plain.lod_bias = 0.3; plain.name = "lite_%d" % mirrored.size()
-			if (r.get_aabb().end.y > 0.1 or part == "ground") and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(coarse(r, {shore = 0.22, civic = 0.021, boathouse = 0.011, ground = 0.21 if r.get_aabb().end.y > 0.1 else 0.5}[part])); seen.set_instance_shader_parameter("front", 1.004)          # where the plain town stands in the same place, this is the one you see
+			if (r.get_aabb().end.y > 0.1 or part == "ground") and part in ["shore", "civic", "boathouse", "ground"]: var seen := reflect(coarse(r, {shore = 0.22, civic = 0.021, boathouse = 0.011, ground = 0.21 if r.get_aabb().end.y > 0.1 else 0.5}[part])); seen.set_instance_shader_parameter("front", 1.03)          # where the plain town stands in the same place, this is the one you see
 	for q: Array in [[93.5, 0.0, 1.0, 230.0], [-93.5, 0.0, 1.0, 230.0], [0.0, 88.5, 190.0, 1.0], [0.0, -123.5, 190.0, 1.0]]:          # past here the hills are only to look at. Nothing but you is stopped
 		var b := StaticBody3D.new(); b.collision_layer = Boat.RAIL; b.collision_mask = 0; var c := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(q[2], 90.0, q[3]); c.shape = x; b.add_child(c); b.position = Vector3(q[0], 0, q[1]); add_child(b)
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)
@@ -215,7 +216,7 @@ func pool(m: Mesh, street: float) -> void:
 	if pool_mat == null:
 		var b: ShaderMaterial = mirror.duplicate(); b.set_shader_parameter("pools", true)
 		pool_mat = depth.duplicate(); pool_mat.set_shader_parameter("pools", true); pool_mat.next_pass = b
-	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat; r.lod_bias = 0.3
+	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat; r.lod_bias = 0.17
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 30.0
 	add_child(r); r.set_instance_shader_parameter("level", street + 0.05); pooled.append([r, street])
 
@@ -280,6 +281,13 @@ func set_evening(e: float) -> void:
 	RenderingServer.global_shader_parameter_set("g_sun", d); RenderingServer.global_shader_parameter_set("g_night", float(k.night))
 	RenderingServer.global_shader_parameter_set("g_mist", float(k.mist))
 	sun.look_at_from_position(d * 100.0, Vector3.ZERO); sun.light_color = (k.sun as Color).linear_to_srgb(); sun_power = k.power * smoothstep(-0.1, 0.8, float(k.elev)); RenderingServer.global_shader_parameter_set("g_sunlight", Vector3(k.sun.r, k.sun.g, k.sun.b) * sun_power); sun.light_energy = sun_power * pow(eyes, 0.55); sun.visible = sun_power > 0.02
+
+## What the town is made of just there: 0 wood, 1 iron, 2 cloth or rope, 3 glass, -1 stone, or nothing known.
+func made(p: Vector3) -> int:
+	for o: Vector3 in [Vector3.ZERO, Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var q := Vector3i((p + o * 0.05 + Vector3(60, 30, 105)) / 0.16); var k := ((q.x * 1044 + q.z) * 300 + q.y) * 8; var i := stuff.bsearch(k)
+		if i < stuff.size() and stuff[i] >> 3 == k >> 3: return stuff[i] & 7
+	return -1
 
 func ground(p: Vector3) -> Vector3:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.5, p + Vector3.DOWN * 40, 1)      # the world only, not whoever is standing there

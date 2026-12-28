@@ -127,9 +127,12 @@ class Mesh:
             if grain is None:                     # it runs the long way, and shows its rings at the cut ends
                 q = P.reshape(-1, 3); ax = int(np.argmax(np.ptp(q, 0))); e = np.eye(3)[ax]
                 f = norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])); end = np.abs(f[:, ax]) > .8
-                side = np.cross(f, e); side[end] = np.eye(3)[(ax + 1) % 3]; side = norm(side); side *= np.sign(side.sum(1, keepdims=True) + 1e-6)
-                mid = (q.max(0) + q.min(0)) / 2
-                G = ((P - mid) * side[:, None]).sum(2)
+                side = np.cross(f, e); side[end] = np.eye(3)[(ax + 1) % 3]; side = norm(side)
+                mid = (q.max(0) + q.min(0)) / 2; u, v = np.eye(3)[(ax + 1) % 3], np.eye(3)[(ax + 2) % 3]; hu, hv = max(np.ptp(q @ u) / 2, 1e-6), max(np.ptp(q @ v) / 2, 1e-6)
+                pu, pv = (P - mid) @ u, (P - mid) @ v; turn = np.broadcast_to(np.arctan2(f @ v, f @ u)[:, None] / (np.pi / 2), pu.shape); k = np.round(turn); slant = np.abs(turn - k) > .25          # a chamfer's points each belong to the side they touch
+                k = np.where(slant, np.where(np.abs(pu) / hu >= np.abs(pv) / hv, np.where(pu > 0, 0, 2 * np.sign(turn)), np.sign(pv)), k)
+                G = np.where(k == 0, -pv, np.where(np.abs(k) == 2, pv, k * pu)) - k * (hu + hv)          # it goes on round the corner, or the next side would be this one in a mirror
+                G = np.where(end[:, None], ((P - mid) * side[:, None]).sum(2), G)
                 sway = P[..., ax] - mid[ax]; sway[end] = ((P[end] - mid) * np.cross(e, side[end])[:, None]).sum(2)
                 if kind == WOOD: c = np.broadcast_to(c, P.shape) * np.where(end, .74, 1)[:, None, None]
             else: sway, G = (np.broadcast_to(np.asarray(g, float), P.shape[:2]) for g in grain)
@@ -333,7 +336,7 @@ class Mesh:
                     P = [[(a[0], a[1], -t), (b[0], b[1], -t), (b[0], b[1], 0)], [(a[0], a[1], -t), (b[0], b[1], 0), (a[0], a[1], 0)]]
                     self.tris(P, [[na, nb, nb], [na, nb, na]], inner, kind, 0, solid)
         if cap:
-            self.quad((0, h, 0), (w, h, 0), (w, h, -thick), (0, h, -thick), inner, kind, (0, 1, 0), solid=solid)
+            for x0, x1 in zip(xs, xs[1:]): self.quad((x0, h, 0), (x1, h, 0), (x1, h, -thick), (x0, h, -thick), inner, kind, (0, 1, 0), solid=solid)
         self.quad((0, 0, -thick), (0, 0, 0), (0, h, 0), (0, h, -thick), outer, kind, (-1, 0, 0), solid=solid)
         self.quad((w, 0, 0), (w, 0, -thick), (w, h, -thick), (w, h, 0), outer, kind, (1, 0, 0), solid=solid)
 
