@@ -175,7 +175,7 @@ func firm(b: StaticBody3D, on: bool) -> void:          # it never shoves you: it
 func start(k: String) -> void:
 	var p := spot(k); global_position = p; ground_y = p.y
 	for i in 3: stand(legs[i], global_transform * REST[i])
-	body.global_position = p + Vector3.UP * TALL; hold = head_rest(); gaze = p - global_basis.z * 9.0; head.global_transform = Transform3D(point(hold, gaze), hold)
+	body.global_position = p + Vector3.UP * TALL; hold = p + global_basis * Vector3(0, TALL + 1.52, -1.80); gaze = p - global_basis.z * 9.0; head.global_transform = Transform3D(point(hold, gaze), hold)
 	path = route(k, beat[0]) if beat else []; enter(WALK)
 
 func settle() -> void:
@@ -486,7 +486,6 @@ func point(h: Vector3, p: Vector3) -> Basis: var v := (p - h).normalized(); retu
 
 func collar() -> Vector3: return body.global_transform * Vector3(0, 0.12, -0.98)
 func tethered(p: Vector3) -> Vector3: var n := collar(); return n + (p - n).normalized() * clampf(p.distance_to(n), 1.35, NECK)
-func head_rest() -> Vector3: return global_position + global_basis * Vector3(0, TALL + 1.52, -1.80)
 
 ## The body over its feet: its weight goes onto the legs that stay before one lifts, and it leans into whatever it is about to do.
 func ride(d: float) -> void:

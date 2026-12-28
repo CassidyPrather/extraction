@@ -154,7 +154,8 @@ def thin(job):
         p, a = np.ascontiguousarray(P[use]), np.ascontiguousarray(seen[use]); size = np.ptp(p, 0).max(); held = np.ascontiguousarray(cut[use]); drawn = np.zeros(0, np.uint32)
         # how much of each may change: a mistake of `err` metres is as bad as this much turn, tint, light
         w = lambda err, turn, tint: err / size * np.array([1 / turn] * 3 + [1 / tint] * 6 + [4.] * 2)
-        if part.startswith('cast'): i = fewer(i, p, a, w(1, 1, 1) * 0, .03, held=held)
+        if part.startswith('cast'):          # a leg or a rail three centimetres out is gone, shadow and all
+            r_ = np.repeat(slender(i, p), 3); i = np.concatenate([fewer(i[k_], p, a, w(1, 1, 1) * 0, e_, held=held) for k_, e_ in ((~r_, .03), (r_, .012)) if k_.any()])
         elif part not in ('ground', 'meadow'):               # a hair off a wall is nothing, but it's more than the thickness of a label on a tin
             fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e, held=held) for k, e in ((fine == 0, true_), (fine == 1, min(true_, .0004)), (fine == 2, .00012)) if k.any()])
             if (fine == 3).any(): drawn = fewer(T[fine == 3].reshape(-1).copy(), p, a, w(.0004, .05, .0003), .0004, held=held)
@@ -169,7 +170,7 @@ def thin(job):
                 if len(rest) and whole_: j = was_[0] = mended(j, was_[0], p, lab, first[0], long, e, small_)
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
                 if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=held); j = np.r_[j, ink]
-                if len(rods): k_ = fewer(rods, p, a, w(e * .3, .5, .12), e * .3, True, held=held); k_ = was_[1] = mended(k_, was_[1], p, lab, first[1], long, e, small_) if whole_ else k_; j = np.r_[j, k_]          # a rope a pixel wide is still a rope: it stays three times as far
+                if len(rods): thin_ = e * (.8 if part.startswith('cast') else .3); k_ = fewer(rods, p, a, w(thin_, .5, .12), thin_, True, held=held); k_ = was_[1] = mended(k_, was_[1], p, lab, first[1], long, e, small_) if whole_ else k_; j = np.r_[j, k_]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e * .6, CAP), .3, .04), min(e * .6, CAP), held=held)]          # tiles get plainer, half as fast as the rest, being all edges, but never go, or there'd be holes
                 if len(skins): j = np.r_[j, fewer(skins, p, a, w(e, .16 + e * .5, .06 + e * .2), e, True, held=held)]          # boughs are lumps of leaves, and nobody knows their right shape
                 if len(sides) and e < FLANKS: j = np.r_[j, fewer(sides, p, a, w(e, .2 + e * .5, .03 + e * .1), e, True, held=held)]          # the sides of the stones in a field wall: five centimetres at most, and then only the fronts are left

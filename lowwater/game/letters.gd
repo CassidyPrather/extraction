@@ -89,17 +89,15 @@ func start(done: Array, unseen := []) -> void:
 	for i in ALL.size():
 		var a: Dictionary = ALL[i]; window(a)
 		var f := Find.new(); f.build(a.part, a.mass); f.title = {tin = "recipe tin", bell = "school bell", clock = "clock", cornet = "cornet", ironcat = "iron cat"}[a.part]; f.soft = a.soft; f.heavy = a.part == "ironcat"; f.reach = 0.16
-		f.hold = Transform3D(Basis.from_euler(a.hold[1]), a.hold[0]); add_child(f); finds[a.part] = f; f.home = where_it_was(a, f)
+		f.hold = Transform3D(Basis.from_euler(a.hold[1]), a.hold[0]); add_child(f); finds[a.part] = f; var m: Array = World.it.marks.finds[a.at]; f.home = rest(f, Vector3(m[0], m[1], m[2]), deg_to_rad(m[3]) + 0.3)
 		if a.part == "clock": for k in 2: hands.append(World.thing(["clock_hour", "clock_minute"][k], f.mesh, Vector3(0, 0.0230, 0.0504 + 0.0012 * k)))
 		if back.has(a.part): shelve(f)
 		else: put_back(f)
 
-func where_it_was(a: Dictionary, f: Item) -> Transform3D:
-	var m: Array = World.it.marks.finds[a.at]; return rest(f, Vector3(m[0], m[1], m[2]), deg_to_rad(m[3]) + 0.3)
-
 func rest(f: Item, p: Vector3, yaw: float) -> Transform3D:
 	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.35, p + Vector3.DOWN * 1.5, 1); var h := get_world_3d().direct_space_state.intersect_ray(q)
-	var y: float = h.position.y if h else p.y; return Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y - f.mesh.mesh.get_aabb().position.y + 0.002, p.z))
+	var b := Basis(Vector3.UP, yaw) if f.part != "cornet" else Basis(Vector3.UP, yaw + 1.2) * Basis(Quaternion(Vector3(-0.98, -0.17, 0.13).normalized(), Vector3.DOWN)); var low := INF; for v in f.pts: low = minf(low, (b * v).y)          # a cornet is laid on its side
+	return Transform3D(b, Vector3(p.x, (h.position.y if h else p.y) - low + 0.002, p.z))
 
 func put_back(f: Item) -> void:                       # where they left it
 	if f is Letter: hang(f); return

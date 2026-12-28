@@ -39,8 +39,7 @@ static func jet(on: Node3D) -> CPUParticles3D:
 	var c := Curve.new(); c.max_value = 1.0; c.add_point(Vector2(0, 0.10)); c.add_point(Vector2(0.3, 0.45)); c.add_point(Vector2(1, 1.0)); j.scale_amount_curve = c; j.scale_amount_min = 0.7; j.scale_amount_max = 1.2
 	var g := Gradient.new(); g.set_color(0, Color.WHITE); g.set_color(1, Color(1, 1, 1, 0)); j.color_ramp = g; j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; on.add_child(j); return j
 
-static func flakes(p: Vector3, n: Vector3) -> void:
-	if it: for i in 9: mote(p, n * randf_range(0.4, 2.2) + Vector3(randf_range(-1, 1), randf_range(0.2, 2.0), randf_range(-1, 1)), randf_range(0.03, 0.07), Color(0.92, 0.84, 0.70, 1.0) * it.light_here(), randf_range(0.7, 1.2), 7.0)
+static func flakes(p: Vector3, n: Vector3) -> void: if it: for i in 9: mote(p, n * randf_range(0.4, 2.2) + Vector3(randf_range(-1, 1), randf_range(0.2, 2.0), randf_range(-1, 1)), randf_range(0.03, 0.07), Color(0.92, 0.84, 0.70, 1.0) * it.light_here(), randf_range(0.7, 1.2), 7.0)
 
 ## A ring that opens on the water.
 static func ring(p: Vector3, size := 1.0) -> void:

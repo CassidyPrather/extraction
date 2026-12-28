@@ -8,7 +8,7 @@ from stands import scene, UP
 from town import CHUNKS, WEED
 S, X0, Z0, W, H = .05, -62., -98., 2480, 3240; R = .45; LOW = -30.          # as in touch() in paint.gdshaderinc
 RAYS = 32
-LOFTS = [(36.5, -3.6, -17.5), (-20.6, -52., -10.5), (-18.8, 31.2, -21.5), (2.4, 31.2, -21.5), (31., 43.4, -25.)]          # floors above floors are kept where the map has only shore: 10 m squares round (20 + 10 i, -90)
+LOFTS = [(36.5, -3.6, -17.5), (-20.6, -52., -10.5), (-18.8, 31.2, -21.5), (2.4, 31.2, -21.5), (31., 43.4, -25.), (19.5, 3.6, -19.2)]; SLOT = [(20, -90), (30, -90), (40, -90), (50, -90), (40, -80), (50, -80)]          # floors above floors are kept where the map has only shore: 10 m squares round SLOT. The last is the bandstand's
 
 def load(n):
     m = pickle.load(open(f'../build/cache/{n}.mesh', 'rb'))[1]; own = {i for t, a, b in m.tags if not t.startswith(('house', 'shades', 'stairs')) for i in range(a, b)}; b = [(np.asarray(P, 'f4'), i in own) for i, (P, K) in enumerate(zip(m.P, m.K)) if len(P) and K[0] != WEED]; q = np.concatenate([p for p, _ in b]); t = np.concatenate([np.full(len(p), o) for p, o in b])
@@ -30,7 +30,7 @@ if __name__ == '__main__':
     base = np.nan_to_num(base, nan=LOW); start = base + .30; start[(np.abs(x) < 5.5) & (z > -96.2) & (z < -62)] = np.maximum(start, 1.45)[(np.abs(x) < 5.5) & (z > -96.2) & (z < -62)]          # home and its jetty stand clear of the shore
     y_ = base * 0 + 99.; patch = []
     for i, (cx, cz, lv) in enumerate(LOFTS):
-        j0, i0 = round((-95 - Z0) / S), round((15 + 10 * i - X0) / S); w = (slice(j0, j0 + round(10 / S)), slice(i0, i0 + round(10 / S))); patch.append(w); x[w] += cx - 20 - 10 * i; z[w] += cz + 90; y_[w] = lv
+        u, v = SLOT[i]; j0, i0 = round((v - 5 - Z0) / S), round((u - 5 - X0) / S); w = (slice(j0, j0 + round(10 / S)), slice(i0, i0 + round(10 / S))); patch.append(w); x[w] += cx - u; z[w] += cz - v; y_[w] = lv
     keep, thing = [], []
     for n in CHUNKS:                                          # only what is near the ground can touch it
         if n == 'meadow': continue

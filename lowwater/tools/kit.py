@@ -404,6 +404,8 @@ class Mesh:
             for e, s, hu in ((a, -1, 0), (b, 1, 1)):
                 gone = [i for i in range(k) if any((hu - h0) ** 2 * (L / H) ** 2 + ((i + .5) / k - hv) ** 2 < hr ** 2 for h0, hv, hr in holes)]
                 self.barrels(e - n * .012, e + (d - a) - n * .012, side * s, n, base, own, pitch * .35, arc=(-48, 143), var=var, skip=gone, under=True)
+                for i in range(k):                      # bedded in mortar: from below you'd see the sky between them and the board
+                    if i not in gone: p, q = (e + (d - a) * (x / k) - n * .080 for x in (i, i + 1)); o = side * s; self.quad(p - o * .03, q - o * .03, q + o * pitch * .225, p + o * pitch * .225, '#8d8069', STONE, -n, solid=False)
         if holes:                                    # boards under the tiles, with the same holes
             k, l = max(4, round(L / .8)), max(4, round(H / .8))
             for i in range(k):

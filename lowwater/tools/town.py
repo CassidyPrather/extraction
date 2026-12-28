@@ -1,6 +1,6 @@
 """The drowned town. y = 0 is the full lake. North (-z) is uphill and the home
 shore, south (+z) runs down to the old river, the dam is east, the sun sets west."""
-import sys, math, json, os, copy, re
+import gc, sys, math, json, os, copy, re
 from multiprocessing import Pool
 import numpy as np
 from embreex import rtcore_scene as rs
@@ -169,8 +169,8 @@ def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=Fals
         c = p + np.concatenate([[(0, 0, 0)], np.cumsum(way[:-1] * L / k, 0)]) * .92; W = (w * np.sin(np.clip(.22 + q * .80, 0, 1) * math.pi) ** .7 + .001)[:, None]; W[-1] = .001; l, r = c - side * W, c + side * W
         up = .006 + .012 * rng.random() + .012 * np.sin(q * math.pi * rng.uniform(1, 2.4)) ** 2
         for V in (l, r): V[:, 1] = (on(V.T) if on else p[1]) + up
-        n_ = norm(way * .35 + (0, 1, 0) + side * .10); col = tint * (.62 + .38 * q)[:, None]; h = L * q
-        for V, out in ((np.stack([l, r], 1), P), (norm(np.stack([n_ - side * .5, n_ + side * .5], 1)), N), (np.stack([col * .72, col * 1.12], 1), C), (np.stack([h, h], 1), S)): out.append(np.concatenate([np.stack([V[:-1, 0], V[:-1, 1], V[1:, 1]], 1), np.stack([V[:-1, 0], V[1:, 1], V[1:, 0]], 1)]))
+        n_ = norm(way * .35 + (0, 1, 0) + side * .10); col = tint * (.62 + .38 * q)[:, None]; h = np.round(L * q * 256) / 256          # which edge of the blade it is goes in with how far along it is: the shader has to lift both the same way
+        for V, out in ((np.stack([l, r], 1), P), (norm(np.stack([n_ - side * .5, n_ + side * .5], 1)), N), (np.stack([col * .72, col * 1.12], 1), C), (np.stack([h, h + 1 / 512], 1), S)): out.append(np.concatenate([np.stack([V[:-1, 0], V[:-1, 1], V[1:, 1]], 1), np.stack([V[:-1, 0], V[1:, 1], V[1:, 0]], 1)]))
     if P: m.tris(np.concatenate(P), np.concatenate(N), np.concatenate(C), WEED, np.concatenate(S), False)
 
 
@@ -255,6 +255,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         if not inside: m.quad((dx - .85, -.05, -.43), (dx + .85, -.05, -.43), (dx + .85, 2.55, -.43), (dx - .85, 2.55, -.43), '#100c0a', PLAIN, (0, 0, 1), solid=False)          # a shut house is dark, and it shows between the boards
                     # plinth, string courses
                     segs = [(0, L)] if dx is None else [(0, dx - .775), (dx + .775, L)]
+                    if side % 2 == 0: segs = [(a - .086 * (a == 0), b + .086 * (b == L)) for a, b in segs]          # and round the corner, or there's a slot down it
                     for a, b in segs: m.box((b - a, .68, .14), STN2, STONE, .04, pos=((a + b) / 2, .26, .02), solid=False)
                     for f in range(1, n): m.box((L + .06, .11, .09), STN, STONE, .025, pos=(L / 2, f * sh, .02), solid=False)
                     # stains of bare brick where plaster has gone
@@ -267,7 +268,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         if len(got) == 2: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
                     if side == 0 and name: pr.house_name(m, L, sh, wall, name)
-        m.box((w + .30, 3.4, d + .30), STN2, ASHLAR, .02, pos=(0, -1.712 if inside else -1.688, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
+        m.box((w + .30, 3.4, d + .30), STN2, ASHLAR, .02, pos=(0, -1.712, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
         for f in range(n + (0 if inside else 1)):
@@ -680,7 +681,7 @@ def ground():
     q = np.concatenate(q); q = q[(np.abs(q[:, 0] - 14.2) > 3)]; q = q[~indoors(q)]          # and none up through anybody's floor
     q[:, 1] = height(q[:, 0], q[:, 2]) - .03
     weeds(m, q, rng, 9500, (.25, 1.0), .034, on=foot, keep=lambda q: ~indoors(q))
-    tracks(m, np.random.default_rng(12))
+    tracks(m, np.random.default_rng(12)); silted(m, np.random.default_rng(31), col)
     for i in range(170):
         x, z = rng.uniform(-110, 110), rng.uniform(-100, 110)
         if paved(x, z) > .05 or (-60 < x < 46 and -60 < z < 50): continue
@@ -690,6 +691,43 @@ def ground():
         rock(m, x, float(lies(x, z)) - sunk, z, s, i)
         if s > .6: m.tags.append(('shades', i0, len(m.P)))
     return m
+
+
+def silted(m, rng, col):
+    """What the lake laid down against everything that stood in its way: a low bank along the foot of a wall, deep here and gone there, with what else had settled in it."""
+    doors = [(8.95, -17.6), (-9.6, -14.4)]          # church and tower
+    for h in sum(plots().values(), []): a, q = math.radians(h['yaw']), (h.get('door', .5) - .5) * h['w']; doors.append((h['x'] + q * math.cos(a) + h['d'] / 2 * math.sin(a), h['z'] - q * math.sin(a) + h['d'] / 2 * math.cos(a)))
+    runs = []; lots = [(h['x'], h['z'], *((h['w'], h['d']) if h['yaw'] % 180 == 0 else (h['d'], h['w']))) for r in plots().values() for h in r]; lots = [(x, z, w / 2, d / 2) for x, z, w, d in lots]
+    for x, z, w, d in lots + [(1.2, -17.6, 7.75, 4.5), (-9.6, -17.2, 2.8, 2.8)]:          # once round, the corners turned in steps
+        c = [(1, 1), (-1, 1), (-1, -1), (1, -1)]; p, o = [], []
+        for i in range(4):
+            a, b = np.array(c[i], float), np.array(c[(i + 1) % 4], float); n = (a + b) / 2; n0 = (np.array(c[i - 1], float) + a) / 2; a, b = a * (w, d), b * (w, d)
+            for t in (.2, .4, .6, .8): p.append(a); o.append(n0 * math.cos(t * math.pi / 2) + n * math.sin(t * math.pi / 2))
+            k = int(np.linalg.norm(b - a) / .19); p.extend(a + (b - a) * j / k for j in range(k + 1)); o.extend([n] * (k + 1))
+        runs.append((np.array(p) + (x, z), np.array(o), (x, z, w, d)))
+    for a, b in ((-35.8, 11.8), (16.6, 44.)): x = np.arange(a, b, .19); runs.append((np.stack([x, x * 0 - 22.62], 1), np.tile([0., 1.], (len(x), 1)), None))
+    for p, o, own in runs:
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; at = np.stack([p[:, 0], p[:, 0] * 0 + rng.uniform(0, 90), p[:, 1]], -1)
+        deep = np.clip((fbm(at * .42) - .40) * 5.5, 0, 1) * (.62 + .6 * noise(at * 1.9)); wide = .12 + .62 * deep + .16 * (noise(at * 3.1 + 5) - .3) + .10 * (noise(at * 7. + 9) - .5)
+        clear = np.ones(len(p), bool)
+        for q in lots:
+            if q[:2] != (own or (0, 0))[:2]: clear &= (np.abs(p[:, 0] - q[0]) > q[2] + .05) | (np.abs(p[:, 1] - q[1]) > q[3] + .05)
+        for what, x, z, *_ in underfoot.PLACES: clear &= np.hypot(p[:, 0] - x, p[:, 1] - z) > {'tilefall': 1.35, 'grating': .55}.get(what.__name__, .8)          # nothing thin is to be drowned in it
+        for x, z in doors: clear &= np.hypot(p[:, 0] - x, p[:, 1] - z) > 1.3
+        on = (deep > .05) & clear & (np.maximum(np.abs(p[:, 0] - 14.2) < 2.6, 0) == 0); e = np.flatnonzero(np.diff(np.r_[0, on, 0]))
+        for a, b in zip(e[::2], e[1::2]):
+            if b - a < 5: continue
+            i = np.arange(a, b); end = np.minimum(1, np.minimum(i - a, b - 1 - i) / 4.) ** .7; h = .150 * deep[i] * end; w = (.17 + wide[i].clip(.03)) * end + .10
+            Q = np.array([0, .30, .52, .74, 1.]); rise = np.array([1.05, .86, .42, .13, 0])          # as mud lies: hollow towards its foot
+            def f(u, v):
+                k = np.round(u * (len(i) - 1)).astype(int); q = np.round(v * 4).astype(int); g = p[i][k] + o[i][k] * np.where(q == 0, -.10, w[k] * Q[q] + .03)[..., None]; y = lies(g[..., 0], g[..., 1], False)          # and well in under the wall, or the foot of it is thought to be the old ground
+                return np.stack([g[..., 0], y + h[k] * rise[q] * (.80 + .4 * noise(np.stack([g[..., 0] * 9, q * 1., g[..., 1] * 9], -1))) + np.where(q == 4, -.006, .002), g[..., 1]], -1)
+            j = len(m.P); m.grid(f, len(i) - 1, 4, lambda V: col(V), GROUND, solid=False); q_ = np.linalg.norm(m.P[-1][..., None, [0, 2]] - p[i][None, None], axis=-1).min(-1); m.G[-1] = m.G[-1] + .10 + .39 * np.clip(1 - q_ / (.12 + .75 * wide[i].mean()), 0, 1); m.N[-1] = m.N[-1] * np.where(m.N[-1][..., 1:2] < 0, -1, 1)
+            for _ in range(int(rng.poisson(len(i) * .19 * .8))):          # and what was heavy enough to stay: pebbles, a mussel here and there
+                k = int(rng.integers(len(i))); q = rng.uniform(.35, .95); g = p[i][k] + o[i][k] * (w[k] * q + .03); y = float(lies(g[0], g[1], False)) + h[k] * float(np.interp(q, Q, rise))
+                with m.at((g[0], y, g[1]), yaw=rng.uniform(0, 360)):
+                    if rng.random() < .22: underfoot.shell(m, rng, rng.uniform(.04, .06))
+                    else: b = rng.uniform(.012, .038) * rng.uniform(.6, 1.2); fields.boulder(m, (b, b * rng.uniform(.5, .8), b * rng.uniform(.65, 1)), rng, rng.uniform(0, 90), rgb('#857b6b') * rng.uniform(.75, 1.25), 6, 3, solid=False)
 
 
 def tracks(m, rng):
@@ -925,7 +963,7 @@ def dial(m):
     m.lathe([(.055, .06), (.055, .118), (.045, .130), (0, .134)], '#1d2836', METAL, 24, **o)
 
 
-CHALKED = {0: ('#26221f', .16, '96 STEPS'), 1: ('#234a6b', .13, 'TOMAS GOT 97'), 2: ('#26221f', .10, 'TOMAS WAS LATE'), 6: ('#7d2f1d', .12, 'OSKAR SAT DOWN HERE'), 10: ('#26221f', .12, 'INES KNOWS A SHORT CUT'), 11: ('#7d2f1d', .13, "SHE WON'T TELL"), 12: ('#26221f', .13, 'NEARLY'), 13: ('#234a6b', .13, 'HOLD YOUR EARS!')}
+CHALKED = {0: ('#26221f', .16, '96 STEPS'), 1: ('#234a6b', .13, 'TOMAS GOT 97'), 2: ('#26221f', .10, 'TOMAS WAS LATE'), 6: ('#7d2f1d', .12, 'OSKAR SAT DOWN HERE'), 10: ('#26221f', .12, 'INES KNOWS A SHORT CUT'), 11: ('#7d2f1d', .13, "SHE WON'T TELL"), 12: ('#26221f', .13, 'NEARLY'), 13: ('#234a6b', .095, 'HOLD YOUR/EARS!')}          # there's a window in the way
 COMING_DOWN = {15: ('#26221f', 'DID YOU', 'RING IT?'), 13: ('#234a6b', 'TOMAS SLID', 'FROM HERE'), 11: ('#234a6b', 'TO HERE'), 6: ('#7d2f1d', 'OSKAR?', 'COME ON'), 2: ('#234a6b', 'STILL 97')}          # on the wall ahead of you at the foot of a flight, where nobody climbing would look
 
 
@@ -955,7 +993,7 @@ def tower(m, x, z, rng):
                     m.box((.3, 3.1, .3), STN, STONE, .05, pos=(2.6, 17.6 + 1.9, .02), solid=False)
                     m.box((1.5, .16, .4), STN, STONE, .04, pos=(1.62, 18.05, .05), solid=False); m.box((1.5, .16, .4), STN, STONE, .04, pos=(3.57, 18.05, .05), solid=False)
                     if side in (0, 3):                         # clock faces, stopped at the hour the valves closed
-                        with m.at((W / 2, 12.9, .020), pitch=90, scale=1.25): dial(m)
+                        with m.at((W / 2, 12.9, .020), pitch=90, scale=1.25), m.tag('dial'): dial(m)
         m.refine(j0, lambda k: .45 if k == PLASTER else None)          # so the light is asked for as often on the broad pieces as on the slivers round an arch
         quoins(m, W, W, 17.1)
         # spire: eight sides, tiled in bands
@@ -1010,7 +1048,9 @@ def tower(m, x, z, rng):
                     for a_, b_, c_, d_ in ((.449, .481, -.08, 1.0), (.47, 1.06, .489, .521)): m.box((b_ - a_, .012, d_ - c_), '#6a6152', STONE, 0, pos=(1.05 + (a_ + b_) / 2, -.0115, -2.05 + (c_ + d_) / 2), solid=False)
                 if j == 0 and k in CHALKED:                   # written on the way up, by people who write to you now
                     c_, h_, words = CHALKED[k]
-                    with m.at((-1.0, 1.36 if k != 10 else .98, -2.0478), roll=math.degrees(math.atan2(fy / n, .35))): church.chalk(m, words, h_, rng, c_, 2.05)
+                    with m.at((-1.0, 1.36 if k != 10 else .98, -2.0478), roll=math.degrees(math.atan2(fy / n, .35))):
+                        for q, w_ in enumerate(words.split('/')):
+                            with m.at((.06 * q, -.17 * q, 0)): church.chalk(m, w_, h_, rng, c_, 2.05)
                 if j == 0 and k in COMING_DOWN:
                     r_ = np.random.default_rng(700 + k); c_, *lines = COMING_DOWN[k]
                     for q, words in enumerate(lines):
@@ -1121,6 +1161,7 @@ def civic():
     m.box((.47, 7.9, 5.0), CREAM, PLASTER, .02, pos=(-6.775, SQUARE + 3.95, -17.2))          # built up between the two, and roofed like the church: nobody could have got in there to plaster it
     for s in (-1, 1):
         with m.at((-6.775, SQUARE + 8.80, -17.6 + s * 1.38), pitch=34 * s): m.box((.47, .14, 3.36), STN, STONE, .02, solid=False)
+        x = -6.775 + s * .230; q = np.array([(x, SQUARE + 7.86, -17.6 - s * 2.72), (x, SQUARE + 7.86, -17.6 + s * 2.72), (x, SQUARE + 9.68, -17.6)]); m.tris([q if np.cross(q[1] - q[0], q[2] - q[0])[0] * s < 0 else q[[0, 2, 1]]], [[(s, 0, 0)] * 3], CREAM, PLASTER)          # and walled up to it
     return m
 
 
@@ -1162,10 +1203,9 @@ def walls():
     return m
 
 
-def houses(which):
-    m = Mesh()
+def plots():
     U, Q, Lw, K = UPPER, SQUARE, LOWER, QUAY
-    a = dict(
+    return dict(
         upper=[
             dict(x=-30, z=-51, base=U, w=8, d=7, n=2, yaw=0, wall=OCHRE, shut=GREEN, seed=1, door=.3),
             dict(x=-20.6, z=-52, base=U, w=9, d=8, n=2, yaw=0, wall=CHALK, shut=BLUE, seed=2, door=.75, inside='school', door_color='#a4412f', roof=TERRA2, name='SCHOOL', holes=[(.7, .55, .13, 1)]),
@@ -1207,8 +1247,12 @@ def houses(which):
             dict(x=-51.5, z=33.4, base=float(hill(33.4)) + .5, w=8.6, d=8, n=2, yaw=90, wall=OCHRE, shut=BLUE, seed=47, door=.6, holes=[(.4, .5, .22, 1)]),
         ],
         quay=[dict(x=31, z=43.4, base=K, w=9, d=8, n=3, yaw=-90, wall=CREAM, shut=GREEN, seed=50, door=.5, inside='mill', roof=TERRA2)],
-    )[which]
-    for h in a:
+    )
+
+
+def houses(which):
+    m = Mesh(); K = QUAY
+    for h in plots()[which]:
         with m.tag(f"house {which} {h['seed']}"): house(m, **h)
     if which == 'quay':
         with m.at((31.6, K + 1.86, 52.6)), m.tag('waterwheel'): pr.waterwheel(m, np.random.default_rng(9), R=4.4)          # it stands in the river, off the quay
@@ -1773,7 +1817,7 @@ def plainer(P, N, err):
     return first[fewer(i, np.ascontiguousarray(p[first], np.float32), np.ascontiguousarray(n[first], np.float32), np.full(3, .004), err).astype(int)]
 
 
-STOUT = 'lamp', 'barrel', 'well', 'crate', 'trestle', 'sign'
+STOUT = dict(lamp=.005, barrel=.02, well=.02, crate=.02, trestle=.02, sign=.02, dial=.003)          # and how plain it may get there, in metres
 
 def lite(built):
     """The town twice more, without weed or trim: `lite` shows in the pools, `cast` is shape alone and stops the sun."""
@@ -1795,16 +1839,16 @@ def lite(built):
             q = np.flatnonzero(k & ~stout[piece]); q = np.concatenate([(np.arange(i * 3, e * 3) if e - i < 12 else i * 3 + plainer(P[i:e], N[i:e], .015)) for i, e in zip(*(lambda s: (q[s], q[np.append(s[1:], len(q)) - 1] + 1))(np.flatnonzero(np.diff(piece[q], prepend=-1))))])          # never a face alone: that leaves a slit
             m.K.append(K[q[::3] // 3])
             for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(m, l).append(x[q // 3, q % 3].reshape(-1, *x.shape[1:]))
-            for i, e in ((i, e) for t, i, e in src.tags if t in STOUT):          # those in few faces: a pool shows no more
+            for i, e, fine in ((i, e, STOUT[t]) for t, i, e in src.tags if t in STOUT):          # those in few faces: a pool shows no more
                 q = np.flatnonzero(k & (piece >= i) & (piece < e) & stout[piece])
                 if len(q) == 0: continue
-                c_ = plainer(P[q], N[q], .02); w = (q[c_ // 3], c_ % 3); m.K.append(K[w[0][::3]])
+                c_ = plainer(P[q], N[q], fine); w = (q[c_ // 3], c_ % 3); m.K.append(K[w[0][::3]])
                 for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(m, l).append(x[w].reshape(-1, *x.shape[1:]))
             # for the sun, what is made of many small faces is drawn with fewer: only leave some out and light gets in
             ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
-            no = getattr(src, 'shadeless', ())
+            no = getattr(src, 'shadeless', ()); thin = {j for t, i, e in src.tags if t == 'chair' and n == 'props' for j in range(i, e)}          # these stand in the sun
             for j, (i, e) in enumerate(zip(ends, ends[1:])):
-                if j in no and (K[i] != PLASTER or a[i:e].sum() < .5) or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16): continue          # slats shut out the sun together
+                if j not in thin and (j in no and (K[i] != PLASTER or a[i:e].sum() < .5) or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16)): continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
             back = np.array([.88, -.10, -.39]) * (.13 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own. Not a door or a chair, thinner than that: the sun would get in between them and their shadows
             k = np.concatenate(keep)
@@ -1827,7 +1871,7 @@ def lite(built):
     yield 'cast_land', c
 
 
-PROBE = dict(lo=(-61, -28.5, -100), step=(2.0, 1.5, 2.0), n=(56, 24, 82))
+PROBE = dict(lo=[-61., -28.5, -100.], n=[112, 24, 164], step=[1., 1.5, 1.])          # a metre apart: in an alley two metres wide, two apart would let the open street's light in
 
 def probe(job):
     """Light at points in the air, for things that move."""
@@ -1884,8 +1928,14 @@ HALLS = [(36.5, -3.6, 5, 5.4), (-20.6, -52, 5.4, 5), (-18.8, 31.2, 5.4, 4.5), (2
 
 def walled(p, n, k): return (np.floor(k + .5) == PLASTER) & (np.abs(n[:, 1]) < .3) & np.any([(np.abs(p[:, 0] + n[:, 0] * .3 - x) < u - .3) & (np.abs(p[:, 2] + n[:, 2] * .3 - z) < v - .3) for x, z, u, v in HALLS], 0)          # painted walls you can stand between
 
+MESH = {}                # what is to be baked: the workers see it where it lies, and nobody gets a copy
+
 def bake(job):
-    name, m, rays, gl = job; sc = lit(load_glow(gl))
+    name, out = bake_(job); return name, {k: {l: a.astype(np.int32 if l == 'i' else np.float32) if isinstance(a, np.ndarray) else a for l, a in d.items()} for k, d in out.items()}
+
+
+def bake_(job):
+    name, rays, gl = job; m = MESH[name]; sc = lit(load_glow(gl))
     if name[:4] in ('lite', 'cast'):
         d = finish(m, sc, 6.0, 12)
         if name[:4] == 'lite':                                # so few corners, and most of them buried in the street or in the next wall: they take the light of the middles of their faces
@@ -1945,11 +1995,12 @@ if __name__ == '__main__':
         occN = np.concatenate([np.concatenate([p for p, k in zip(m.N, b) if k]).astype('f4') for (n, m, _), b in zip(built, block)])
         fl = (np.cross(occP[:, 1] - occP[:, 0], occP[:, 2] - occP[:, 0]) * occN.sum(1)).sum(1) < 0; occP[fl] = occP[fl][:, ::-1]          # so a ray can tell the outside of a thing from the inside
         lamps = [(l, 4.4) for l in marks['lamps']]; gl = '../build/cache/glow.npy'
+    todo = [(n, rays, gl) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))]; MESH.update({n: slim(m) for n, m, _ in fresh}); plain = list(lite(built)); MESH.update({n: slim(m) for n, m in plain}); todo += [(n, 12, gl) for n, _ in plain]; del built, fresh, block, fl, plain; gc.collect()
     ALL = Scene(occP, occC, lamps); del occC; ctypes.CDLL('libc.so.6').malloc_trim(0); ALL.s.run(np.zeros((1, 3), np.float32), np.array([[0, 1, 0]], np.float32))
     with Pool(int(os.environ.get('JOBS', 4))) as pool:
         watch(pool)
         if same or not sys.argv[3:] or not os.path.exists(gl): glow(pool, occP, occN, gl); print('glow %.1fs' % (time.time() - t))
-        res = dict(pool.imap_unordered(bake, [(n, m, rays, gl) for n, m, _ in sorted(fresh, key=lambda b: -sum(map(len, b[1].P)))] + [(n, m, 12, gl) for n, m in lite(built)], chunksize=1))
+        del occP, occN; res = dict(pool.imap_unordered(bake, todo, chunksize=1))
         if same or not sys.argv[3:]:                  # a stack of slices, buried points borrowing from their neighbours
             v = np.concatenate(pool.map(probe, [(k, gl) for k in range(4)])); bad, v = v[..., 3] > .5, v[..., :3]; best = np.zeros(bad.shape + (1,)); w = np.zeros_like(v)
             gz, gx = np.meshgrid(*(PROBE['lo'][i_] + (np.arange(PROBE['n'][i_]) + .5) * PROBE['step'][i_] for i_ in (2, 0)), indexing='ij'); hall = np.zeros(gz.shape)

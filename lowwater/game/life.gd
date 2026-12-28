@@ -50,7 +50,7 @@ func hang_bell() -> void:
 func _ready() -> void:
 	hang_bell()
 	for i in 9: gulls.append(Gull.new(self, i))
-	for i in 14: var f := World.thing("fish", self); f.visible = false; fish.append({n = f, at = Vector3.ZERO, t = randf() * 4.0, y = 0.0})
+	for i in 14: var f := World.thing("fish", self); f.visible = false; fish.append({n = f, at = Vector3.ZERO, t = randf() * 4.0, y = 0.0, tired = 0.0})
 	flies = MultiMeshInstance3D.new(); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; var hl := halo(Color(0.86, 1.0, 0.45), 0.16, 1.0); mm.mesh = hl.mesh; var fm: StandardMaterial3D = hl.material_override; fm.vertex_color_use_as_albedo = true; mm.instance_count = 90; flies.multimesh = mm; flies.material_override = fm; hl.free()
 	flies.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; flies.custom_aabb = AABB(Vector3(-200, -40, -200), Vector3(400, 80, 400)); add_child(flies)
 	for i in 90: fly_at.append(Vector3(randf_range(-9, 9), randf_range(0.8, 2.6), randf_range(-93, -72)) if i < 50 else Vector3(randf_range(-22, 22), randf_range(-16.8, -14.5), randf_range(-16, 14)))
@@ -64,8 +64,7 @@ func _ready() -> void:
 	if dam: var g: Array = World.it.marks.spill[1]; dam.position = Vector3(g[0], g[1], g[2]); dam.pitch_scale = 0.8
 
 ## Roofs come up out of the lake, and complain.
-func surfaced(y0: float, y: float) -> void:
-	for a: Array in World.it.marks.perches: if y0 >= a[1] and y < a[1] and t - groaned > 2.0: groaned = t; var p := Vector3(a[0], a[1], a[2]); Sound.at("groan", p, -4, randf_range(0.6, 0.85), 20); Sound.at("splash", p, -4, 0.7, 20); Fx.splash(p, 3.0)
+func surfaced(y0: float, y: float) -> void: for a: Array in World.it.marks.perches: if y0 >= a[1] and y < a[1] and t - groaned > 2.0: groaned = t; var p := Vector3(a[0], a[1], a[2]); Sound.at("groan", p, -4, randf_range(0.6, 0.85), 20); Sound.at("splash", p, -4, 0.7, 20); Fx.splash(p, 3.0)
 
 ## Where does the water begin? One look a frame, round about and further out each time.
 func lap_edge(d: float) -> void:
@@ -78,9 +77,6 @@ func lap_edge(d: float) -> void:
 	edge.volume_db = move_toward(edge.volume_db, (-5.0 if rising else -14.0) if on else -70.0, d * 14.0); var g: Array = World.it.marks.spill[1]; var from := Vector3(-190, -20, 57) if rising else Vector3(g[0], g[1], g[2])          # out through the gates; back down the river
 	if dam.position != from and dam.volume_db < -60.0: dam.position = from
 	dam.volume_db = move_toward(dam.volume_db, (minf(2.0 + Main.it.haste * 0.3, 6.0) if rising else 0.0) if (rising or falling) and dam.position == from else -70.0, d * (14.0 if rising else 20.0))
-
-func startle(p: Vector3, r: float) -> void:
-	for g: Gull in gulls: if g.perch >= 0 and g.p.distance_to(p) < r * 0.6: g.up_from(p)
 
 ## A gull. It wheels over the town, comes down on a chimney or a post for a while, and goes when you come too near.
 class Gull:
@@ -147,7 +143,7 @@ func strand() -> void:                                # the lake has just left: 
 	for f in fish:
 		for tries in 8:
 			var p := World.it.ground(Vector3(randf_range(-30, 24), -9, randf_range(-12, 14)))
-			if absf(p.y + 17.5) < 0.6: f.at = p + Vector3.UP * 0.05; f.y = randf() * TAU; f.n.visible = true; break
+			if absf(p.y + 17.5) < 0.6: f.at = p + Vector3.UP * 0.05; f.y = randf() * TAU; f.tired = randf(); f.n.visible = true; break
 
 func boats_out() -> void:
 	for i in 70:
@@ -158,12 +154,13 @@ func _process(d: float) -> void:
 	if swing > 0.0:
 		var stroke := floori(swing_t * 2.5 / PI - 0.5); swing_t += d; swing = maxf(swing - d * (0.02 + swing * 0.22), 0.0); bell.rotation.x = sin(swing_t * 2.5) * swing; clapper.rotation.x = -bell.rotation.x * 0.7 + sin(swing_t * 2.5 - 0.9) * swing * 1.36
 		if floori(swing_t * 2.5 / PI - 0.5) > stroke and swing > 0.12: Sound.at("churchbell", bell.global_position, -4.0 + 1.5 * linear_to_db(swing / 0.55), 1, 40)          # it speaks at the end of each swing, where the clapper catches it up
-	t += d; var w := World.it; var e := w.evening; var night := smoothstep(0.6, 0.95, e)
+	t += d; if Engine.get_process_frames() % 20 == 0: get_tree().call_group("items", "lies")
+	var w := World.it; var e := w.evening; var night := smoothstep(0.6, 0.95, e)
 	for g: Gull in gulls: g.fly(d, t, e)
 	for f in fish:
 		if not f.n.visible: continue
-		f.t -= d; if f.t < -0.45: f.t = randf_range(1.0, 7.0); f.y += randf_range(-1, 1); Sound.at("flop", f.at, -4, 1, 3)
-		var k: float = clampf(-f.t / 0.45, 0, 1); f.n.position = f.at + Vector3.UP * sin(k * PI) * 0.16; f.n.basis = Basis(Vector3.UP, f.y + sin(k * 14.0) * 0.5) * Basis(Vector3.BACK, PI / 2)
+		f.t -= d; if f.t < -0.45: f.t = randf_range(1.0, 7.0) * (1.0 + f.tired); f.tired += 0.35; f.y += randf_range(-1, 1); Sound.at("flop", f.at, -4.0 - minf(f.tired, 6.0), 1, 3)
+		var k: float = clampf(-f.t / 0.45, 0, 1); f.n.position = f.at + Vector3.UP * sin(k * PI) * 0.16 / (1.0 + f.tired * 0.2); f.n.basis = Basis(Vector3.UP, f.y + sin(k * 14.0) * 0.5) * Basis(Vector3.BACK, PI / 2)
 		if rising and w.water > f.at.y: f.n.visible = false          # not while it falls: they lie there before it has quite gone
 	flies.visible = e > 0.55
 	if flies.visible:

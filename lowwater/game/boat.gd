@@ -151,8 +151,7 @@ func _physics_process(d: float) -> void:
 func cargo() -> Array:
 	return get_tree().get_nodes_in_group("items").filter(func(i: Item) -> bool: return i.where == "" and i.get_parent() == get_parent() and holds(i.global_position))
 func holds(at: Vector3) -> bool: var q := global_transform.affine_inverse() * at; return absf(q.x) < 1.1 and absf(q.z) < 2.8 and q.y > 0.0 and q.y < 1.5
-func go_home() -> void:
-	var with := cargo(); var was := global_position; s = 0.0; speed = 0.0; place(); for i: Item in with: i.global_position += global_position - was
+func go_home() -> void: var with := cargo(); var was := global_position; s = 0.0; speed = 0.0; place(); for i: Item in with: i.global_position += global_position - was
 
 func swing() -> void:
 	var tilt := -0.16 * (1.0 - plank_a * plank_a) + plank_a * plank_a * plank_down()

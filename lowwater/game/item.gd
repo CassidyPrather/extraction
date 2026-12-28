@@ -19,8 +19,7 @@ const FLOATS := ["tin", "clock", "bottle", "flask", "balsam", "spoon", "redball"
 var above := false                    # the water, just now
 var extras: Array[MeshInstance3D] = []
 
-static func make(p: String, m := 0.4) -> Item:
-	var i := Item.new(); i.build(p, m); return i
+static func make(p: String, m := 0.4) -> Item: var i := Item.new(); i.build(p, m); return i
 
 func build(p: String, m: float) -> void:
 	part = p; name = p; mass = m; add_to_group("items"); collision_layer = 2; collision_mask = 1 | 2; contact_monitor = true; max_contacts_reported = 4
@@ -41,7 +40,6 @@ func _physics_process(_d: float) -> void:
 		dry = w
 	vel_was = linear_velocity; var over := global_position.y - World.it.water; var fell := over < 0.0 and above; above = over > 0.05 or above and over >= 0.0
 	if fell and where == "" and not freeze and vel_was.y < -0.8: Sound.at("dip" if mass < 2.0 else "splash", global_position, clampf(linear_to_db(-vel_was.y / 5.0), -14, 0), 1.0, 5); Fx.splash(global_position, clampf(mass, 0.3, 1.2))
-
 	var k := 0.0 if freeze or Main.it.boat.holds(global_position) else clampf(0.5 - (to_global(mid).y - World.it.water) / (2.0 * half), 0.0, 1.0)          # how much of it is under
 	if k > 0.0 or gravity_scale < 1.0:
 		var light := part in FLOATS; gravity_scale = 1.0 - k * (1.7 if light else 0.2); linear_damp = 0.4 + k * (3.0 if light else 4.5); angular_damp = 1.5 + 3.0 * k; if light and k > 0.0: sleeping = false
@@ -83,4 +81,18 @@ func taken(h: Hand) -> void:
 	hand = h; where = "hand"; freeze = true; collision_layer = 0; inside(1.0)
 func dropped() -> void: dry = Vector3.INF; hand = null; where = ""; freeze = false; collision_layer = 2; inside(0.0)
 func tick(_h: Hand, _d: float) -> void: pass
+
+## What lies still darkens what it lies on: the light in the town was reckoned without it. Asked a few times a second.
+var blot: MeshInstance3D; var laid := Transform3D.IDENTITY; var lain := false; static var dark := ShaderMaterial.new()
+func lies() -> void:
+	var on := (freeze or sleeping) and where in ["", "shelf"] and is_visible_in_tree(); if on == lain and (not on or global_transform.is_equal_approx(laid)): return
+	lain = on; laid = global_transform; if blot: blot.visible = false
+	var c := to_global(mid); var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c, c + Vector3.DOWN * 0.6, 1)) if on else {}; if h.is_empty(): return
+	var best := INF; var box := Vector4.ZERO; var off := Vector2.ZERO; var at := Transform3D.IDENTITY
+	for k in 12:                                           # the smallest box round it
+		var e := Basis(Quaternion(Vector3.UP, h.normal)) * Basis(Vector3.UP, k * PI / 24.0); var lo := Vector2.INF; var hi := -lo; var a := lo; var b := hi
+		for q in pts: var p: Vector3 = (to_global(q) - h.position) * e; var v := Vector2(p.x, p.z); lo = lo.min(v); hi = hi.max(v); if p.y < 0.025: a = a.min(v); b = b.max(v)
+		var s := (hi - lo) * 0.5; if a.x < INF and s.x * s.y < best: best = s.x * s.y; var m := (lo + hi) * 0.5; box = Vector4((b.x - a.x) * 0.5, (b.y - a.y) * 0.5, s.x, s.y); off = (a + b) * 0.5 - m; at = Transform3D(e * Basis.from_scale(Vector3(s.x + 0.08, 1, s.y + 0.08)), h.position + e * Vector3(m.x, 0.003, m.y))
+	if blot == null and best < INF: dark.shader = load("res://shaders/lies.gdshader"); blot = MeshInstance3D.new(); blot.mesh = PlaneMesh.new(); blot.material_override = dark; blot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(blot)
+	if best < INF: blot.visible = true; blot.global_transform = at; blot.set_instance_shader_parameter("box", box); blot.set_instance_shader_parameter("off", off)
 func can_bag() -> bool: return not heavy and part not in ["lantern", "cartridge_box"]

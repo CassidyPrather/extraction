@@ -154,7 +154,8 @@ const vec4 HALL[7] = vec4[](vec4(36.5, -3.6, 4.0, 4.5), vec4(-20.6, -52.0, 4.5, 
 const vec4 WAS[7] = vec4[](vec4(0.52, 0.30, 0.15, -17.5), vec4(0.30, 0.40, 0.31, -10.5), vec4(0.55, 0.36, 0.27, -21.5), vec4(0.50, 0.42, 0.20, -21.5), vec4(0.42, 0.33, 0.20, -25.0), vec4(0.33, 0.40, 0.46, -17.5), vec4(0.45, 0.36, 0.24, -17.5));
 // How much of the sky is left to the ground just beside what stands on it (tools/touch.py).
 float touch(vec3 wp, vec3 n) {
-	vec2 at = wp.xz; if (wp.y < -5.0) for (int i = 0; i < 5; i++) if (wp.y > WAS[i].w + 2.0 && max(abs(wp.x - HALL[i].x), abs(wp.z - HALL[i].y)) < 4.8) at += vec2(20.0 + 10.0 * float(i), -90.0) - HALL[i].xy;          // upstairs has a map of its own
+	vec2 at = wp.xz; if (wp.y < -5.0) for (int i = 0; i < 5; i++) if (wp.y > WAS[i].w + 2.0 && max(abs(wp.x - HALL[i].x), abs(wp.z - HALL[i].y)) < 4.8) at += (i < 4 ? vec2(20.0 + 10.0 * float(i), -90.0) : vec2(40.0, -80.0)) - HALL[i].xy;          // upstairs has a map of its own
+	if (abs(wp.y + 16.69) < 0.2 && distance(wp.xz, vec2(19.5, 3.6)) < 3.4) at += vec2(30.5, -83.6);          // and so has the bandstand
 	vec2 q = (at + vec2(62.0, 98.0)) / vec2(124.0, 162.0); float f = texture(g_touch, q).r;
 	if (n.y < 0.5 || abs(q.x - 0.5) > 0.499 || abs(q.y - 0.5) > 0.499) return 1.0;
 	vec2 h = texelFetch(g_touch, ivec2(q * vec2(2480.0, 3240.0)), 0).ba; float up = wp.y + 30.0 - dot(h, vec2(65280.0, 255.0)) * 40.0 / 65535.0; return mix(1.0, f, 0.9 * smoothstep(-0.12, -0.05, up) * smoothstep(0.045, 0.020, up));
@@ -235,6 +236,11 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);
+		if (kind.x > 5.05) {                             // heaped against a wall: fine stuff, never trodden, and it dried down in steps
+			float up_ = smoothstep(0.0, 0.45, (kind.x - 5.1) * 2.5 + (fine.r - 0.5) * 0.5), hy = wp.y / 0.021 + broad.r * 1.6 + fine.g * 0.5, fw = fwidth(hy);
+			vec3 heap = col.rgb * col.rgb * vec3(1.62, 1.50, 1.28) * (0.80 + 0.28 * fine.b + 0.16 * broad.g); heap *= 1.0 - 0.20 * smoothstep(0.55, 0.95, abs(fract(hy) * 2.0 - 1.0)) * smoothstep(0.7, 0.2, fw);
+			c = mix(c, heap, up_); buried = up_; o.normal = normalize(mix(o.normal, normalize(n + vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.35), up_));
+		}
 		float drowned = smoothstep(0.7, -0.3, wp.y) * max(max(smoothstep(58.0, 74.0, wp.z), smoothstep(-60.0, -68.0, wp.z)), max(smoothstep(46.0, 62.0, wp.x), smoothstep(-60.0, -70.0, wp.x)));
 		if (drowned > 0.0) {                             // every level the lake ever stood at cut its own small step, and left a line of shells on the lip
 			c = mix(c, fields(c, wp.xz, 1.0), 0.62 * drowned * smoothstep(58.0, 74.0, wp.z));
@@ -328,7 +334,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 			float damp = smoothstep(0.70, 0.25, baked.x) * smoothstep(0.03, 0.14, baked.x);                       // corners out of doors; a dark room isn't one
 			if (k == 1 || k == 2 || k == 3 || k == 13) grow = smoothstep(0.66, 0.70, broad.r * 0.66 + fine.g * 0.16 + 0.30 * damp - (k == 1 ? 0.10 : 0.0)) * 0.8;                // on plaster it keeps to the damp, and has an edge
 			if (k != 5 && k != 10) grow *= smoothstep(0.05, 0.24, baked.x);                       // nothing green grows in the dark: not under floorboards, not behind a cupboard
-			c = mix(c, vec3(0.085, 0.120, 0.052) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.58 : k == 11 ? 0.20 : k == 10 ? 0.30 * buried : k == 5 ? 0.30 : 0.72));
+			c = mix(c, vec3(0.085, 0.120, 0.052) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.58 : k == 11 ? 0.20 : k == 10 ? 0.30 * buried : k == 5 ? 0.30 * (1.0 - buried) : 0.72));
 			if (k != 0 || kind.y < 0.5) c = mix(c, c * vec3(0.62, 0.90, 0.92), smoothstep(-5.0, -26.0, wp.y) * 0.62);   // colour tells you depth
 			if (k != 10 && k != 5 && k != 0) c = mix(c, vec3(0.33, 0.27, 0.17) * (0.7 + 0.5 * fine.b), up * below * (k == 3 || k == 13 || k == 2 ? smoothstep(0.58, 0.61, broad.r * 0.70 + fine.b * 0.17 + 0.14 * damp) * 0.72 : smoothstep(0.38, 0.72, broad.r * 0.62 + fine.b * 0.38) * (k == 11 ? 0.30 : 0.62)));
 		}
@@ -358,6 +364,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	vec3 r = reflect(-v, o.normal); float down = smoothstep(0.30, -0.25, r.y); r.y = k == 7 && lake ? max(r.y, 0.0) : abs(r.y);
 	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
 	float gleam = k == 7 ? smoothstep(2.0, 3.2, c.g / max(c.b, 0.004)) * smoothstep(2.6, 2.1, c.r / max(c.g, 0.004)) : 0.0;                  // brass and gilt: bare, not enamelled
+	if (k == 6) shine *= 0.28;          // weed is slimy, not glazed
 	shine = mix(shine, (0.62 + 0.45 * fr) * (1.0 - 0.80 * down), gleam); e *= 1.0 - 0.35 * gleam;
 	if (k == 7 && lake) shine *= 1.0 - 0.65 * down * (1.0 - gleam);          // below eye level it has the ground in it
 	if (shine > 0.004) e += sky_with(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0, 0.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * (1.0 - 0.30 * puddle) * smoothstep(0.05, 0.55, sk) * (1.0 - puddle * street(wp));          // poolsky.gdshader lays the sky on the pools, wherever nothing is mirrored in front of it
@@ -373,10 +380,10 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 
 Paint paint(vec3 wp, vec3 n, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lake) { return paint_at(wp, n, wp, n, eye, col, baked, kind, lake); }
 
-float caustic(vec3 wp) {
+float caustic(vec3 wp, float px) {          // px: how much of the bed one pixel takes in
 	vec2 p = wp.xz * 0.23 + wp.y * 0.05;
 	float a = texture(g_noise, p + TIME * 0.02).g, b = texture(g_noise, p * 1.13 - TIME * 0.017).g;
-	return pow(max(1.0 - abs(a - b) * 2.0, 0.0), 14.0);
+	return mix(pow(max(1.0 - abs(a - b) * 2.0, 0.0), 14.0), 0.16, smoothstep(0.010, 0.045, px));          // threads too thin to draw are only light
 }
 
 // rgb and how much of it lies between the eye and the point: lake water, then air

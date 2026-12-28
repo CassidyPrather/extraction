@@ -13,7 +13,7 @@ const EYES := 13.0
 static var glows := {}                            # plain materials that shine, and how bright each is by day
 var marks_y := -17.5              # where the boat comes to rest
 # street height -> what its pools can see
-const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.0: ["lite_square", "lite_low"], -10.5: ["lite_low"]}
+const POOLS := {-17.5: ["lite_square"], -21.5: ["lite_square", "lite_low"], -25.0: ["lite_square", "lite_low"], -10.5: ["lite_low", "lite_square"]}
 
 var evening := 0.0
 var water := FULL

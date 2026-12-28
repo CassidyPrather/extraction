@@ -22,8 +22,7 @@ func _process(_d: float) -> void:
 	out = under; lamp.visible = not out; World.it.globe.set_shader_parameter("lit", 0.0 if out else 1.0); for q in get_children(): if q.name == "flame": q.visible = not out
 	Sound.at("dip" if out else "lantern", global_position, -4)
 
-func nudge(k: float) -> void:
-	if where == "hand": step = -step; rate += Main.it.rig.velocity.cross(Vector3.UP).normalized() * step * k          # a footstep; on the belt it hangs against you
+func nudge(k: float) -> void: if where == "hand": step = -step; rate += Main.it.rig.velocity.cross(Vector3.UP).normalized() * step * k          # a footstep; on the belt it hangs against you
 
 func tick(h: Hand, d: float) -> void:
 	d = minf(d, 0.03); if d <= 0.0: return

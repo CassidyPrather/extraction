@@ -211,7 +211,7 @@ func played(p: Vector3) -> void:                          # the cornet, at the t
 ## ---- what the rest asks for ----
 func may_sail() -> bool: return clock < 0.0 or clock >= 720.0
 func noise(p: Vector3, r: float) -> void:
-	life.startle(p, r)
+	for g: Life.Gull in life.gulls: if g.perch >= 0 and g.p.distance_to(p) < r * 0.6: g.up_from(p)
 	for h in herons: h.hear(p, r)
 func at_shelf() -> bool: return rig.head().distance_to(letters.slot(2)) < 2.6
 ## What a hand can hold that isn't a thing: the quilt, the rope of the church bell.
