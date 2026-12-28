@@ -22,15 +22,15 @@ void vertex() {
 		VERTEX = p + vec3(0.24, 0.03, 0.0) * step(0.001, s); NORMAL = n;
 	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	vec3 at = wp + wn * 0.1;
+	vec3 at = wp + wn * 0.1; float indoors = 0.0;
 	for (int i = 0; i < 7; i++) {                           // the volume is coarser than a wall is thick: indoors, ask only the points that are indoors too
 		if (wp.y < room_y[i].x || wp.y > room_y[i].y) continue;
-		vec2 d = room[i].zw - abs(wp.xz - room[i].xy); float k = smoothstep(-0.35, 0.0, min(d.x, d.y));
+		vec2 d = room[i].zw - abs(wp.xz - room[i].xy); float k = smoothstep(-0.35, 0.0, min(d.x, d.y)); indoors = max(indoors, k);
 		at.xz = mix(at.xz, clamp(at.xz, room_at[i].xy, room_at[i].zw), k); at.y = mix(at.y, max(at.y, room_y[i].z), k);
 	}
 	vec3 q = (at - probe_lo) / probe_size;
 	light = textureLod(probe, clamp(q.xzy, 0.004, 0.996), 0.0).rgb; light *= light;
-	if (wp.y > -9.0 && wp.z > -80.0) light = mix(light, vec3(1.0, 0.1, 0.0), smoothstep(-9.0, -5.0, wp.y));
+	if (wp.y > -9.0 && wp.z > -80.0) light = mix(light, vec3(1.0, 0.1, 0.0), smoothstep(-9.0, -5.0, wp.y) * (1.0 - indoors));          // but not on the stairs of the tower, nor in a loft
 }
 void fragment() {
 	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz;

@@ -568,8 +568,10 @@ def put(m, k, x, z, yaw, rng, y=.03, **q):
     with m.at((x, y, z), yaw=yaw + rng.normal(0, 2) * (.3 if k == 'shelf' else 1)): furniture(m, k, rng, **q)
 
 
-def sign_bread(m): pr.shop_sign(m, 'pretzel', '#6d3527', np.random.default_rng(3))
-def sign_mortar(m): pr.shop_sign(m, 'mortar', GREEN, np.random.default_rng(4))
+def sign_bread(m):
+    with m.tag('sign'): pr.shop_sign(m, 'pretzel', '#6d3527', np.random.default_rng(3))
+def sign_mortar(m):
+    with m.tag('sign'): pr.shop_sign(m, 'mortar', GREEN, np.random.default_rng(4))
 
 
 def bandstand(m, x, y, z, rng):
@@ -710,7 +712,11 @@ def tracks(m, rng):
                 r = u; a = across[np.round(v * K).astype(int)]; w = np.interp(u, U, W) * (1 + .20 * (noise(np.stack([u * 14 + w0, u * 0, a * .5], -1)) - .5)) * s
                 q = np.sign(a) * (np.minimum(abs(a), 1) * w + np.maximum(abs(a) - 1, 0) * lip); x, z = o[0] + c * r - z_ * q, o[1] + z_ * r + c * q
                 h = np.interp(abs(a), at_, deep_) * np.interp(u, U, D) * (.85 + .4 * noise(np.stack([x * 7, x * 0, z * 7], -1))); return np.stack([x, h * k, z], -1)
-            for a, b, kind in ((0, 3, COBBLE), (3, 9, PLAIN), (9, K, COBBLE)): m.grid(lambda u, v: f(np.interp(1 - u, np.linspace(0, 1, len(U)), U), (a + (b - a) * v) / K), len(U) - 1, b - a, WET if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + 1., solid=False); up_()
+            for a, b, kind in ((0, 3, COBBLE), (3, 9, PLAIN), (9, K, COBBLE)):
+                m.grid(lambda u, v: f(np.interp(1 - u, np.linspace(0, 1, len(U)), U), (a + (b - a) * v) / K), len(U) - 1, b - a, WET if kind == PLAIN else '#85785f', kind, sway=lambda u, v: u * 0 + 1., solid=False)
+                if kind == PLAIN:          # the light comes down the middle, less under the walls, and the tread shows: one flat black and it's a shape cut out of paper
+                    P = m.P[-1]; x, z = P[..., 0] - o[0], P[..., 2] - o[1]; r, q = c * x + z_ * z, abs(c * z - z_ * x); m.C[-1] = m.C[-1] * (np.interp(q / (np.interp(r, U, W) * s), [0, .45, .8, 1], [2.7, 2.2, 1.1, .7]) * (1 + 1.6 * (1.05 - np.clip(np.interp(r, U, D), .8, 1.05)) / .25 * (W.max() > .05)))[..., None]
+                up_()
     def hub(o, k_):
         for a, b, kind, n_ in ((0, .118, PLAIN, 3), (.118, .19, COBBLE, 3)):
             def f(u, v, k=.55 * k_): r = a + (b - a) * v; t = 2 * math.pi * u; return np.stack([o[0] + r * np.cos(t), np.interp(r, [0, .05, .10, .118, .135, .16, .19], [-.030, -.030, -.030, 0, .007, .003, 0]) * k, o[1] + r * np.sin(t)], -1)
@@ -937,7 +943,7 @@ def tower(m, x, z, rng):
                     bel = [(.95, .5, 2.3, 3.4, .66), (2.9, .5, 4.25, 3.4, .66)]
                     with m.at((0, 17.6, 0)): m.wall(W, 4.2, bel, .5, CREAM, CHALK, PLASTER, PLASTER)
                     for (y, h, o) in ((17.2, .4, .28), (21.8, .45, .36), (4.3, .18, .1), (9.0, .18, .1)):
-                        m.box((W + 2 * o, h, .58 + o), STN, STONE, .06, pos=(W / 2, y + h / 2, (o - .58) / 2), solid=False)
+                        d_ = .58 if h > .3 else .42; m.box((W + 2 * o, h, d_ + o), STN, STONE, .06, pos=(W / 2, y + h / 2, (o - d_) / 2), solid=False)          # the thin ones stay inside the wall
                     m.box((W + .2, 1.0, .3), STN2, STONE, .06, pos=(W / 2, .5, .02), solid=False) if side else [m.box((W / 2 - .9, 1.0, .3), STN2, STONE, .06, pos=(q, .5, .02), solid=False) for q in ((W / 2 - .9) / 2, W - (W / 2 - .9) / 2)]
                     if side == 0:                             # cut stone round the door; the stair crosses behind its round head, so the head is filled, and the leaves stand under it, folded back on the wall
                         r3 = np.random.default_rng(96); c_ = W / 2; pr.arch(m, c_, 2.15, .85, .85, 9, .27, -.10, .15, STN, CHALK, r3)
@@ -1767,7 +1773,7 @@ def plainer(P, N, err):
     return first[fewer(i, np.ascontiguousarray(p[first], np.float32), np.ascontiguousarray(n[first], np.float32), np.full(3, .004), err).astype(int)]
 
 
-STOUT = 'lamp', 'barrel', 'well', 'crate', 'trestle'
+STOUT = 'lamp', 'barrel', 'well', 'crate', 'trestle', 'sign'
 
 def lite(built):
     """The town twice more, without weed or trim: `lite` shows in the pools, `cast` is shape alone and stops the sun."""

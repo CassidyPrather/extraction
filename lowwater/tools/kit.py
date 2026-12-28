@@ -336,7 +336,7 @@ class Mesh:
                     P = [[(a[0], a[1], -t), (b[0], b[1], -t), (b[0], b[1], 0)], [(a[0], a[1], -t), (b[0], b[1], 0), (a[0], a[1], 0)]]
                     self.tris(P, [[na, nb, nb], [na, nb, na]], inner, kind, 0, solid)
         if cap:
-            for x0, x1 in zip(xs, xs[1:]): self.quad((x0, h, 0), (x1, h, 0), (x1, h, -thick), (x0, h, -thick), inner, kind, (0, 1, 0), solid=solid)
+            for x0, x1 in zip(xs, xs[1:]): self.quad((x0, h, 0), (x1, h, 0), (x1, h, -thick), (x0, h, -thick), outer, kind, (0, 1, 0), solid=solid)          # in the wall's own colour, so that it is cut up and bent as the wall is
         self.quad((0, 0, -thick), (0, 0, 0), (0, h, 0), (0, h, -thick), outer, kind, (-1, 0, 0), solid=solid)
         self.quad((w, 0, 0), (w, 0, -thick), (w, h, -thick), (w, h, 0), outer, kind, (1, 0, 0), solid=solid)
 
@@ -374,12 +374,12 @@ class Mesh:
                 e0, e1 = a + (b - a) * u, d + (c - d) * u
                 side = (b - a) / L
                 w = pitch * 0.56
-                slip = rng.normal(0, 0.012); tilt = rng.normal(0, 0.02)
+                slip = rng.normal(0, 0.012); tilt = float(np.clip(rng.normal(0, 0.02), -.013, .013)) * hh          # no further, or two of them lean apart and there's a black slit into the roof
                 p0 = e0 + (e1 - e0) * (j / nv) - up * (0.05 + slip); p1 = e0 + (e1 - e0) * ((j + 1) / nv) - up * slip
                 lift0, lift1 = 0.055 * hh + abs(slip), 0.012
                 tint = base * (1 + rng.normal(0, var)) * (1 + np.array([0.05, 0, -0.05]) * rng.normal())
                 r0 = [p0 + side * (w * x + tilt * 0) + n * (lift0 + 0.075 * hh * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
-                r1 = [p1 + side * (w * 0.86 * x + tilt) + n * (lift1 + 0.06 * hh * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
+                r1 = [p1 + side * (w * 0.97 * x + tilt) + n * (lift1 + 0.06 * hh * math.sqrt(max(0, 1 - x * x * 0.92))) for x in q]
                 nn = [norm(n * math.sqrt(max(0.05, 1 - x * x)) + side * x * 0.9) for x in q]
                 if j == 0 and H > .5:                   # the mouths along the eave are stopped with mortar, or you see sky through them
                     top = [x + up * max(.006, slip + .003) - n * .002 for x in r0]; foot = [x - n * ((x - e0) @ n + .03) for x in top]
@@ -403,7 +403,7 @@ class Mesh:
             own = np.random.default_rng(int(abs(a.sum() + 7 * d.sum()) * 1000)); k = max(1, round(H / .40))
             for e, s, hu in ((a, -1, 0), (b, 1, 1)):
                 gone = [i for i in range(k) if any((hu - h0) ** 2 * (L / H) ** 2 + ((i + .5) / k - hv) ** 2 < hr ** 2 for h0, hv, hr in holes)]
-                self.barrels(e - n * .012, e + (d - a) - n * .012, side * s, n, base, own, pitch * .35, arc=(-48, 118), var=var, skip=gone, under=True)
+                self.barrels(e - n * .012, e + (d - a) - n * .012, side * s, n, base, own, pitch * .35, arc=(-48, 143), var=var, skip=gone, under=True)
         if holes:                                    # boards under the tiles, with the same holes
             k, l = max(4, round(L / .8)), max(4, round(H / .8))
             for i in range(k):

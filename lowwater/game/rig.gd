@@ -173,10 +173,11 @@ func follow() -> void:
 		var a := space.intersect_ray(PhysicsRayQueryParameters3D.create(neck, eye, 1)); var b := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, neck, 1)) if a else {}
 		if a and b and a.position.distance_to(b.position) < 0.01: dim = maxf(dim, smoothstep(0.0, 0.08, eye.distance_to(a.position)) * 0.97)
 
-# A kerb, a sill, the side of the gangplank: anything up to a stair's height is stepped onto, not bumped into.
+# A kerb, a sill, the side of the gangplank: anything up to a stair's height is stepped onto, not bumped into. And out over the side of the boat, once she's aground, if you keep at it.
+var shove := 0.0
 func step_up(from: Vector3, go: Vector3, d: float) -> void:
-	var on := go.normalized(); if (global_position - from).dot(on) > go.length() * d * 0.4 or absf(global_position.y - from.y) > 0.02: return
-	var at := global_transform; var up := Vector3.UP * 0.30; if test_move(at, up): return
+	var on := go.normalized(); if (global_position - from).dot(on) > go.length() * d * 0.4 or absf(global_position.y - from.y) > 0.02: shove = 0.0; return
+	shove += d if d < 1.0 else 0.0; var at := global_transform; var b := Main.it.boat; var up := Vector3.UP * (0.62 if shove > 0.3 and b.aground and b.aboard else 0.30); if test_move(at, up): return
 	at.origin += up; var fwd := on * 0.13; if test_move(at, fwd): return
 	at.origin += fwd; var hit := KinematicCollision3D.new(); if not test_move(at, -up, hit): return
 	var rise := at.origin.y + hit.get_travel().y - global_position.y; if rise < 0.03 or hit.get_normal().y < 0.7: return

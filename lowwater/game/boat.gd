@@ -172,7 +172,7 @@ func place() -> void:
 	var bed: float = w.marks_y + 0.03
 	var g := s > 0.9 and y <= bed
 	if g and not aground and is_inside_tree() and Main.it and Main.it.started: grounded.emit(); Sound.at("thud", global_position, 0)
-	aground = g
+	aground = g; rail.collision_layer = 0 if g else RAIL
 	global_position = Vector3(p.x, maxf(y, bed) if s > 0.9 else y, p.z)
 	RenderingServer.global_shader_parameter_set("g_boat", Vector4(p.x, global_position.y, p.z, 0))
 	var k := 0.0 if g else 1.0

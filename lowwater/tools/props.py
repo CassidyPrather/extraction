@@ -1127,8 +1127,9 @@ def pew(m, rng, W=1.6):
         with m.at((s * (W / 2 - .022), 0, 0), yaw=-90): sawn(m, E, .042, tint(WOODC, rng), WOOD, .006)          # its front, +z of the pew, is to the right of the drawing
         with m.at((s * (W / 2 - .022), .24, -.02), yaw=90 * s): panel(m, .30, .26, WOODC, (0, 0, .018), rng, frame=.035, th=.012)
     for i in range(3): plank(m, (W - .05, .026, .135), WOODL, (0, .44, -.13 + i * .137), rng, .007, .05, solid=False)
-    n = 6
-    for i in range(n): plank(m, ((W - .06) / n + .0008, .44, .016), WOODL, (-(W - .06) / 2 + (i + .5) * (W - .06) / n, .68, -.215), rng, .004, .05, solid=False, pitch=-6)
+    n = 6; j = len(m.P)
+    for i in range(n): plank(m, ((W - .06) / n + .0014, .44, .016), WOODL, (-(W - .06) / 2 + (i + .5) * (W - .06) / n, .68, -.215), rng, .006, .05, solid=False, pitch=-6)
+    m.refine(j, lambda k: .17)          # or the light on each board has a corner to corner crease
     m.box((W - .03, .05, .055), WOODC, WOOD, .012, pos=(0, .915, -.24), fine=True, solid=False); m.box((W - .05, .06, .03), WOODC, WOOD, .006, pos=(0, .47, -.20), fine=True, solid=False)
     m.box((W - .26, .02, .13), WOODC, WOOD, .005, pos=(0, .72, -.295), fine=True, solid=False); m.box((W - .26, .035, .014), WOODC, WOOD, .004, pos=(0, .735, -.355), fine=True, solid=False)          # it stops short of the ends, on two brackets
     for s in (-1, 1): m.tris([[(s * (W / 2 - .24) + q, y, z) for y, z in p] for q, f in ((-.011, 1), (.011, -1)) for p in ([((.71, -.235), (.60, -.235), (.71, -.345))[::f]])], [[(-f, 0, 0)] * 3 for f in (1, -1)], WOODC, WOOD, solid=False); x = s * (W / 2 - .24); m.quad((x - .011, .60, -.235), (x + .011, .60, -.235), (x + .011, .71, -.345), (x - .011, .71, -.345), WOODC, WOOD, (0, -.707, -.707), solid=False)

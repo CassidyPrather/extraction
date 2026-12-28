@@ -9,6 +9,7 @@ global uniform sampler2D g_grit : repeat_enable, filter_linear_mipmap_anisotropi
 global uniform sampler2D g_drift : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_turf : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_mud : repeat_enable, filter_linear_mipmap_anisotropic;
+global uniform sampler2D g_touch : repeat_disable, filter_linear_mipmap;
 global uniform sampler2D g_leaf : repeat_enable, filter_linear_mipmap_anisotropic;
 global uniform sampler2D g_ashlar : repeat_enable, filter_linear_mipmap_anisotropic;
 
@@ -64,6 +65,13 @@ vec4 paving(vec2 p, out float run) {
 	if (a < g) { run = -1.0; s.z *= 0.72; return s; }
 	if (a > 0.80 && a < 1.28) { run = 1.0; return s; }
 	return o;
+}
+
+// One where the pools have the town in them: on a street, as in mirror.gdshader.
+float street(vec3 p) {
+	if (p.x < -36.0 || p.x > 47.0) return 0.0;
+	vec3 s = p.z < -36.5 ? vec3(-59.0, -36.5, -10.5) : p.z < 16.6 ? vec3(-22.9, 16.6, -17.5) : p.z < 35.6 ? vec3(16.6, 35.6, -21.5) : vec3(35.6, 51.0, -25.0);
+	return p.z > s.x && p.z < s.y && abs(p.y - s.z) < 0.3 ? 1.0 : 0.0;
 }
 
 // Below zero where a pool stands. Some are placed, the rest lie where the noise is low,
@@ -144,6 +152,14 @@ float settle(float rough, vec3 n) {
 // The rooms that were under the lake: middle and half size, how high the floor is, and what colour the walls were before they were last whitened.
 const vec4 HALL[7] = vec4[](vec4(36.5, -3.6, 4.0, 4.5), vec4(-20.6, -52.0, 4.5, 4.0), vec4(-18.8, 31.2, 4.5, 3.5), vec4(2.4, 31.2, 4.8, 3.5), vec4(31.0, 43.4, 4.0, 4.5), vec4(1.2, -17.6, 8.6, 5.4), vec4(-9.6, -17.2, 3.4, 3.4));
 const vec4 WAS[7] = vec4[](vec4(0.52, 0.30, 0.15, -17.5), vec4(0.30, 0.40, 0.31, -10.5), vec4(0.55, 0.36, 0.27, -21.5), vec4(0.50, 0.42, 0.20, -21.5), vec4(0.42, 0.33, 0.20, -25.0), vec4(0.33, 0.40, 0.46, -17.5), vec4(0.45, 0.36, 0.24, -17.5));
+// How much of the sky is left to the ground just beside what stands on it (tools/touch.py).
+float touch(vec3 wp, vec3 n) {
+	vec2 at = wp.xz; if (wp.y < -5.0) for (int i = 0; i < 5; i++) if (wp.y > WAS[i].w + 2.0 && max(abs(wp.x - HALL[i].x), abs(wp.z - HALL[i].y)) < 4.8) at += vec2(20.0 + 10.0 * float(i), -90.0) - HALL[i].xy;          // upstairs has a map of its own
+	vec2 q = (at + vec2(62.0, 98.0)) / vec2(124.0, 162.0); float f = texture(g_touch, q).r;
+	if (n.y < 0.5 || abs(q.x - 0.5) > 0.499 || abs(q.y - 0.5) > 0.499) return 1.0;
+	vec2 h = texelFetch(g_touch, ivec2(q * vec2(2480.0, 3240.0)), 0).ba; float up = wp.y + 30.0 - dot(h, vec2(65280.0, 255.0)) * 40.0 / 65535.0; return mix(1.0, f, 0.9 * smoothstep(-0.12, -0.05, up) * smoothstep(0.045, 0.020, up));
+}
+
 int hall(vec3 wp, vec3 n, out float deep) {
 	deep = 0.0;
 	for (int i = 0; i < 7; i++) { vec2 at = abs(wp.xz - HALL[i].xy), to = abs(wp.xz + n.xz * 0.5 - HALL[i].xy); deep = -0.12 - max(at.x - HALL[i].z, at.y - HALL[i].w); if (deep > 0.0 && max(to.x - HALL[i].z, to.y - HALL[i].w) < 0.0) return i; }
@@ -344,7 +360,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	float gleam = k == 7 ? smoothstep(2.0, 3.2, c.g / max(c.b, 0.004)) * smoothstep(2.6, 2.1, c.r / max(c.g, 0.004)) : 0.0;                  // brass and gilt: bare, not enamelled
 	shine = mix(shine, (0.62 + 0.45 * fr) * (1.0 - 0.80 * down), gleam); e *= 1.0 - 0.35 * gleam;
 	if (k == 7 && lake) shine *= 1.0 - 0.65 * down * (1.0 - gleam);          // below eye level it has the ground in it
-	if (shine > 0.004) e += sky_with(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0, 0.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * (1.0 - 0.30 * puddle) * smoothstep(0.05, 0.55, sk);
+	if (shine > 0.004) e += sky_with(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0, 0.0) * (k == 7 ? mix(vec3(1.0), c * mix(2.4, 3.6, gleam), mix(0.7, 0.95, gleam)) : vec3(1.0)) * shine * (1.0 - 0.30 * puddle) * smoothstep(0.05, 0.55, sk) * (1.0 - puddle * street(wp));          // poolsky.gdshader lays the sky on the pools, wherever nothing is mirrored in front of it
 	if (k == 7 && !lake) {                              // bare metal in the hand shows you the sky more than itself
 		vec3 hue = c / max(max(c.r, max(c.g, c.b)), 0.02);
 		e = e * 0.50 + sky_with(normalize(r + vec3(0.0, 0.02, 0.0)), 2.0, 0.0) * hue * (0.05 + 0.80 * max(c.r, max(c.g, c.b))) * (0.42 + 0.55 * fr) * smoothstep(0.03, 0.5, sk) * (0.65 + 0.5 * fine.b);
