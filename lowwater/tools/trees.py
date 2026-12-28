@@ -27,6 +27,8 @@ def boughs(form, rng):
 def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope=None):
     """detail: 0 never nearer than forty metres, 1, 2, and 3 for those by the house, leaf by leaf. slope(x, z): how far the ground lies above y there."""
     rng = np.random.default_rng(seed + 4000); form = 'poplar' if tall else form; B, H = boughs(form, rng)
+    under = lambda c, w: c[1] - w[1] * .72                     # how low a bough hangs. Whoever walks under a tree keeps their head out of it: a big one's boughs hang higher, and a small one you can't walk under
+    if detail and s > 1.1 and form in ('oak', 'cherry'): up = [max(0, 2.05 / s - under(c, w)) for c, w, _ in B]; B = [((c[0], c[1] + u, c[2]), w, frm + u * .5) for (c, w, frm), u in zip(B, up)]; H += max(up) * .4
     base = rgb(cols[int(rng.integers(len(cols)))]) * rng.uniform(.88, 1.12); nu, nv = ((9, 6), (12, 7), (16, 10), (20, 13))[detail]; yaw = rng.random() * 360
     bc = np.array([b[0] for b in B]); bw = np.array([b[1] for b in B]); lean = rng.normal(0, .10, 2)
     with m.at((x, y, z), yaw=yaw, scale=s):
@@ -47,6 +49,10 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope
         U, H_ = np.meshgrid(np.linspace(0, 1, (5, 9, 13, 18)[detail] + 1), hs, indexing='ij'); q = lambda A: [A[:-1, :-1], A[1:, :-1], A[1:, 1:], A[:-1, 1:]]; q_ = lambda A: (lambda a: np.concatenate([np.stack([a[0], a[1], a[2]], 1), np.stack([a[0], a[2], a[3]], 1)]))([x.reshape(-1) for x in q(A)])
         m.S[-1] = q_(H_) * s + rng.integers(0, 40); m.G[-1] = np.clip(q_(U - .5) * 6.28318 * thick * 1.15 * s, -4.5, 4.5) * .1          # bark runs up a tree, however wide its roots
         m.tags.append(('shades', len(m.P) - 1, len(m.P)))
+        low = [math.hypot(c[0], c[2]) + w[0] * .72 for c, w, _ in B if under(c, w) * s < 1.9]
+        if detail and low:
+            r = min(max(low), 1.5 / s); q = [np.array([math.cos(i * math.pi / 4) * r, 0, math.sin(i * math.pi / 4) * r]) for i in range(9)]; at = lambda c, h: m.point(c + (0, h, 0))
+            m.col.append(np.array([t for a, b in zip(q, q[1:]) for t in ((at(a, -.5), at(a, 1.9 / s), at(b, 1.9 / s)), (at(a, -.5), at(b, 1.9 / s), at(b, -.5)))]))
         # a limb to every bough, up and out, bending as it goes
         for (c, w, frm) in B:
             if (detail == 0 and w[0] < .9) or form == 'poplar' and detail < 2: continue

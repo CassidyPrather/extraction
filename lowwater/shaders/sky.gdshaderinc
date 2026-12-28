@@ -1,6 +1,8 @@
 // One idea of the sky, used by the sky, the fog, the water and wet stone.
 global uniform vec3 g_zen; global uniform vec3 g_mid; global uniform vec3 g_hor; global uniform vec3 g_glow;
 global uniform vec3 g_cloud; global uniform vec3 g_sun; global uniform float g_night;
+global uniform float g_cloudy;    // more cloud, or less, than on a plain evening
+global uniform float g_haze;      // mist lying on the water, 0 to 1
 global uniform float g_out;       // and how much brighter what lies outside gets with them: less, or every window would be a white hole
 global uniform float g_eyes;      // how far eyes have opened to the dark. Applied here, not after: the picture is kept in ten bits, and the dark would come out in bands
 global uniform sampler2D g_noise : repeat_enable, filter_linear_mipmap;
@@ -31,9 +33,9 @@ vec3 sky_with(vec3 d, float detail, float with_sun) {
 		float n3 = textureLod(g_noise, w * vec2(0.12, 0.60) + 0.3, 2.0 + detail).g;
 		float n = n1 * 0.56 + n2 * 0.30 + n3 * 0.14;
 		float veil = smoothstep(0.02, 0.14, d.y) * (1.0 - smoothstep(0.5, 0.9, d.y));
-		float cov = smoothstep(0.50, 0.74, n) * veil;
+		n += g_cloudy; float cov = smoothstep(0.50, 0.74, n) * veil;
 		float lit = smoothstep(0.54, 0.80, n);
-		vec3 cl = mix(g_cloud, g_glow * 1.05 + g_hor * 0.62, pow(clamp(a, 0.0, 1.0), 1.4) * (1.0 - lit * 0.6) * (1.0 - smoothstep(0.1, 0.8, d.y) * 0.5));
+		vec3 cl = mix(g_cloud, g_glow * 1.05 + g_hor * 0.62, pow(clamp(a, 0.0, 1.0), 1.4) * (1.0 - lit * (0.6 + 1.6 * max(g_cloudy, 0.0))) * (1.0 - smoothstep(0.1, 0.8, d.y) * 0.5));
 		c = mix(c, cl, cov * 0.9);
 		if (g_night > 0.01) {
 			vec3 s = floor(d * 190.0); float r = fract(sin(dot(s, vec3(12.98, 78.23, 37.7))) * 43758.5);
@@ -44,8 +46,8 @@ vec3 sky_with(vec3 d, float detail, float with_sun) {
 	}
 	float disc = dot(d, g_sun);
 	float near = max(disc, 0.0);           // the air round the sun shines too, most of all close in
-	c += g_glow * ((pow(near, 1800.0) * 1.1 + pow(near, 260.0) * 0.42) * with_sun + pow(near, 36.0) * 0.16) * smoothstep(-0.02, 0.03, g_sun.y);
-	c += g_glow * smoothstep(0.99991, 0.99996, disc) * 9.0 * step(0.0, d.y + 0.05) * with_sun;
+	c += g_glow * ((pow(near, 1800.0) * 1.1 + pow(near, 260.0) * 0.42) * with_sun * (1.0 - g_haze * 0.7) + pow(near, 36.0) * (0.16 + 0.3 * g_haze)) * smoothstep(-0.02, 0.03, g_sun.y);
+	c += g_glow * smoothstep(0.99991, 0.99996, disc) * mix(9.0, 2.0, g_haze) * step(0.0, d.y + 0.05) * with_sun;
 	// three ridges of hills, each paler than the one in front
 	float az = atan(d.z, d.x) / 6.2831853;
 	for (int i = 0; i < 3; i++) {
@@ -58,6 +60,7 @@ vec3 sky_with(vec3 d, float detail, float with_sun) {
 		hc = mix(hc, sky_base(vec3(d.x, max(d.y, 0.0), d.z)), 0.55 * smoothstep(top, 0.0, el));      // haze in the valleys
 		c = mix(c, hc, m);
 	}
+	c = mix(c, sky_base(normalize(vec3(d.x, max(d.y, 0.03), d.z))), 1.0 - exp(-g_haze * 0.36 / max(d.y, 0.02)));          // the same mist as between here and the hills
 	return c;
 }
 vec3 sky_color(vec3 d, float detail) { return sky_with(d, detail, 1.0); }

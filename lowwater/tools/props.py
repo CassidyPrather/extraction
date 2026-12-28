@@ -2882,7 +2882,7 @@ def desk(m, rng, ajar=None):
             with m.at((side * .30, .0045, .160), yaw=side * 8): m.box((.20, .030, .15), '#cbb98f', PLAIN, 0, solid=False); m.box((.206, .003, .156), str(r.choice(['#4f6f86', '#8f4a3c', '#5f7350'])), CLOTH, 0, pos=(0, .0165, 0), solid=False)
     for i in range(2): plank(m, (1.15, .026, .125), wood, (0, .404, .48 + i * .13), r, .008, .1, nails=((-.87, 0), (.87, 0)), face=1, solid=False)
     if wt: rusty(m, j0, -.15, 22, .20); stood(m, j0, r.uniform(.10, .14)); silt(m, -.55, .42, .10, .605, r, .010, 'lf' if side > 0 else 'l', 9, .45, y=.4172)
-    m.box((1.15, .72, .50), WOODL, WOOD, pos=(0, .36, -.02)); drop(m); m.box((1.15, .41, .28), WOODL, WOOD, pos=(0, .205, .54)); drop(m)
+    m.box((1.02, .72, .40), WOODL, WOOD, pos=(0, .36, .03)); drop(m); m.box((1.02, .41, .36), WOODL, WOOD, pos=(0, .205, .41)); drop(m)          # slimmer to walk into than to look at: between one row and the next there's just room for somebody
 
 def felloe(m, r0, r1, th, a0, a1, color, n=6, kind=DEAD):
     """One of the curved pieces that make a wooden rim, lying flat about y: sawn from a plank, so the grain runs round it."""

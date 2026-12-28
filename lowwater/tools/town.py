@@ -11,6 +11,7 @@ import props as pr
 from boats import hull
 import church, dam, fields
 import rooms as dressing
+import underfoot
 from props import lamp_post, plank_door
 from trees import leaf_tree
 
@@ -1098,6 +1099,7 @@ def walls():
         for c in (-5.45, 5.45): m.grid(lambda u, v: np.stack([c + 4.06 * np.cos(math.pi * u), -3.4 + 3.11 * np.sin(math.pi * u), (v - .5) * 4.2], -1), 28, 6, STN2, ASHLAR, two_sided=True, solid=False, sway=lambda u, v: 10 + 3.62 * math.pi * u)          # the vaults, whose courses follow the curve
         m.box((L, .40, 5.2), STN2, STONE, .05, pos=(0, -.08, 0)); m.box((1.6, 3.4, 5.2), STN2, STONE, .05, pos=(0, -2, 0))
         m.box((.9, 5.0, 5.9), STN2, ASHLAR, .04, pos=(-L / 2 + .3, -2.41, 0))          # what the far end stands on
+        m.grid(lambda u, v: np.stack([(u - .5) * (L - .04), .124 + .055 * (1 - np.abs(2 * v - 1) ** 2.2), (.5 - v) * 4.06], -1), 24, 14, STN2, COBBLE, sway=lambda u, v: .10 + .75 * np.abs(2 * v - 1) ** 3 + .22 * np.sin(u * 19 + 3 * v) ** 2 + .25 * np.abs(2 * u - 1) ** 6, solid=False)          # cobbled, higher in the middle, with the river's silt left along both sides
         for i in range(15):
             for s in (-1, 1): m.box((L / 15 - .03, .2, .72), STN, STONE, .05, pos=(-L / 2 + (i + .5) * L / 15, .9, s * 2.35), solid=False)
         for s in (-1, 1): m.box((.62, 1.5, .80), STN, STONE, .05, pos=(-L / 2 - .1, .62, s * 2.35)); m.box((.74, .14, .92), STN2, STONE, .04, pos=(-L / 2 - .1, 1.42, s * 2.35), solid=False)
@@ -1266,6 +1268,7 @@ def street():
     worn = np.random.default_rng(8)
     for name, a, b in m.tags:                              # all of it has stood at the bottom of a lake: silvered, some more than some
         if name in WORN: pr.weather(m, a, WORN[name] + float(worn.uniform(-.12, .12)), end=b)
+    underfoot.strew(m, lies)
     return m
 
 

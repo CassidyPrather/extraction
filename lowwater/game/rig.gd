@@ -6,6 +6,7 @@ const RUN := 4.0
 const BAG := 4
 
 var vr := false
+var touched := 0.0
 var origin: XROrigin3D
 var cam: Camera3D
 var ctrl: Array[XRController3D] = []
@@ -140,6 +141,9 @@ func _physics_process(d: float) -> void:
 	if deep >= 1.0: velocity.y = lerpf(velocity.y, clampf((depth - draught()) * 2.0, -1.0, 1.4), 1.0 - exp(-4.0 * d))     # afloat
 	var from := global_position; var stood := is_on_floor(); var fell := -velocity.y; move_and_slide(); if fell > 2.6 and is_on_floor(): Sound.at("land", global_position, clampf(fell * 1.6 - 13.0, -9, 0))
 	if stood and go.length() > 0.3: step_up(from, go, d)
+	var met := false                                      # what you walk into, you hear, or you'd wonder what holds you: it may well be below where you look
+	for k in get_slide_collision_count(): var c := get_slide_collision(k); if absf(c.get_normal().y) < 0.5 and go.length() > 0.8 and -c.get_normal().dot(go.normalized()) > 0.5: met = true; if touched <= 0.0: Sound.at("cloth", c.get_position(), -15); Sound.at(stuff(c.get_collider(), c.get_position()), c.get_position(), -21, 0.8); touched = 0.6
+	touched = 0.6 if met else touched - d
 	lag = lerpf(lag, 0.0, 1.0 - exp(-11.0 * d)); origin.position.y = -lag
 	var went := Vector2(global_position.x - from.x, global_position.z - from.z).length()
 	if is_on_floor() and went > 0.002:

@@ -49,6 +49,6 @@ void fragment() {
 	float shim = texture(g_noise, s.xz * vec2(0.5) + TIME * 0.03).r;
 	ALBEDO = mix(c * g_out, fg.rgb, fg.a) * (pools ? 0.80 : 1.0); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0) * smoothstep(0.2, 0.42, shim + 0.12);
 	ALPHA = mix(ALPHA, hold, smoothstep(0.90, 0.99, dot(reflect(-v, vec3(0.0, 1.0, 0.0)), g_sun)));          // what stands before the sun hides it here too
-	ALPHA *= there; FOG = vec4(0.0);
+	ALPHA *= there * (1.0 - min(g_haze * 1.5, 1.0) * smoothstep(0.55, 0.93, fg.a)); FOG = vec4(0.0);          // what the mist hides it hides here too
 	}
 }

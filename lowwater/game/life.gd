@@ -186,7 +186,7 @@ func _process(d: float) -> void:
 	var lake := w.water > -2.0; var set_db := func(k: String, db: float) -> void: if loops[k]: loops[k].volume_db = move_toward(loops[k].volume_db, db, d * 14.0)
 	var shut := 0.0          # walls keep the weather out, but the church has holes in its roof
 	if Main.it: for i in w.indoors.size(): if w.indoors[i].has_point(Main.it.rig.head()): shut = 6.0 if i == 0 else 12.0
-	set_db.call("wind", (-21.0 if w.water < -10 else -26.0) - shut); set_db.call("day", lerpf(-24.0, -70.0, night) - shut); set_db.call("night", lerpf(-70.0, -20.0, smoothstep(0.45, 0.9, e)) - shut); set_db.call("roar", (-20.0 if falling else -70.0) - shut); set_db.call("lap", -19.0 if lake else -70.0)
+	set_db.call("wind", (-21.0 if w.water < -10 else -26.0) - 7.0 * w.haze + 25.0 * float(World.SKIES[w.which % World.SKIES.size()].get("cloudy", 0.0)) - shut); set_db.call("day", lerpf(-24.0, -70.0, night) - shut); set_db.call("night", lerpf(-70.0, -20.0, smoothstep(0.45, 0.9, e)) - shut); set_db.call("roar", (-20.0 if falling else -70.0) - shut); set_db.call("lap", -19.0 if lake else -70.0)
 	if loops.under and Main.it: loops.under.volume_db = linear_to_db(0.0003 + 0.25 * Main.it.ears)
 	if edge and dam and Main.it and Main.it.started: lap_edge(d)
 	cry -= d

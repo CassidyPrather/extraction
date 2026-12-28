@@ -39,6 +39,17 @@ const KEYS := [
 	[1.00, {zen = Color(0.010, 0.020, 0.062), mid = Color(0.032, 0.055, 0.125), hor = Color(0.105, 0.130, 0.215), glow = Color(0.055, 0.030, 0.050), cloud = Color(0.022, 0.030, 0.062), amb = Color(0.060, 0.090, 0.190), bounce = Color(0.0, 0.0, 0.0), sun = Color(0.45, 0.6, 1.0), deep = Color(0.002, 0.010, 0.022), power = 0.0, elev = -8.0, night = 1.0, mist = 0.9}],
 ]
 
+## No two evenings alike: what each does to the colours above. cloudy: how much more of the sky they cover. The first is the plain one, for whoever sees all this for the first time.
+const SKIES := [
+	{},
+	{zen = Color(0.62, 1.10, 1.30), mid = Color(0.62, 1.08, 1.32), hor = Color(1.02, 1.06, 0.92), glow = Color(0.95, 1.10, 0.9), cloud = Color(1.1, 1.1, 1.05), amb = Color(0.86, 1.04, 1.12), power = 1.15, mist = -0.2, cloudy = -0.13},                       # washed clean
+	{zen = Color(1.7, 1.15, 0.90), mid = Color(1.0, 0.98, 0.94), hor = Color(0.66, 0.86, 1.06), glow = Color(0.50, 0.70, 0.9), cloud = Color(1.2, 1.25, 1.2), amb = Color(1.12, 1.12, 1.06), sun = Color(1.0, 1.08, 1.2), power = 0.55, mist = 0.5, haze = 1.0, cloudy = -0.05},      # mist off the water
+	{zen = Color(0.60, 0.56, 0.62), mid = Color(0.50, 0.48, 0.60), hor = Color(0.86, 0.74, 0.70), glow = Color(1.25, 0.95, 0.8), cloud = Color(0.40, 0.42, 0.55), amb = Color(0.82, 0.84, 0.92), power = 0.95, mist = 0.1, cloudy = 0.20},      # a lid of cloud, and the sun coming in under it
+	{zen = Color(1.3, 0.72, 0.9), mid = Color(1.38, 0.62, 0.74), hor = Color(1.08, 0.66, 0.60), glow = Color(1.30, 0.62, 0.62), cloud = Color(1.45, 0.62, 0.70), amb = Color(1.10, 0.88, 0.94), bounce = Color(1.08, 0.86, 0.80), sun = Color(1.0, 0.76, 0.68), power = 1.0, mist = 0.0, cloudy = 0.08},      # red
+	{zen = Color(0.90, 1.05, 0.98), mid = Color(1.02, 1.06, 0.82), hor = Color(1.02, 1.12, 0.92), glow = Color(1.0, 1.15, 1.0), cloud = Color(1.1, 1.1, 0.9), amb = Color(1.02, 1.03, 0.94), power = 0.88, mist = 0.4, haze = 0.32, cloudy = -0.09},             # golden, and hazy with it
+]
+var which := 0; var haze := 0.0
+
 static var it: World
 const TOWN := 16                  # layers: what of the town shades the lantern, what shades the sun, and the lantern, which shades nothing
 const PLAIN := 32
@@ -251,6 +262,12 @@ func set_evening(e: float) -> void:
 	var t := clampf((evening - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0, 1)
 	var k := {}
 	for q in a[1]: k[q] = lerp(a[1][q], b[1][q], t)
+	var s: Dictionary = SKIES[which % SKIES.size()]; var f := 1.0 - 0.6 * float(k.night)          # the dark evens them out
+	for q in s:
+		if q == "mist": k[q] += s[q] * f
+		elif q == "power": k[q] *= lerpf(1.0, s[q], f)
+		elif k.has(q): k[q] *= Color.WHITE.lerp(s[q], f)
+	RenderingServer.global_shader_parameter_set("g_cloudy", float(s.get("cloudy", 0.0))); haze = s.get("haze", 0.0); RenderingServer.global_shader_parameter_set("g_haze", haze)
 	for q in ["zen", "mid", "hor", "glow", "cloud", "amb", "bounce", "deep"]:
 		RenderingServer.global_shader_parameter_set("g_" + q, Vector3(k[q].r, k[q].g, k[q].b))
 	var el := deg_to_rad(float(k.elev)); var h := Vector2(-0.88, 0.39).normalized().rotated(-deg_to_rad(maxf(float(k.elev), 0.0))) * cos(el)          # it comes down sideways, from the south

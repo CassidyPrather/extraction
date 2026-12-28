@@ -263,7 +263,7 @@ func look_for(d: float) -> void:
 	var rig := Main.it.rig; var eye := lamp.global_position; var f := -lamp.global_basis.z
 	for p in [rig.head(), rig.global_position + Vector3.UP * minf(0.9, (rig.head().y - rig.global_position.y) * 0.55)]:          # crouch, and all of you is behind the wall
 		var v: Vector3 = p - eye; var l := v.length()
-		if l > 30.0 or f.angle_to(v) > deg_to_rad(16.0): continue
+		if l > 30.0 - 10.0 * World.it.haze or f.angle_to(v) > deg_to_rad(16.0): continue
 		var q := PhysicsRayQueryParameters3D.create(eye, p, 1); if get_world_3d().direct_space_state.intersect_ray(q).is_empty(): sees = true; last_seen = rig.global_position; alarm += d * lerpf(1.7, 0.55, l / 30.0) * (1.3 if state in [HUNT, SEARCH] else 1.0); break
 	if not sees: alarm -= d * 0.45
 	alarm = clampf(alarm, 0.0, 1.0)

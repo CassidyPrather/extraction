@@ -46,10 +46,12 @@ class Letter extends Item:
 	func inside(k: float) -> void: super(k); glow(0.30 if k >= 1.0 else 0.08, Color(0.95, 0.86, 0.68))
 
 class Find extends Item:
-	var ring := 0.0
+	var ring := -1.0
 	var v0 := Vector3.ZERO
 	var note := 0                      # on the cornet; 0 when it isn't at your lips
-	func taken(h: Hand) -> void: super(h); glow(0.0)
+	func taken(h: Hand) -> void:
+		super(h); glow(0.0)
+		if part == "bell" and ring < 0.0: ring = 0.5; Sound.at("handbell", global_position, -19, 1, 6, self); Main.it.noise(global_position, 5.0)          # whether you want it to or not
 	func tick(h: Hand, d: float) -> void:
 		ring -= d; var v := h.vel - Main.it.rig.velocity - Main.it.rig.carried; var jerk := (v - v0).length() * 90.0; v0 = v0.lerp(v, 1.0 - exp(-20.0 * d))      # what your arm does, not your legs
 		if part == "bell" and ring < 0.0 and jerk > 26.0 and v.length() > 0.5:

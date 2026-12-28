@@ -78,8 +78,10 @@ textures.
 
 ## Out of scope until this is good
 
-More maps, more guns, crafting, weather, hunger, wounds, attachments, skill
-trees, multiplayer, anomalies, procedural anything the player would notice.
+More maps, more guns, crafting, weather to manage, hunger, wounds, attachments,
+skill trees, multiplayer, anomalies, procedural anything the player would notice.
+(Each evening has its own sky, six in turn: light, not a system. The one with
+mist hides you a little better.)
 
 ## Done means
 

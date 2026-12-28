@@ -105,7 +105,7 @@ func morning() -> void:
 	var night := letters.back.size() == Letters.ALL.size() and not letters.due.is_empty(); if night: clock = 760.0; if was_up: day -= 1
 	was_up = true; lag = 0.0; letters.sat = 0.0
 	var news := letters.post(night)                           # the first new thing on the board, if there is one
-	world.set_evening(1.0 if night else 0.05); world.set_wet(-60.0); world.set_water(World.FULL); boat.s = 0.0; boat.speed = 0.0; boat.aground = false; boat.place(); hook_lantern()
+	world.which = 0 if night else day - 1; world.set_evening(1.0 if night else 0.05); world.set_wet(-60.0); world.set_water(World.FULL); boat.s = 0.0; boat.speed = 0.0; boat.aground = false; boat.place(); hook_lantern()
 	if gun.where != "holster": rig.holster_it(gun)
 	rig.ammo = maxi(rig.ammo, 12)
 	wake_to = (letters.windows[letters.due[-1]] if night else letters.board[0]).global_position; rig.place(BED, atan2(BED.x - wake_to.x, BED.z - wake_to.z)); unseen = get_tree().paused or not rig.tracked(); rig.move_in = Vector2.ZERO; rig.busy = false; rig.fade(0.0, 2.5); save(); woke.emit()
