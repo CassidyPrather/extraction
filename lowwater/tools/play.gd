@@ -39,6 +39,12 @@ func t_morning() -> void:                             # the board after a good n
 	every = 0.8; m.letters.shelve(m.letters.finds.bell); m.sleep(false); await m.woke; await settle(3.0); m.rig.place(Vector3(-0.9, 1.3, -93.6), 0.0); await settle(0.8); look(m.letters.board[2].global_position); await settle(3.0)
 	m.sleep(true); await m.woke; await settle(3.0); m.rig.place(Vector3(-0.9, 1.3, -93.6), 0.0); await settle(0.4); look(m.letters.scrap.global_position); await settle(3.0)
 
+func t_tower() -> void:                               # at a desk: the cornet off the floor, a note, and the bell
+	every = 0.3; m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 330.0; var c: Item = m.letters.finds.cornet; var b := m.life.bell.position + Vector3(0.70, 0, 0.62)
+	var at := c.global_position + (Vector3(b.x, c.global_position.y, b.z) - c.global_position).normalized() * 0.9; m.rig.place(at + Vector3.UP * 0.1, 0.0); await settle(0.8); look(c.global_position + Vector3(0.3, 0.3, 0)); await settle(0.8)
+	m.rig.desk_take(); print("cornet in hand: ", m.rig.hands[0].item == c); look(at + Vector3(0, 1.5, -20)); await settle(1.2); m.rig.hands[0].trigger = 1.0; await settle(0.5); m.rig.hands[0].trigger = 0.0; await settle(1.0); m.rig.hands[0].drop(false)
+	m.rig.place(Vector3(b.x, at.y + 0.1, b.z - 0.75), PI); await settle(0.4); look(Vector3(b.x + 0.1, m.rig.head().y - 0.2, b.z)); await settle(0.6); m.rig.desk_take(); print("rope in hand: ", m.rig.hands[0].tug); await settle(1.6); print("let go: ", m.rig.hands[0].tug == "")
+
 func t_knees() -> void:                               # what a shot does, from where you'd be standing
 	every = 0.25; m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 330.0; m.rig.place(m.world.ground(Vector3(-8, -14, 12)), 0.0); await settle(0.5)
 	foe = Heron.new(["L", "M", "P"]); m.add_child(foe); foe.start("M"); m.herons.append(foe); await settle(1.0); look(foe.body.global_position + Vector3.DOWN); foe.shot("body", foe.body.global_position + (m.rig.head() - foe.body.global_position).normalized() * 0.8); await settle(1.0)

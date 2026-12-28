@@ -120,22 +120,34 @@ def rooted(m, pts, near=.45):
     return np.array(out)
 
 
+def cast_off(rng, pts, n, length):
+    """A generator of its own for the weed. The town's own throws the dice it always threw here, or every house after this one would come out different."""
+    own_ = np.random.default_rng([pts, n, round(length[1] * 100)])
+    while n > 0:
+        rng.integers(pts); rng.uniform(); k = int(min(n, rng.integers(9, 18))); n -= k; rng.normal(size=2); rng.random()
+        for _ in range(k): rng.normal(size=2); rng.uniform(size=3); rng.normal(size=7); rng.normal(size=12); rng.uniform(size=15)
+        rng.random()
+    return own_
+
+
 def hank(m, pts, rng, n, length=(.5, 1.6), width=.045, color=WEEDC):
     """Weed the lake left hanging: strands gathered at a tuft, ragged, twisting a little, wet ends drawn to a point."""
-    pts = rooted(m, pts); K = 6; q = np.linspace(0, 1, K + 1); P, N, S, C = [], [], [], []
+    pts = rooted(m, pts); K = 7; q = np.linspace(0, 1, K + 1) ** 1.15; P, N, S, C = [], [], [], []
     if not len(pts): return
+    rng, n = cast_off(rng, len(pts), n, length), round(n * 1.45)
     while n > 0:
-        root = pts[rng.integers(len(pts))]; big = rng.uniform(.45, 1.15); k = int(min(n, rng.integers(9, 18))); n -= k; drift = rng.normal(0, .07, 2); base = rgb(color) * (1 - (t := rng.random() * .6)) + rgb(WEEDL) * t
+        root = pts[rng.integers(len(pts))]; big = rng.uniform(.45, 1.15); k = int(min(n, rng.integers(13, 26))); n -= k; drift = rng.normal(0, .07, 2); base = rgb(color) * (1 - (t := rng.random() * .6)) + rgb(WEEDL) * t
         for j in range(k):
-            off = rng.normal(0, .035, 2); L = rng.uniform(*length) * big * math.exp(-(np.linalg.norm(off) / .06) ** 2 * .5); w = width * rng.uniform(.28, .75); a = rng.uniform(0, 2 * math.pi) + np.cumsum(rng.normal(0, .32, K + 1)); g = 1 + 1.6 * np.sin(np.minimum(q * 4, 1) * math.pi) * .12
+            off = rng.normal(0, .035, 2); L = rng.uniform(*length) * big * math.exp(-(np.linalg.norm(off) / .06) ** 2 * .5); w = width * (.12 + .30 * rng.random() ** 1.6);          # most of them string, a few of them finger-wide
+            a = rng.uniform(0, 2 * math.pi) + np.cumsum(rng.normal(0, .32, K + 1)); g = 1 + 1.6 * np.sin(np.minimum(q * 4, 1) * math.pi) * .12
             c = root + np.stack([off[0] * (1 + 1.1 * np.sqrt(q)) * g + drift[0] * q * q * L, .015 - L * q, off[1] * (1 + 1.1 * np.sqrt(q)) * g + drift[1] * q * q * L], 1); c[1:, [0, 2]] += np.cumsum(rng.normal(0, .010, (K, 2)), 0)
             side = np.stack([np.cos(a), 0 * a, np.sin(a)], 1); W = w * np.sin(np.clip(.16 + q * .95, 0, 1) * math.pi) ** .7 + .0015; W[-1] = .001; l = c - side * (W * rng.uniform(.7, 1.25, K + 1))[:, None]; r = c + side * (W * rng.uniform(.7, 1.25, K + 1))[:, None]; f = np.stack([-side[:, 2], 0 * a + .35, side[:, 0]], 1); f /= np.linalg.norm(f, axis=1, keepdims=True)
             tint = base * rng.uniform(.62, 1.25); col = tint * (.50 + .62 * q)[:, None]; h = -L * q
             for o in (1, -1):
-                A = (l, r) if o > 0 else (r, l); fn = f * (o, 1, o)
-                for V, out in ((np.stack([A[0], A[1]], 1), P), (np.stack([fn, fn], 1), N), (np.stack([col, col], 1), C), (np.stack([h, h], 1), S)):
+                A = (l, r) if o > 0 else (r, l); fn = f * (o, 1, o); e_ = side * (.75 if o > 0 else -.75)
+                for V, out in ((np.stack([A[0], A[1]], 1), P), (norm(np.stack([fn - e_, fn + e_], 1)), N), (np.stack([col, col], 1), C), (np.stack([h, h], 1), S)):
                     out.append(np.concatenate([np.stack([V[:-1, 0], V[1:, 1], V[:-1, 1]], 1), np.stack([V[:-1, 0], V[1:, 0], V[1:, 1]], 1)]))
-        m.ball(.030 + .012 * rng.random(), base * .55, PLAIN, tuple(root), .6, 7, 5, solid=False)
+        m.ball(.022 + .010 * rng.random(), base * .5, PLAIN, tuple(root), .6, 10, 7, solid=False)
     if P: m.tris(np.concatenate(P), np.concatenate(N), np.concatenate(C), WEED, np.concatenate(S), False)
 
 
@@ -887,6 +899,7 @@ def dial(m):
 
 
 CHALKED = {0: ('#26221f', .16, '96 STEPS'), 1: ('#234a6b', .13, 'TOMAS GOT 97'), 2: ('#26221f', .10, 'TOMAS WAS LATE'), 6: ('#7d2f1d', .12, 'OSKAR SAT DOWN HERE'), 10: ('#26221f', .12, 'INES KNOWS A SHORT CUT'), 11: ('#7d2f1d', .13, "SHE WON'T TELL"), 12: ('#26221f', .13, 'NEARLY'), 13: ('#234a6b', .13, 'HOLD YOUR EARS!')}
+COMING_DOWN = {15: ('#26221f', 'DID YOU', 'RING IT?'), 13: ('#234a6b', 'TOMAS SLID', 'FROM HERE'), 11: ('#234a6b', 'TO HERE'), 6: ('#7d2f1d', 'OSKAR?', 'COME ON'), 2: ('#234a6b', 'STILL 97')}          # on the wall ahead of you at the foot of a flight, where nobody climbing would look
 
 
 def tower(m, x, z, rng):
@@ -960,6 +973,10 @@ def tower(m, x, z, rng):
                 if j == 0 and k in CHALKED:                   # written on the way up, by people who write to you now
                     c_, h_, words = CHALKED[k]
                     with m.at((-1.0, 1.36 if k != 10 else .98, -2.0478), roll=math.degrees(math.atan2(fy / n, .35))): church.chalk(m, words, h_, rng, c_, 2.05)
+                if j == 0 and k in COMING_DOWN:
+                    r_ = np.random.default_rng(700 + k); c_, *lines = COMING_DOWN[k]
+                    for q, words in enumerate(lines):
+                        with m.at((-2.0478, 1.30 - .19 * q, -1.13), yaw=90, roll=r_.uniform(-3, 4)): church.chalk(m, words, .115, r_, c_, .86)
                 if j == 5 and k % 4 == 3:
                     with m.at((1.55, 1.52, -2.05) if k < 15 else (1.85, 1.45, -2.10), scale=1.0 if k < 15 else .9): church.step_stone(m, i + 1, rng)
                 if j == 2 and k < 15:                         # a rope to hold, through rings in the wall
@@ -1455,7 +1472,7 @@ def shore():
     by_us = sorted(math.hypot(q[0], q[1] + 97) for q in put_)[12]          # leaf by leaf for the dozen by the house
     for i, (x, z, s, c, edge) in enumerate(put_):
         far_, tall = math.hypot(max(abs(x) - 93, 0), max(-123 - z, 0)), rng.random() < (.30 if edge else .15); g = float(lies(x, z))          # you can walk to 93 either way, and up to -123
-        leaf_tree(m, x, g, z, s, i, [gold, olive, gold if tall else rust, olive][c], tall, 0 if far_ > 24 else 3 if math.hypot(x, z + 97) < by_us else 2 if math.hypot(x, z + 97) < 34 else 1, ('birch', 'oak', 'cherry', 'oak')[c], None if far_ > 24 else lambda X, Z, g=g: lies(X, Z) - g)
+        leaf_tree(m, x, g, z, s, i, [gold, olive, gold if tall else rust, olive][c], tall, 0 if far_ > 24 else 3 if math.hypot(x, z + 97) < by_us else 2 if math.hypot(x, z + 97) < 34 else 1, ('birch', 'oak', 'cherry', 'oak')[c], None if far_ > 24 else lambda X, Z, g=g: lies(X, Z) - g, far_ < 5)
     print('near trees', len(put_), 'close', sum(math.hypot(q[0], q[1] + 97) < 36 for q in put_), 'middling', sum(abs(q[0]) < 48 and q[1] > -128 for q in put_))
     fields.reeds(m, lies, np.random.default_rng(58))
     woods(m, rng, kinds, [gold, olive, rust, olive])

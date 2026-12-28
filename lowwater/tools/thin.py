@@ -143,7 +143,8 @@ def thin(job):
             if (fine == 3).any(): drawn = fewer(T[fine == 3].reshape(-1).copy(), p, a, w(.0004, .05, .0003), .0004, held=held)
         CAP = .16 if far else .024; lods, more = [], {}; ink = drawn; i = np.r_[i, drawn]
         if len(i) > 900:
-            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; over = far and p[:, 2].mean() > 150; crown = (kind == WEED) & (a[i[::3], 9] % 1 > .2); flank = far & (kind == 2) & (a[i[::3], 9] % 1 > .05) & (a[i[::3], 9] % 1 < .2); body = ((kind != WEED) | over | crown) & (kind != TILE); twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over) & ~crown, kind == TILE, body & rod, body & ~rod & ~crown & ~flank)); r = leaves(twig, p) if len(twig) else None; skins, sides = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (crown & ~rod, flank & ~rod))
+            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; over = far and p[:, 2].mean() > 150; crown = (kind == WEED) & (a[i[::3], 9] % 1 > .2); flank = far & (kind == 2) & (a[i[::3], 9] % 1 > .05) & (a[i[::3], 9] % 1 < .2); body = ((kind != WEED) | over | crown) & (kind != TILE); part_g = a[i[::3], 9] % 1; sprig = (kind == WEED) & (part_g > .02) & (part_g < .07); near_ = i.reshape(-1, 3)[sprig].reshape(-1)          # a spray of leaves: seven of them near by, one blade that size from further off (trees.py)
+            twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over) & ~crown & ~sprig, kind == TILE, body & rod, body & ~rod & ~crown & ~flank)); r = leaves(twig, p) if len(twig) else None; skins, sides = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (crown & ~rod, flank & ~rod))
             for e, part_ in list(zip(STEPS, CROWNS if far else LEAVES))[true_ > .001:3 if small else 4 if part.startswith('cast') else None]:          # what stops the sun may not be a hand out, or it comes in at the corners of rooms
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
@@ -152,10 +153,11 @@ def thin(job):
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e * .6, CAP), .3, .04), min(e * .6, CAP), held=held)]          # tiles get plainer, half as fast as the rest, being all edges, but never go, or there'd be holes
                 if len(skins): j = np.r_[j, fewer(skins, p, a, w(e, .16 + e * .5, .06 + e * .2), e, True, held=held)]          # boughs are lumps of leaves, and nobody knows their right shape
                 if len(sides) and e < FLANKS: j = np.r_[j, fewer(sides, p, a, w(e, .2 + e * .5, .03 + e * .1), e, True, held=held)]          # the sides of the stones in a field wall: five centimetres at most, and then only the fronts are left
-                if len(twig): j = np.r_[j, twig.reshape(-1, 3)[r < part_].reshape(-1)]
+                if len(twig): g_ = a[twig[::3], 9] % 1; j = np.r_[j, twig.reshape(-1, 3)[(r < part_) & ((e > .04) | (g_ < .07) | (g_ > .13))].reshape(-1), near_ if e < .04 else near_[:0]]
                 j = j.astype(np.uint32)
                 if len(j) < last * (.95 if part.startswith('cast') else .8) and len(j): lods.append((e * .96, j)); last = len(j)
             i = i_
+        i = i.reshape(-1, 3)[(np.abs(a[i[::3], 9] - 6.10) > .03)].reshape(-1)
         q_ = np.array(list(more), int).reshape(-1, 3); pp, aa = p[np.r_[np.arange(len(p)), q_[:, 0]]], np.r_[a, np.c_[a[q_[:, 2], :3], a[q_[:, 1], 3:]].astype(np.float32)]; every = [i] + [j for _, j in lods]
         if part not in ('ground', 'meadow') and not far and not part.startswith(('cast', 'lite')): every, pp, aa = true_colours([(j, e) for j, e in zip(every, [true_] + [e for e, _ in lods])], pp, aa, p, np.unique(I[own == q], return_inverse=True)[1].reshape(-1, 3), a)
         keep, new = np.unique(np.concatenate([np.asarray(j).reshape(-1) for j in every]), return_inverse=True); every = np.split(new.reshape(-1).astype(np.uint32), np.cumsum([np.size(j) for j in every])[:-1]); pp, aa = pp[keep], aa[keep]

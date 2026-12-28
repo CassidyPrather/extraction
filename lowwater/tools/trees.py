@@ -24,8 +24,8 @@ def boughs(form, rng):
     return B, H
 
 
-def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope=None):
-    """detail: 0 never nearer than forty metres, 1, 2, and 3 for those by the house, leaf by leaf. slope(x, z): how far the ground lies above y there."""
+def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope=None, touch=True):
+    """detail: 0 never nearer than forty metres, 1, 2, and 3 for those by the house, leaf by leaf. slope(x, z): how far the ground lies above y there. touch: you can come near enough to see one leaf from the next."""
     rng = np.random.default_rng(seed + 4000); form = 'poplar' if tall else form; B, H = boughs(form, rng)
     under = lambda c, w: c[1] - w[1] * .72                     # how low a bough hangs. Whoever walks under a tree keeps their head out of it: a big one's boughs hang higher, and a small one you can't walk under
     if detail and s > 1.1 and form in ('oak', 'cherry'): up = [max(0, 2.05 / s - under(c, w)) for c, w, _ in B]; B = [((c[0], c[1] + u, c[2]), w, frm + u * .5) for (c, w, frm), u in zip(B, up)]; H += max(up) * .4
@@ -83,8 +83,19 @@ def leaf_tree(m, x, y, z, s, seed, cols, tall=False, detail=1, form='oak', slope
         t = norm(side + out * np.where(fly, 1.5, rng.uniform(-.1, .75, n))[:, None] + (0, -.35, 0)); face = norm(np.cross(t, np.cross(out + rng.normal(0, .35, (n, 3)), t))); b = np.cross(face, t); o = c + out * np.where(fly, rng.uniform(-.04, .17, n), rng.uniform(-.06, .05, n))[:, None]          # the edge is loose, so you never see the bough's own outline
         pt = lambda u, v, w: o + b * L * u + t * L * v + face * L * w
         S = [pt(0, -1, 0), pt(.50, -.05, .16), pt(0, 1.25, -.12), pt(-.50, -.05, .16)]; T = np.stack([np.stack([S[0], S[1], S[2]], 1), np.stack([S[0], S[2], S[3]], 1)], 1)
-        C = shade(k, d, f, c) * (rng.uniform(.86, 1.20, n) * np.where(rng.random(n) < .06, 1.35, 1))[:, None]; w = T.shape[1]; tip = np.array([.80, 1.0, 1.12])
+        C = shade(k, d, f, c) * (rng.uniform(.86, 1.20, n) * np.where(rng.random(n) < .06, 1.35, 1))[:, None]; C0 = C; w = T.shape[1]; tip = np.array([.80, 1.0, 1.12])
         N = norm(out * .75 + face * .45); T1, N1, C1 = T.reshape(-1, 3, 3), np.repeat(np.repeat(N, w, 0)[:, None], 3, 1), np.repeat(C, w, 0)[:, None] * tip[None, :, None]
         Tb = T[fly].reshape(-1, 3, 3)[:, ::-1]; Nb = np.repeat(np.repeat(norm(out * .45 - face * .60)[fly], w, 0)[:, None], 3, 1); Cb = np.repeat(C[fly] * .85, w, 0)[:, None] * tip[None, ::-1, None]
         g = np.cross(T1[:, 1] - T1[:, 0], T1[:, 2] - T1[:, 0]); bad = (g * N1[:, 0]).sum(1) < 0; T1[bad] = T1[bad][:, ::-1]
-        m.tris(np.concatenate([T1, Tb]), np.concatenate([N1, Nb]), base, WEED, solid=False); m.C[-1] = np.concatenate([C1, Cb]); m.sheer = getattr(m, 'sheer', set()) | {len(m.P) - 1}          # the skins behind stop the light
+        def hang(T, N, C, flag=0): m.tris(T, N, base, WEED, solid=False); m.C[-1] = C; m.G[-1] = m.G[-1] + flag; m.sheer = getattr(m, 'sheer', set()) | {len(m.P) - 1}          # the skins behind stop the light
+        A = np.concatenate([T1, Tb]), np.concatenate([N1, Nb]), np.concatenate([C1, Cb]); one = np.r_[np.repeat(spray, w), np.repeat(spray[fly], w)]
+        if not detail or not touch or not spray.any(): hang(*A); return
+        hang(*(q[~one] for q in A)); hang(*(q[one] for q in A), .10)                          # a spray is a single blade, which will do from twenty metres; nearer than that thin.py puts its leaves in the place of it
+        i = np.flatnonzero(spray); T, N, C = [], [], []
+        many = 6 if detail > 1 else 5
+        for v in range(many):
+            sg = (0 if v == many - 1 else 1 if v % 2 else -1) + rng.normal(0, .12, (len(i), 1)); l = L[i] * (.50 - .025 * v) * rng.uniform(.8, 1.2, (len(i), 1)); up = norm(face[i] + rng.normal(0, .28, (len(i), 3))); x = norm(t[i] * .72 + b[i] * sg * .85 + (0, -.12, 0)); y = norm(np.cross(up, x)); r = o[i] + t[i] * L[i] * (-.95 + 1.70 / (many - 1) * v) + face[i] * L[i] * .05
+            q = lambda u, k, h: r + y * l * u + x * l * k + up * l * h
+            K = [q(0, 0, 0), q(.40, .85, .13), q(0, 2.05, -.16), q(-.40, .85, .13)]; F = np.stack([np.stack([K[0], K[1], K[2]], 1), np.stack([K[0], K[2], K[3]], 1)], 1).reshape(-1, 3, 3); c_ = np.repeat(C0[i] * rng.uniform(.82, 1.22, (len(i), 1)), 2, 0)[:, None] * tip[None, :, None]
+            for sd in (1, -1): n_ = np.repeat(norm(out[i] * .40 + up * .75 * sd), 2, 0); T.append(F if sd > 0 else F[:, ::-1]); N.append(np.repeat(n_[:, None], 3, 1)); C.append(c_ if sd > 0 else c_[:, ::-1] * .85)
+        hang(np.concatenate(T), np.concatenate(N), np.concatenate(C), .05)

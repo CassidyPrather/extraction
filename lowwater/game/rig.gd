@@ -31,6 +31,7 @@ var was_on := false                    # somebody has had the headset on
 var flat_yaw := PI
 var flat_pitch := 0.0
 var flat_at: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+var flat_pull := 0.0                 # how far through a pull on the bell rope
 var flat_drag := Vector2.ZERO
 var flat_near := false                          # leaning in, to read something
 var move_in := Vector2.ZERO            # flat and bots: x right, y forward
@@ -290,14 +291,19 @@ func reach(h: Hand) -> void:
 
 ## At a desk, what you look at within arm's length and a bit counts as in reach.
 func pointed() -> Item:
-	var best: Item = null; var score := 0.24
+	var best: Item = null; var score := 0.36          # how far off the middle of your view, as a slope: twenty degrees
 	for i: Item in get_tree().get_nodes_in_group("items"):
 		if i.where not in ["", "shelf"]: continue
 		var v := i.global_position - cam.global_position; var l := v.length()
 		if l > 2.4: continue
 		var off := (v - -cam.global_basis.z * v.dot(-cam.global_basis.z)).length()
-		if v.dot(-cam.global_basis.z) > 0 and off < score: score = off; best = i
+		if v.dot(-cam.global_basis.z) > 0 and off / l < score: score = off / l; best = i
 	return best
+
+## At a desk: the bell rope in front of you, near enough to take. Vector3.INF when it isn't.
+func rope_ahead() -> Vector3:
+	var b := Main.it.life.bell.position + Vector3(0.70, 0, 0.62); var v := b - cam.global_position; var y := cam.global_position.y - 0.02; v.y = 0.0; var f := -cam.global_basis.z; f.y = 0.0
+	return Vector3(b.x, y, b.z) if y < b.y and y > b.y - 3.4 and v.length() < 1.25 and f.normalized().dot(v.normalized()) > 0.80 else Vector3.INF
 
 ## A hand takes hold as it closes, or, when its fingers are always round the controller, as they squeeze.
 ## Things stay held until it opens. A rope that was taken by squeezing is let go by easing off, or hand over hand couldn't work.
@@ -390,6 +396,11 @@ func flat_hands(d: float) -> void:
 		var t := cam.global_transform * Transform3D(b, at)
 		if i == 0 and aim_at != Vector3.INF: t.basis = Basis.looking_at(aim_at - (t.origin + Vector3.UP * Revolver.BORE), Vector3.UP)
 		elif h.item is Revolver and not (h.item as Revolver).opening: t.basis = Basis.looking_at(cam.global_position - cam.global_basis.z * 30.0 - (t.origin + cam.global_basis.y * Revolver.BORE), Vector3.UP)
+		if i == 0 and h.tug == "bell":                          # up, and a good pull down
+			flat_pull += d * 1.25; var to := rope_ahead(); var dip := 0.42 * smoothstep(0.30, 0.62, flat_pull) * (1.0 - smoothstep(0.75, 1.1, flat_pull))
+			if flat_pull > 0.62 and not h.rung: h.rung = true; Main.it.life.toll(0.7); Main.it.noise(to if to != Vector3.INF else t.origin, 70.0)
+			if to == Vector3.INF or flat_pull > 1.1: h.tug = ""; h.grip = 0.0
+			else: t = Transform3D(cam.global_basis * Basis(Vector3.RIGHT, 0.35), to - Vector3.UP * dip)
 		var l := cam.global_transform.affine_inverse() * t; flat_at[i] = flat_at[i].interpolate_with(l, 1.0 - exp(-22.0 * d)) if h.last != Transform3D.IDENTITY else l
 		h.global_transform = cam.global_transform * Transform3D(Basis.from_euler(Vector3(-flat_drag.y, -flat_drag.x, 0)), Vector3.ZERO) * flat_at[i]
 
@@ -421,6 +432,9 @@ func desk_take() -> void:                              # E: pick up, or put away
 	elif bag.size() > 0 and Main.it.at_shelf():
 		if r.item: stow(r)
 		var j: Item = bag[-1]; r.take(j); Main.it.shelve(r, j)
+	elif rope_ahead() != Vector3.INF and r.tug == "":
+		if r.item: stow(r)
+		r.tug = "bell"; r.rung = false; r.pulled = cam.global_position.y - 0.02; r.grip = 1.0; flat_pull = 0.0; Sound.at("rope", r.global_position, -12)
 func desk_put(h: Hand) -> void:
 	if h.item is Revolver: stow(h)
 	elif not Main.it.shelve(h, h.item):

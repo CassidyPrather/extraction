@@ -78,7 +78,7 @@ class Find extends Item:
 				ring = 0.55; note = n; Sound.at("cornet_%d" % n, global_position, -6, 1, 14); Main.it.noise(global_position, 70.0); h.buzz(0.6, 0.3)
 				Main.it.played(global_position)
 			if far > 0.16: note = 0
-	func desk() -> Vector3: return Vector3(-0.2, 0.16, 0.05) if part == "cornet" else Vector3(-0.06, 0.03, -0.02)
+	func desk() -> Vector3: return Vector3(-0.2, 0.16, 0.05) if part == "cornet" and hand and (hand.trigger > 0.3 or ring > -0.3) else Vector3(-0.06, 0.03, -0.02)
 
 var hands: Array[MeshInstance3D] = []          # the mantel clock's
 func _init() -> void: name = "Letters"
