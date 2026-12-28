@@ -39,18 +39,26 @@ for a in range(16):
 h = np.fft.ifft2(np.fft.fft2(h + .035 * warp(43, 40)) * np.exp(-(np.hypot(*np.meshgrid(f2, f2)) / 170) ** 2)).real
 gx, gy = np.clip(np.gradient(h, axis=1) * 6, -.5, .5), np.clip(np.gradient(h, axis=0) * 6, -.5, .5)
 Image.fromarray((np.stack([.5 - gx, .5 - gy, np.clip(h, 0, 1), tone], -1) * 255).astype('uint8'), 'RGBA').save('build/sett.png'); y, x = np.mgrid[0:N, 0:N] / N
-# coursed stone: uneven rows of uneven blocks, one texture = 4 m square
-def course(seed, rows=9):
-    H, T = np.zeros((N, N)), np.zeros((N, N))
-    wob = (n[..., 0] - .5) * .012; Y, X = (y + wob) % 1, (x + (n[..., 1] - .5) * .010) % 1
+# coursed stone: uneven rows of uneven blocks, one texture = 4 m square, 2 mm to a pixel. The blocks lie where kit.courses says, as do the modelled ones that stand out of a wall
+def masonry(seed=3, rows=9, W=2048):
+    from scipy.ndimage import gaussian_filter, zoom
+    q = np.random.default_rng(seed + 60); px = 4.0 / W; y, x = np.mgrid[0:W, 0:W] / W; low = lambda i: zoom(gaussian_filter(n[..., i], 14, mode='wrap'), W // N, order=1, mode='grid-wrap', grid_mode=True)
+    rough = lambda s, c: (lambda a: a / a.std())(gaussian_filter(np.random.default_rng(s).normal(size=(W, W)), c, mode='wrap'))
+    Y, X = (y + (low(0) - .5) * .012) % 1, (x + (low(1) - .5) * .010) % 1; edge, chips, peck, sand = rough(71, 9), rough(72, 22), rough(73, 3.2), rough(74, 1.1)
+    H, T = np.zeros((W, W)), np.zeros((W, W)); mortar = .33 + .030 * rough(75, 4) + .016 * sand; H[:] = mortar
     for a, b, stones in courses(np.random.default_rng(seed), rows):
         for c, d, up, t in stones:
-            u = (X - c) % 1; m = (Y >= a) & (Y < b) & (u < d - c)
-            e = np.minimum(np.minimum(Y - a, b - Y), np.minimum(u, d - c - u)) * N / 11
-            H[m] = np.clip(e[m], 0, 1) ** .5 * up; T[m] = t
-    return H, T
-h, tone = course(3); h = np.fft.ifft2(np.fft.fft2(h + .22 * n[..., 1] + .1 * n[..., 2]) * np.exp(-(F / 110) ** 2)).real
-gx, gy = np.clip(np.gradient(h, axis=1) * 5, -.5, .5), np.clip(np.gradient(h, axis=0) * 5, -.5, .5)
+            u = (X - c) % 1; m = (Y >= a) & (Y < b) & (u < d - c); w, h_ = (d - c) * 2, (b - a) * 2; ax, ay = (u[m] - (d - c) / 2) * 4, (Y[m] - (a + b) / 2) * 4          # metres from the middle of the block
+            r_, bit = q.uniform(.012, .030), q.choice([-1, 1, 0, 0]); qx, qy = np.abs(ax) - w + .0065 + r_, np.abs(ay) - h_ + .0065 + r_; e = r_ - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0)
+            e = e + .0011 * edge[m] - .016 * np.clip(chips[m] * bit - 1.5, 0, 1.1) * (.6 + .4 * edge[m])                          # an arris is never quite straight, and here and there a piece is off it
+            arris = 1 - np.clip(1 - e / q.uniform(.012, .022), 0, 1) ** 2.4; margin = q.uniform(.026, .040); face = np.clip((e - margin) / .010, 0, 1); lean = q.normal(0, .05, 2); k = q.random()
+            if k < .45: tool = .050 * face + .030 * face * peck[m]                                    # a drafted margin round a pecked face
+            elif k < .75: g = math.radians(q.uniform(35, 60)) * q.choice([-1, 1]); tool = .020 * np.sin((ax * math.cos(g) + ay * math.sin(g)) * 2 * math.pi / .017 + edge[m] * .7) * face * np.clip(.6 + .5 * chips[m], 0, 1.2)          # boasted aslant
+            else: tool = .022 * peck[m] + .020 * edge[m] * face                                    # rubbed by what has gone past it
+            H[m] = np.where(e > 0, .34 + (.50 + .06 * up) * arris + tool + lean[0] * ax + lean[1] * ay + .010 * sand[m], H[m]); H[m] -= .24 * np.exp(-((e - .001) / .0035) ** 2) + .07 * np.exp(-np.maximum(e, 0) / .022); T[m] = t          # and a dark line where stone meets lime
+    g = lambda ax: np.clip((np.roll(H, -1, ax) - np.roll(H, 1, ax)) / (2 * px) * .032, -.5, .5)
+    return H, T, g(1), g(0)
+h, tone, gx, gy = masonry()
 Image.fromarray((np.stack([.5 - gx, .5 - gy, np.clip(h * .85, 0, 1), tone], -1) * 255).astype('uint8'), 'RGBA').save('build/ashlar.png')
 # grit: what you only see with your nose to it. Tool marks, pits and sand, 80 cm square
 q = np.random.default_rng(8); y, x = np.mgrid[0:M, 0:M] / M; soft = lambda a, c: np.fft.ifft2(np.fft.fft2(a) * np.exp(-(np.hypot(*np.meshgrid(f2, f2)) / c) ** 2)).real

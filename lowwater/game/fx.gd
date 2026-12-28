@@ -32,6 +32,16 @@ static func puff(p: Vector3, n: Vector3, c := Color(0.75, 0.68, 0.56, 0.6)) -> v
 	if it == null: return
 	for i in 7: mote(p + n * 0.05, n * randf_range(0.4, 2.4) + Vector3(randf_range(-.8, .8), randf_range(0.0, 1.0), randf_range(-.8, .8)), randf_range(0.05, 0.14), c * it.light_here(), randf_range(0.4, 0.9), 2.4, 3.0)
 
+## Steam out of a broken joint, for as long as it lasts.
+static func jet(on: Node3D) -> CPUParticles3D:
+	var j := CPUParticles3D.new(); var m: StandardMaterial3D = it.soft.duplicate(); m.vertex_color_use_as_albedo = true; m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var q := QuadMesh.new(); q.material = m; j.mesh = q; j.amount = 44; j.lifetime = 1.1; j.randomness = 0.3; j.local_coords = false; j.spread = 9.0; j.gravity = Vector3(0.5, 0.9, 0.0); j.damping_min = 2.0; j.damping_max = 4.0
+	var c := Curve.new(); c.max_value = 1.0; c.add_point(Vector2(0, 0.10)); c.add_point(Vector2(0.3, 0.45)); c.add_point(Vector2(1, 1.0)); j.scale_amount_curve = c; j.scale_amount_min = 0.7; j.scale_amount_max = 1.2
+	var g := Gradient.new(); g.set_color(0, Color.WHITE); g.set_color(1, Color(1, 1, 1, 0)); j.color_ramp = g; j.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; on.add_child(j); return j
+
+static func flakes(p: Vector3, n: Vector3) -> void:
+	if it: for i in 9: mote(p, n * randf_range(0.4, 2.2) + Vector3(randf_range(-1, 1), randf_range(0.2, 2.0), randf_range(-1, 1)), randf_range(0.03, 0.07), Color(0.92, 0.84, 0.70, 1.0) * it.light_here(), randf_range(0.7, 1.2), 7.0)
+
 ## A ring that opens on the water.
 static func ring(p: Vector3, size := 1.0) -> void:
 	if it == null or it.bits.size() > 160: return

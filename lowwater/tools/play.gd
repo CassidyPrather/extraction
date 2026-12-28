@@ -34,3 +34,12 @@ func t_still() -> void:                               # stand and watch: washing
 	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 200.0; m.pace = 0.01; every = 0.35
 	for v: Array in [[Vector3(-8, -20, 25), Vector3(-9.5, -17.2, 21)], [Vector3(4, -23, 46.5), Vector3(-1.5, -21.5, 48.0)], [Vector3(-17, -16, -4), Vector3(-22, -11, -4)]]:
 		m.rig.place(m.world.ground(v[0]), 0.0); await settle(0.3); look(v[1]); await settle(2.6)
+
+func t_morning() -> void:                             # the board after a good night, and after a bad one
+	every = 0.8; m.letters.shelve(m.letters.finds.bell); m.sleep(false); await m.woke; await settle(3.0); m.rig.place(Vector3(-0.9, 1.3, -93.6), 0.0); await settle(0.8); look(m.letters.board[2].global_position); await settle(3.0)
+	m.sleep(true); await m.woke; await settle(3.0); m.rig.place(Vector3(-0.9, 1.3, -93.6), 0.0); await settle(0.4); look(m.letters.scrap.global_position); await settle(3.0)
+
+func t_knees() -> void:                               # what a shot does, from where you'd be standing
+	every = 0.25; m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 330.0; m.rig.place(m.world.ground(Vector3(-8, -14, 12)), 0.0); await settle(0.5)
+	foe = Heron.new(["L", "M", "P"]); m.add_child(foe); foe.start("M"); m.herons.append(foe); await settle(1.0); look(foe.body.global_position + Vector3.DOWN); foe.shot("body", foe.body.global_position + (m.rig.head() - foe.body.global_position).normalized() * 0.8); await settle(1.0)
+	for k in 3: foe.shot("knee%d" % k, foe.legs[k].knee.global_position); await until(func() -> bool: look(foe.body.global_position + Vector3.DOWN); return false, 1.5)

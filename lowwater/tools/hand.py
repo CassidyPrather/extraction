@@ -219,7 +219,7 @@ def page(job):
 
 def letters():                                                  # (words, whose) out of the game's own list, and the inks
     src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../game/letters.gd')).read(); get = lambda k: [json.loads('"%s"' % t) for t in re.findall(r'\b%s\s*:?=\s*"((?:[^"\\]|\\.)*)"' % k, src)]
-    return [(t, 0) for t in get('NOTE') + get('AGAIN')] + [(t, i + 1) for k in ('text', 'reply') for i, t in enumerate(get(k)[:5])], re.findall(r'"(\w{6})"', re.search('const INKS.*', src)[0])
+    return [(t, 0) for t in get('NOTE') + get('AGAIN') + [json.loads('"%s"' % t) for t in re.findall(r'"((?:[^"\\]|\\.)*)"', re.search(r'const LOST.*?\]', src)[0])]] + [(t, i + 1) for k in ('text', 'reply') for i, t in enumerate(get(k)[:5])], re.findall(r'"(\w{6})"', re.search('const INKS.*', src)[0])
 
 
 if __name__ == '__main__':

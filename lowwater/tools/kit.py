@@ -7,6 +7,7 @@ Vertex data: colour rgb + lamp light in alpha; uv = (sky light, sun bounce);
 uv2 = (material kind, sway). Timber doesn't sway: there uv2.y is metres along
 the grain and the kind carries metres across it, in tenths (3.05 = WOOD, 0.5 m).
 """
+import gc
 import json, math, struct
 import numpy as np
 
@@ -422,6 +423,20 @@ class Mesh:
         for i, q in self.proxy:
             if i >= start: q[0] = fn(q[0].reshape(-1, 3)).reshape(q[0].shape)
 
+    def bent(self, fn, start=0):
+        """As warp, but fn works in local space, and the light follows the new shape."""
+        R, t = self.stack[-1]; k = R[:, 0] @ R[:, 0]; to = lambda p: fn((p - t) @ R / k) @ R.T + t
+        for i in range(start, len(self.P)):
+            p, n = self.P[i].reshape(-1, 3), self.N[i].reshape(-1, 3); a = np.cross(n, np.where(np.abs(n[:, :1]) < .8, (1., 0, 0), (0, 1., 0))); b = np.cross(n, a); q = to(p); e = 1e-4
+            self.P[i] = q.reshape(self.P[i].shape); self.N[i] = norm(np.cross(to(p + a * e) - q, to(p + b * e) - q)).reshape(self.N[i].shape)
+        for i, q in self.proxy:
+            if i >= start: q[0] = to(q[0].reshape(-1, 3)).reshape(q[0].shape)
+
+    def woven(self, start=0, by=.15):
+        """All the cloth since piece `start` shows its threads up close: .15 linen, .3 sacking and canvas."""
+        for i in range(start, len(self.P)):
+            if len(self.P[i]): self.G[i] = self.G[i] + np.where((np.broadcast_to(self.K[i], len(self.P[i])) == CLOTH)[:, None] & (self.G[i] == 0), by, 0)
+
     def add(self, other):
         for k in 'PNCKSG': getattr(self, k).extend(getattr(other, k))
         self.col.extend(other.col)
@@ -438,9 +453,9 @@ def subdivide(P, A, limit):
         long = np.linalg.norm(e, axis=2) > limit(mid)
         if not long.any(): break
         code = long @ np.array([1, 2, 4])
-        X = np.concatenate([P, A], 2)
+        X = np.concatenate([P, A], 2); del P, A, e, mid, long
+        out = [X[code == 0]]; X, code = X[code > 0], code[code > 0]          # only what's cut needs its middles
         M = (X + X[:, [1, 2, 0]]) / 2
-        out = [X[code == 0]]
         def tri(m, *v):
             s = [X[m, i] if i < 3 else M[m, i - 3] for i in v]
             out.append(np.stack(s, 1))
@@ -453,8 +468,8 @@ def subdivide(P, A, limit):
             tri(m, ab, b, bc); tri(m, a, ab, bc); tri(m, a, bc, c)
         m = code == 7
         tri(m, 0, 3, 5); tri(m, 3, 1, 4); tri(m, 5, 4, 2); tri(m, 3, 4, 5)
-        X = np.concatenate(out)
-        P, A = X[..., :3], X[..., 3:]
+        X = np.concatenate(out); del out, M
+        P, A = X[..., :3].copy(), X[..., 3:].copy()
     return P, A
 
 
@@ -552,9 +567,9 @@ class Scene:
 
 def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.03, fill=False):
     P, N, C, K, S, G = mesh.soup()
-    A = np.concatenate([N, C, (K[:, None] + G)[..., None], S[..., None]], 2)
+    A = np.concatenate([N, C, (K[:, None] + G)[..., None], S[..., None]], 2, dtype=np.float32); P = P.astype(np.float32); del N, C, K, S, G
     lim = limit if callable(limit) else (lambda m: np.full(m.shape[:2], limit))
-    P, A = subdivide(P, A, lim)
+    P, A = subdivide(P, A, lim); gc.collect()
     fn = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
     ok = np.linalg.norm(fn, axis=1) > 1e-9
     P, A, fn = P[ok], A[ok], fn[ok]
@@ -562,13 +577,12 @@ def finish(mesh, scene, limit=1.2, rays=96, weld=1e-3, soft=0, calm=None, step=.
     P[back] = P[back][:, ::-1]; A[back] = A[back][:, ::-1]
     flat = np.concatenate([P, A], 2).reshape(-1, 11)
     cen = np.repeat(P.mean(1), 3, 0)
-    key = np.round(np.concatenate([flat[:, :3] / weld, flat[:, 3:6] * 40, flat[:, 6:9] * 250, flat[:, 9:10] * 200, flat[:, 10:] * 50], 1)).astype(np.int64)
-    del A, fn, N, C, K, S, G
-    mix = np.zeros(len(key), np.uint64)                    # the row boiled down to one number, or sorting eleven of them takes gigabytes
-    for q in key.T: mix = (mix ^ q.astype(np.uint64)) * np.uint64(0x9E3779B97F4A7C15); mix ^= mix >> np.uint64(29)
-    _, first, inv = np.unique(mix, return_index=True, return_inverse=True); inv = inv.reshape(-1); del key, mix
+    del A, fn; per = [1 / weld] * 3 + [40] * 3 + [250] * 3 + [200, 50]
+    mix = np.zeros(len(flat), np.uint64)                   # the row boiled down to one number, or sorting eleven of them takes gigabytes
+    for i, k in enumerate(per): mix ^= np.round(flat[:, i].astype(np.float64) * k).astype(np.int64).astype(np.uint64); mix *= np.uint64(0x9E3779B97F4A7C15); mix ^= mix >> np.uint64(29)
+    _, first, inv = np.unique(mix, return_index=True, return_inverse=True); inv = inv.reshape(-1); del mix
     order = np.argsort(first); rank = np.empty_like(order); rank[order] = np.arange(len(order)); first, inv = first[order], rank[inv]
-    v = flat[first]
+    v = flat[first].astype(np.float64); del flat
     cnt = np.bincount(inv).astype(float)
     mid = np.stack([np.bincount(inv, cen[:, i]) / cnt for i in range(3)], 1)
     n = norm(v[:, 3:6])

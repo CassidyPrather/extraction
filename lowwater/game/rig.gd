@@ -253,7 +253,7 @@ func _process(d: float) -> void:
 	rounds.visible_instance_count = mini(ammo, 15)
 	for q in [[holster, 0.25 if hot and vr else 0.0], [satchel, 0.22 if bagging and vr else 0.0], [pouch, 0.22 if filling and vr else 0.0]]: q[0].set_instance_shader_parameter("glow", Color(1, 0.6, 0.2, q[1]))
 	lay_out_bag(bagging, d); shade_to("dark", maxf(dark, maxf(dim, lids)))
-	tired = move_toward(tired, 0.0, d * 0.07); shade_to("edge", maxf(clampf(tired, 0, 1) * 0.9, blinker)); shade_to("lens", lens)
+	tired = move_toward(tired, 0.0, d * 0.07); shade_to("edge", maxf(clampf(tired, 0, 1) * 0.9, blinker)); shade_to("lens", lens * (0.80 + 0.20 * maxf(Main.it.pulse, 0.0)))
 
 func grip_of(_n: Node3D) -> Vector3: return belt.global_transform * Vector3(0.215, 0.05, 0.05)
 func bag_mouth() -> Vector3: return belt.global_transform * Vector3(-0.24, 0.03, 0.04)

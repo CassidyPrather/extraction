@@ -120,20 +120,20 @@ func save() -> void:
 	if not saving: return
 	var f := FileAccess.open(SAVE + ".new", FileAccess.WRITE); if f == null: push_warning("can't write to " + OS.get_user_data_dir()); return
 	var with := letters.finds.values().filter(func(i: Item) -> bool: return clock >= 720.0 and boat.s <= 0.0 and i.where != "creel" and not letters.back.has(i.part) and (i.where == "bag" or brought(i.global_position))).map(func(i: Item) -> String: return i.part)          # home again with it: it's yours, even if you stop here
-	var text := JSON.stringify({day = day, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live() + rig.hands.reduce(func(a: int, h: Hand) -> int: return a + ((h.item as Rounds).n if h.item is Rounds else 0), 0), gun = gun.live()}); f.store_string(text); f.close()
+	var text := JSON.stringify({day = day, lost = letters.lost, back = letters.back + with, due = letters.due + with, ammo = rig.ammo + gun.live() + rig.hands.reduce(func(a: int, h: Hand) -> int: return a + ((h.item as Rounds).n if h.item is Rounds else 0), 0), gun = gun.live()}); f.store_string(text); f.close()
 	if FileAccess.get_file_as_string(SAVE + ".new") != text: push_warning("the save was not written"); return
 	DirAccess.rename_absolute(SAVE, SAVE + ".old"); DirAccess.rename_absolute(SAVE + ".new", SAVE)          # all of it or none of it, and the one before it is still there
 
 ## What was saved, as far as it makes sense. One that doesn't is kept to one side, and never stops the game.
 func recall() -> Dictionary:
-	var s := {day = 1.0, back = [], due = [], ammo = 24.0, gun = 6.0}; var r := {}; var bad := false; if not saving: return s
+	var s := {day = 1.0, lost = 0.0, back = [], due = [], ammo = 24.0, gun = 6.0}; var r := {}; var bad := false; if not saving: return s
 	for p: String in [SAVE, SAVE + ".new", SAVE + ".old"]:          # the machine may have stopped halfway through writing one
 		var j := JSON.new(); if FileAccess.file_exists(p) and j.parse(FileAccess.get_file_as_string(p)) == OK and j.data is Dictionary: r = j.data; break
 		bad = bad or p == SAVE and FileAccess.file_exists(p)
 	if r.is_empty() and not FileAccess.file_exists(SAVE): return s
 	for k in s:
 		if typeof(r.get(k)) == typeof(s[k]): s[k] = r[k]
-		elif k not in ["due", "gun"] or r.has(k): bad = true                    # older saves don't have them
+		elif k not in ["due", "gun", "lost"] or r.has(k): bad = true                    # older saves don't have them
 	var known := Letters.ALL.map(func(a: Dictionary) -> String: return a.part); var back: Array[String] = []
 	for k: Variant in s.back: if k is String and k in known and k not in back: back.append(k)
 	s.due = s.due.filter(func(k: Variant) -> bool: return k is String and k in back); s.back = back; s.day = clampf(s.day, 1.0, 1e6); s.ammo = clampf(s.ammo, 0.0, 999.0); s.gun = clampf(s.gun, 0.0, minf(s.ammo, 6.0))
@@ -147,6 +147,7 @@ func sleep(lost := false) -> void:
 	Sound.hush("descent", 1.5)
 	await rig.fade(1.0, 1.6).finished
 	if lost: for i in rig.bag.duplicate(): letters.put_back(i)
+	letters.bad = lost; letters.lost += int(lost)
 	day += 1; await get_tree().create_timer(0.8, false).timeout; morning()
 
 func swept() -> void:

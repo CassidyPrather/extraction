@@ -36,6 +36,7 @@ var drift := 0.0
 var creak := 3.0; var tug := 0.0
 var left := false                # you have been ashore since it came down
 var felt := [0.0, 0.0]
+var stepped := 9.0; var rock := 0.0          # since you last came over the side, and which way it rolled
 signal arrived
 signal grounded
 
@@ -79,7 +80,11 @@ func _physics_process(d: float) -> void:
 	var rig := Main.it.rig; var w := World.it
 	var was := global_position
 	var p := global_transform.affine_inverse() * rig.global_position
-	aboard = absf(p.x) < 1.15 and absf(p.z) < 3.0 and p.y > 0.1 and p.y < 1.6
+	var on := aboard; aboard = absf(p.x) < 1.15 and absf(p.z) < 3.0 and p.y > 0.1 and p.y < 1.6; stepped += d
+	if aboard != on and Main.it.started and not rig.busy:          # it takes your weight, and you feel it
+		if stepped > 0.5: Sound.at("wood", global_transform * Vector3(p.x, 0.2, p.z), -3 if aboard else -9, 0.75); Sound.at("creak", global_position, -9 if aboard else -15); if floats(): Sound.at("dip", global_transform * Vector3(-0.9, 0.0, 0.0), -12, 0.7)
+		if aboard and stepped > 0.5: for h in rig.hands: h.buzz(0.35, 0.09)
+		stepped = 0.0; rock = 1.0 if p.x >= 0.0 else -1.0
 	# hand over hand: the boat goes the other way to your hands
 	var want := 0.0; var held := false
 	for h in rig.hands: h.snap = Vector3.INF
@@ -162,7 +167,7 @@ func place() -> void:
 	global_position = Vector3(p.x, maxf(y, bed) if s > 0.9 else y, p.z)
 	RenderingServer.global_shader_parameter_set("g_boat", Vector4(p.x, global_position.y, p.z, 0))
 	var k := 0.0 if g else 1.0
-	visual.rotation = Vector3(sin(drift * 1.1) * 0.010, 0, sin(drift * 0.83) * 0.018) * k; visual.position.y = sin(drift * 1.4) * 0.015 * k
+	var roll := exp(-1.1 * stepped) * sin(stepped * 4.2) * (0.045 if aboard else 0.025); visual.rotation = Vector3(sin(drift * 1.1) * 0.010 + roll * 0.35, 0, sin(drift * 0.83) * 0.018 - roll * rock) * k; visual.position.y = sin(drift * 1.4) * 0.015 * k
 	if buoy == null: return
 	var tip := smoothstep(0.0, 0.4, w.marks_y + 0.47 - w.water)          # aground it goes over on its side, its eye towards the boat
 	buoy.position = Vector3(B.x - 0.6, maxf(w.water, w.marks_y + 0.47), B.z + 4.2 + 0.7 * tip); buoy.rotation = Vector3(0.05 * sin(drift), 0, 0.05 * cos(drift * 0.8)).lerp(Vector3(-1.2, -0.3, 0), tip)

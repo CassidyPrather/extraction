@@ -237,7 +237,7 @@ def altar(m, rng):
                     k = 9; s = np.linspace(w[0] - .0, w[2] + .0, k + 1); h = (.010 + .017 * noise(np.stack([s * 7, s * 0 + i * 3.3 + yaw, s * 0], -1))) * np.clip(np.minimum(s - w[0] + .02, w[2] - s + .02) * 14, .25, 1); D_ = .0345 + 0 * s          # what the lake left on the sill
                     T = [(1., 0), (.55, .22), (.18, .74), (0, 1)]; V = np.array([np.stack([s, w[1] + h * y - .0004, w[4] + D_ * z], 1) for z, y in T]); m.grid(lambda a_, b_: V[np.round(a_ * 3).astype(int), np.round(b_ * k).astype(int)], 3, k, lambda V_: rgb(pr.MUD) * (.72 + .5 * noise(V_ * 50))[..., None], PLAIN, sway=lambda a_, b_: 0 * a_ + 1., solid=False); m.N[-1] = m.N[-1] * np.sign((m.N[-1] @ m.stack[-1][0])[..., 1:2] + 1e-9)
         m.quad((-a, y0, -b + e), (-a, y0, b - e), (-a, y1, b - e), (-a, y1, -b + e), stone(body), STONE, (-1, 0, 0), solid=False)
-        linen(m, r, Y)
+        j = len(m.P); linen(m, r, Y); m.woven(j)
         with m.at((-.42, Y + .0028, 0), yaw=90): cross(m, '#a9803a')
 
 
@@ -585,7 +585,7 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
     for k, (x, c, e) in enumerate(((-3.2 + L / 2 - 2.0, '#3f6f8f', 0), )):                                # the guild's banner
         with m.at((x - L / 2 + 2.0, 3.75, D / 2 - .56), yaw=180):
             m.tube([(-.55, .02, .06), (.55, .02, .06)], .018, WOODC, WOOD, 7, solid=False); [m.tube([(q * .40, .06, -.07), (q * .40, .05, .02), (q * .40, -.004, .06), (q * .40, .015, .088)], .009, IRONB, METAL, 6, solid=False) for q in (-1, 1)]; [m.ball(.032, GOLD, METAL, pos=(q * .56, .02, .06), seg=8, rings=5, solid=False) for q in (-1, 1)]
-            banner(m, c)
+            j = len(m.P); banner(m, c); m.woven(j)
 
 
 def gate(m, W, D, rng, tiles=True):

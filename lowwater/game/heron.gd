@@ -53,6 +53,7 @@ var strike_at := Vector3.ZERO
 var struck := false
 var rush := false                # too far to reach from where it stands
 var knees := 0
+var glare: MeshInstance3D
 var blind := false
 var gaze := Vector3.ZERO         # where the lamp points
 var look_yaw := 0.0
@@ -137,6 +138,7 @@ func _ready() -> void:
 	beam.rotation.x = PI / 2; beam.position = Vector3(0, 0.02, -12.45); head.add_child(beam)
 	for q in find_children("*", "MeshInstance3D", true, false): q.layers = 2        # its own beak must not shade its lamp
 	lamp.shadow_caster_mask = 0xFFFFF & ~(2 | World.TOWN); lamp.shadow_normal_bias = 1.5
+	glare = Life.halo(Color.WHITE, 4.4, 0.0); glare.position = Vector3(0, 0.02, -0.95); head.add_child(glare)          # what a lamp is when it's pointed at you
 	prize = Life.halo(Color(1.0, 0.62, 0.25), 1.5, 0.55); prize.position = Vector3(0, -0.42, -1.15); prize.visible = false; head.add_child(prize)
 	whine = Sound.loop("lens", head, -80, 5.0)
 	lens.set_instance_shader_parameter("glow", Color(1, 0.75, 0.4, 1)); far.resize(8); far.fill(24.0)
@@ -229,11 +231,11 @@ func shot(z: String, p: Vector3) -> void:
 		blind = true; lens.visible = false; dead_lens.visible = true; Sound.at("glass", p, 2, 0.8, 12); enter(BLIND); rock(p, 1.2); hold_v += (p - Main.it.rig.head()).normalized() * 6.0 + Vector3.UP * 3.0
 	elif z.begins_with("knee"):
 		var l: Dictionary = legs[int(z.right(1))]
-		Sound.at("hit_metal", p, 3, 0.8, 10); rock(p, 0.6); knees += int(not l.hurt); l.hurt = true; l.buck = 1.0
+		Sound.at("hit_metal", p, 3, 0.8, 10); rock(p, 0.6); knees += int(not l.hurt); l.hurt = true; l.buck = 1.0; l.leak = 0.0; Sound.at("hiss", p, -4, 1, 10, l.knee)
 		if knees >= 3: enter(DOWN)
 		else: Sound.at("heron_hurt", head.global_position, -11, 1.1, 12); last_seen = Main.it.rig.global_position; if state != BLIND: enter(SEARCH if blind else HUNT)
 	else:
-		Sound.at("hit_metal", p, 2, 1, 9); rock(p, 1.0)
+		Sound.at("hit_metal", p, 2, 1, 9); rock(p, 1.0); Fx.flakes(p, (Main.it.rig.head() - p).normalized())          # paint, and no more than that
 		if not blind and state != HUNT and state != STRIKE: last_seen = Main.it.rig.global_position; enter(SEARCH)
 
 func hear(p: Vector3, r: float) -> void:
@@ -487,6 +489,12 @@ func ride(d: float) -> void:
 		cock = Transform3D.IDENTITY; look_along(turn, d)
 	head.global_position = tethered(hold + head.global_basis * BEAK.normalized() * 0.24 * tip)
 
+## A knee that has been hit lets its steam go: hard at first, then in wisps for the rest of the evening. You can count them.
+func weep(l: Dictionary, kn: Vector3, out: Vector3, d: float) -> void:
+	if not l.has("jet"): l.jet = Fx.jet(l.knee)
+	l.leak += d; var k := exp(-l.leak / 6.0); var j: CPUParticles3D = l.jet; j.global_position = kn + out * 0.2; j.direction = out + Vector3.UP * 0.2; j.emitting = kn.y > World.it.water
+	j.initial_velocity_min = lerpf(0.4, 4.0, k); j.initial_velocity_max = lerpf(0.7, 5.5, k); j.color = Fx.it.light_here().lerp(Color.WHITE, 0.35) * Color(1, 1, 1, lerpf(0.16, 0.50, k))
+
 func look_along(b: Basis, d: float) -> void:
 	var q := head.global_basis.get_rotation_quaternion(); var to := b.get_rotation_quaternion(); var a := q.angle_to(to); var top := 0.9 + haste * 0.6
 	whip = minf(whip + top * 6.0 * d, minf(a * 7.0, top)); if a > 1e-4: head.global_basis = Basis(q.slerp(to, minf(whip * d / a, 1.0)))
@@ -538,7 +546,8 @@ func carry(d: float) -> void:
 		if state == DOWN: var f: float = [0.95, -0.80, 0.75][i] * smoothstep(0.1, 1.2, t) * l.fold; out = out * cos(f) + pin * sin(f); pin = dir.cross(out)
 		var x := (L1 * L1 - L2 * L2 + dist * dist) / (2.0 * dist); var kn := hip + dir * x + out * sqrt(maxf(L1 * L1 - x * x, 0.0))
 		if state == DOWN and l.fold > 0.0 and t < 6.0 and kn.y < World.it.ground(kn).y + 0.24: l.fold = maxf(l.fold - d * 2.5, 0.0)          # as flat as the ground lets it
-		limb(l.thigh, hip, kn, L1, -1.0, pin); limb(l.shin, kn, ank, L2, -1.0, pin); l.foot.global_transform = Transform3D(l.turn, ank); l.knee.global_position = kn; along(l.bar, 0, hip, kn); along(l.bar, 1, kn, ank); firm(l.bar, l.k >= 1.0)
+		limb(l.thigh, hip, kn, L1, -1.0, pin); limb(l.shin, kn, ank, L2, -1.0, pin); l.foot.global_transform = Transform3D(l.turn, ank); l.knee.global_position = kn; if l.hurt: weep(l, kn, out, d)
+		along(l.bar, 0, hip, kn); along(l.bar, 1, kn, ank); firm(l.bar, l.k >= 1.0)
 		for j in 3: var b: Basis = l.turn * Basis(Vector3.UP, TURN[j]); toes.multimesh.set_instance_transform(i * 3 + j, Transform3D(b * Basis(Vector3.RIGHT, l.bend[j]), ank + b * Vector3(0, -0.055, -0.069)))
 		var s := 1.0 - smoothstep(0.0, 0.5, l.high); l.blob.visible = s > 0.02; if s > 0.02: l.blob.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, l.up)).scaled(Vector3.ONE * s), Vector3(l.at.x, l.base + 0.035, l.at.z))
 		var seat := hip.direction_to(body.global_transform * Vector3(0, -0.38, 0.05)); var px := pin.normalized(); var pz := (seat - px * seat.dot(px)).normalized(); yokes.multimesh.set_instance_transform(i, Transform3D(Basis(px, pz.cross(px), pz), hip))
@@ -546,10 +555,12 @@ func carry(d: float) -> void:
 		ram(i, body.global_transform * (HIPS[i] * Vector3(0.45, 1, 0.45) + Vector3(0, -0.20, 0)), th * Vector3(0, -0.70, 0.24), px); ram(i + 3, th * Vector3(0, -0.90, 0.24), sh * Vector3(0, -0.28, 0.25), px)
 	var e := World.it.evening; var on := 0.0 if blind or state == DOWN else 1.0; var hot := 1.0 if state in [HUNT, STRIKE] else smoothstep(0.1, 1.0, alarm) * 0.7
 	if head.global_position.y < World.it.water + 0.1: on = 0.0          # a lamp doesn't burn under water
-	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.18, 0.08), hot); lamp.light_color = c; var shut := smoothstep(-0.55, 0.05, lift) * (0.45 if state == LEAVE else 1.0); lamp.light_energy = World.it.eyes * on * shut * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0; lens.visible = on > 0; dark_lens.visible = on == 0.0 and not blind
+	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.25, 0.08), hot); var to_you := Main.it.rig.head() - lamp.global_position; var at_you := to_you.normalized().dot(-head.global_basis.z); var within := smoothstep(0.935, 0.975, at_you) * smoothstep(27.0, 21.0, to_you.length()); lamp.light_color = c; var shut := smoothstep(-0.55, 0.05, lift) * (0.45 if state == LEAVE else 1.0); lamp.light_energy = World.it.eyes * on * shut * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0; lens.visible = on > 0; dark_lens.visible = on == 0.0 and not blind
 	if on > 0.0:                                          # a wall stops the haze as it stops the light
 		var i := tick % 8; var a := i * TAU / 8.0; var o := lamp.global_position; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + head.global_basis * Vector3(cos(a) * 0.2, -sin(a) * 0.2, -1.0) * 24.0, 1)); far[i] = o.distance_to(r.position) if r else 24.0; beam_mat.set_shader_parameter("far", far)
-	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot) * shut); lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
+	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot) * shut * lerpf(1.0, 0.28, within));          # from inside it you see the lamp, not the haze
+	glare.visible = on > 0.0 and at_you > 0.80; if glare.visible: (glare.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g * 1.15, c.b * 1.3, 0.95 * shut * World.it.eyes * pow(smoothstep(0.80, 0.99, at_you), 2.0))
+	lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
 	if whine: whine.volume_db = lerpf(-60.0, -8.0, sqrt(alarm)) if on > 0 else -80.0; whine.pitch_scale = 0.7 + alarm * 0.7
 
 ## Five links of one length between body and head: the nearer the head, the deeper the S.

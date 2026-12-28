@@ -265,6 +265,14 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	}
 	else if (k == 0 && kind.y > 0.5) { vec4 g = texture(g_grit, op.xz * 1.6); tint = (0.72 + 0.34 * g.a + 0.22 * fine.r) * (0.80 + 0.24 * g.b); o.normal = normalize(n + vec3(g.r - 0.5, 0.0, g.g - 0.5) * 0.7); }          // a drift of silt on a sill or a floor
 	else if (k == 11 && !lake) tint = 0.84 + 0.32 * fine.g;
+	if (k == 11 && kind.x > 11.1) {                  // woven: threads over and under each other, some thicker than others
+		vec3 w = abs(on); vec2 q = w.y > max(w.x, w.z) ? op.xz : w.x > w.z ? op.zy : op.xy; float pitch = kind.x > 11.22 ? 0.0034 : 0.0019, fw = length(fwidth(op));
+		float near = smoothstep(0.55, 0.22, fw / pitch), mid = smoothstep(0.016, 0.004, fw);
+		vec2 s = q / pitch, id = floor(s), a = fract(s) - 0.5; bool over = mod(id.x + id.y, 2.0) > 0.5; vec2 h = cos(a * 3.1416);
+		float slub = over ? textureLod(g_noise, vec2(id.x * 0.071, s.y * 0.004), 0.0).r : textureLod(g_noise, vec2(id.y * 0.071 + 0.5, s.x * 0.004), 0.0).g;
+		tint *= mix(1.0, 0.62 + 0.36 * (over ? h.x * (0.6 + 0.4 * h.y) : h.y * (0.6 + 0.4 * h.x)) + 0.28 * slub, near);
+		tint *= 1.0 + (kind.x > 11.22 ? 0.5 : 0.26) * mid * (textureLod(g_noise, vec2(q.x * 11.0, q.y * 0.7), 0.0).r + textureLod(g_noise, vec2(q.x * 0.7 + 0.3, q.y * 11.0), 0.0).g - 1.0);
+	}
 	c *= tint; o.wet = 0.0; float pool = 0.0;
 	// with your nose to it: tool marks, pits and sand
 	float rasp = k == 2 || k == 12 ? 1.0 : k == 10 ? 0.7 : k == 1 ? 0.42 : k == 4 ? 0.34 : 0.0;

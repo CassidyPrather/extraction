@@ -2044,6 +2044,12 @@ def sack(m, rng, c='#a59779', s=1.0, lying=False):
         q = np.linspace(0, TAU * 2.6, 44); X = lean[:, None] * .86 ** 2 * 3; m.tube(np.stack([.060 * np.cos(q) + X[0], .560 + .010 * np.sin(q * .38), .060 * np.sin(q) + X[1]], 1), .0065, '#6d5a3c', CLOTH, 6, solid=False)
         for e in (.5, 1.1): m.tube(curve([(.060 * C(e) + X[0][0], .565, .060 * Sn(e) + X[1][0]), (.112 * C(e) + X[0][0], .560, .112 * Sn(e) + X[1][0]), (.178 * C(e + .1), .505, .178 * Sn(e + .1)), (.214 * C(e + .15), .43, .214 * Sn(e + .15))], 4), .0055, '#6d5a3c', CLOTH, 5, solid=False); m.ball(.0105, '#6d5a3c', CLOTH, (.216 * C(e + .15), .428, .216 * Sn(e + .15)), seg=7, rings=5, solid=False)
         m.lathe([(0, 0), (.20, .02), (.21, .3), (.12, .55)], c, CLOTH, 8); drop(m)
+    if lying:                                                # it settles: flat below, nearly flat on top, wider for it, and the neck hangs
+        with m.at(scale=s):
+            def lies_(q):
+                x, y, z = q.T; r = np.hypot(y - .17, z) + 1e-9; co, si = np.abs(z) / r, np.abs(y - .17) / r; e = (co ** 3.2 + si ** 3.2) ** (-1 / 3.2); far = np.clip((np.abs(x) - .40) / .22, 0, 1)
+                return np.stack([x, .168 + (y - .17) * (e * (.70 - .06 * (y > .17))) - .105 * far ** 1.4 + .012 * np.sin(x * 9 + a) * (y > .17), z * e * 1.07], 1)
+            m.bent(lies_, j0)
     if wet(m): stood(m, j0, g.uniform(.05, .10), .45)
 
 def loaf(m, rng, L=.26, long=False):
@@ -3076,5 +3082,11 @@ def bandstand_roof(m, rng, R=3.1, col='#4f7f7a'):
     m.lathe([(0, ht + .985), (.05, ht + 1.0), (.045, ht + 1.12), (.13, ht + 1.24), (.13, ht + 1.32), (.045, ht + 1.44), (.03, ht + 1.60), (.012, ht + 2.0), (0, ht + 2.02)], MUST, METAL, 12, solid=False)
     m.lathe([(0, ho + .35), (.20, ho + .42), (.24, ho + .52), (.16, ho + .62), (.05, ho + .70), (.04, ht + .1)], WOODC, WOOD, 12, solid=False)          # the boss the ribs meet at
 
+
+# what is cloth and not only soft: bread and string are CLOTH too
+def weave(f, by):
+    def g(m, *a, **k): j = len(m.P); out = f(m, *a, **k); m.woven(j, by); return out
+    g.__doc__, g.__name__ = f.__doc__, f.__name__; return g
+bed, curtain, garment, fabric = (weave(f, .15) for f in (bed, curtain, garment, fabric)); sack, stall = weave(sack, .30), weave(stall, .30)
 
 KINDS = dict(table=table, chair=chair, bed=bed, shelf=shelf, stove=stove, counter=counter, barrel=barrel, crate=crate, bench=bench, pew=pew)

@@ -20,12 +20,17 @@ const ALL := [
 const INKS := ["161d38", "45200f", "142a80", "101218", "1c1a22", "1a110a"]           # their hands are in tools/hand.py, which writes these out. Oskar's is a pencil
 const SPILT := ["7a4a20", "8a3558", "ffffff", "8fa3ab", "9c7a44", "4a3218"]
 const PITCH := 0.0095; const FIRST := 0.0645          # from line to line, and the first line, when they have to be typed
-const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake, high streets first.\n\nOne horn later on: start back. Two: lean on that stick and run. Miss the boat and you'll wake up here with an empty bag. If you're early, haul on the rope and they'll hurry the water.\n\nThe Herons only see what their lamp touches. They hear everything. They won't touch you in the boat, I never found out why.\n\nBag's on your left hip, gun's on your right. Thumb the catch and it breaks open. Six from your belt, flick it shut.\n\nWhat you bring home goes on the long shelf. Bed's there when you're done, pull the quilt over.\n\nM."
+const NOTE := "You've got the boat, then.\n\nPull the rope, hand over hand, out to the red buoy. When the horn goes they open the dam, and you go down with the lake, high streets first.\n\nOne horn later on: start back. Two: lean on that stick and run. Miss the boat and you'll wake up here with an empty bag. If you're early, haul on the rope and they'll hurry the water.\n\nThe Herons only see what their lamp touches. They hear everything. They won't touch you in the boat, I never found out why.\n\nBag's on your left hip. Gun's on your right, for knees. Thumb the catch and it breaks open. Six from your belt, flick it shut.\n\nWhat you bring home goes on the long shelf. Bed's there when you're done, pull the quilt over.\n\nM."
 const AGAIN := "Still at it, then.\n\nWhat a Heron takes off you it holds on to. Sit it down, that's three knees, and it lets go. Leave it be and it puts the thing back where you found it. They're tidy like that.\n\nThere's a rope in the top of the church and it still rings. They all go and look. Be somewhere else.\n\nNothing rots down there, don't ask me how. I had an apple off the stall once. It was fine.\n\nM."          # once something has come home
 
+const LOST := ["Found you at the waterline, sound asleep.\n\nYou talk. Mostly about soup.\n\nM.", "Waterline again. I turned the bag out to dry and hung it back up.\n\nM.", "You're heavier than you look.\n\nM.", "I've stopped asking.\n\nM."]          # after a night that ended badly, over the first note on the board
+
+var lost := 0                         # how many of those
+var bad := false                      # the last one was
 var back: Array[String] = []          # what has come home, in order
 var finds := {}                       # part -> Item
 var board: Array[Letter] = []
+var scrap: Letter = null
 var windows := {}
 var known: Array[String] = []         # whose answer has come
 var due: Array[String] = []           # whose window is about to be lit
@@ -41,6 +46,16 @@ class Letter extends Item:
 	func tick(h: Hand, d: float) -> void:
 		var v := global_basis.inverse() * (h.vel - Main.it.rig.velocity - Main.it.rig.carried); var to := Vector2(0.8, 0.45) + Vector2(v.z, v.z * 0.7).clampf(-1.6, 1.6); var k := minf(d, 0.03)
 		flap += ((to - lag) * 260.0 - flap * 13.0) * k; lag += flap * k; var p := transform.affine_inverse() * Vector3.ZERO; set_bend(Vector4(clampf(p.x, -0.075, 0.075), clampf(p.y, -0.105, 0.105), lag.x, lag.y))
+	## Until you've had it in your hand, or stood and looked, it swings on its pin and won't lie flat.
+	var unread := 0.0
+	var looked := 0.0
+	func stir(d: float, i: int) -> void:
+		var cam := Main.it.rig.cam; var to := global_position - cam.global_position; looked = looked + d if to.length() < 0.8 and to.normalized().dot(-cam.global_basis.z) > 0.94 else 0.0
+		if hand or where != "": unread = 0.0; return
+		if looked > 1.2 or unread < 1.0: unread = maxf(unread - d * 0.8, 0.0)
+		var t := Time.get_ticks_msec() * 0.001 + i * 2.1; var gust := pow(0.5 + 0.5 * sin(t * 0.9) * sin(t * 0.37 + 1.0), 2.0); var pin := Vector3(0.0, 0.092, 0.0)
+		if unread > 0.99 and Engine.get_process_frames() % 90 == i * 7 and gust > 0.4: Sound.at("paper", global_position, -14, 1.1, 3)
+		var b := Basis(Vector3.BACK, (0.10 * sin(t * 2.3) + 0.05 * sin(t * 3.9)) * (0.3 + gust) * unread) * Basis(Vector3.RIGHT, -(0.10 + 0.22 * gust) * unread); global_transform = slot * Transform3D(b, pin - b * pin); set_bend(Vector4(0.0, 0.092, 0.0, -(0.5 + 1.6 * gust + 0.3 * sin(t * 9.0) * gust) * unread))
 	func set_bend(b: Vector4) -> void: mesh.set_instance_shader_parameter("bend", b)
 	func dropped() -> void: super(); set_bend(Vector4.ZERO)
 	func inside(k: float) -> void: super(k); glow(0.30 if k >= 1.0 else 0.08, Color(0.95, 0.86, 0.68))
@@ -106,6 +121,8 @@ func lit(part: String) -> void: due.append(part); hush = 0.0; Sound.at("wood", f
 ## A window waits to be seen: it lights when you turn to the lake, or after ten seconds if you don't. Several share one tune.
 var sat := 0.0          # how long you've stayed at home this morning
 func _process(d: float) -> void:
+	for i in board.size(): if board[i].unread > 0.0: board[i].stir(d, i)
+	if scrap and scrap.unread > 0.0: scrap.stir(d, 6)
 	if Main.it.clock < 0.0: sat += d
 	var hour := 17.8 + (sat + maxf(Main.it.clock, 0.0)) / 3600.0 if hands and finds.clock.has_meta("goes") else 10.17          # stopped at ten past ten till it's home and wound; then it keeps time
 	for k in hands.size(): hands[k].rotation.z = -hour * TAU / [12.0, 1.0][k]
@@ -130,7 +147,10 @@ func post(night := false) -> Letter:
 		if i < board.size():
 			hang(board[i]); if board[i].text == text: continue
 			board[i].queue_free()
-		pin(text, i); if had: new = board[i]
+		pin(text, i); if had: board[i].unread = 1.0; new = board[i] if new == null or i > 0 and known.has(ALL[i - 1].part) else new          # an answer before a new request
+	if scrap: scrap.queue_free(); scrap = null
+	if bad and lost <= LOST.size(): pin(LOST[lost - 1], -1); new = scrap
+	bad = false
 	if known.has("clock") and not finds.clock.has_meta("goes"): finds.clock.set_meta("goes", true); Sound.loop("tick", finds.clock, -4.0, 2.0)
 	return new
 
@@ -143,14 +163,18 @@ func far() -> void:
 	m.blown["far_" + say] = true; var p: Vector3 = windows[say].global_position
 	for k: String in (["handbell", "handbell", "handbell"] if say == "bell" else ["cornet_1", "cornet_2", "cornet_3", "cornet_2", "cornet_4"]): Sound.at(k, p, -5 if say == "bell" else -10, 1, 120); await get_tree().create_timer(0.62, false).timeout
 
-func pin(text: String, i: int) -> void:
+func pin(text: String, n: int) -> void:
+	var i := maxi(n, 0)
 	var l := Letter.new(); l.build("letter%d" % i, 0.05); l.text = text; l.title = "letter"; l.soft = "paper"; l.reach = 0.12; l.hold = Transform3D(Basis.from_euler(Vector3(-0.35, 0.25, 0.0)), Vector3(-0.050, 0.122, -0.018)); add_child(l)
 	l.mesh.visibility_range_end = 9.0; var path := "res://build/ink.%s.res" % text.md5_text().left(8)          # named after the words: change them and it is typed until tools/hand.py has been run again
 	if ResourceLoader.exists(path):
 		var p: ShaderMaterial = World.it.held.duplicate(); p.shader = load("res://shaders/paper.gdshader"); p.set_shader_parameter("ink", load(path)); p.set_shader_parameter("ink_colour", Color(INKS[i])); p.set_shader_parameter("spilt", Color(SPILT[i])); p.set_shader_parameter("lead", 1.0 if i == 5 else 0.0); l.mesh.material_override = p
 	else: type(l, text, i)
 	var m: Array = World.it.marks.rooms.letters; var b := Basis(Vector3.UP, deg_to_rad(m[3])); var row := i / 3; var col := i % 3
-	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.208 - row * 0.40, [-0.0105, -0.0075, -0.0105, -0.0075, -0.0105, -0.0105][i])); hang(l)          # flat to the cork, as near as its folds let it
+	l.slot = Transform3D(b * Basis(Vector3.BACK, [0.04, -0.06, 0.05, -0.03, 0.07, -0.05][i]), Vector3(m[0], m[1], m[2]) + b * Vector3((col - 1) * 0.40, 0.208 - row * 0.40, [-0.0105, -0.0075, -0.0105, -0.0075, -0.0105, -0.0105][i])); 
+	if n < 0: l.slot = Transform3D(b * Basis(Vector3.BACK, -0.13), l.slot.origin + b * Vector3(-0.085, -0.115, 0.009)); l.unread = 1.0; scrap = l
+	hang(l)          # flat to the cork, as near as its folds let it
+	if n < 0: return
 	if i < board.size(): board[i] = l
 	else: board.append(l)
 

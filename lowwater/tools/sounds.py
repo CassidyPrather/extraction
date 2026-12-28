@@ -27,6 +27,8 @@ save('heron_see', air(np.r_[call(310, 520, .5), np.zeros(3000), call(330, 760, .
 save('heron_idle', air(np.r_[call(180, 150, 1.1, 4), np.zeros(9000), call(150, 168, .7, 4)]))
 save('heron_hurt', air(np.r_[call(900, 340, .55, 23), call(420, 160, 1.2, 17)]))
 t = T(2.6); save('heron_down', air(saw(220 * (28 / 220) ** np.clip(t / 2.0, 0, 1), 16) * np.exp(-t * .9) * np.clip(t / .03, 0, 1) * np.clip((2.6 - t) / .8, 0, 1)))
+# a broken joint letting its steam go
+t = T(2.6); r_ = np.random.default_rng(9); n = r_.normal(size=len(t)); save('hiss', (bp(n, 2600, 9000) * (1 + .25 * lp(r_.normal(size=len(t)), 14) * 20) + .35 * bp(n, 700, 2600)) * np.clip(t / .006, 0, 1) * (np.exp(-t * 5) + .45 * np.exp(-t * 1.3)) * np.clip((2.6 - t) / .8, 0, 1), .6)
 # the lens winds up while it is looking at you: a second and a half is a whole number of every wave in it
 t = T(1.5); save('lens', np.sin(2 * np.pi * 440 * t) * (.6 + .4 * np.sin(2 * np.pi * 8 * t)) + .4 * np.sin(2 * np.pi * 662 * t), .5)
 # the lake catches you: a wall of water comes, breaks over your head, and then you are under it

@@ -163,7 +163,7 @@ def washplace(m, rng, W=2.44, D=1.08):
         for y, h in ((.575, .06), (.20, .035)): m.box((.31, h, .018), tint(PINE, r), WOOD, .004, pos=(0, y, 0), solid=False)
         m.grid(lambda u, v: np.stack([(u - .5) * .31, .215 + v * .33, .004 + .0065 * np.sin(v * TAU * 14)], -1), 1, 84, '#8f979a', METAL, True, solid=False)
     with m.at((.95, .025, -.88)): pr.basket(m, r, .25, .20)
-    with m.at((.95, .165, -.88)): linen(m, r, .43, .43, .16, '#d8cfb8')
+    with m.at((.95, .165, -.88)): j = len(m.P); linen(m, r, .43, .43, .16, '#d8cfb8'); m.woven(j)
     sy = 1.42; m.box((1.02, .026, .20), tint(PINE, r, .8, .95), WOOD, .005, pos=(.62, sy, -D + .11), solid=False, fine=True)
     for x in (.26, .98): m.box((.024, .17, .024), IRONB, METAL, .003, pos=(x, sy - .095, -D + .020), solid=False); beam(m, (x, sy - .16, -D + .03), (x, sy - .02, -D + .17), .020, .020, IRONB, None, .003, kind=METAL)
     for i, (x, a) in enumerate(((.20, 8), (.285, -14), (.24, 40))): 
