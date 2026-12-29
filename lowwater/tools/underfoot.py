@@ -309,7 +309,7 @@ def drawer(m, rng):
 
 def dish(m, rng, r=.115, c='#dcd6c6', rim='#3a5f73'):
     """An enamel plate, as in props, for a street: a coloured edge, a lip and a well."""
-    for a, k in (([(r * .60, .001), (r * .72, .0125), (r * .97, .0195)], c), ([(r * .965, .0192), (r * 1.004, .0212), (r * .935, .0212)], rim), ([(r * .935, .0208), (r * .70, .0120), (r * .60, .0070), (0, .0066)], c)): m.lathe(a, k, METAL, 20, arc=359.99, flip=False if a[0][0] > a[-1][0] else None)
+    for a, k in (([(r * .60, .0012), (r * .72, .0140), (r * .97, .0225)], c), ([(r * .965, .0222), (r * 1.004, .0245), (r * .935, .0248)], rim), ([(r * .935, .0245), (r * .84, .0205), (r * .72, .0172), (r * .62, .0118), (r * .30, .0108), (0, .0106)], c)): m.lathe(a, k, METAL, 32, arc=359.99, flip=False if a[0][0] > a[-1][0] else None, solid=False)
 
 def spoon(m, rng, bent=0):
     """A tinned spoon lying in its hollow; or one that has been under a wheel."""
@@ -355,7 +355,6 @@ def toyboat(m, rng):
     y = .0065; m.tube([(.085, y, .055), (.18, y + .002, .13), (.265, y, .205)], [.0050, .0046, .0036], '#b79a68', DEAD, 6); w0 = rng.uniform(0, 30)
     def sail(u, v): o, e, f = np.array([.105, 0, .065]), np.array([.26, 0, .20]), np.array([.10, 0, .235]); P = (o + (e - o) * u[..., None]) * (1 - v[..., None]) + f * v[..., None]; P[..., 1] = .0045 + .013 * np.abs(np.sin(u * 5 + v * 4)) * np.sin(np.pi * np.clip(v, 0, 1)) + .006 * (v < .05); return P
     m.grid(sail, 7, 6, lambda V: rgb('#cfc3a4') * (.62 + .55 * noise(V * 30 + w0))[..., None], CLOTH); up(m); m.tube(curve([(.05, .070, .075), (.07, .020, .10), (.10, .005, .10), (.16, .004, .05), (.23, .004, .07), (.30, .004, .03)], 4), .0013, '#8a7a5c', CLOTH, 3)
-    bank(m, rng, .13, .050, .010, n=20)
 
 def lostboot(m, rng, c='#55573a'):
     """The mud wanted it more than he did: gone over on its side, with weed caught round it."""

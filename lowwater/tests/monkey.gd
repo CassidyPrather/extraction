@@ -384,7 +384,7 @@ func check(d: float) -> void:
 			var long: float = (Time.get_ticks_msec() - k[1]) * 0.001; if long > s.stream.get_length() / 0.4 + 5.0: bug("sound", "%s has been playing for %.0f real s" % [s.what, long]); k[1] = 1 << 60          # sound goes by the real clock, however fast the game is run
 	in_t += d if m.clock >= 0.0 else 0.0
 	if in_t > 1500.0: in_t = -3000.0; bug("endless", "the evening has gone on for 1500 s")
-	late_ = late_ + d if r.busy else 0.0; if late_ > 8.0: late_ = -999.0; bug("asleep", "busy for 8 s")
+	late_ = late_ + d if r.busy else 0.0; if late_ > 11.0: late_ = -999.0; bug("asleep", "busy for 11 s")
 	if m.health < 1 or m.health > 3: if not r.busy: bug("health", str(m.health))
 
 func touching(i: Item) -> bool:

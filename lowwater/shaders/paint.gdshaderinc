@@ -159,7 +159,8 @@ float touch(vec3 wp, vec3 n) {
 	if (abs(wp.y + 16.69) < 0.2 && distance(wp.xz, vec2(19.5, 3.6)) < 3.4) at += vec2(30.5, -83.6);          // and so has the bandstand
 	vec2 q = (at + vec2(62.0, 98.0)) / vec2(124.0, 162.0); float f = texture(g_touch, q).r;
 	if (n.y < 0.5 || abs(q.x - 0.5) > 0.499 || abs(q.y - 0.5) > 0.499) return 1.0;
-	vec2 h = texelFetch(g_touch, ivec2(q * vec2(2480.0, 3240.0)), 0).ba; float up = wp.y + 30.0 - dot(h, vec2(65280.0, 255.0)) * 40.0 / 65535.0; return mix(1.0, f, 0.9 * smoothstep(-0.12, -0.05, up) * smoothstep(0.045, 0.020, up));
+	vec4 up = vec4(wp.y + 30.0) - (textureGather(g_touch, q, 2) * 65280.0 + textureGather(g_touch, q, 3) * 255.0) * 40.0 / 65535.0, k = smoothstep(vec4(-0.12), vec4(-0.05), up) * smoothstep(vec4(0.045), vec4(0.020), up);
+	vec2 w = fract(q * vec2(2480.0, 3240.0) - 0.5); return mix(1.0, f, 0.9 * mix(mix(k.w, k.z, w.x), mix(k.x, k.y, w.x), w.y));          // the floor it is above, in the four squares round about: by one alone the shade ends at a stroke
 }
 
 int hall(vec3 wp, vec3 n, out float deep) {
@@ -280,7 +281,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 		vec2 q = cut_end(vec2(kind.y, (kind.x - 14.0) * 10.0)); vec4 w = texture(g_drift, q / vec2(2.4, 0.6));
 		vec3 px = dFdx(wp), py = dFdy(wp); vec2 qx = dFdx(q), qy = dFdy(q); float det = sign(qx.x * qy.y - qy.x * qx.y);          // which way the grain runs on this facet
 		vec3 al = (px * qy.y - py * qx.y) * det, ac = (py * qx.x - px * qy.x) * det; al -= n * dot(al, n); ac -= n * dot(ac, n);
-		vec3 cut = al / max(length(al), 1e-9) * (w.r - 0.5) * 2.0 + ac / max(length(ac), 1e-9) * (w.g - 0.5) * 3.1; o.normal = normalize(n + cut * inversesqrt(1.0 + dot(cut, cut) * 1.6));          // never so steep that the far side of a crack catches a lamp
+		vec3 cut = al / max(length(al), 1e-9) * (w.r - 0.5) * 2.0 + ac / max(length(ac), 1e-9) * (w.g - 0.5) * 3.1; cut *= smoothstep(0.009, 0.0024, length(vec2(qx.y, qy.y))); o.normal = normalize(n + cut * inversesqrt(1.0 + dot(cut, cut) * 1.6));          // never so steep that the far side of a crack catches a lamp
 		c = mix(c, vec3(dot(c, vec3(0.34))) * vec3(1.16, 1.12, 1.04), 0.62 * smoothstep(0.30, 0.62, texture(g_noise, vec2(q.x * 0.16, q.y * 0.55)).b));       // silver, but not everywhere
 		tint = (0.62 + 0.62 * w.a + 0.36 * (broad.g - 0.5)) * (0.16 + 0.84 * w.b); o.rough = 0.96;
 	}
@@ -351,7 +352,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 		}
 	}
 	else if (k == 6) {
-		tint = 0.9 + 0.2 * fine.r;
+		tint = 0.9 + 0.2 * fine.r; if (kind.x < 6.1 && kind.y > 0.0 && wp.y < -2.0 && wp.y > g_water) c = mix(c, vec3(0.120, 0.128, 0.072), 0.85 * smoothstep(0.018, 0.075, length(fwidth(wp))));          // a blade lying flat, seen from afar: less than a pixel of it, and it takes after what it lies on
 		if (kind.x > 6.2) {                            // a whole bough of leaves in one skin: dabs of a leaf each, lapping, dark where you see in between them
 			vec3 w = pow(abs(on), vec3(8.0)); w /= w.x + w.y + w.z; vec3 g = op * 0.40;
 			vec4 a = texture(g_leaf, g.zy), b = texture(g_leaf, g.xz + 0.3), d = texture(g_leaf, g.xy + 0.6), l = a * w.x + b * w.y + d * w.z;
@@ -458,6 +459,7 @@ float caustic(vec3 wp, float px) {          // px: how much of the bed one pixel
 }
 
 // rgb and how much of it lies between the eye and the point: lake water, then air
+vec3 indoors(vec3 wp, vec3 eye, float sky) { float L = distance(wp, eye); return wp.y < g_water ? wp : eye + (wp - eye) * (1.0 - min(9.0 / L, 1.0) * smoothstep(0.16, 0.05, sky)); }          // no mist in a room: what sees next to nothing of the sky counts as that much nearer
 vec4 air(vec3 wp, vec3 eye) {
 	vec3 d = wp - eye; float L = length(d); d /= L;
 	float w = 0.0; vec3 wc = g_deep;

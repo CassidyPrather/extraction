@@ -56,14 +56,14 @@ def rainwater(m, L, H, seed, rng, ground, on):
         y_ = a - .13; m.tube([(px, y_ - .012, out), (px, y_ + .012, out)], pr_ + .006, IRONB, METAL, 12, **O)
         for q in (-1, 1): m.box((.030, .024, .006), IRONB, METAL, .001, pos=(px + q * (pr_ + .017), y_, out + .003), solid=False)
         rod(m, [(px, y_, out - pr_), (px, y_, -.02)], .0075, IRONB, METAL, 6)
-        if i and rng.random() < .8: pr.rust(m, px + rng.normal(0, .02), y_ - .02, .0036, rng.uniform(.3, .7), .06, rng, on, '#8a5a38')
+        if i and rng.random() < .8: pr.rust(m, px + rng.normal(0, .02), y_ - .02, .0036, rng.uniform(.3, .7), .06, rng, on, '#8a5a38', PLASTER)
     if stop == k: m.tube(curve([(px, foot, out), (px, foot - .05, out), (px, foot - .10, out + .05), (px, foot - .125, out + .13)], 4), pr_, c * .92, METAL, 12, **O)          # its shoe throws the water clear of the wall
-    elif L > 6: pr.rust(m, px, Y[stop] - .06, .0036, .5, .07, rng, on, '#8a5a38')
+    elif L > 6: pr.rust(m, px, Y[stop] - .06, .0036, .5, .07, rng, on, '#8a5a38', PLASTER)
     pr.rusty(m, j, .22, 9)
 
 
-def tie(m, x, y, shape, rng, on):
-    """The end of an iron rod that holds a floor to its wall: a plate too long to pull through."""
+def tie(m, x, y, shape, rng, on, ledge):
+    """The end of an iron rod that holds a floor to its wall: a plate too long to pull through. What rust runs from it stops at the ledge below."""
     j = len(m.P); c = tint(IRONB, rng, .85, 1.05); L = .27
     if shape == 'S':
         p = curve([(.055, .150, 0), (.075, .215, 0), (.020, .270, 0), (-.055, .235, 0), (-.060, .140, 0), (0, 0, 0), (.060, -.140, 0), (.055, -.235, 0), (-.020, -.270, 0), (-.075, -.215, 0), (-.055, -.150, 0)], 2)
@@ -73,8 +73,8 @@ def tie(m, x, y, shape, rng, on):
             with m.at((x, y, .009 + .010 * (q > 0)), roll=q): m.box((.046, 2 * L, .012), c, METAL, .003, solid=False, fine=True)
     m.box((.062, .062, .016), c * .9, METAL, .004, pos=(x, y, .030), solid=False, fine=True)
     with m.at((x, y, .036), pitch=90): m.lathe([(.019, 0), (.019, .014), (.012, .020), (0, .021)], IRONL, METAL, 6, **O)
-    pr.rusty(m, j, .5, 22); pr.rust(m, x, y - .03, .0036, rng.uniform(.5, .95), .075, rng, on, '#8c5230')
-    for q in (-1, 1): pr.rust(m, x + q * rng.uniform(.03, .10), y - L * .8, .0036, rng.uniform(.18, .5), .035, rng, on, '#8c5230')
+    pr.rusty(m, j, .5, 22); fall = y - ledge - .003; pr.rust(m, x, y - .03, .0036, min(rng.uniform(.5, .95), fall - .03), .075, rng, on, '#8c5230', PLASTER)
+    for u, v in dict(S=((-.020, .270), (.055, .235)), X=((-.143, .222), (.143, .222)), I=((-.012, .262), (.014, .262)))[shape]: pr.rust(m, x + u + rng.uniform(-.004, .004), y - v, .0036, min(rng.uniform(.18, .5), fall - v), .035, rng, on, '#8c5230', PLASTER)
 
 
 def number(m, x, y, n, rng, on):
@@ -84,7 +84,7 @@ def number(m, x, y, n, rng, on):
         m.box((w, .150, .007), NAVY, METAL, .003, pos=(0, 0, .005), solid=False, fine=True)
         for a, b, u, v in ((w - .022, .0045, 0, .062), (w - .022, .0045, 0, -.062), (.0045, .1285, w / 2 - .012, 0), (.0045, .1285, .012 - w / 2, 0)): m.quad((u - a / 2, v - b / 2, .0104), (u + a / 2, v - b / 2, .0104), (u + a / 2, v + b / 2, .0104), (u - a / 2, v + b / 2, .0104), '#d9d3c0', PLAIN, (0, 0, 1), solid=False)
         rooms.words(m, str(n), 0, -.043, .086, rooms.say('#e2dccb'), .0106, thick=1.35, wide=1.16)
-        for q in (-1, 1): pr.nail(m, (q * (w / 2 - .022), 0, .0085), 2, 1, .0065); pr.rust(m, q * (w / 2 - .022), -.004, .0101, .058, .014, rng, rgb(NAVY), '#7c4a2c'); pr.rust(m, q * (w / 2 - .022), -.074, .0036, rng.uniform(.10, .24), .020, rng, on, '#8c5230')
+        for q in (-1, 1): pr.nail(m, (q * (w / 2 - .022), 0, .0085), 2, 1, .0065); pr.rust(m, q * (w / 2 - .022), -.004, .0101, .058, .014, rng, rgb(NAVY), '#7c4a2c'); pr.rust(m, q * (w / 2 - .022), -.074, .0036, rng.uniform(.10, .24), .020, rng, on, '#8c5230', PLASTER)
 
 
 def street(m, x, y, text, rng, on, arrow=0):
@@ -99,7 +99,7 @@ def street(m, x, y, text, rng, on, arrow=0):
             m.quad(*v((-.075, -.008), (.020, -.008), (.020, .008), (-.075, .008)), white, PLAIN, (0, 0, 1), solid=False); m.tris([v((.012, -.038), (.075, 0), (.012, .038))], [[(0, 0, 1)] * 3], white, PLAIN, **O)
         for a in (-1, 1):
             for b in (-1, 1): u, v = a * (w / 2 - .030), b * .064; pr.nail(m, (u, v, .0085), 2, 1, .0065); pr.rust(m, u, v - .004, .0101, .05 + .035 * (b > 0), .014, rng, rgb(NAVY), '#7c4a2c')
-            pr.rust(m, a * (w / 2 - .03), -.092, .0036, rng.uniform(.10, .26), .022, rng, on, '#8c5230')
+            pr.rust(m, a * (w / 2 - .03), -.092, .0036, rng.uniform(.10, .26), .022, rng, on, '#8c5230', PLASTER)
 
 
 def bell(m, x, z, rng):
@@ -174,7 +174,7 @@ def vine(m, x0, x1, top, ground, rng, on):
         a = far * 5.2 + ph; o = (A * np.cos(a)[:, None] + np.array([0, 0, 1.]) * np.sin(a)[:, None]) * (.025 * (1 - .6 * u))[:, None]; R = r * (1 - .72 * u) * (1 + .13 * np.sin(far * 23 + ph)); R[-1] = .002
         m.tube(W + o, R, lambda V: np.broadcast_to(c * k, V.shape) * (.75 + .5 * noise(V * 14)[..., None]), DEAD, 8, **O)
     m.tube([(x0 + s * .1, top - .030, .046), ((x0 + x1) / 2, top - .040, .046), (x1, top - .030, .046)], .0022, IRONB, METAL, 4, **O)
-    for x in np.linspace(x0 + s * .12, x1, 5): rod(m, [(x, top - .030, -.02), (x, top - .030, .052)], .0045, IRONB, METAL, 5); pr.rust(m, x, top - .04, .0036, rng.uniform(.12, .4), .03, rng, on, '#8c5230')
+    for x in np.linspace(x0 + s * .12, x1, 5): rod(m, [(x, top - .030, -.02), (x, top - .030, .052)], .0045, IRONB, METAL, 5); pr.rust(m, x, top - .04, .0036, rng.uniform(.12, .4), .03, rng, on, '#8c5230', PLASTER)
     for q in np.arange(far[-1] * .30, far[-1], .17):          # spurs, each with its cane or two
         p = np.array([np.interp(q, far, W[:, i]) for i in range(3)]); d = 1 if rng.random() < .45 else -1
         for _ in range(int(rng.integers(1, 3))):
@@ -190,7 +190,7 @@ def dress(m, side, L, H, n, sh, seed, ops, wins, dx, wall, ground, hang, ridge='
     shape = ('S', 'X', 'I', 'S')[seed % 4]
     if (side in (1, 3) or seed % 3 == 0 and seed not in VINES) and seed % 5 != 2 and not (ad and side == 2) and not (side == 0 and (name or balcony or sign)):
         for f in range(1, n):
-            for x in (L * .22, L * .78): tie(m, x, f * sh + .40, shape, rng, on)
+            for x in (L * .22, L * .78): tie(m, x, f * sh + .40, shape, rng, on, f * sh + .055)
     for a, e, text, arrow in STREETS.get(seed, ()):
         if a == side: street(m, 1.22 if e == 0 else L - 1.22, sh + .235, text, rng, on, arrow)
     if side == 0:

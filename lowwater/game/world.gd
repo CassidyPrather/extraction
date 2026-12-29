@@ -103,7 +103,7 @@ func _ready() -> void:
 		var a: Array[Vector3] = []; for p: Array in q: a.append(Vector3(p[0], p[1], p[2]))
 		var g_ := MeshInstance3D.new(); var f := QuadMesh.new(); f.size = Vector2(a[0].distance_to(a[1]), a[0].distance_to(a[3])); g_.mesh = f; g_.material_override = pane; g_.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; g_.visibility_range_end = 60.0; add_child(g_)
 		var x_ := a[0].direction_to(a[1]); var y_ := a[0].direction_to(a[3]); g_.transform = Transform3D(Basis(x_, y_, x_.cross(y_)), (a[0] + a[2]) * 0.5)
-	mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); mirror.render_priority = 2; mirror.set_shader_parameter("depth_only", false)
+	mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); mirror.render_priority = 2; mirror.set_shader_parameter("depth_only", false); mirror.set_shader_parameter("shade", load("res://build/shade.res"))
 	for y: float in STREETS:          # and the sky in the pools, wherever none of the town is
 		var o := MeshInstance3D.new(); var f := PlaneMesh.new(); var z: Vector2 = STREETS[y]; f.size = Vector2(84.0, z.y - z.x + 1.0); o.mesh = f; o.position = Vector3(5.5, y + 0.03, (z.x + z.y) * 0.5); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var s_ := ShaderMaterial.new(); s_.shader = load("res://shaders/poolsky.gdshader"); s_.render_priority = 2; o.material_override = s_; add_child(o)

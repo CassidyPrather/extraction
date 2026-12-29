@@ -10,6 +10,7 @@ instance uniform float there = 1.0;     // fades in and out with the water
 instance uniform float flooded = 0.0;      // 1: a flooded room in its own floor of water
 instance uniform float front = 1.0;     // more: as if it stood that much nearer, to win from what it is set in. A slice this thin can't tell a window from its wall
 global uniform vec3 g_sunlight;
+uniform sampler2D shade : repeat_disable, filter_linear;          // how high the shade stands, for eight heights of the sun (tools/shade.py)
 // How thick a slice of depth reflections get. The same for all, or the far would cover the near; more, and they creep over what stands in the water: by this much of the way to you, so a pool, with things standing all about in it, gets less
 const float room = 0.05, room_pool = 0.010;
 varying vec3 wp; varying vec3 wn; varying float cut;
@@ -22,6 +23,13 @@ void vertex() {
 	vec3 m = vec3(wp.x, g - cut, wp.z);
 	vec4 d = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(m - eye, 0.0)), e = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(eye, 1.0));
 	POSITION = eye.y < g + 0.05 ? vec4(2.0, 2.0, 2.0, 1.0) : d + e * ((he + cut) / he * (pools ? 1.0015 : 1.003) + (pools ? room_pool : room) * front);      // nothing to see from below
+}
+float sunny(vec3 p) {
+	const float at[8] = {0.5, 2.0, 4.0, 6.0, 8.0, 10.0, 12.5, 15.0};
+	float e = degrees(asin(clamp(g_sun.y, -1.0, 1.0))), over = max(abs(p.x), abs(p.z)); vec2 q = vec2(clamp(p.x / 256.0 + 0.25, 0.001, 0.499), p.z / 128.0 + 0.5); int i = 0;
+	for (int k = 1; k < 7; k++) if (e > at[k]) i = k;
+	vec4 a = textureLod(shade, q, 0.0), b = textureLod(shade, q + vec2(0.5, 0.0), 0.0); float h[8] = {a.x, a.y, a.z, a.w, b.x, b.y, b.z, b.w};
+	return over > 63.0 ? 1.0 : smoothstep(-0.2, 0.2, p.y + 28.0 - 40.0 * mix(h[i], h[i + 1], clamp((e - at[i]) / (at[i + 1] - at[i]), 0.0, 1.0)));
 }
 void fragment() {
 	float hold = 1.0;
@@ -40,7 +48,7 @@ void fragment() {
 	vec3 n = normalize(wn);
 	vec2 lit = vec2(max(UV.x, 0.62 * smoothstep(80.0, 180.0, distance(wp, eye))), UV.y);
 	Paint p = paint(wp, n, eye, COLOR, lit, UV2, true);
-	vec3 c = p.emit + p.albedo * g_sunlight * max(dot(n, g_sun), 0.0) * lit.x;
+	vec3 c = p.emit + p.albedo * g_sunlight * max(dot(n, g_sun), 0.0) * lit.x * sunny(wp + n * 0.4);
 	c = max(c, p.albedo * g_amb * 0.55 * smoothstep(25.0, 90.0, distance(wp, eye)));       // far off, the dark between the leaves is finer than a pixel
 	vec3 v = eye - s; float L = length(v); v /= L;
 	vec4 fg = air(wp, eye);

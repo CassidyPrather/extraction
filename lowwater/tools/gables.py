@@ -27,7 +27,7 @@ def walled_up(m, x, y, w, h, rng, on):
                 if (i, j) == hole: m.quad((a, i * H, .0155), (b, i * H, .0155), (b, (i + 1) * H, .0155), (a, (i + 1) * H, .0155), '#1a1613', PLAIN, (0, 0, 1), **O); continue          # and one has dropped out
                 d = rng.uniform(.012, .026); c = tint(rng.choice(tones), rng, .66, .98); up = (i + .5) / n; k = np.clip((up - q + .22 * math.sin(a * 5 + a0) + rng.normal(0, .20)) * 2.2, 0, 1); c = c + (on * .92 - c) * k * .8
                 m.box((b - a - .010, H - .010, d), c, STONE, .003, pos=((a + b) / 2, (i + .5) * H, .014 + d / 2), **O)
-        for _ in range(3): pr.rust(m, rng.uniform(-w / 2, w / 2), -.115, .0040, rng.uniform(.3, .8), rng.uniform(.05, .12), rng, on, '#6f6a58')          # where the sill drips
+        for _ in range(3): pr.rust(m, rng.uniform(-w / 2, w / 2), -.115, .0040, rng.uniform(.3, .8), rng.uniform(.05, .12), rng, on, '#6f6a58', PLASTER)          # where the sill drips
 
 
 def ring(m, r, t, z, n, rng, c=STN):
@@ -80,7 +80,7 @@ def hoist(m, x, y, top, rng, on, out=.92):
         m.tube([(-.092, -.17, z), (.092, -.17, z)], .010, IRONL, METAL, 7, **O)
         d = rng.uniform(.5, .8); q = np.linspace(0, 1, 9); m.tube(np.stack([.004 * np.sin(q * 9), -.17 - d * q, z + .070 + 0 * q], 1), .011, '#8d7d5e', LAID, 7, **O); m.tube([(0, -.17, z + .070), (0, -.105, z + .040), (0, -.098, z), (0, -.105, z - .040), (0, -.17, z - .070), (0, -.29, z - .068)], .011, '#8d7d5e', LAID, 7, **O)
         rod(m, [(.004, -.17 - d + .02, z + .070), (.0, -.20 - d, z + .072), (.0, -.27 - d, z + .10), (0, -.31 - d, z + .07), (0, -.27 - d, z + .035)], .009, IRONB, METAL, 6)
-        pr.rust(m, .03, -s - .01, .0040, min(.7, top - y - h - .14 - s), .05, rng, on, '#8a5a38')
+        pr.rust(m, .03, -s - .01, .0040, min(.7, top - y - h - .14 - s), .05, rng, on, '#8a5a38', PLASTER)
 
 
 def dress(m, side, L, H, n, sh, seed, ops, xs, got, ridge, back, inside, ad, wall):

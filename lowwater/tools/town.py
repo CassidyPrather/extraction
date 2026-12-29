@@ -279,7 +279,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     segs = [(0, L)] if dx is None else [(0, dx - .775), (dx + .775, L)]
                     if side % 2 == 0: segs = [(a - .086 * (a == 0), b + .086 * (b == L)) for a, b in segs]          # and round the corner, or there's a slot down it
                     for a, b in segs: m.box((b - a, .68, .14), STN2, STONE, .04, pos=((a + b) / 2, .26, .02), solid=False)
-                    for f in range(1, n): m.box((L + .06, .11, .09), STN, STONE, .025, pos=(L / 2, f * sh, .02), solid=False)
+                    for f in range(1, n): m.box((L + .06, .11 - .009 * (side % 2), .09), STN, STONE, .025, pos=(L / 2, f * sh, .02), solid=False)          # not quite one height, or at the corner two tops share a place
                     # stains of bare brick where plaster has gone
                     got, bald = [], []
                     luck = np.random.default_rng(seed * 31 + 7).random(); own_ = np.random.default_rng(seed * 31 + side); many = 0 if luck < .34 else 2 if luck < .72 else 4; took = 0          # a third of the houses are sound. The rest have lost it where the wet gets in: from the ground up, and under the eaves
@@ -412,21 +412,21 @@ def cling(m, start, fitted, bend):
     base = [i for i in range(start, len(m.P)) if not on[i] and len(m.P[i]) and int(m.K[i][0]) in (PLASTER, STONE, ASHLAR)]; n = [len(m.P[i]) for i in base]; A = np.concatenate([m.P[i] for i in base]); N = np.concatenate([m.N[i] for i in base]).mean(1)
     keep = (np.linalg.norm(np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]), axis=1) > .02) & (np.abs(N[:, 1]) < .3); A32 = A[keep].astype('f4'); s = rs.EmbreeScene(); TriangleMesh(s, A32)
     def behind(i):          # for each corner: which piece of wall, where on it, and how far
-        p = m.P[i].reshape(-1, 3); best = np.full(len(p), .30); tri = np.full(len(p), -1)
+        p = m.P[i].reshape(-1, 3); best = np.full(len(p), .30); tri = np.full(len(p), -1); at = p.copy()
         for d in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
-            h = s.run((p - np.array(d) * .002).astype('f4'), np.tile(np.array(d, 'f4'), (len(p), 1)), output=1); k = (h['primID'] >= 0) & (h['tfar'] < best); best[k], tri[k] = h['tfar'][k], h['primID'][k]
-        return p, best, tri
+            h = s.run((p - np.array(d) * .002).astype('f4'), np.tile(np.array(d, 'f4'), (len(p), 1)), output=1); k = (h['primID'] >= 0) & (h['tfar'] < best); best[k], tri[k] = h['tfar'][k], h['primID'][k]; at[k] = p[k] + np.array(d) * (best[k] - .002)[:, None]
+        return p, best, tri, at
     thin = [i for i in np.flatnonzero(on) if len(m.P[i]) and m.K[i][0] not in (WEED,)]; near = {i: behind(i)[1] for i in thin}
     for i in thin:
         if near[i].max() < .07: q = Mesh(); [getattr(q, k).append(getattr(m, k)[i]) for k in 'PNCKSG']; q.refine(0, lambda k: .30); [getattr(m, k).__setitem__(i, getattr(q, k)[0]) for k in 'PNCKSG']
     got = {i: behind(i) for i in thin}; firm = [(m.P[i], i, a, b) for w, j, e, a, b in STIFF if w is m and j >= start for i in range(j, e)]; m.warp(bend, start)
     for p, i, a, b in firm: t = np.clip((p[..., 1] - a[1]) / (b[1] - a[1]), 0, 1)[..., None]; q = bend(np.array([a, b])) - (a, b); m.P[i] = p + q[0] * (1 - t) + q[1] * t          # a shutter hangs from its hinges and stays flat: bent slat by slat, they part from its posts
     B = np.concatenate([m.P[i] for i in base])[keep]; A = A[keep]
-    for i, (p, d, t) in got.items():
+    for i, (p, d, t, at) in got.items():
         ok = t >= 0
         if not ok.any(): continue
-        a, b, c = A[t[ok]].transpose(1, 0, 2); n_ = np.cross(b - a, c - a); L = (n_ * n_).sum(1); q = p[ok] - n_ * (((p[ok] - a) * n_).sum(1) / L)[:, None]; v = np.clip((np.cross(c - a, q - a) * -n_).sum(1) / L, 0, 1); w = np.clip((np.cross(b - a, q - a) * n_).sum(1) / L, 0, 1); f = B[t[ok]]
-        off = np.zeros((len(p), 3)); off[ok] = f[:, 0] * (1 - v - w)[:, None] + f[:, 1] * v[:, None] + f[:, 2] * w[:, None] - bend(q); off[~ok] = off[ok].mean(0); m.P[i] = m.P[i] + off.reshape(m.P[i].shape)
+        a, b, c = A[t[ok]].transpose(1, 0, 2); n_ = np.cross(b - a, c - a); L = (n_ * n_).sum(1); q = at[ok]; v = np.clip((np.cross(c - a, q - a) * -n_).sum(1) / L, 0, 1); w = np.clip((np.cross(b - a, q - a) * n_).sum(1) / L, 0, 1); f = B[t[ok]]
+        off = np.zeros((len(p), 3)); off[ok] = f[:, 0] * (1 - v - w)[:, None] + f[:, 1] * v[:, None] + f[:, 2] * w[:, None] - bend(q); off[~ok] = off[ok].mean(0); assert np.abs(off).max() < .06, (i, np.abs(off).max()); m.P[i] = m.P[i] + off.reshape(m.P[i].shape)
 
 
 STIFF = []               # shutters: whose, which pieces, and the two ends of the hinge
@@ -1343,6 +1343,9 @@ def town_walls_foot(m):
     x, z = -37.35, -11.0; a = math.degrees(math.atan2(float(lies(x, z - 1)) - float(lies(x, z + 1)), 2))
     with m.at((x, float(lies(x, z)) + .012, z), yaw=180, pitch=-a), m.tag('cart'):
         j = len(m.P); pr.cart(m, r); pr.weather(m, j, .30)
+        for i in range(j, len(m.P)):                          # its two legs, each down to the stones it stands on
+            q = m.P[i]; e = np.ptp(q.reshape(-1, 3), axis=0); low = q[..., 1].min()
+            if .5 < e[1] < .8 and max(e[0], e[2]) < .25: k = q[..., 1] < low + .05; q[k] += (0, float(lies(q[k][:, 0].mean(), q[k][:, 2].mean())) + .003 - low, 0); print('leg', e.round(2), float(lies(q[k][:, 0].mean(), q[k][:, 2].mean())) - low)
         with m.at((.16, .735, -.50), yaw=7): furniture(m, 'crate', r, lid=True, s=.52)
         with m.at((-.20, .735, .36), yaw=-22, roll=0): pr.basket(m, r, .22, .18)
         toppled(m, 'chair', .175, .768, -.395, 7, r, pitch=180)          # seat down on the crate, its back hanging in front. It all came this far

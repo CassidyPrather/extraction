@@ -10,15 +10,16 @@ const LATE := {"clank": [1, 2, 6, 7, 8], "servo": [4], "dry": [2, 6], "step_ston
 func _init() -> void:
 	var only := OS.get_cmdline_user_args()               # -- show: just that one; -- snd: just what you hear; -- ink: just the letters
 	for f in only:
-		if f in ["touch", "sits"]: continue
+		if f in ["touch", "sits", "shade"]: continue
 		if f == "snd": sounds()
 		elif f == "ink": ink()
 		else: pack(f)
 	if "town" in only or "touch" in only: picture("touch")
+	if "town" in only or "shade" in only: picture("shade")
 	if "town" in only or "sits" in only: sits()
 	if "town" in only: ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")
 	if only.size(): quit(); return
-	for n in ["noise", "cobble", "sett", "ashlar", "grit", "drift", "mud", "leaf", "turf", "touch", "clouds"]: picture(n)
+	for n in ["noise", "cobble", "sett", "ashlar", "grit", "drift", "mud", "leaf", "turf", "touch", "shade", "clouds"]: picture(n)
 	ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")       # headless Godot can't save 3D textures; world.gd slices it
 	sounds(); ink(); sits()
 	for f in DirAccess.get_files_at("res://build"):

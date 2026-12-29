@@ -74,13 +74,13 @@ def silt(m, x0, z0, x1, z1, rng, h=.020, against='lb', n=16, cut=.42, c=MUD, y=0
     k = local(m, -1)[..., 1].max(1) > y + 2e-4
     for l in 'PNCKSG': getattr(m, l)[-1] = getattr(m, l)[-1][k]
 
-def rust(m, x, y, z, L, w, rng, on=WOODL, c=RUST):
-    """A run of rust down a face that looks along +z, from iron at (x, y), fading into the colour it runs `on`."""
+def rust(m, x, y, z, L, w, rng, on=WOODL, c=RUST, kind=PLAIN):
+    """A run of rust down a face that looks along +z, from iron at (x, y), fading into the colour it runs `on`. On a plastered wall it is plaster too, or the mud and the moss on that would stop at it."""
     k = 5; t = np.linspace(0, 1, k + 1); mid = x + np.r_[0, np.cumsum(rng.normal(0, w * .06, k))]; hw = w / 2 * np.interp(t, [0, .15, 1], [.55, 1, .16]) * rng.uniform(.8, 1.15, k + 1)
     V = np.stack([np.stack([mid + q * hw, y - t * L, 0 * t + z], -1) for q in (-1, -.3, .3, 1)]); on = rgb(on) if isinstance(on, str) else on; Q = np.stack([np.stack([mix(on, c, a * (1 - u) ** .7) for u in t]) for a in (0, .85, .85, 0)]); P, C_ = [], []
     for a in range(3):
         for b in range(k): e = ((a, b), (a, b + 1), (a + 1, b + 1), (a + 1, b)); P += [[V[e[i]] for i in q] for q in ((0, 1, 2), (0, 2, 3))]; C_ += [[Q[e[i]] for i in q] for q in ((0, 1, 2), (0, 2, 3))]
-    m.tris(P, np.tile((0., 0., 1.), (len(P), 3, 1)), np.array(C_), PLAIN, solid=False)
+    m.tris(P, np.tile((0., 0., 1.), (len(P), 3, 1)), np.array(C_), kind, solid=False)
 
 def hinge(m, L, w, rng, s=1, arm=(0, -.07), on=None, run=.24):
     """A strap hinge on a face at z = 0, reaching L towards s * x: a smith's, drawn out to a leaf, turned round the pin of a hook that is let into the wall `arm` away (x, z)."""
@@ -468,7 +468,7 @@ def crate(m, rng, s=.62, lid=None, hung=False, fill=None):
     j = len(m.P)
     for sx in (-1, 1):                                        # two iron straps right round it, nailed at every turn
         x = sx * s * .27
-        for sg in (-1, 1): m.box((.026, hh + .006, .003), IRONB, METAL, 0, pos=(x, hh / 2 + .0128, sg * (s / 2 + .0036)), solid=False); [nail(m, (x, y, sg * (s / 2 + .0050)), 2, sg, .0055) for y in (hh * .10, hh * .64, hh * .92)]
+        for sg in (-1, 1): m.box((.026, hh - .001, .003), IRONB, METAL, 0, pos=(x, hh / 2 + .0163, sg * (s / 2 + .0036)), solid=False); [nail(m, (x, y, sg * (s / 2 + .0050)), 2, sg, .0055) for y in (hh * .10, hh * .64, hh * .92)]
         m.box((.026, .0030, s + .010), IRONB, METAL, 0, pos=(x, hh + .0176, 0), solid=False)
     rusty(m, j, .55 if wt else .15)
     if wt:
@@ -582,7 +582,16 @@ def rush(m, c4, ridge, sh, rng, sag=.016, old=1.0, torn=False):
                 for v in range(k - 1):
                     for tri in (((u, v), (u + 1, v), (u + 1, v + 1)), ((u, v), (u + 1, v + 1), (u, v + 1))): P.append([R[x] for x in tri]); N.append([M[x] for x in tri]); C_.append([shade[x] for x in tri])
     m.tris(P, N, np.array(C_), CLOTH, solid=False)
-    m.quad(*[(p[0] * .9, sh - .020, p[1] * .9) for p in c4], rgb('#6b5c3f') * old, CLOTH, (0, -1, 0), solid=False) if not torn else None          # its underside, stuffed
+    P, N, C_ = [], [], []                                     # and back underneath, the same way: what holds it up
+    for e in range(4):
+        a, b, ia, ib = c4[e], c4[(e + 1) % 4], inner[e], inner[(e + 1) % 4]; L = np.linalg.norm(b - a); t = (b - a) / L; out = np.array([-t[1], t[0]]); out = out * np.sign(out @ (a + b) + 1e-9); n = int(L / .0165); r = own(rng)
+        for i in range(n):
+            if torn and e == 0 and abs(i / n - .56) < .20: continue
+            f = np.array([2 * i, 2 * i + 1, 2 * i + 2]) / 2 / n; A = a + (b - a) * f[:, None] - out * .026; B = ia + (ib - ia) * np.clip((f * L - (ia - a) @ t) / max((ib - ia) @ t, 1e-6), 0, 1)[:, None]; col = tint('#8d7b58', r, .72, 1.08) * old
+            y = sh - .031 - np.array([0, .0045, 0]); q = [[(A[k][0], y[k], A[k][1]) for k in range(3)], [(B[k][0], y[k] + .010 - sag, B[k][1]) for k in range(3)]]; w = [norm(np.array([t[0] * s, -.8, t[1] * s])) for s in (-.8, 0, .8)]; d = [col * .45, col * 1.1, col * .45]
+            for k in (0, 1):
+                for tri in (((0, k), (1, k), (1, k + 1)), ((0, k), (1, k + 1), (0, k + 1))): P.append([q[u][v] for u, v in tri]); N.append([w[v] for u, v in tri]); C_.append([d[v] for u, v in tri])
+    m.tris(P, N, np.array(C_), CLOTH, solid=False)
 
 
 def chair(m, rng, wood=None, seat=None):
@@ -1799,7 +1808,7 @@ def tin(m, rng):
     with m.at((0, h - .024, 0), roll=rng.normal(0, .8)): m.lathe([(r + .001, 0), (r + .0034, .0005), (r + .0034, .019), (r + .001, .0225), (r - .004, .0225), (r - .007, .0200), (r * .5, .0205), (0, .0205)], tint(c, rng, .74, .84), METAL, 30, **o)
     g = np.random.default_rng(int(r * 1e9)); wt = wet(m)
     for i in range(9 if wt else 4):                          # rust begins at the seams
-        k = i % 3; j = len(m.P); blot(m, 0, .012 if k else h - .033, g.uniform(.007, .015) * (1.4 if wt else 1), .0016, mix('#6d4428', c, g.uniform(0, .25)), g, 11, 3, .34); onto(m, lambda y: r + 0 * y, g.uniform(0, TAU), j=j)
+        k = i % 3; j = len(m.P); big = g.uniform(.007, .015) * (1.4 if wt else 1); blot(m, 0, max(.012, big * 1.36 + .002) if k else h - .033, big, .0016, mix('#6d4428', c, g.uniform(0, .25)), g, 11, 3, .34); onto(m, lambda y: r + 0 * y, g.uniform(0, TAU), j=j)
 
 
 
