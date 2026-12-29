@@ -293,11 +293,6 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);
-		if (kind.x > 5.05) {                             // heaped against a wall: fine stuff, never trodden, and it dried down in steps
-			float up_ = smoothstep(0.0, 0.45, (kind.x - 5.1) * 2.5 + (fine.r - 0.5) * 0.5), hy = wp.y / 0.021 + broad.r * 1.6 + fine.g * 0.5, fw = fwidth(hy);
-			vec3 heap = col.rgb * col.rgb * vec3(1.62, 1.50, 1.28) * (0.80 + 0.28 * fine.b + 0.16 * broad.g); heap *= 1.0 - 0.20 * smoothstep(0.55, 0.95, abs(fract(hy) * 2.0 - 1.0)) * smoothstep(0.7, 0.2, fw);
-			c = mix(c, heap, up_); buried = up_; o.normal = normalize(mix(o.normal, normalize(n + vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.35), up_));
-		}
 		float drowned = smoothstep(0.7, -0.3, wp.y) * max(max(smoothstep(58.0, 74.0, wp.z), smoothstep(-60.0, -68.0, wp.z)), max(smoothstep(46.0, 62.0, wp.x), smoothstep(-60.0, -70.0, wp.x)));
 		if (drowned > 0.0) {                             // every level the lake ever stood at cut its own small step, and left a line of shells on the lip
 			c = mix(c, fields(c, wp.xz, 1.0), 0.62 * drowned * smoothstep(58.0, 74.0, wp.z));
@@ -361,6 +356,11 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		float slub = over ? textureLod(g_noise, vec2(id.x * 0.071, s.y * 0.004), 0.0).r : textureLod(g_noise, vec2(id.y * 0.071 + 0.5, s.x * 0.004), 0.0).g;
 		tint *= mix(1.0, 0.62 + 0.36 * (over ? h.x * (0.6 + 0.4 * h.y) : h.y * (0.6 + 0.4 * h.x)) + 0.28 * slub, near);
 		tint *= 1.0 + (kind.x > 11.22 ? 0.5 : 0.26) * mid * (textureLod(g_noise, vec2(q.x * 11.0, q.y * 0.7), 0.0).r + textureLod(g_noise, vec2(q.x * 0.7 + 0.3, q.y * 11.0), 0.0).g - 1.0);
+	}
+	if ((k == 5 || k == 10) && kind.x - float(k) > 0.05) {          // silt heaped against a wall, over stones or mud: fine stuff, never trodden, and it dried down in steps
+		float up_ = smoothstep(0.0, 0.45, (kind.x - float(k) - 0.1) * 2.5 + (fine.r - 0.5) * 0.5), hy = wp.y / 0.021 + broad.r * 1.6 + fine.g * 0.5, fw = fwidth(hy);
+		vec3 heap = col.rgb * col.rgb * vec3(1.62, 1.50, 1.28) * (0.80 + 0.28 * fine.b + 0.16 * broad.g); heap *= 1.0 - 0.20 * smoothstep(0.55, 0.95, abs(fract(hy) * 2.0 - 1.0)) * smoothstep(0.7, 0.2, fw);
+		c = mix(c, heap, up_); buried = max(buried, up_); o.normal = normalize(mix(o.normal, normalize(n + vec3(fine.r - 0.5, 0.0, fine.g - 0.5) * 0.35), up_));
 	}
 	c *= tint; o.wet = 0.0; float pool = 0.0;
 	// with your nose to it: tool marks, pits and sand

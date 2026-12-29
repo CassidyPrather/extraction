@@ -43,12 +43,18 @@ def leaves(i, p):
     r = np.argsort(np.argsort(-area * np.random.default_rng(5).uniform(.4, 1, len(area)))) / len(area); return r[l]
 
 
-def delicate(i, p, kind):
+def delicate(i, p, kind, tint):
     """Which triangles belong to something small, or finely made (1), and which to a detail on it (2)? Or is it a picture, large, flat and finely drawn (3)?"""
     T = i.reshape(-1, 3).astype(np.int64); q = np.unique(np.round(p * 1e4), axis=0, return_inverse=True)[1].reshape(-1)[T]; n = q.max() + 1
     _, l = connected_components(coo_matrix((np.ones(len(q) * 2), (np.r_[q[:, 0], q[:, 1]], np.r_[q[:, 1], q[:, 2]])), (n, n)), directed=False); l = l[q[:, 0]]; c = p[T]; m = l.max() + 1
     lo, hi = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo, l, c.min(1)); np.maximum.at(hi, l, c.max(1)); edge = np.bincount(l, np.linalg.norm(c - np.roll(c, 1, 1), axis=2).mean(1), m) / np.maximum(np.bincount(l, minlength=m), 1)
-    k = np.floor(kind[T[:, 0]] + .5); far = np.linalg.norm(hi - lo, axis=1); f = (((far < .5) | (edge < .035)).astype(int) + ((far < .2) & (edge < .02)))[l] * ~np.isin(k, (WEED, TILE)); f[(k == 0) & ((far > .5) & (edge < .035) & (np.sort(hi - lo, 1)[:, 0] < .25))[l]] = 3; return f
+    k = np.floor(kind[T[:, 0]] + .5); far = np.linalg.norm(hi - lo, axis=1); f = (((far < .5) | (edge < .035)).astype(int) + ((far < .2) & (edge < .02)))[l] * ~np.isin(k, (WEED, TILE)); f[(k == 0) & ((far > .5) & (edge < .035) & (np.sort(hi - lo, 1)[:, 0] < .25))[l]] = 3; tl, th = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(tl, l, tint[T].min(1)); np.maximum.at(th, l, tint[T].max(1)); f[(k == 0) & ((far < .3) & (edge < .02) & ((th - tl).max(1) > .3))[l]] = 3; return f          # a label is a picture too
+
+
+def printed(T, p, tint):
+    """The corners where one colour stops and another starts. The simplifier sees no harm in moving those, both sides being as they were, and letters come out torn."""
+    use = np.unique(T); q = np.unique(np.round(p[use] * 1e4), axis=0, return_inverse=True)[1].reshape(-1); lo, hi = np.full((q.max() + 1, 3), 9e9), np.full((q.max() + 1, 3), -9e9); np.minimum.at(lo, q, tint[use]); np.maximum.at(hi, q, tint[use])
+    o = np.zeros(len(p), np.uint8); o[use] = (hi - lo).max(1)[q] > .08; return o
 
 
 def bodies(i, p):
@@ -157,11 +163,11 @@ def thin(job):
         if part.startswith('cast'):          # a leg or a rail three centimetres out is gone, shadow and all
             r_ = np.repeat(slender(i, p), 3); i = np.concatenate([fewer(i[k_], p, a, w(1, 1, 1) * 0, e_, held=held) for k_, e_ in ((~r_, .03), (r_, .012)) if k_.any()])
         elif part not in ('ground', 'meadow'):               # a hair off a wall is nothing, but it's more than the thickness of a label on a tin
-            fine = delicate(i, p, a[:, 9]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e, held=held) for k, e in ((fine == 0, true_), (fine == 1, min(true_, .0004)), (fine == 2, .00012)) if k.any()])
-            if (fine == 3).any(): drawn = fewer(T[fine == 3].reshape(-1).copy(), p, a, w(.0004, .05, .0003), .0004, held=held)
+            fine = delicate(i, p, a[:, 9], a[:, 3:6]); T = i.reshape(-1, 3); i = np.concatenate([fewer(T[k].reshape(-1).copy(), p, a, w(e, .05, .012), e, held=held) for k, e in ((fine == 0, true_), (fine == 1, min(true_, .0004)), (fine == 2, .00012)) if k.any()])
+            if (fine == 3).any(): firm = held | printed(T[fine == 3], p, a[:, 3:6]); drawn = fewer(T[fine == 3].reshape(-1).copy(), p, a, w(.0004, .05, .0003), .0004, held=firm)
         CAP = .16 if far else .024; lods, more = [], {}; ink = drawn; i = np.r_[i, drawn]
         if len(i) > 900:
-            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind < 0; over = far and p[:, 2].mean() > 150; crown = (kind == WEED) & (a[i[::3], 9] % 1 > .2); flank = far & (kind == 2) & (a[i[::3], 9] % 1 > .05) & (a[i[::3], 9] % 1 < .2); body = ((kind != WEED) | over | crown) & (kind != TILE); part_g = a[i[::3], 9] % 1; sprig = (kind == WEED) & (part_g > .02) & (part_g < .07); near_ = i.reshape(-1, 3)[sprig].reshape(-1)          # a spray of leaves: seven of them near by, one blade that size from further off (trees.py)
+            last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind == 14; over = far and p[:, 2].mean() > 150; crown = (kind == WEED) & (a[i[::3], 9] % 1 > .2); flank = far & (kind == 2) & (a[i[::3], 9] % 1 > .05) & (a[i[::3], 9] % 1 < .2); body = ((kind != WEED) | over | crown) & (kind != TILE); part_g = a[i[::3], 9] % 1; sprig = (kind == WEED) & (part_g > .02) & (part_g < .07); near_ = i.reshape(-1, 3)[sprig].reshape(-1)          # a spray of leaves: seven of them near by, one blade that size from further off (trees.py)
             twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over) & ~crown & ~sprig, kind == TILE, body & rod, body & ~rod & ~crown & ~flank)); r = leaves(twig, p) if len(twig) else None; skins, sides = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (crown & ~rod, flank & ~rod))
             small_ = 7 if part.startswith('cast') else 2.5; whole_ = part not in ('ground', 'meadow') and not far; was_ = [rest, rods]
             if whole_: lab = bodies(i, p); m = lab.max() + 1; first = [skin(k, p, lab, m) for k in was_]; lo_, hi_ = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo_, lab, p); np.maximum.at(hi_, lab, p); long = np.linalg.norm(hi_ - lo_, axis=1)
@@ -169,7 +175,7 @@ def thin(job):
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(rest) and whole_: j = was_[0] = mended(j, was_[0], p, lab, first[0], long, e, small_)
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
-                if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=held); j = np.r_[j, ink]
+                if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=firm if e < .01 else held); j = np.r_[j, ink]
                 if len(rods): thin_ = e * (.8 if part.startswith('cast') else .3); k_ = fewer(rods, p, a, w(thin_, .5, .12), thin_, True, held=held); k_ = was_[1] = mended(k_, was_[1], p, lab, first[1], long, e, small_) if whole_ else k_; j = np.r_[j, k_]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e * .6, CAP), .3, .04), min(e * .6, CAP), held=held)]          # tiles get plainer, half as fast as the rest, being all edges, but never go, or there'd be holes
                 if len(skins): j = np.r_[j, fewer(skins, p, a, w(e, .16 + e * .5, .06 + e * .2), e, True, held=held)]          # boughs are lumps of leaves, and nobody knows their right shape

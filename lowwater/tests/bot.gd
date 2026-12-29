@@ -119,6 +119,13 @@ func fetch(k: String) -> void:
 	ok(f.where == ("hand" if f.heavy else "bag"), "%s is in the %s" % [f.title, f.where])
 func look(p: Vector3) -> void: var v := p - m.rig.head(); m.rig.flat_yaw = atan2(-v.x, -v.z); m.rig.flat_pitch = atan2(v.y, Vector2(v.x, v.z).length())
 
+func t_side() -> void:                                # over the side and in, when there's no time to go round to the plank
+	await settle(1.0); m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); await settle(0.5); ok(m.boat.aground, "aground, at %s" % m.boat.global_position.snappedf(0.01))
+	for q: Vector2 in [Vector2(1.7, 0.6), Vector2(-1.7, 0.6), Vector2(1.6, -1.0), Vector2(-1.6, 1.2), Vector2(1.7, 0.0)]:
+		m.rig.global_position = m.world.ground(m.boat.global_transform * Vector3(q.x, 0, q.y)) + Vector3.UP * 0.02; await settle(0.3); var from := m.rig.global_position; var out := not m.boat.aboard
+		m.rig.flat_yaw = m.boat.rotation.y + (PI / 2 if q.x > 0 else -PI / 2); m.rig.move_in = Vector2(0, 1); var t := [0.0]; var into := await until(func() -> bool: t[0] += get_physics_process_delta_time(); return absf((m.boat.global_transform.affine_inverse() * m.rig.global_position).x) < 0.4, 5.0); m.rig.move_in = Vector2.ZERO; await settle(0.4)
+		ok(out and into and m.boat.aboard, "over the side from %s in %.1f s, stood at %s" % [from.snappedf(0.01), t[0], m.rig.global_position.snappedf(0.01)])
+
 func t_home() -> void:                                # the whole evening, done right
 	strict = true; var b0: Vector3 = (m.letters.board[0].global_position - m.rig.head()).normalized(); ok(b0.dot(-m.rig.cam.global_basis.z) > 0.9, "woke facing the letters")
 	await bake(); await aboard(); await ride(); ok(not m.boat.can_haul(), "the rope won't hurry an evening nobody has been out in"); await ashore(); await fetch("tin"); await fetch("bell"); await board_again()

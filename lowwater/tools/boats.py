@@ -32,6 +32,7 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
                 sr = np.arange(-.93, .80, .17 * 2 / L * 1.0) + .02 * (i % 2); lo_ = at(sr, np.full(len(sr), a + (b - a) * .13), side, LAP * .87 + .0012); e1 = at(sr + .0055 * 2 / L, np.full(len(sr), a + (b - a) * .13), side, LAP * .87 + .0012) - lo_; e2 = at(sr, np.full(len(sr), a + (b - a) * .16), side, LAP * .84 + .0012) - lo_; e2 = norm(e2) * .0055; nn_ = norm(np.cross(e1, e2)); nn_ = nn_ * np.sign(nn_[:, :1] * side + 1e-9)
                 m.tris(np.concatenate([np.stack([lo_ - e1 - e2, lo_ + e1 - e2, lo_ + e1 + e2], 1), np.stack([lo_ - e1 - e2, lo_ + e1 + e2, lo_ - e1 + e2], 1)]), np.repeat(np.concatenate([nn_, nn_])[:, None], 3, 1), '#5d6b55' if L > 4 else '#b5794a', METAL, 0, False)
             m.grid(lambda u, v: at(along(u), a + (b - a) * v, side, LAP * (1 - v) - TH), 34, 2, w, WOOD, solid=False); face(axis, -1)
+            m.grid(lambda u, v: at(-1. + 0 * u, a + (b - a) * v, side, LAP * (1 - v) - (TH + .012) * u), 1, 4, w * .9, WOOD, solid=False); face(lambda p: p * 0 + (0, 0, -1))          # its sawn end, at the stern
             if i:
                 m.grid(lambda u, v: at(along(u), a + 0 * v, side, LAP * v), 34, 1, c * .42, WOOD if bare(c) else PAINT, solid=False); face(lambda p: p * 0 + (0, -1, 0))
                 m.grid(lambda u, v: at(along(u), a + 0 * v, side, LAP * v - TH), 34, 1, w * .8, WOOD, solid=False); face(lambda p: p * 0 + (0, 1, 0))
@@ -63,8 +64,8 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
     b, k, h = (float(x) for x in lines(np.array(-1.0))); top = H * 1.02; ys = np.linspace(k, top, 5)
     for y0, y1 in zip(ys, ys[1:]):                            # the stern board, four planks
         for dz, c, sg in ((-.006, pr.tint(color, rng, .9, 1.08), -1), (.034, pr.tint(WOODL, rng, .74, 1.0), 1)):
-            def f(u, v): y = y0 + .002 + (y1 - y0 - .004) * v; return np.stack([(u * 2 - 1) * width(np.full(u.shape, -1.0), y), y, u * 0 - L / 2 + dz], -1)
-            m.grid(f, 8, 3, c, WOOD, solid=False); face(lambda p: p * 0 + (0, 0, sg))
+            def f(u, v): y = y0 + .001 + (y1 - y0 - .002) * v ** (2.3 if y0 == ys[0] else 1); return np.stack([(u * 2 - 1) * (width(np.full(u.shape, -1.0), y) + .004), y, u * 0 - L / 2 + dz], -1)          # out to the planks nailed round it, however sharply they turn under
+            m.grid(f, 8, 12 if y0 == ys[0] else 4, c, WOOD, solid=False); face(lambda p: p * 0 + (0, 0, sg))
     m.box((2 * float(width(np.array(-1.0), top)) + .05, .055, .085), trim, WOOD, .012, pos=(0, top + .02, -L / 2 + .012), solid=False, fine=True)
     for z, y in ((-L * .27, .62), (L * .06, .62), (L * .3, .72)):
         s = np.array(2 * z / L); hw = float(width(s, H * y)) - .025; m.box((2 * hw, .05, .28), trim, WOOD, .015, pos=(0, H * y, z)); pr.drop(m)

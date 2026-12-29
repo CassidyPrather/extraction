@@ -180,6 +180,11 @@ def front(seed, peep=False):                                            # a whol
         return f, 12., [cam((x + .15, 1.65, d + 1.3), (x, 1.55, d), 60), cam((x - .45, 1.6, d + .55), (x + .1, 1.4, d - 1.2), 70), (*cam((x - .15, 1.62, d + .75), (x + .05, 1.35, d - 1.2), 70), (x + .28, 1.45, d + .45)), (*cam((x - .15, 1.62, d + .75), (x + .05, 1.35, d - 1.2), 70), (x - .30, 1.75, d + .30))]
     return f, 12., [cam((0, 1.7, d + 7.5), (0, H * .5, d), 62), cam((-h['w'] * .75, 1.7, d + 4.5), (0, H * .55, d), 62), cam((u + .6, 1.65, d + 2.0), (u, 1.6, d), 66), cam((h['w'] * .22, H - 1.6, d + 2.4), (h['w'] * .22, H - 1.2, d), 60)]
 SHOW.update({f'front{s}': front(s) for s in (1, 4, 5, 8, 22, 34, 44, 46)}); SHOW.update({f'peep{s}': front(s, True) for s in (1, 4, 5, 8, 22, 34, 35, 44, 46)})
+def oldwall(m, r):                                                       # what the gables and backs carry (gables.py)
+    import gables as g
+    m.quad((-3.6, -1, 0), (3.6, -1, 0), (3.6, 5, 0), (-3.6, 5, 0), '#e2d3b4', PLASTER, (0, 0, 1)); on = rgb('#e2d3b4')
+    g.walled_up(m, -2.4, .2, .95, 1.35, np.random.default_rng(1), on); g.walled_up(m, -.6, .2, .95, 1.35, np.random.default_rng(6), on); g.light(m, 1.0, .9, np.random.default_rng(3)); g.doves(m, 2.5, .2, np.random.default_rng(4)); g.hoist(m, 0, 2.5, 4.2, np.random.default_rng(5), on)
+SHOW['oldwall'] = (oldwall, 7., [((0, 2, 8.5), (0, 2, 0), 50), ((-1.5, 1.5, 2.6), (-1.5, .85, 0), 60), ((1.7, 1.2, 2.4), (1.8, .75, 0), 66), ((1.6, 3.2, 3), (.1, 3.6, .3), 60)])
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):

@@ -9,7 +9,7 @@ from kit import *
 import places
 import props as pr
 from boats import hull
-import church, dam, fields, fronts
+import church, dam, fields, fronts, gables
 import rooms as dressing
 import underfoot
 from props import lamp_post, plank_door
@@ -203,6 +203,7 @@ def skirt(m, L, T, doors, lime, dado, line, up, side, cuts=()):
         if b - a < .05: continue
         Q = [a, *(q for q in cuts if a + .001 < q < b - .001), b]          # in step with the wall above
         for u, v in zip(Q, Q[1:]):
+            m.quad((v, .84, z + .007), (u, .84, z + .007), (u, DADO + .03, z + .007), (v, DADO + .03, z + .007), line, PLASTER, (0, 0, -1), solid=False)          # strips so thin don't quite meet when the house is bent
             for y0, y1, c in ((0, .86, dado), (.86, .885, line), (.885, .91, lime), (.91, DADO, line)): m.quad((v, y0, z), (u, y0, z), (u, y1, z), (v, y1, z), c, PLASTER, (0, 0, -1))          # there's no wall behind it, or from far off the one would show through the other
             m.quad((u, DADO, z), (v, DADO, z), (v, DADO, -T), (u, DADO, -T), line, PLASTER, (0, .35, -.94), solid=False)          # shaded as the wall is: a finger deep in its lee, no light from outside gets on it
         for x, s in ((a, -1), (b, 1)):          # its edge, where it ends at a door
@@ -249,13 +250,13 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     tops[side] = [m.point((q, H, 0)) for q in sorted({0., L, *(q for o in ops for q in (o[0], o[2], *([(o[0] + o[2]) / 2] if len(o) > 4 else [])))})]
                     WINS[side] = [(a - L / 2, a + ww - L / 2) for a, b, ww, wh in wins if b < sh]
                     if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], lime, dado, line, (n > 1) * sh, side, sorted({q for o in ops for q in (o[0], o[2], *([(o[0] + o[2]) / 2] if len(o) > 4 else []))}))
-                    for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8), room=L / (k + 1) / 2, floor=None if inside else int(b / sh) * sh)
+                    for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < 9), room=L / (k + 1) / 2, floor=None if inside else int(b / sh) * sh)
                     if dx is not None:
                         q0 = dx - .58
                         for sx in (-1, 1): m.box((.24, 2.1, .22 if inside else .42), STN, STONE, pos=(dx + sx * .66, 1.02, 0 if inside else -.10), solid=False)          # four centimetres into the opening, like the arch, so the plaster behind never shows, not even from far off
                         pr.arch(m, dx, 1.9, .58, .4, 7, .235, -.12 if inside else -.30, .12, STN, CHALK, rng, lap=.04)
                         m.box((1.5, .14, .5), STN2, STONE, pos=(dx, .0, .2))
-                        if not inside: m.box((1.14, .14, .46), STN2, STONE, .01, pos=(dx, -.004, -.24), solid=False)          # and on under the leaf
+                        m.box((1.14, .14, .46), STN2, STONE, .01, pos=(dx, -.004 if not inside else -.026, -.24), solid=False)          # and on under the leaf
                         out = m.point((dx, 0, .75)); drop = base - float(lies(out[0], out[2])) - .07          # steps, where the street lies lower
                         for i in range(1, 1 + max(0, math.ceil((drop - .06) / .17))): m.box((1.5 + .24 * i, .17, .5 + .28 * i), STN2 if i % 2 else STN, STONE, .02, pos=(dx, .07 - .17 * i - .085 + .015, .2 + .14 * i))
                         n_ = max(0, math.ceil((drop - .06) / .17)); foot = -.07 - .17 * n_ + .015; hw_, zo = .75 + .12 * n_, .45 + .28 * n_          # the lowest is bedded on the street, however the street slopes
@@ -269,16 +270,17 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     for a, b in segs: m.box((b - a, .68, .14), STN2, STONE, .04, pos=((a + b) / 2, .26, .02), solid=False)
                     for f in range(1, n): m.box((L + .06, .11, .09), STN, STONE, .025, pos=(L / 2, f * sh, .02), solid=False)
                     # stains of bare brick where plaster has gone
-                    got = []
+                    got, bald = [], []
                     for _ in range(14):                       # clear of the corners, the windows, the ledges and one another
                         a, b = rng.uniform(.30, .62), rng.uniform(.20, .36); px, py = rng.uniform(.75 + a * 1.4, max(L - .75 - a * 1.4, .76 + a * 1.4)), rng.uniform(.75 + b * 1.4, H - .3 - b * 1.4); A, B = a * 1.4 + .1, b * 1.4 + .1
                         if px > L - .75 - a * 1.4 or any(o[0] - A - .55 < px < o[2] + A + .55 and o[1] - B - .15 < py < o[3] + B + .25 for o in ops) or any(abs(py - f * sh) < B for f in range(1, n)) or any(abs(px - x_) < 1.6 and abs(py - y_) < 1.0 for x_, y_ in got) or side == 2 and ad and py > sh: continue
-                        got.append((px, py))
+                        got.append((px, py)); bald.append((px, py, A, B))
                         with m.at((px, py, 0)): pr.fallen(m, wall, rng, a, b)
                         if len(got) == 2: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
                     if side == 0 and name: pr.house_name(m, L, sh, wall, name)
                     fronts.dress(m, side, L, H, n, sh, seed, ops, wins, dx, wall, lambda x_, z_: float(lies(*m.point((x_, 0, z_))[[0, 2]], False)) - base, lambda p, k_, l_, r_: weeds(m, p, r_, k_, l_, .03, hang=True), ridge, inside, balcony, sign, ad, name)
+                    gables.dress(m, side, L, H, n, sh, seed, ops, xs, bald, ridge, back, inside, ad, wall)
         m.box((w + .30, 3.4, d + .30), STN2, ASHLAR, .02, pos=(0, -1.712, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
@@ -326,7 +328,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     else: m.quad(*q, WOODC, WOOD, -np.array(nrm), solid=False)
                 k = int(L // .75)
                 for i in range(k + 1):              # rafters show at the eaves, and through the holes
-                    rx = -L / 2 + i * L / k
+                    rx = min(max(-L / 2 + i * L / k, .2 - L / 2), L / 2 - .2)          # the first and last stand in the gables, not half out of them
                     if inside == 'bakery' and sz < 0 and FLUE[0] - .47 < rx < FLUE[0]: rx = FLUE[0] - .48          # clear of the flue
                     up_ = lambda t: ey + (rise + .06 - ey) * t - .13 / math.cos(pitch); p0, p1 = np.array((rx, up_(.015), ez * .985)), np.array((rx, up_(1), 0))          # a hand of each below the boards it carries
                     mid = (p0 + p1) / 2
@@ -463,7 +465,7 @@ def rooms(m, w, d, n, sh, kind, rng):
             with m.at((-.15, .012, -idp + 2.15), yaw=-5): pr.rug(m, rng, 1.7, 1.15)
         with wall(1.22, sh + 1.85): pr.picture(m, rng, .46, .36, 'bread')
     elif kind == 'blue':
-        f('table', -.5, .4, wood='pine'); f('chair', -.10, 1.34, 158); toppled(m, 'chair', 1.05, .03, .62, 152, rng, pitch=-90); m.box((1.15, .012, 1.30), pr.IRONB, METAL, .003, pos=(-iw + .62, .037, -d * .16 + .30), solid=False); f('stove', -iw + .45, -d * .16 + .30, 90, y=.043, back=.47); stand(m, 'dresser', 1.25, .03, -idp + .24, 0, rng)
+        f('table', -.5, .4, wood='pine'); f('chair', -.10, 1.34, 158); toppled(m, 'chair', 1.62, .03, .74, 152, rng, pitch=-90); m.box((1.15, .012, 1.30), pr.IRONB, METAL, .003, pos=(-iw + .62, .037, -d * .16 + .30), solid=False); f('stove', -iw + .45, -d * .16 + .30, 90, y=.043, back=.47); stand(m, 'dresser', 1.25, .03, -idp + .24, 0, rng)
         for x, z in ((-.85, .30), (-.5, .16)): sit('plate', x, .8258, z)
         sit('left', -.15, .8272, .60)
         sit('mug', -.62, .8275, .58, 40); sit('mug', -1.02, .8275, .52, 200, c='#3a5f73'); sit('candle', -.52, .8258, .40)
@@ -558,7 +560,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         toppled(m, 'barrel', -iw + .80, .03, -idp + .75, 60, rng, roll=90, lid=True)
         for q in ((-iw + .5, idp - .5), (-iw + 1.2, idp - .5), (-iw + .5, idp - 1.2)): f('barrel', *q)
         stand(m, 'watch', 2.25, .03, 3.2, 0, rng)          # whoever watched the water rise, at the window on the quay
-        f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-.6 + .9, .893, -.6 + .3))
+        f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-1.07, .033, idp - .69), 20)          # with his back to the open door, as he has had it for forty years
 
         with m.at((0, sh + .08, 0)):                         # where the grain waited
             for i, (x, z, y, l) in enumerate(((-iw + .78, -idp + .28, .068, 1), (-iw + 1.12, -idp + .34, 0, 0), (-iw + 1.62, -idp + .36, 0, 0), (-iw + .76, -idp + .74, .068, 1), (iw - .5, -idp + .4, 0, 0), (-iw + .78, -idp + .51, .378, 1))): sit('sack', x, .002 + y, z, i * 47 if not l else i * 3 - 7, lying=l)
@@ -668,15 +670,13 @@ def ground():
         grass = rgb('#8c8a48') * (.8 + .4 * n2) + rgb('#c08a4e') * np.clip((n - .5) * 3, 0, .5)
         c = c + (grass - c) * smooth(.3, 1.6, y)[..., None]
         beach = rgb('#b8a57e'); c = c + (beach - c) * (np.exp(-((y - .1) / .8) ** 2) * .7)[..., None]
-        st = paved(x, z)[..., None]
+        st = (paved(x, z) * level(x, z))[..., None]
         return c + (rgb('#a99a83') * (.8 + .4 * n2) - c) * st
-    def kindy(P): return np.where(streets(P[..., 0], P[..., 2]).max(1) > .02, COBBLE, GROUND)
     # grid flips handedness (x, z), so face it up
     m.grid(f, len(X) - 1, len(Z) - 1, col, GROUND)
     m.N[0] = m.N[0] * np.sign(m.N[0][..., 1:2]); t = m.P[0]; e = norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])); e *= np.sign(e[:, 1:2])
     sharp = (e[:, None, 1] > .93) & (m.N[0][..., 1] < .88); m.N[0] = np.where(sharp[..., None], e[:, None], m.N[0])          # level ground stays level up to where a terrace drops away
-    m.K[0] = kindy(m.P[0]).astype(float)
-    m.S[0] = np.where((m.K[0] == COBBLE)[:, None], 1 - paved(m.P[0][..., 0], m.P[0][..., 2]), 0.0)      # how deep in silt the stones are
+    underlaid(m, 0)
     # collision only near the town
     c = m.col[0]; mid = c.mean(1); m.col = [c[(np.abs(mid[:, 0]) < 95) & (mid[:, 2] < 90) & (mid[:, 2] > -125)]]
     rng = np.random.default_rng(3)
@@ -717,7 +717,7 @@ def silted(m, rng, col):
             for t in (.2, .4, .6, .8): p.append(a); o.append(n0 * math.cos(t * math.pi / 2) + n * math.sin(t * math.pi / 2))
             k = int(np.linalg.norm(b - a) / .19); p.extend(a + (b - a) * j / k for j in range(k + 1)); o.extend([n] * (k + 1))
         runs.append((np.array(p) + (x, z), np.array(o), (x, z, w, d)))
-    for a, b in ((-35.8, 11.8), (16.6, 44.)): x = np.arange(a, b, .19); runs.append((np.stack([x, x * 0 - 22.62], 1), np.tile([0., 1.], (len(x), 1)), None))
+    for a, b in ((-35.8, 11.8), (16.6, 44.)): x = np.arange(a, b, .19); runs.append((np.stack([x, x * 0 - 22.88], 1), np.tile([0., 1.], (len(x), 1)), None))
     for p, o, own in runs:
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; at = np.stack([p[:, 0], p[:, 0] * 0 + rng.uniform(0, 90), p[:, 1]], -1)
         deep = np.clip((fbm(at * .42) - .40) * 5.5, 0, 1) * (.62 + .6 * noise(at * 1.9)); wide = .12 + .62 * deep + .16 * (noise(at * 3.1 + 5) - .3) + .10 * (noise(at * 7. + 9) - .5)
@@ -737,7 +737,7 @@ def silted(m, rng, col):
             def f(u, v):
                 k = np.round(u * (len(i) - 1)).astype(int); q = np.round(v * 4).astype(int); g = p[i][k] + o[i][k] * np.where(q == 0, -.10, w[k] * Q[q] + .03)[..., None]; r = p[i][k] + o[i][k] * np.where(q == 0, .03, w[k] * Q[q] + .03)[..., None]; y = lies(r[..., 0], r[..., 1], False)          # and well in under the wall, at the height it met it, or the foot of it is thought to be the old ground
                 return np.stack([g[..., 0], y + h[k] * rise[q] * (.80 + .4 * noise(np.stack([g[..., 0] * 9, q * 1., g[..., 1] * 9], -1))) + np.where(q == 4, -.006, .002), g[..., 1]], -1)
-            j = len(m.P); m.grid(f, len(i) - 1, 4, lambda V: col(V), GROUND, solid=False); q_ = np.linalg.norm(m.P[-1][..., None, [0, 2]] - p[i][None, None], axis=-1).min(-1); k_ = np.abs(m.P[-1][..., None, [0, 2]] - p[i][None, None]).sum(-1).argmin(-1); m.G[-1] = m.G[-1] + .10 + .39 * np.clip(1 - q_ / (.12 + .75 * wide[i].mean()), 0, 1) * smooth(0, 1, np.minimum(i - a, b - 1 - i) / 5.)[k_]; m.N[-1] = m.N[-1] * np.where(m.N[-1][..., 1:2] < 0, -1, 1)
+            j = len(m.P); m.grid(f, len(i) - 1, 4, lambda V: col(V), GROUND, solid=False); underlaid(m); q_ = np.linalg.norm(m.P[-1][..., None, [0, 2]] - p[i][None, None], axis=-1).min(-1); k_ = np.abs(m.P[-1][..., None, [0, 2]] - p[i][None, None]).sum(-1).argmin(-1); m.G[-1] = m.G[-1] + .10 + .39 * np.clip(1 - q_ / (.12 + .75 * wide[i].mean()), 0, 1) * smooth(0, 1, np.minimum(i - a, b - 1 - i) / 5.)[k_]; m.N[-1] = m.N[-1] * np.where(m.N[-1][..., 1:2] < 0, -1, 1)
             for _ in range(int(rng.poisson(len(i) * .19 * .8))):          # and what was heavy enough to stay: pebbles, a mussel here and there
                 k = int(rng.integers(len(i))); q = rng.uniform(.35, .95); g = p[i][k] + o[i][k] * (w[k] * q + .03); y = float(lies(g[0], g[1], False)) + h[k] * float(np.interp(q, Q, rise))
                 with m.at((g[0], y, g[1]), yaw=rng.uniform(0, 360)):
@@ -819,6 +819,14 @@ def paved(x, z):
     hill_ = (x < RAMP[1]) * (x > RAMP[0]); crown = smooth(0, 1.2, np.minimum(x + 43.8, -38.0 - x)) * smooth(26, 14, z)          # on the hill it was washed off the middle, and lies along the wall and at the foot
     drift = smooth(.46, .62, fbm(np.stack([x * .13 + 7, x * 0 + 2.2, z * .13], -1)) - .22 * crown + .16 * hill_ * smooth(-38.0, -36.6, x) + .10 * hill_ * smooth(15, 21, z) + .10 * (np.abs(z - 15) < 2.5) + .08 * (np.abs(z + 11) < 2) - .16 * np.exp(-((x - 2) ** 2 + (z - 1) ** 2) / 90))
     return (1 - drift) * streets(x, z)
+
+
+def level(x, z): t = terrace(z); return smooth(.30, .04, np.abs(banked(x, z, t) - t))          # nobody paved the banks
+
+
+def underlaid(m, i=-1):
+    """What the ground's last piece is, stone or silt, and how deep in silt the stones are."""
+    x, z = m.P[i][..., 0], m.P[i][..., 2]; l = level(x, z); m.K[i] = np.where((streets(x, z) * l).max(1) > .02, COBBLE, GROUND).astype(float); m.S[i] = np.where((m.K[i] == COBBLE)[:, None], 1 - paved(x, z) * l, 0.)
 
 
 def leaves(m, cx, hw, y, h, z, color, ang, rng):

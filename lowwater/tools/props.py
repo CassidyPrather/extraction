@@ -253,6 +253,9 @@ def arch(m, cx, y0, rx, ry, n, t, z0, z1, color, key=None, rng=None, b=.018, lap
             a, b_, c_, d_ = on(A, za), on(B, zb), on(r(B), zb), on(r(A), za); P += [np.stack([a, b_, c_], 1), np.stack([a, c_, d_], 1)]; M += [np.stack([na, nb, nb], 1), np.stack([na, nb, na], 1)]
         P += [np.stack([on(I[1:], z0), on(I[:-1], z0), on(O[1:], z0)], 1), np.stack([on(O[1:], z0), on(I[:-1], z0), on(O[:-1], z0)], 1)]; M += [np.tile((0., 0., -1.), (k, 3, 1))] * 2          # and a back: where the wall behind stands further off you see them from within
         m.tris(np.concatenate(P), np.concatenate(M), c, STONE, solid=False)
+    for i in range(n + 1):                                    # mortar in the joints, or daylight comes through where they hang into the opening
+        q = math.pi * (1 - i / n); a, o = (np.array([cx + (rx + d) * math.cos(q), y0 + (ry + d) * math.sin(q)]) for d in (.007 - lap, t - .014)); e = o - a; mid = (a + o) / 2
+        with m.at((*mid, (z0 + z1) / 2), roll=math.degrees(math.atan2(e[1], e[0]))): m.box((float(np.hypot(*e)), .0125, z1 - z0 - .024), '#7d705c', STONE, 0, solid=False)
 
 
 def within(E, x0, y0, x1, y1):
@@ -1050,7 +1053,7 @@ def stove(m, rng, back=.6, wall=.02):
         for x, y, L, w, z in ((-.434, .490, .105, .013, 0), (-.434, .665, .110, .012, 0), (-.079, .575, .130, .015, 0), (.399, .455, .150, .015, 0), (-.112, .556, .058, .014, .0045), (.373, .427, .110, .016, .0045), (-.2065, .322, .038, .010, .0086), (-.3035, .322, .036, .009, .0086)):
             rust(m, x, y, F + z + .0017, L, w, g, '#34383b', '#8a5026')
     with m.at((-.24, H + .005, .10), yaw=-35): (pot if wt else kettle)(m, rng)
-    with m.at((.06, H + .005, .12)):
+    with m.at((.095, H + .005, .13)):
         m.lathe([(0, 0), (.080, 0), (.092, .012), (.095, .10), (.101, .104), (.095, .108), (.088, .10), (.086, .014), (0, .012)], '#7f3b33', METAL, 18, solid=False); m.lathe([(.099, .106), (.06, .122), (.012, .130), (.010, .142), (.017, .15), (.012, .158), (0, .16)], '#7f3b33', METAL, 18, solid=False)
         for s in (-1, 1): rod(m, [(s * .093, .075, -.025), (s * .118, .078, -.018), (s * .118, .078, .018), (s * .093, .075, .025)], .006, INK, n=4)
 
@@ -1153,7 +1156,7 @@ def lamp_post(m, x, y, z, seed=0, lit=False):
         m.tube([(-.30, 2.83, 0), (.30, 2.83, 0)], .013, g, METAL, 7, solid=False)                      # the bar a ladder leans on
         for s in (-1, 1):
             m.ball(.024, g, METAL, (s * .31, 2.83, 0), seg=9, rings=6, solid=False)
-            rod(m, [(s * .06, 2.60, 0), (s * .10, 2.70, 0), (s * .20, 2.72, 0), (s * .22, 2.80, 0)], .008, g, n=4); rod(m, [(s * .05, 2.94, 0), (s * .10, 3.00, 0), (s * .09, 3.09, 0)], .007, g, n=4)
+            rod(m, [(s * .044, 2.60, 0), (s * .10, 2.70, 0), (s * .20, 2.72, 0), (s * .22, 2.826, 0)], .008, g, n=4); rod(m, [(s * .05, 2.94, 0), (s * .10, 3.00, 0), (s * .09, 3.09, 0)], .007, g, n=4)
         n = 6; r0, r1, y0, y1 = .095, .175, 3.13, 3.50; at = lambda r, i, yy: np.array([r * C(i * TAU / n), yy, r * Sn(i * TAU / n)])
         broken = int(seed) % 6 if seed % 3 == 0 else -1
         for i in range(n):
@@ -2650,7 +2653,7 @@ def bread_rack(m, rng, W=1.1, H=1.7):
         for z in (-.18, .18):                                 # square where a rail goes through, its corners taken off between
             k = c(); cuts = [0, *[y - .030 + e for y in Y for e in (-.055, .055)], H]
             for i, (a, b) in enumerate(zip(cuts, cuts[1:])): m.box((.045, b - a, .045), k, WOOD, .0125 if i % 2 == 0 else .0022, pos=(s * X, (a + b) / 2, z), fine=True, solid=False)
-            m.lathe([(.0215, H - .001), (.020, H + .008), (.012, H + .015), (0, H + .017)], k, WOOD, 14, solid=False)
+            with m.at((s * X, 0, z)): m.lathe([(.0215, H - .001), (.020, H + .008), (.012, H + .015), (0, H + .017)], k, WOOD, 14, solid=False)
         for y in Y:
             m.box((.024, .048, .435), c(), WOOD, .004, pos=(s * X, y - .030, 0), fine=True, solid=False)          # right through, and a wedge either side of the peg
             for z in (-1, 1): m.box((.006, .052, .0035), WALNUT, WOOD, 0, pos=(s * X, y - .030, z * .2178), solid=False); nail(m, (s * (X + .0230), y - .030, z * .18), 0, s, .0050, WALNUT, WOOD)
