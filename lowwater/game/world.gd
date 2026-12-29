@@ -207,9 +207,10 @@ static func coarse(m: ArrayMesh, off: float) -> ArrayMesh:
 	var i := PackedInt32Array(); var wide: bool = s.vertex_count > 65536; i.resize(best.size() / (4 if wide else 2)); for k in i.size(): i[k] = best.decode_u32(k * 4) if wide else best.decode_u16(k * 2)
 	var a := m.surface_get_arrays(0); a[Mesh.ARRAY_INDEX] = i; var c := ArrayMesh.new(); c.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return c
 
+func doubled(b: AABB, y: float) -> AABB: return b.expand(Vector3(b.position.x, 2.0 * y - b.end.y, b.position.z))          # a thing and its reflection. Not a margin all round: that brings it nearer, and it's drawn as if you stood in it
 func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:
-	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = depth
-	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 60.0
+	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = depth; r.lod_bias = 0.8          # there are ripples on it
+	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.custom_aabb = doubled(m.get_aabb(), -30.0)
 	(at if at else self).add_child(r); mirrored.append(r)
 	return r
 
@@ -217,13 +218,12 @@ func pool(m: Mesh, street: float) -> void:
 	if pool_mat == null:
 		var b: ShaderMaterial = mirror.duplicate(); b.set_shader_parameter("pools", true)
 		pool_mat = depth.duplicate(); pool_mat.render_priority = 1; pool_mat.set_shader_parameter("pools", true); pool_mat.next_pass = b
-	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat; r.lod_bias = 0.17
-	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 30.0
+	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat; r.lod_bias = 0.4; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.custom_aabb = doubled(m.get_aabb(), street - 0.1)
 	add_child(r); r.set_instance_shader_parameter("level", street + 0.05); pooled.append([r, street])
 
 ## A flooded room has itself in its water, not the sky. In all it has, and only while you are in it or at its door.
 var halls := []
-func hall(m: Mesh, part: String) -> void: for r in indoors: if not part.begins_with("cast") and r.grow(0.4).intersects(m.get_aabb()) and m.get_aabb().size.length() < 40.0: var q := reflect(m); mirrored.pop_back(); q.visible = false; q.set_instance_shader_parameter("front", 1.04); q.set_instance_shader_parameter("flooded", 1.0); halls.append([q, r]); break
+func hall(m: Mesh, part: String) -> void: for r in indoors: if not part.begins_with("cast") and r.grow(0.4).intersects(m.get_aabb()) and m.get_aabb().size.length() < 40.0: var q := reflect(m); mirrored.pop_back(); q.visible = false; q.lod_bias = 1.0; q.set_instance_shader_parameter("front", 1.04); q.set_instance_shader_parameter("flooded", 1.0); halls.append([q, r]); break
 ## The same for something that moves: its parts, each mirrored in whatever street it stands on. Say where it is, and they show or don't.
 func dip(parts: Array) -> Array:
 	var out := []

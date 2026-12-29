@@ -178,7 +178,7 @@ def thin(job):
                 if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=firm if e < .003 else held); j = np.r_[j, ink]
                 if len(rods): thin_ = e * (.8 if part.startswith('cast') else .3); k_ = fewer(rods, p, a, w(thin_, .5, .12), thin_, True, held=held); k_ = was_[1] = mended(k_, was_[1], p, lab, first[1], long, e, small_) if whole_ else k_; j = np.r_[j, k_]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e * .6, CAP), .3, .04), min(e * .6, CAP), held=held)]          # tiles get plainer, half as fast as the rest, being all edges, but never go, or there'd be holes
-                if len(skins): j = np.r_[j, fewer(skins, p, a, w(e, .16 + e * .5, .06 + e * .2), e, True, held=held)]          # boughs are lumps of leaves, and nobody knows their right shape
+                if len(skins): e_ = min(e * .7, .3); j = np.r_[j, fewer(skins, p, a, w(e_, 1.2, 1.2), e_, True, held=held)]          # boughs are lumps of leaves, and nobody knows their right shape: but past a foot or so they tear, and a crown is an umbrella blown inside out
                 if len(sides) and e < FLANKS: j = np.r_[j, fewer(sides, p, a, w(e, .2 + e * .5, .03 + e * .1), e, True, held=held)]          # the sides of the stones in a field wall: five centimetres at most, and then only the fronts are left
                 if len(twig): g_ = a[twig[::3], 9] % 1; j = np.r_[j, twig.reshape(-1, 3)[(r < part_) & ((e > .04) | (g_ < .07) | (g_ > .13))].reshape(-1), near_ if e < .04 else near_[:0]]
                 j = j.astype(np.uint32)

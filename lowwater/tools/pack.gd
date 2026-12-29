@@ -18,7 +18,7 @@ func _init() -> void:
 	if "town" in only or "sits" in only: sits()
 	if "town" in only: ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")
 	if only.size(): quit(); return
-	for n in ["noise", "cobble", "sett", "ashlar", "grit", "drift", "mud", "leaf", "turf", "touch"]: picture(n)
+	for n in ["noise", "cobble", "sett", "ashlar", "grit", "drift", "mud", "leaf", "turf", "touch", "clouds"]: picture(n)
 	ResourceSaver.save(Image.load_from_file("res://build/probe.png"), "res://build/probe.res")       # headless Godot can't save 3D textures; world.gd slices it
 	sounds(); ink(); sits()
 	for f in DirAccess.get_files_at("res://build"):

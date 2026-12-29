@@ -31,7 +31,7 @@ right hip and the bag on the left, whichever hand you use.
 ## Build
 
     pip install numpy scipy embreex Pillow scikit-image meshoptimizer
-    python3 tools/textures.py && python3 tools/sounds.py
+    python3 tools/textures.py && python3 tools/clouds.py && python3 tools/sounds.py
     cd tools && python3 hand.py && cd ..                      # the letters, in everybody's own hand
     cd tools && python3 things.py ../build/things.bin && python3 town.py ../build/town.bin 32 && python3 thin.py ../build/town.bin ../build/town_thin.bin && python3 stuff.py && python3 touch.py && python3 sits.py && cd ..
     godot --headless --path . -s tools/pack.gd

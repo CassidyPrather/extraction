@@ -5,7 +5,7 @@ global uniform float g_cloudy;    // more cloud, or less, than on a plain evenin
 global uniform float g_haze;      // mist lying on the water, 0 to 1
 global uniform float g_out;       // and how much brighter what lies outside gets with them: less, or every window would be a white hole
 global uniform float g_eyes;      // how far eyes have opened to the dark. Applied here, not after: the picture is kept in ten bits, and the dark would come out in bands
-global uniform sampler2D g_noise : repeat_enable, filter_linear_mipmap;
+global uniform sampler2D g_noise : repeat_enable, filter_linear_mipmap; global uniform sampler2D g_clouds : repeat_enable, filter_linear_mipmap;
 
 // How much brighter this looks to eyes used to the dark. What is bright already gains less: a window's jamb is not a lamp.
 float seen(vec3 e, float outside) {
@@ -30,17 +30,16 @@ vec3 sky_with(vec3 d, float detail, float with_sun) {
 	vec3 c = sky_base(d);
 	float a = clamp(dot(normalize(d.xz + 1e-5), normalize(g_sun.xz)) * 0.5 + 0.5, 0.0, 1.0);
 	if (d.y > 0.0) {
-		// long brushed clouds, lit from below on the sun's side
+		// painted clouds (tools/clouds.py): an edge that catches the sun, and a tail that frays away from it
 		vec2 q = d.xz / (d.y + 0.16);
 		vec2 w = vec2(dot(q, vec2(0.86, 0.5)), dot(q, vec2(-0.5, 0.86))) + vec2(TIME * 0.004, 0.0);          // all of it goes with one wind
-		float n1 = textureLod(g_noise, w * vec2(0.022, 0.085) + 0.13, 1.0).r;
-		float n2 = textureLod(g_noise, w * vec2(0.055, 0.21) + 0.6, 1.0 + detail).r;
-		float n3 = textureLod(g_noise, w * vec2(0.12, 0.60) + 0.3, 2.0 + detail).g;
-		float n = n1 * 0.56 + n2 * 0.30 + n3 * 0.14;
-		float veil = smoothstep(0.02, 0.14, d.y) * (1.0 - smoothstep(0.5, 0.9, d.y));
-		n += g_cloudy; float cov = smoothstep(0.50, 0.74, n) * veil;
-		float lit = smoothstep(0.54, 0.80, n);
+		vec2 p = textureLod(g_clouds, w / 7.0 + 0.3, max(log2(0.44 / pow(d.y + 0.16, 1.5)), 0.0) + detail * 2.2).rg;
+		float n = p.x + g_cloudy, side = p.y * (1.0 - 0.4 * detail), veil = smoothstep(0.02, 0.14, d.y) * (1.0 - 0.6 * smoothstep(0.5, 0.95, d.y));
+		float cov = mix(smoothstep(0.52, 0.80, n), smoothstep(0.585, 0.655, n), side * 0.9) * veil, rim = side * smoothstep(0.60, 0.68, n) * smoothstep(0.90, 0.68, n) * (1.0 - g_night);
+		float lit = smoothstep(0.62, 0.98, n);
 		vec3 cl = mix(g_cloud, g_glow * 1.05 + g_hor * 0.62, pow(clamp(a, 0.0, 1.0), 1.4) * (1.0 - lit * (0.6 + 1.6 * max(g_cloudy, 0.0))) * (1.0 - smoothstep(0.1, 0.8, d.y) * 0.5));
+		cl += (g_glow * 0.42 + g_hor * 0.18) * rim * (0.4 + 0.6 * a);
+		cl *= 1.0 - 0.16 * lit * (1.0 - rim);
 		c = mix(c, cl, cov * 0.9);
 		if (g_night > 0.01) {
 			vec3 s = floor(d * 190.0); float r = fract(sin(dot(s, vec3(12.98, 78.23, 37.7))) * 43758.5);

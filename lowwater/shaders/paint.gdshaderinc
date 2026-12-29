@@ -307,6 +307,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		vec3 bare = c; float run; vec4 cb = paving(wp.xz, run); float seed = fract(cb.a * 7.3), far = smoothstep(0.004, 0.05, fwidth(wp.x) + fwidth(wp.z));
 		c = seed < 0.42 ? vec3(0.44, 0.355, 0.255) : seed < 0.74 ? vec3(0.36, 0.335, 0.300) : seed < 0.93 ? vec3(0.300, 0.300, 0.300) : vec3(0.47, 0.30, 0.215);
 		c = mix(c, vec3(0.40, 0.335, 0.265), 0.15 + 0.5 * far); if (run > 0.5) c = vec3(0.52, 0.455, 0.355); if (run < -0.5) c *= 0.72;
+		float hush = smoothstep(0.42, 0.62, texture(g_noise, wp.xz * 0.019 + 0.57).g + (broad.r - 0.5) * 0.14 - 0.22 * smoothstep(0.75, 0.45, baked.x)) * step(abs(run), 0.5); cb = mix(cb, vec4(cb.rg * 0.62, mix(cb.b, 0.66, 0.42), 0.5 + (cb.a - 0.5) * 0.6), hush); c = mix(c, vec3(0.37, 0.315, 0.255), 0.3 * hush);          // trodden smooth in the open, its joints full: not every stone speaks up
 		c *= (0.24 + 0.84 * smoothstep(0.05, 0.85, cb.b)) * (0.84 + 0.30 * cb.a) * (0.84 + 0.32 * broad.r); o.normal = normalize(n + vec3(cb.r, 0.0, cb.g) * 1.15);
 		// moss in the damp of the walls and in the joints, then silt: each lies as high as it has settled, and the taller stones stand out of it
 		float deep = kind.y * 1.75 - 0.60 + (broad.b - 0.5) * 0.85 + (fine.r - 0.5) * 0.20, crisp = 0.05 + 0.25 * far, damp = 1.0 - baked.x;
@@ -415,8 +416,8 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	// light that doesn't come straight from the sun
 	vec3 side = sky_base(normalize(vec3(o.normal.x, max(o.normal.y, 0.12), o.normal.z)));
 	vec3 amb = mix(g_amb, side, 0.42) * (0.80 + 0.20 * o.normal.y);
-	float sk = baked.x; 
-	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.42 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
+	float sk = baked.x, deep_ = smoothstep(-16.0, -24.0, wp.y) * smoothstep(0.08, 0.35, sk); amb *= mix(vec3(1.0), vec3(0.68, 0.98, 1.08), deep_);          // the further down, the more of the lake there is in the shade
+	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.42 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 * (1.0 - 0.5 * deep_) + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
 	vec3 v = normalize(eye - wp);
 	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0) * smoothstep(0.7, 0.2, length(fwidth(n)));          // an edge thinner than a pixel is no mirror
 	vec3 r = reflect(-v, o.normal); float down = smoothstep(0.30, -0.25, r.y); r.y = k == 7 && lake ? max(r.y, 0.0) : abs(r.y);
