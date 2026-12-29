@@ -8,6 +8,8 @@ func _ready() -> void:
 	for h in OS.get_environment("HIDE").split(",", false):        # HIDE=lake,mirror,ground: what makes that mark on the picture?
 		if h == "lake": w.lake.visible = false
 		elif h == "mirror": for q in w.mirrored: q.layers = 0
+		elif h == "pool": for q in w.pooled: q[0].layers = 0
+		elif h == "life": m.life.visible = false
 		else: for c in w.get_children(): if c.name.begins_with(h): c.visible = false; w.town.erase(c)
 	var cam := Camera3D.new(); cam.near = 0.05; cam.far = 1500; add_child(cam); cam.make_current()
 	var views: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("VIEWS") if OS.has_environment("VIEWS") else "res://tools/views.json"))

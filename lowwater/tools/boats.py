@@ -21,8 +21,8 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
     axis = lambda p: (p - (0, H, 0)) * (1, 1, .05)
     t = np.linspace(0, 1, 200); g = at(np.zeros(200), t, 1); g = np.r_[0, np.cumsum(np.linalg.norm(np.diff(g, axis=0), axis=1))]; knots = np.interp(np.linspace(0, g[-1], N + 1), g, t); knots[0] = 0
     along = lambda u: 1 - 2 * (1 - u) ** 1.5      # closer together where the bow turns
-    m.grid(lambda u, v: at(u * 2 - 1, np.abs(v * 2 - 1), np.sign(v - .5) + (v == .5)), 20, 14, color, WOOD); pr.drop(m)          # to bump into
-    bottom = pr.tint('#7a3d31', rng)
+    bottom = pr.tint('#7a3d31', rng); two = lambda V: np.broadcast_to(np.where((np.abs(np.linspace(-1, 1, V.shape[1])) < knots[2])[None, :, None], bottom, rgb(color) if isinstance(color, str) else color), V.shape)
+    m.grid(lambda u, v: at(u * 2 - 1, np.abs(v * 2 - 1), np.sign(v - .5) + (v == .5)), 20, 14, two, WOOD); pr.drop(m); j0 = len(m.P)          # to bump into, and all a puddle shows of the planks
     for side in (-1, 1):
         for i in range(N):
             a, b = knots[i], knots[i + 1]; c = pr.tint(bottom if i < 2 else color, rng, .9, 1.08); w = pr.tint(WOODL, rng, .86, 1.04) * [.30, .42, .62, .82, .96, 1.04, 1.06][i]          # oiled at the top, black with bilge at the bottom
@@ -36,6 +36,7 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
             if i:
                 m.grid(lambda u, v: at(along(u), a + 0 * v, side, LAP * v), 34, 1, c * .42, WOOD if bare(c) else PAINT, solid=False); face(lambda p: p * 0 + (0, -1, 0))
                 m.grid(lambda u, v: at(along(u), a + 0 * v, side, LAP * v - TH), 34, 1, w * .8, WOOD, solid=False); face(lambda p: p * 0 + (0, 1, 0))
+    m.unmirrored = getattr(m, 'unmirrored', set()) | set(range(j0, len(m.P)))
     def bar(P, A, Q, x0, x1, y0, y1, c, bev=.006, caps=False):
         """A squared timber along P: x along A, y along Q."""
         prof = np.array([(x0 + bev, y0), (x1 - bev, y0), (x1, y0 + bev), (x1, y1 - bev), (x1 - bev, y1), (x0 + bev, y1), (x0, y1 - bev), (x0, y0 + bev)]); n = len(P); A, Q = (np.broadcast_to(np.asarray(q, float), P.shape) for q in (A, Q)); mid = P + A * (x0 + x1) / 2 + Q * (y0 + y1) / 2

@@ -103,8 +103,8 @@ def weedy(rng): t = rng.random(); return mix('#46602f', '#83913f', rng.uniform(0
 
 def twig(m, p, a, L, rng, r=.0045):
     """A bit of stick, crooked, lying."""
-    d, s = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)]); k = rng.normal(0, .07 * L, 2); q = np.array([p + d * L * t + s * o for t, o in ((-.5, 0), (-.12, k[0]), (.2, k[1]), (.5, 0))]); q[:, 1] = p[1] + np.array([0, .002, .001, .004]); m.tube(q, r * np.array([1, .95, .8, .45]), tint('#6b5a43', rng, .7, 1.35), DEAD, 4)
-    if L > .22: b = q[2]; m.tube([b, b + (d * .7 + s * rng.choice([-1, 1]) * .7) * L * .30 + (0, .004, 0)], [r * .6, r * .3], '#66553f', DEAD, 3)
+    d, s = np.array([math.cos(a), 0, math.sin(a)]), np.array([-math.sin(a), 0, math.cos(a)]); k = rng.normal(0, .07 * L, 2); q = np.array([p + d * L * t + s * o for t, o in ((-.5, 0), (-.12, k[0]), (.2, k[1]), (.5, 0))]); q[:, 1] = p[1] + np.array([0, .002, .001, .004]); m.tube(q, r * np.array([1, .95, .8, .45]), tint('#6b5a43', rng, .7, 1.35), PLAIN, 4)
+    if L > .22: b = q[2]; m.tube([b, b + (d * .7 + s * rng.choice([-1, 1]) * .7) * L * .30 + (0, .004, 0)], [r * .6, r * .3], '#66553f', PLAIN, 3)
 
 def bank(m, rng, rx, rz, h, y=0., n=30, c=MUD, wide=1.7, at=(0, 0)):
     """Silt gathered round a thing that lies in it, or a patch of it on its own: thin, and ragged where it stops."""

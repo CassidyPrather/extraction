@@ -124,7 +124,7 @@ func _ready() -> void:
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
 			if part == "shore": m.lod_bias = 0.75          # never closer than the river
 			if part.begins_with("cast"):          # the town as plain shapes, seen by the sun alone. Both sides stop light, or it comes in behind a wall
-				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 0.12; m.material_override = both; m.layers = PLAIN
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.lod_bias = 1.0 if "~" in part else 0.12; m.material_override = both; m.layers = PLAIN
 			if part == "shade": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; m.layers = TOWN; m.material_override = both          # as plain, but all of it, for the lantern
 			if part.begins_with("lite"):          # the light version of the town: what the pools see
 				m.visible = false

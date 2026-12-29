@@ -210,7 +210,7 @@ def ropecoil(m, r, turns, t, rng, color=ROPE, solid=False):
 
 
 # ---- the cooper ----
-def barrel(m, rng, lid=None, h=.92):
+def barrel(m, rng, lid=None, h=.92, foot=False):
     j0 = len(m.P)
     lid = rng.random() < .72 if lid is None else lid
     R = lambda y: .262 + .078 * (1 - ((np.asarray(y) / h - .5) * 2) ** 2) ** .9
@@ -227,6 +227,13 @@ def barrel(m, rng, lid=None, h=.92):
     m.lathe([(R(h) - .004, h - .002), (R(h) - .034, h - .012), (R(h) - .040, h - .06)] + ([] if lid else [(float(R(y)) - .036, y) for y in (.7, .5, .3)]), WOODD, WOOD, 24, solid=False, flip=False)
     m.lathe([(R(0), .0), (R(.2), .2), (R(.45), .45), (R(.7), .7), (R(h), h)], WOODC, WOOD, 10); drop(m)     # what you bump into
     ri = R(h) - .038
+    if foot:                                                 # lying down, it shows what it stood on: a head as at the top, set in a hand's breadth of stave
+        r_, g_, ys = float(R(0)) - .012, np.random.default_rng(7), .045
+        m.lathe([(r_ - .012, ys + .002), (r_, .004)], WOODD, WOOD, 24, solid=False, flip=False); inward(m)
+        for i in range(5):
+            x0, x1 = -r_ + i * 2 * r_ / 5 + .002, -r_ + (i + 1) * 2 * r_ / 5 - .002; q = np.linspace(x0, x1, 5); z = np.sqrt(np.maximum(r_ ** 2 - q ** 2, 0)); c = tint(base, g_, .80, 1.08)
+            for j in range(4):
+                for s_, y_ in ((-1, ys), (1, ys + .018)): m.quad((q[j], y_, z[j]), (q[j + 1], y_, z[j + 1]), (q[j + 1], y_, -z[j + 1]), (q[j], y_, -z[j]), c, WOOD, (0, s_, 0), solid=False)
     if lid:
         y = h - .05; k = 5
         for i in range(k):                                    # the head, in five boards
@@ -620,6 +627,14 @@ def slab(u, v, L, h, t, y, z, bow, arch):
     return np.stack([-s * L / 2, y + cy * h / 2 + np.where(cy > 0, arch * (1 - s * s), 0), z + cx * t / 2 - bow * (1 - s * s)], -1)
 
 
+def pallet(m, x, y, z, w=.76, d=1.04):
+    """Slats on three bearers, to keep sacks off the damp of a floor: 68 mm high."""
+    r = np.random.default_rng(31); n = 8
+    with m.at((x, y, z)):
+        for s in (-1, 0, 1): plank(m, (.07, .045, d), WOODD, (s * (w / 2 - .06), .0225, 0), r, .004, .06)
+        for i in range(n): plank(m, (w, .022, d / n - .022), WOODL, (0, .057, -d / 2 + (i + .5) * d / n), r, .003, .16)
+
+
 def bed(m, rng, wood=None, quilt=None):
     """A turned bedstead, ticking, a sheet with a hollow in it and a patchwork thrown back. wood: walnut, oak, pine, green. quilt: 0 to 3."""
     r = own(rng); wt = wet(m); j0 = len(m.P); wood = wood or r.choice(['walnut', 'oak', 'pine', 'green']); quilt = int(r.integers(4)) if quilt is None else quilt; pc, bc = dict(walnut=(WALNUT, '#5e4030'), oak=(OAK, '#b98249'), pine=('#b98f5e', PINE), green=('#5f7f6a', '#6f907a'))[wood]
@@ -629,8 +644,8 @@ def bed(m, rng, wood=None, quilt=None):
                 turned(m, [(0, 0), (.026, 0), (.036, .03), (.030, .07), (.038, .10), (.038, .12)], pc, 22); m.box((.076, .32, .076), pc, WOOD, .008, pos=(0, .263, 0), fine=True)
                 turned(m, [(.036, .42), (.024, .45), (.036, .48), (.030, .54), (.024, top - .14), (.034, top - .12), (.034, top - .10), (.020, top - .085), (.036, top - .045), (.034, top - .02), (.018, top), (.010, top + .008), (0, top + .01)], pc, 22)
         n = 6; bh = top - .16
-        for i in range(n): plank(m, (.92 / n - .004, bh - .42 + .045 * (1 - ((i + .5) / n * 2 - 1) ** 2), .018), bc, (-.46 + (i + .5) * .92 / n, .42 + (bh - .42) / 2, z), r, .005, .1)
-        m.grid(lambda u, v, z=z: slab(u, v, .95, .07, .036, bh - .005, z, 0, .05), 12, 8, pc, WOOD, solid=False); m.N[-1] = -m.N[-1]; m.box((.94, .07, .034), pc, WOOD, .008, pos=(0, .40, z), fine=True)
+        for i in range(n): plank(m, (.972 / n - .004, bh - .42 + .045 * (1 - ((i + .5) / n * 2 - 1) ** 2), .018), bc, (-.486 + (i + .5) * .972 / n, .42 + (bh - .42) / 2, z), r, .005, .1)
+        m.grid(lambda u, v, z=z: slab(u, v, .985, .07, .036, bh - .005, z, 0, .05), 12, 8, pc, WOOD, solid=False); m.N[-1] = -m.N[-1]; m.box((.94, .07, .034), pc, WOOD, .008, pos=(0, .40, z), fine=True)
     for s in (-1, 1): plank(m, (.03, .18, 1.98), pc, (s * .485, .333, 0), r, .008, .05)
     # mattress: striped ticking with corded edges, and a sheet over it, dipped where someone slept
     def rim(t, a, c, r):                                    # once round a rounded rectangle, t from 0 to 1
@@ -1960,7 +1975,7 @@ def rug(m, rng, W=2.5, D=1.7):
         i, j = np.meshgrid(np.arange(nu + 1) + .5, np.arange(nv + 1) + .5, indexing='ij'); e = np.minimum(np.minimum(i, nu - i) * W / nu, np.minimum(j, nv - j) * D / nv)
         k = np.digitize(e, [.05, .11, .24, .30, .42]); c = np.stack(cols)[k]
         dx, dz = np.abs(i - nu / 2) * W / nu, np.abs(j - nv / 2) * D / nv; dia = np.abs((dx * 2.6) % 1.0 - .5) + dz * 1.5
-        c = np.where(((k == 5) & (dia < .42))[..., None], cols[2], c); c = np.where(((k == 5) & (dia < .22))[..., None], cols[1], c); c = np.where(((k == 2) & ((i // 1 + j // 1) % 4 < 2))[..., None], cols[0], c)
+        c = np.where(((k == 5) & (dia < .42) & (dx < .80))[..., None], cols[2], c); c = np.where(((k == 5) & (dia < .22) & (dx < .80))[..., None], cols[1], c); c = np.where(((k == 2) & ((i // 1 + j // 1) % 4 < 2))[..., None], cols[0], c)
         return c * (.92 + .16 * noise(np.stack([V[..., 0] * 9, V[..., 2] * 40, V[..., 0] * 0], -1))[..., None])
     m.grid(f, nu, nv, col, CLOTH, solid=False, flat=True)
     for s in (-1, 1):
@@ -2812,13 +2827,13 @@ def font(m, rng):
     f8 = math.cos(math.pi / 8)
     m.lathe([(.38, 0), (.38, 1.02), (0, 1.02)], STN, STONE, 8); drop(m)
     for r, y0, y1, c in ((.47, 0, .10, STN2), (.38, .10, .19, STN)): m.lathe([(0, y0), (r, y0), (r, y1 - .018), (r - .018, y1), (0, y1)], tint(c, rng), STONE, 8, crease=25, solid=False)
-    m.lathe([(.27, .19), (.27, .215), (.235, .235), (.215, .26), (.225, .275), (.20, .295), (.155, .31), (.155, .60), (.19, .615), (.215, .635), (.205, .655), (.25, .70), (.34, .755), (.385, .775), (.385, .795)], STN, STONE, 24, crease=35, solid=False)
+    m.lathe([(.27, .19), (.27, .215), (.235, .235), (.215, .26), (.225, .275), (.20, .295), (.155, .31), (.155, .60), (.19, .615), (.215, .635), (.205, .655), (.25, .70), (.325, .755), (.350, .775), (.350, .795)], STN, STONE, 24, crease=35, solid=False)
     for k in range(8):
         with m.at(yaw=k * 45):                               # shafts round the stem
             with m.at((0, 0, .165)): m.lathe([(.040, .29), (.040, .305), (.030, .315), (.027, .33), (.027, .575), (.032, .585), (.042, .605), (.042, .62)], tint(STN, rng, .9, 1.08), STONE, 10, solid=False)
         with m.at(yaw=k * 45 + 22.5):                        # the bowl, side by side
             R = .385 * f8; w = 2 * .385 * math.sin(math.pi / 8); c = tint(STN, rng, .90, 1.08); m.grid(lambda u, v, w=w, R=R: np.stack([(u - .5) * w * .98, .80 + v * .19, 0 * u + R - .022], -1), 6, 5, c * .82, STONE, solid=False)
-            for y0, y1 in ((.785, .812), (.975, 1.02)): m.box((w + .012, y1 - y0, .05), c, STONE, .007, pos=(0, (y0 + y1) / 2, R - .02), solid=False, fine=True)
+            for y0, y1 in ((.785, .812), (.975, 1.02)): m.box((w + .005, y1 - y0, .05), c, STONE, .007, pos=(0, (y0 + y1) / 2, R - .02), solid=False, fine=True)
             for x in (-1, 1): m.box((.030, .20, .045), c, STONE, .007, pos=(x * (w / 2 - .010), .89, R - .022), solid=False, fine=True)
             if k % 2:                                        # a ring of four lobes; and a fish between
                 for q in range(4): m.tube(loop(.031, 13, 'xy', (.036 * C(q * TAU / 4 + TAU / 8), .893 + .036 * Sn(q * TAU / 4 + TAU / 8), R - .019)), .0085, c, STONE, 6, solid=False)
@@ -2925,7 +2940,7 @@ def watch(m, rng):
     r = own(rng); chair(m, r, 'oak', 'whole')
     c1, c2 = rgb('#7c4a3f'), rgb('#cdb98f')                       # a blanket over its back
     def f(u, v):                                             # it lies down the front of the slats, and hangs straight behind
-        s = (v - .42) * .86; x = (u - .5) * .318; b = np.abs(s); y = .8960 - np.maximum(b - .014, 0) - .004 * (x / .16) ** 2 - .012 * np.sin(x * 14 + 1) * np.clip(b / .3, 0, 1); bow = -.036 * (1 - (x / .175) ** 2); top_ = -.283; h = np.clip(b / .014, 0, 1); k = .010 * (1 + np.sin(x * 46 + b * 5)) * np.clip(b / .12, 0, 1)
+        s = (v - .54) * .86; x = (u - .5) * .318; b = np.abs(s); y = .8960 - np.maximum(b - .014, 0) - .004 * (x / .16) ** 2 - .012 * np.sin(x * 14 + 1) * np.clip(b / .3, 0, 1); bow = -.036 * (1 - (x / .175) ** 2); top_ = -.283; h = np.clip(b / .014, 0, 1); k = .010 * (1 + np.sin(x * 46 + b * 5)) * np.clip(b / .12, 0, 1)
         return np.stack([x, y, bow + np.where(s > 0, np.interp(-y, -np.array([.90, .845, .72, .60, .46, .3]), [-.283, -.268, -.235, -.212, -.190, -.170]) + h * .020 + k, top_ - h * .017 - k)], -1)
     m.grid(f, 22, 40, lambda V: np.where(((np.arange(V.shape[1]) % 10) < 3)[None, :, None] | ((np.arange(V.shape[0]) % 8) < 2)[:, None, None], c2, c1) * (.88 + .22 * noise(V * 40))[..., None], CLOTH, True, flat=True, solid=False)
     with m.at((-.52, 0, .14), yaw=-7): crate(m, r, .44, lid=True)
@@ -3194,7 +3209,7 @@ def bandstand_roof(m, rng, R=3.1, col='#4f7f7a'):
         for i in range(n):                                   # the valance: a row of drops with a hole in each
             c = p + t * L * (i + .5) / n - (0, .04, 0); w = L / n; s = np.linspace(0, math.pi, 7); pts = [c - t * w * .49, *[c - t * w * .49 * C(x) - np.array([0, .07 + .075 * Sn(x), 0]) for x in s], c + t * w * .49]
             for sg in (-1, 1): m.tris([[pts[0] + nm * .006 * sg, pts[j] + nm * .006 * sg, pts[j + 1] + nm * .006 * sg] for j in range(1, len(pts) - 1)], [[tuple(nm * sg)] * 3] * (len(pts) - 2), CREAM, METAL, solid=False)
-            m.ball(.017, INK, METAL, tuple(c - np.array([0, .075, 0]) + nm * .0), seg=6, rings=4, solid=False); m.ball(.018, col, METAL, tuple(c - np.array([0, .155, 0])), seg=6, rings=4, solid=False)
+            m.ball(.017, INK, METAL, tuple(c - np.array([0, .075, 0]) + nm * .0), seg=6, rings=4, solid=False); m.ball(.018, col, METAL, tuple(c - np.array([0, .143, 0])), seg=6, rings=4, solid=False)
     m.lathe([(rt + .10, ht - .06), (rt + .12, ht), (rt - .04, ht + .05), (rt - .10, ht + .10), (rt - .10, ht + .42), (rt + .02, ht + .46), (rt + .06, ht + .50), (.30, ht + .70), (.12, ht + .95), (.06, ht + 1.02)], col, METAL, 8, solid=False)
     for k in range(8):
         with m.at(yaw=k * 45 + 22.5):

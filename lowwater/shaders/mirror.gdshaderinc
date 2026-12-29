@@ -41,20 +41,20 @@ void fragment() {
 	if (pools) {
 		vec2 street = level > -12.0 ? vec2(-59.0, -36.5) : level > -20.0 ? vec2(-22.9, 16.6) : level > -24.0 ? vec2(16.6, 35.6) : vec2(35.6, 51.0);          // a street's water stops where the street does, or it would hang in the air over the one below
 		if (s.x < -36.0 || s.x > 47.0 || s.z < street.x || s.z > street.y) discard;
-		float low = basin(eye.xz + (s.xz - eye.xz) * (he + 0.047) / he, level), fw = min(fwidth(low), 0.05); hold = smoothstep(0.004 + fw, -0.004 - fw, low) * smoothstep(0.0, -0.12, g_water - level);          // the lake has to have left before what it leaves can shine
+		vec2 on = eye.xz + (s.xz - eye.xz) * (he + 0.047) / he; float low = basin(on, level), fw = min(fwidth(low), 0.05); hold = smoothstep(-36.0, -33.5, s.x) * smoothstep(47.0, 44.5, s.x) * smoothstep(0.004 + fw, -0.004 - fw, low) * smoothstep(0.0, -0.12, g_water - level) * textureLod(g_touch, (on + vec2(62.0, 98.0)) / vec2(124.0, 162.0), 0.0).g;          // the lake has to have left before what it leaves can shine
 		if (hold < 0.02 || g_water > level) discard;
 	}
 	if (depth_only) { ALBEDO = vec3(0.0); ALPHA = 0.0; FOG = vec4(0.0); } else {
 	vec3 n = normalize(wn);
 	vec2 lit = vec2(max(UV.x, 0.62 * smoothstep(80.0, 180.0, distance(wp, eye))), UV.y);
 	Paint p = paint(wp, n, eye, COLOR, lit, UV2, true);
-	vec3 c = p.emit + p.albedo * g_sunlight * max(dot(n, g_sun), 0.0) * lit.x * sunny(wp + n * 0.4);
+	vec3 c = p.emit + p.albedo * g_sunlight * max(dot(n, g_sun), 0.0) * lit.x * sunny(wp + n * 0.9);
 	c = max(c, p.albedo * g_amb * 0.55 * smoothstep(25.0, 90.0, distance(wp, eye)));       // far off, the dark between the leaves is finer than a pixel
 	vec3 v = eye - s; float L = length(v); v /= L;
 	vec4 fg = air(wp, eye);
 	float f = 0.03 + 0.97 * pow(1.0 - clamp(v.y, 0.0, 1.0), 4.2);
 	float shim = texture(g_noise, s.xz * vec2(0.5) + TIME * 0.03).r;
-	ALBEDO = mix(c * (flooded > 0.5 ? seen(c, smoothstep(0.10, 0.42, lit.x)) : g_out), fg.rgb, fg.a) * (pools ? 0.80 : 1.0); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0);
+	ALBEDO = mix((c - p.emit) * g_out + p.emit * seen(p.emit, smoothstep(0.10, 0.42, lit.x)), fg.rgb, fg.a) * (pools ? 0.80 : 1.0); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0);
 	float whole = there;
 	ALPHA = mix(ALPHA, hold, smoothstep(0.90, 0.99, dot(reflect(-v, vec3(0.0, 1.0, 0.0)), g_sun)));          // what stands before the sun hides it here too
 	if (pools) ALPHA *= whole;

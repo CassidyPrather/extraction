@@ -69,9 +69,9 @@ vec4 paving(vec2 p, out float run) {
 
 // One where the pools have the town in them: on a street, as in mirror.gdshader.
 float street(vec3 p) {
-	if (p.x < -36.0 || p.x > 47.0) return 0.0;
+	float ends = smoothstep(-36.0, -33.5, p.x) * smoothstep(47.0, 44.5, p.x); if (ends <= 0.0) return 0.0;          // it gives way to the plain wet ground beyond, not at a stroke
 	vec3 s = p.z < -36.5 ? vec3(-59.0, -36.5, -10.5) : p.z < 16.6 ? vec3(-22.9, 16.6, -17.5) : p.z < 35.6 ? vec3(16.6, 35.6, -21.5) : vec3(35.6, 51.0, -25.0);
-	return p.z > s.x && p.z < s.y && abs(p.y - s.z) < 0.3 ? 1.0 : 0.0;
+	return p.z > s.x && p.z < s.y && abs(p.y - s.z) < 0.3 ? ends : 0.0;
 }
 
 // Below zero where a pool stands. Some are placed, the rest lie where the noise is low,
@@ -79,11 +79,11 @@ float street(vec3 p) {
 float basin(vec2 p, float y) {
 	const vec4 dry[10] = vec4[](vec4(36.5, -3.6, 4.2, 4.8), vec4(-20.6, -52.0, 4.8, 4.2), vec4(-18.8, 31.2, 4.8, 3.7), vec4(2.4, 31.2, 5.1, 3.7), vec4(31.0, 43.4, 4.2, 4.8), vec4(1.2, -17.6, 8.0, 4.7), vec4(-9.6, -17.2, 2.8, 2.8),
 		vec4(14.2, -16.8, 2.4, 6.9), vec4(14.2, 19.9, 2.4, 4.2), vec4(14.2, 38.5, 2.4, 3.8));      // no pools indoors, nor over the stairs
-	for (int i = 0; i < 10; i++) if (abs(p.x - dry[i].x) < dry[i].z && abs(p.y - dry[i].y) < dry[i].w) return 1.0;
+	float shore = 0.0; for (int i = 0; i < 10; i++) { vec2 d = abs(p - dry[i].xy) - dry[i].zw; float o = max(d.x, d.y); if (o < 0.0) return 1.0; shore = max(shore, smoothstep(0.7, 0.0, o)); }          // and towards them they give out, or one would end in a ruled line
 	float low = texture(g_noise, p * 0.021 + 0.31).r * 0.74 + texture(g_noise, p * 0.13).g * 0.18 + texture(g_noise, p * 0.7).g * 0.03;
 	const vec3 at[7] = vec3[](vec3(1.0, -7.5, 5.0), vec3(8.5, 6.0, 3.6), vec3(-13.0, -3.0, 3.4), vec3(-14.0, 22.5, 3.2), vec3(4.0, 23.5, 3.6), vec3(-12.0, 41.5, 4.5), vec3(-41.0, -40.0, 2.6));
 	for (int i = 0; i < 7; i++) { vec2 d = (p - at[i].xy) / at[i].z; low -= 0.24 * exp(-dot(d, d)); }
-	float run; low += (paving(p, run).z - 0.62) * 0.060 - 0.045 * step(run, -0.5);             // water finds the joints first, and the gutter
+	low += 0.16 * shore; float run; low += (paving(p, run).z - 0.62) * 0.060 - 0.045 * step(run, -0.5);             // water finds the joints first, and the gutter
 	return low - mix(0.33, 0.25, smoothstep(0.0, 9.0, y - g_wet));
 }
 

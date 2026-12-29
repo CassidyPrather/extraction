@@ -1,6 +1,7 @@
 """Where things touch the street: how much of the sky just above every 5 cm of ground or floor is taken by what stands there.
 The light kept in the corners of paving stones is too far apart to show a boot, or the foot of a chair, and without that they float.
-python3 touch.py (from tools/, after a build of the town) -> build/touch.png: r is the light left, b and a how high the ground is, so a table top doesn't get what is under the table"""
+python3 touch.py (from tools/, after a build of the town) -> build/touch.png: r is the light left, b and a how high the ground is, so a table top doesn't get what is under the table;
+g is where it lies level enough for water to stand, as paint() has it, so nothing is mirrored on a swell beside a pool.   python3 touch.py level: only that"""
 import json, pickle, os, sys, numpy as np
 from multiprocessing import Pool
 from scipy.ndimage import gaussian_filter, maximum_filter, minimum_filter, distance_transform_edt
@@ -15,6 +16,21 @@ def load(n):
     ok = (q[..., 0].max(1) > X0 - 1) & (q[..., 0].min(1) < X0 + W * S + 1) & (q[..., 2].max(1) > Z0 - 1) & (q[..., 2].min(1) < Z0 + H * S + 1); return q[ok], t[ok]
 def down(s, x, z, y):                                         # what a drop would fall on, from there
     o = np.stack([x, y, z], -1).reshape(-1, 3).astype('f4'); r = s.run(o, np.broadcast_to(-UP, o.shape).astype('f4').copy(), output=1); return np.where(r['primID'] >= 0, o[:, 1] - r['tfar'], np.nan).reshape(x.shape), r['primID'].reshape(x.shape)
+def level(x, z):
+    P, N, K = [], [], []
+    for n in CHUNKS:                                          # the ground, and what lies so low on it that a pool would be drawn over it: a kerb, a slate, a plank
+        if n == 'meadow': continue
+        m = pickle.load(open(f'../build/cache/{n}.mesh', 'rb'))[1]
+        for p, q, k in zip(m.P, m.N, m.K):
+            if len(p) == 0 or k[0] == WEED: continue
+            p, q = np.asarray(p, 'f4'), np.asarray(q, 'f4'); zz = p[..., 2].mean(1); lv = np.select([zz < -36.5, zz < 16.6, zz < 35.6], [-10.5, -17.5, -21.5], -25.); ok = np.ones(len(p), bool) if n == 'ground' else (p[..., 1].max(1) < lv + .09) & (p[..., 1].min(1) > lv - .3)
+            P.append(p[ok]); N.append(q[ok]); K.append(np.full(ok.sum(), k[0]))
+    P, N, K = map(np.concatenate, (P, N, K)); s = scene(P); out = np.zeros(x.shape, 'f4')
+    for c in range(0, len(x), 200):
+        o = np.stack([x[c:c + 200], np.full_like(x[c:c + 200], 20.), z[c:c + 200]], -1).reshape(-1, 3).astype('f4'); r = s.run(o, np.broadcast_to(-UP, o.shape).astype('f4').copy(), output=1); i, u, v = r['primID'], r['u'][:, None], r['v'][:, None]
+        n = N[i, 0] * (1 - u - v) + N[i, 1] * u + N[i, 2] * v; n = n[:, 1] / np.maximum(np.linalg.norm(n, axis=1), 1e-6); a = np.where(K[i] == 5, .995, .997); t = np.clip((n - a) / (.9993 - a), 0, 1)
+        out[c:c + 200] = np.where((i >= 0) & np.isin(K[i], (5, 10)), t * t * (3 - 2 * t), 0).reshape(-1, x.shape[1])
+    return np.clip(gaussian_filter(out, .8) * 1.5 - .5, 0, 1)          # to nothing by the edge of what stands clear
 def part(rows):
     j, i = np.nonzero(NEAR[rows]); j = j + rows.start; n = len(i); out = np.ones(n, 'f4'); g = np.random.default_rng(rows.start)
     k = (np.arange(RAYS) + .5) / RAYS; r_ = np.sqrt(k); a = np.arange(RAYS) * 2.399963
@@ -25,7 +41,10 @@ def part(rows):
     return j, i, out
 
 if __name__ == '__main__':
-    ground = scene(load('ground')[0]); x, z = np.meshgrid(X0 + (np.arange(W) + .5) * S, Z0 + (np.arange(H) + .5) * S); base = np.full(x.shape, np.nan)
+    from PIL import Image
+    x, z = np.meshgrid(X0 + (np.arange(W) + .5) * S, Z0 + (np.arange(H) + .5) * S); FLAT = (level(x, z) * 255).round().astype(int); print('level %.2f' % (FLAT / 255).mean())
+    if sys.argv[1:] == ['level']: a = np.array(Image.open('../build/touch.png')); a[..., 1] = FLAT; Image.fromarray(a, 'RGBA').save('../build/touch.png'); sys.exit()
+    ground = scene(load('ground')[0]); base = np.full(x.shape, np.nan)
     for c in range(0, H, 200): base[c:c + 200] = down(ground, x[c:c + 200], z[c:c + 200], np.full_like(x[c:c + 200], 20.))[0]
     base = np.nan_to_num(base, nan=LOW); start = base + .30; start[(np.abs(x) < 5.5) & (z > -96.2) & (z < -62)] = np.maximum(start, 1.45)[(np.abs(x) < 5.5) & (z > -96.2) & (z < -62)]          # home and its jetty stand clear of the shore
     y_ = base * 0 + 99.; patch = []
@@ -61,6 +80,5 @@ if __name__ == '__main__':
     with Pool(int(os.environ.get('JOBS', 3))) as pool:
         for j, i, v in pool.imap_unordered(part, [range(a, min(a + 81, H)) and slice(a, min(a + 81, H)) for a in range(0, H, 81)]): F[j, i] = v
     F = gaussian_filter(F, .7); wide = gaussian_filter(F, .40 / S); F = np.clip(F / (1 - .6 * (1 - wide)), 0, 1) ** 1.9; F *= 1 - .75 * np.exp(-(distance_transform_edt(~on) * S / .045) ** 1.3)          # the long dark at the foot of a house is in the corners already
-    from PIL import Image
     k = distance_transform_edt(on, return_distances=False, return_indices=True); HIGH = HIGH[k[0], k[1]]          # under a thing, the ground beside it: its own top is no part of this
-    HIGH = minimum_filter(HIGH, 3); y = np.clip((HIGH - LOW) / 40 * 65535, 0, 65535).astype(int); Image.fromarray(np.stack([(F * 255).round().astype(int), y * 0, y >> 8, y & 255], -1).astype('uint8'), 'RGBA').save('../build/touch.png'); print('touch', F.min(), (F < .8).mean())
+    HIGH = minimum_filter(HIGH, 3); y = np.clip((HIGH - LOW) / 40 * 65535, 0, 65535).astype(int); Image.fromarray(np.stack([(F * 255).round().astype(int), FLAT, y >> 8, y & 255], -1).astype('uint8'), 'RGBA').save('../build/touch.png'); print('touch', F.min(), (F < .8).mean())

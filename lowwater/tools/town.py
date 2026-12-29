@@ -187,7 +187,7 @@ def weeds(m, pts, rng, n, length=(0.5, 1.6), width=0.045, color=WEEDC, hang=Fals
             a += math.pi / 4; g = a + bow * q ** 2; way = np.stack([np.cos(g), 0 * g, np.sin(g)], 1); side = np.stack([-np.sin(g), 0 * g, np.cos(g)], 1)
         else:
             if keep: continue
-        c = p + np.concatenate([[(0, 0, 0)], np.cumsum(way[:-1] * L / k, 0)]) * .92; W = (w * np.sin(np.clip(.22 + q * .80, 0, 1) * math.pi) ** .7 + .001)[:, None]; W[-1] = .001; l, r = c - side * W, c + side * W
+        c = p + np.concatenate([[(0, 0, 0)], np.cumsum(way[:-1] * L / k, 0)]) * .92; W = (w * np.sin(np.clip(.22 + q * .80, 0, 1) * math.pi) ** .7 + .001)[:, None]; W[-1] = .001; W[0] *= .22; l, r = c - side * W, c + side * W
         up = .006 + .012 * rng.random() + .012 * np.sin(q * math.pi * rng.uniform(1, 2.4)) ** 2
         for V in (l, r): V[:, 1] = (on(V.T) if on else p[1]) + up
         n_ = norm(way * .35 + (0, 1, 0) + side * .10); col = tint * (.62 + .38 * q)[:, None]; h = np.round(L * q * 256) / 256          # which edge of the blade it is goes in with how far along it is: the shader has to lift both the same way
@@ -354,6 +354,9 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 for sx in (-1, 1):                       # a board closes the edge under the tiles
                     p0, p1 = np.array((0, ey - .035, ez)), np.array((0, rise + .025, 0)); mid = (p0 + p1) / 2
                     with m.at((sx * (L / 2 + over * .7 - .005), mid[1], mid[2]), pitch=math.degrees(pitch) * sz): m.box((.045, .20, np.linalg.norm(p1 - p0) + .04), WOODD, WOOD, .012, solid=False)
+            for sz in (-1, 1):                               # bedded in lime along both sides, or you see in under them between the tiles
+                q = np.linspace(-L / 2 - over * .7 + .01, L / 2 + over * .7 - .01, max(2, round(L / .8)) + 1); low, top_ = (rise + .03 - .150 * math.tan(pitch), sz * .150), (rise + .085, sz * .128)
+                for x0_, x1_ in zip(q, q[1:]): m.quad((x0_, *low), (x1_, *low), (x1_, *top_), (x0_, *top_), '#a99c86', PLASTER, tuple(norm(np.array((0, .3, sz)))), solid=False)
             m.barrels((-L / 2 - over * .7 - .05, rise + .05, 0), (L / 2 + over * .7 + .05, rise + .05, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), roof, np.random.default_rng(int(L * 997 + H * 31)), .165, .42, (-14, 194))
             if chimney:
                 cx = L * .28 * (1 if rng.random() < .5 else -1)
@@ -452,6 +455,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         gz = min(.2, idp - 3.69)          # how far out the gallery comes: there has to be room to step off the stair
         m.box((w - .7, .16, idp + gz + .08), WOODC, WOOD, pos=(0, sh, -(idp - gz) / 2 - .06)); pr.drop(m); n_ = int((idp + gz) / .21)
         for i in range(n_): pr.plank(m, (w - .7, .045, (idp + gz + .04) / n_ - .004), WOODL, (0, sh + .0575, gz - .02 - (i + .5) * (idp + gz + .04) / n_), rng, .006, .03, solid=False)
+        for i in range(1, n_): zj = gz - .02 - i * (idp + gz + .04) / n_; [m.quad((-w / 2 + .36, sh + .0575, zj - .006), (w / 2 - .36, sh + .0575, zj - .006), (w / 2 - .36, sh + .0575, zj + .006), (-w / 2 + .36, sh + .0575, zj + .006), '#1d140d', WOOD, (0, s_, 0), solid=False) for s_ in (-1, 1)]          # tongued: no light comes up between them
         for i in range(int((w - 1) // .8)):
             x = -iw + .4 + i * .8 + (.13 if kind == 'mill' and i == 4 else 0); z0 = -idp - .15 if not (kind == 'bakery' and abs(x - FLUE[0]) < .45) else -2.15
             m.box((.12, .20, gz - .04 - z0), WOODD, WOOD, .012, pos=(x, sh - .065, (gz - .04 + z0) / 2), solid=False, fine=True)
@@ -500,7 +504,7 @@ def rooms(m, w, d, n, sh, kind, rng):
             f('bed', 1.22, -idp + 1.20, y=.002); q = H - sh - .08 + (idp + .4 - abs(FLUE[1])) * math.tan(math.radians(31)) + .02; m.box((.74, q, .52), '#cdbfa6', PLASTER, 0, pos=(FLUE[0], q / 2, FLUE[1]), fine=True); m.box((.80, .09, .58), '#b9aa92', PLASTER, .012, pos=(FLUE[0], .045, FLUE[1]), solid=False)          # the oven's flue goes on up, and keeps the loft dry
             stand(m, 'chair', .42, .002, -idp + .42, 8, rng); sit('candle', .36, .447, -idp + .40); sit('mug', .50, .462, -idp + .56)
             for x, y, z, l, a in ((-iw + .76, .070, -idp + .28, 1, 2), (-iw + .79, .070, -idp + .74, 1, -3), (-iw + 1.10, .002, -idp + .32, 0, 60), (-iw + 1.60, .002, -idp + .40, 0, 200)): sit('sack', x, y, z, a, lying=l)          # two down, one across them, two still to stack
-            sit('sack', -iw + .77, .380, -idp + .51, 4, lying=1); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
+            sit('sack', -iw + .77, .380, -idp + .51, 4, lying=1); pr.pallet(m, -iw + .45, .002, -idp + .50); f('crate', iw - .75, -idp + .5, y=.002, lid=True)
             t = np.linspace(0, 1, 25); A, B = np.array((-iw - .04, 2.08, -1.15)), np.array((FLUE[0] - .37, 2.14, FLUE[1] + .10)); cord = lambda t: A + (B - A) * np.asarray(t)[..., None] - np.array((0, .15, 0)) * np.sin(np.asarray(t) * math.pi)[..., None]          # where the cloths dry that the dough proved under
             m.tube(cord(t), .0055, '#a08a62', CLOTH, 5, solid=False); [pr.nail(m, tuple(p_), 0, s_, .010, pr.IRONB) for p_, s_ in ((A, 1), (B, -1))]; r5 = np.random.default_rng(55)
             for t_, c in ((.17, CREAM), (.36, CHALK), (.55, '#cdbb93')):
@@ -567,7 +571,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         for x in np.arange(-iw + .4, iw - 1.7, .8): [sit('herbs', x + rng.normal(0, .05), y, z) for y, z in ((sh - .29, gz - .02), (beamy, -1.25)) if rng.random() < .7]
         sit('mortar', .15, .994, .28)
         for x in (-1.1, -.98, .95, 1.1): sit('balsam', x, .998, .2 + .1 * math.sin(x * 9), 0, 1.3, look=2)
-        mark(m, 'finds', 'apothecary', (.7, .995, .3)); stand(m, 'scales', -.75, 1.001, .3, 0, rng); toppled(m, 'barrel', -iw + .42, .03, idp - 1.25, 95, rng, roll=90, lid=False)
+        mark(m, 'finds', 'apothecary', (.7, .995, .3)); stand(m, 'scales', -.75, 1.001, .3, 0, rng); toppled(m, 'barrel', -iw + .42, .03, idp - 1.25, 95, rng, roll=90, lid=False, foot=True)
         with m.at((0, sh + .08, 0)):                         # drying loft
             f('bed', -iw + .7, -idp + 1.2, y=.002); f('table', .3, -idp + .62, y=.002); sit('mortar', .75, .8035, -idp + .55, 30); f('shelf', 2.0, -idp + .25, y=-.018, goods='drugs'); f('barrel', iw - .6, -idp + .6, y=.002); stand(m, 'chair', .3, .002, -idp + 1.34, 170, rng)
             for x in (-.25, -.12, .05, .22, .38): sit('balsam', x, .8035, -idp + .52 + .07 * math.sin(x * 20), 0, 1.2, look=2)
@@ -600,12 +604,13 @@ def rooms(m, w, d, n, sh, kind, rng):
                         with m.at(yaw=i * 45 + 20): m.box((1.42, .09, .11), WOODC, WOOD, .012, pos=(0, .06, 0), solid=False, fine=True)
                     m.lathe([(.10, -.03), (.17, -.02), (.17, .15), (.10, .16)], pr.IRONB, METAL, 16, solid=False)
         for x, z, l in ((iw - 1.9, -idp + .32, 0), (iw - 2.5, -idp + .32, 0), (iw - 2.2, -idp + .86, 0), (-iw + .32, -.45, 0), (-iw + .32, -1.05, 0), (-iw + .88, -.78, 0)): sit('sack', x, .03, z, 70 * x + z * 40, lying=l)
-        toppled(m, 'barrel', -iw + .80, .03, -idp + .75, 60, rng, roll=90, lid=True)
+        toppled(m, 'barrel', -iw + .80, .03, -idp + .75, 60, rng, roll=90, lid=True, foot=True)
         for q in ((-iw + .5, idp - .5), (-iw + 1.2, idp - .5), (-iw + .5, idp - 1.2)): f('barrel', *q)
         stand(m, 'watch', 2.25, .03, 3.2, 0, rng)          # whoever watched the water rise, at the window on the quay
         f('crate', iw - .6, -idp + .5); mark(m, 'finds', 'mill', (-1.07, .033, idp - .69), 20)          # with his back to the open door, as he has had it for forty years
 
         with m.at((0, sh + .08, 0)):                         # where the grain waited
+            pr.pallet(m, -iw + .45, .002, -idp + .50)
             for i, (x, z, y, l) in enumerate(((-iw + .78, -idp + .28, .068, 1), (-iw + 1.12, -idp + .34, 0, 0), (-iw + 1.62, -idp + .36, 0, 0), (-iw + .76, -idp + .74, .068, 1), (iw - .5, -idp + .4, 0, 0), (-iw + .78, -idp + .51, .378, 1))): sit('sack', x, .002 + y, z, i * 47 if not l else i * 3 - 7, lying=l)
             with m.at((-2.2, 0, -1.42), scale=1.7): pr.hopper(m, np.random.default_rng(17))          # the bin: what is tipped in here runs down to the stones by itself
             with m.at((iw - 1.6, .0, -idp + .10), pitch=-3): pr.ladder(m, rng, 2.3)
@@ -949,7 +954,7 @@ def fittings(m, x0, x1, z, lo, hi, rng, gaps=()):
         if free(x, .8): spout(m, x, lo + .92, z, rng)
     for x in np.arange(x0 + 4.4, x1 - 1, 9.2):
         if not free(x, 1.2): continue
-        with m.at((x, hi - 1.25, z + .012), roll=rng.normal(0, 5)):          # an S of wrought iron, a square washer and the nut
+        with m.at((x, hi - 1.25, z + (-.016 if x > 30 and (z < 0 or x > 40) else -.063)), roll=rng.normal(0, 5)):          # an S of wrought iron flat against the stones, which stand prouder at that end, a square washer and the nut
             a = np.linspace(-.5, 1.0, 12) * math.pi; top = np.column_stack([-.135 * np.cos(a), .15 + .135 * np.sin(a)])[::-1]; s = np.vstack([top, -top[::-1]]); s = np.column_stack([s, np.full(len(s), .020)])
             m.tube([tuple(q) for q in s], [.020] + [.030] * (len(s) - 2) + [.020], '#4a3a30', METAL, 7, solid=False)
             m.box((.13, .13, .030), '#43352c', METAL, .006, pos=(0, 0, .045), solid=False, fine=True); m.box((.066, .066, .044), '#51402f', METAL, .010, pos=(0, 0, .078), solid=False, fine=True)
@@ -1892,6 +1897,7 @@ STOUT = dict(lamp=.005, barrel=.02, well=.02, crate=.008, trestle=.02, sign=.02,
 
 def lite(built):
     """The town twice more, without weed or trim: `lite` shows in the pools, `cast` is shape alone and stops the sun."""
+    small = Mesh()          # what stands about in the rooms, for the sun that comes in at the door: drawn only when you are near
     for part, names in dict(square=('civic', 'h_square', 'h_middle', 'props', 'walls'), low=('h_lower', 'h_quay', 'h_upper', 'h_west', 'boathouse')).items():
         m, c = Mesh(), Mesh()
         for n, src, _ in built:
@@ -1907,7 +1913,7 @@ def lite(built):
             for t, i, e in src.tags: within[i:e] += t not in ('bakery', 'school', 'mill')
             mid = P.mean(1); room = np.any([(np.abs(mid[:, 0] - x) < u - .9) & (np.abs(mid[:, 2] - z) < v - .9) for x, z, u, v in HALLS[:5]], 0) & (n[:2] == 'h_') & (within[piece] > 1)          # nobody sees the chairs from a pool in the street
             pane = (K == WEED) & (n == 'civic') & (np.abs(S).max(1) == 0)          # stained glass, thin as a leaf and painted as one
-            least = np.where(room, 1e9, np.where(pane | (K == PLASTER), .012, np.where(np.isin(K, (STONE, ASHLAR, PAINT, GLASS)) & (n != 'boathouse'), .09, .45))); k = ((K != WEED) | pane) & (K != TILE) & ((size > least) | stout[piece] & (size > .012)) & (~stout[piece] | (a > 4e-5))
+            least = np.where(room, 1e9, np.where(pane | (K == PLASTER), .012, np.where(np.isin(K, (STONE, ASHLAR, PAINT, GLASS)) & (n != 'boathouse'), .09, .45))); k = ((K != WEED) | pane) & (K != TILE) & ((size > least) | stout[piece] & (size > .012)) & (~stout[piece] | (a > 4e-5)) & ~np.isin(piece, list(getattr(src, 'unmirrored', ())))
             # never a face alone: that leaves a slit. And a wall is one, though it was built in strips between its windows: each made plainer by itself, they part
             of = np.arange(len(src.P)); tint_ = np.round(np.array([c_[0, 0] if len(c_) else (0, 0, 0) for c_ in src.C]) * 40).astype(int); inn = np.zeros(len(src.P), int)
             for h_, (t, i, e) in enumerate(src.tags): inn[i:e] = np.where((inn[i:e] == 0) & t.startswith('house'), h_ + 1, inn[i:e])
@@ -1921,20 +1927,28 @@ def lite(built):
                 c_ = plainer(P[q], N[q], fine); w = (q[c_ // 3], c_ % 3); m.K.append(K[w[0][::3]])
                 for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(m, l).append(x[w].reshape(-1, *x.shape[1:]))
             # for the sun, what is made of many small faces is drawn with fewer: only leave some out and light gets in
-            ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
+            ends = np.cumsum([0] + [len(p) for p in src.P]); keep, few = [], []
             no = getattr(src, 'shadeless', ()); thin = {j for t, i, e in src.tags if t in ('chair', 'lamp') and n == 'props' for j in range(i, e) if t != 'lamp' or a[ends[j]:ends[j + 1]].sum() > .004}          # these stand in the sun; and a lamp's hood stands on its sooty glass
             for j, (i, e) in enumerate(zip(ends, ends[1:])):
-                if j not in thin and (j in no and (K[i] != PLASTER or a[i:e].sum() < .5) or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16)): continue          # slats shut out the sun together
+                if j and K[i:e].size and e - i == i - ends[j - 1] and K[i] == CLOTH and np.allclose(mid[i:e].mean(0), mid[ends[j - 1]:i].mean(0), atol=1e-4): continue          # the other side of the same cloth: with both, its edge is no edge, and it gets eaten away
+                if j not in thin and (j in no and (K[i] != PLASTER or a[i:e].sum() < .5) or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16)):
+                    if e > i and a[i:e].sum() > .010 and K[i] not in (WEED, TILE, PLASTER) and (n == 'boathouse' or n[0] in 'hc' and any(abs(mid[i:e, 0].mean() - x) < u - .3 and abs(mid[i:e, 2].mean() - z) < v - .3 for x, z, u, v in HALLS[:6])): few.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .012))
+                    continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
             back = np.array([.88, -.10, -.39]) * (.13 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own. Not a door or a chair, thinner than that: the sun would get in between them and their shadows
+            fro = np.array([.88, -.10, -.39]) * .025 * ~np.isin(K, (PLASTER, STONE, ASHLAR, LAID))[:, None, None]          # and a finger's breadth for the rest, or a low sun speckles every edge with its own shadow
+            if few:
+                k = np.concatenate(few); small.K.append(K[k[::3] // 3])
+                for l, x in (('P', P + fro), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(small, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
             k = np.concatenate(keep)
-            for l, x in (('P', P + back * (np.isin(K, (PLASTER, STONE, ASHLAR, LAID)) * (N.mean(1) @ (-.88, .10, .39) > 0) * np.where(np.isin(piece, list(no)), 2.2, 1))[:, None, None]), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
+            for l, x in (('P', P + fro + back * (np.isin(K, (PLASTER, STONE, ASHLAR, LAID)) * (N.mean(1) @ (-.88, .10, .39) > 0) * np.where(np.isin(piece, list(no)), 2.2, 1))[:, None, None]), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(c, l).append(x[k // 3, k % 3].reshape(-1, *x.shape[1:]))
             c.K.append(K[k[::3] // 3])
             for i, q in src.proxy:
                 own_ = stout[min(i, len(stout) - 1)]          # what is drawn board by board needs no stand-in in a pool, least of all a solid block
                 for l, x in zip('PNCKSG', q): getattr(c, l).append(x); own_ or getattr(m, l).append(x)
         yield 'lite_' + part, m
         yield 'cast_' + part, c
+    yield 'cast_rooms~0', small
     c = Mesh()                                                # and the trees, field walls and boulders, as far off as the sun's shadows reach
     for n, src, _ in built:
         if n not in ('shore', 'ground'): continue
