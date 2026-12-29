@@ -2335,6 +2335,30 @@ def herbs(m, rng):
                 x = norm(e - o); y = norm(np.cross(x, (0, 1, .1))); z = np.cross(x, y); W = r.uniform(.004, .008); LL = r.uniform(.016, .030); m.grid(lambda u_, v_: e + x * (u_[..., None] * LL) + y * ((v_ - .5) * 2 * W * np.sin(np.clip(u_ * .92 + .08, 0, 1) * math.pi) ** .7)[..., None] + z * (np.abs(v_ - .5) * W * 1.6 + .006 * u_ ** 2)[..., None], 2, 2, tint('#6b5b3a' if bare else c, r, .7, 1.2), CLOTH, True, solid=False)
             elif u < (.42 if bare else 1): m.ball(r.uniform(.0035, .0055), tint('#7a6644' if bare else c, r, .8, 1.25), CLOTH, tuple(e), 1.3, 5, 4, solid=False)
 
+def smashed(m, w, h, frame, rng):
+    """What is left of a sash's bars and panes when something the size of a horse has put its head through: stubs that end in splinters, teeth of glass in the putty, and bits along the sill. The opening is centred on x, its foot at y = 0, the sash at z = -.2."""
+    raw = '#a48b6b'
+    def stub(p, d, l, a, b):                                  # a bar a wide and b deep, from p along d, torn across
+        p, d = np.array(p, float), np.array(d, float); s = np.array([d[1], d[0], 0.]) * a / 2; z = np.array([0, 0, b / 2]); n = 5; u = np.linspace(-1, 1, n); e = l + rng.uniform(-.012, .012, n) + .030 * rng.random(n) * np.array([.3, 1, .4, 1, .3])
+        m.box(tuple(np.abs(d) * l + np.abs(s) * 2 + np.abs(z) * 2), frame, WOOD, .006, pos=tuple(p + d * l / 2), solid=False)
+        for i in range(n - 1):                                # splinters of clean wood
+            u0, u1 = u[i], u[i + 1]; t = p + d * (e[i] + .022 + .05 * rng.random() ** 2) + s * (u0 + u1) / 2 * .9 + z * rng.uniform(-.7, .7); q = [p + d * (l - .004) + s * x * .86 + z * y * .8 for x, y in ((u0, -1), (u1, -1), (u1, 1), (u0, 1))]; c = (q[0] + q[2]) / 2
+            T = [(q[k], q[(k + 1) % 4], t) for k in range(4)]; N = [norm(np.cross(b_ - a_, c_ - a_)) for a_, b_, c_ in T]; N = [v if v @ ((a_ + b_) / 2 - c) > 0 else -v for v, (a_, b_, c_) in zip(N, T)]; m.tris(T, [[v] * 3 for v in N], rgb(raw) * rng.uniform(.8, 1.12), WOOD, solid=False)
+    top, foot = rng.uniform(.10, .24), rng.uniform(.05, .13); stub((0, h - .03, -.2), (0, -1, 0), top + .03, .05, .06); stub((0, .03, -.2), (0, 1, 0), foot, .05, .06)
+    for q in (.36, .7):
+        for s in (-1, 1): stub((s * (w / 2 - .05), h * q, -.2), (-s, 0, 0), rng.uniform(.035, .12), .045, .05)
+    def shard(P):
+        P = np.array(P, float); c = rgb('#9fb0ac') * rng.uniform(.85, 1.1)
+        for s in (1, -1): m.tris([[P[0], P[1], P[2]]], [[(0, 0, s)] * 3] if np.ptp(P[:, 2]) < .01 else [[(0, s, 0)] * 3], c, GLASS, solid=False)
+    for s in (-1, 1):                                         # still in the putty, up the sides and in the corners
+        x = s * (w / 2 - .058)
+        for y in (*rng.uniform(.08, h * .33, 2), *rng.uniform(h * .40, h * .66, 1), *rng.uniform(h * .74, h - .1, 2)):
+            l = rng.uniform(.05, .16); shard([(x, y - l * .6, -.205), (x - s * rng.uniform(.04, .15), y + rng.uniform(-.03, .03), -.205), (x, y + l * .6, -.205)])
+        for y, t in ((.058, 1), (h - .058, -1)): a, b = rng.uniform(.07, .21, 2); shard([(x, y, -.205), (x - s * a, y, -.205), (x, y + t * b, -.205)])
+    for _ in range(int(rng.integers(3, 7))):                  # and on the sill outside
+        x, z, a = rng.uniform(-w / 2 + .1, w / 2 - .1), rng.uniform(-.075, .13), rng.uniform(0, TAU); r = rng.uniform(.012, .045, 3); shard([(x + r[k] * math.cos(a + k * 2.1), .0125, z + r[k] * math.sin(a + k * 2.1)) for k in range(3)])
+
+
 def mortar(m, rng):
     """Turned stone, its lip worn smooth and pinched to pour."""
     def bowl(prof, c, out):

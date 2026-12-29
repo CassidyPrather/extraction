@@ -14,7 +14,7 @@ const ALL := [
 		text = "I left my cornet at the top of the church tower. I was going to play everyone out on the last night, and then I couldn't.\n\nIt's ninety-six steps. If there's a note left in it, play it once up there. I'll be listening.\n\nBruno",
 		reply = "You carried it down ninety-six steps, so it's yours. The fire brigade lent me theirs. It has a dent and so have I.\n\nI'll play a bit at dusk, for whoever's still down there. That's you.\n\nBruno"},
 	{part = "ironcat", at = "mill", home = 4, who = "Oskar", mass = 5.0, soft = "metal", hold = [Vector3(-0.051, 0.026, 0.010), Vector3(0, PI + 0.3, 0)],
-		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay, so it's the first to flood. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar",
+		text = "The mill cat. He's iron and he held our door open for forty years.\n\nLowest door on the quay: first to flood, and last to come up again. Leave us till late. You will not get him in a bag. We tried, when we left.\n\nBring him if you can. If not, say hello.\n\nOskar",
 		reply = "I rowed over to see him. He looked at me the way he always did.\n\nPut him by your door if you like. He'll be back on that shelf by morning. We never worked out how he did it either.\n\nOskar"},
 ]
 const INKS := ["161d38", "45200f", "142a80", "101218", "1c1a22", "1a110a"]           # their hands are in tools/hand.py, which writes these out. Oskar's is a pencil

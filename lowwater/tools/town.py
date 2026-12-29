@@ -78,15 +78,17 @@ def height(x, z):
 
 
 # ------------------------------------------------------------------ parts ---
-def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK, room=9., floor=None):
+def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK, room=9., floor=None, broken=None):
     """In a wall's local frame; the opening's lower left is (x, y). floor: how high the floor is behind it, if the shader is to show you the room."""
     with m.at((x + w / 2, y, 0)):
         s = m.solid; m.solid = False
         m.box((w + 0.34, 0.12, 0.30), STN, STONE, pos=(0, -0.05, 0.04))
         if arch == 0: m.box((w + 0.3, 0.2, 0.16), STN, STONE, pos=(0, h + 0.09, 0.0))
         for sx in (-1, 1): m.box((0.13, h + 0.04, 0.13), STN, STONE, pos=(sx * (w / 2 + 0.05), h / 2, 0.0))
-        m.box((0.05, h, 0.06), frame, WOOD, 0.01, pos=(0, h / 2, -0.2))
-        for q in (0.36, 0.7): m.box((w, 0.045, 0.05), frame, WOOD, 0.01, pos=(0, h * q, -0.2))
+        if broken is not None: pr.smashed(m, w, h, frame, broken)          # a Heron has had its head in here
+        else:
+            m.box((0.05, h, 0.06), frame, WOOD, 0.01, pos=(0, h / 2, -0.2))
+            for q in (0.36, 0.7): m.box((w, 0.045, 0.05), frame, WOOD, 0.01, pos=(0, h * q, -0.2))
         for sx in (-1, 1): m.box((0.06, h, 0.07), frame, WOOD, 0.01, pos=(sx * (w / 2 - 0.03), h / 2, -0.2))
         if h > 1.9:                                          # a pair of glazed doors: panels below, and a knob
             for sx in (-1, 1): m.box((w / 2 - .05, .46, .040), frame, WOOD, .006, pos=(sx * w / 4, .28, -.2)); m.box((w / 2 - .17, .30, .012), frame, WOOD, .004, pos=(sx * w / 4, .29, -.176))
@@ -259,7 +261,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     tops[side] = [m.point((q, H, 0)) for q in sorted({0., L, *(q for o in ops for q in (o[0], o[2], *([(o[0] + o[2]) / 2] if len(o) > 4 else [])))})]
                     WINS[side] = [(a - L / 2, a + ww - L / 2) for a, b, ww, wh in wins if b < sh]
                     if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], lime, dado, line, (n > 1) * sh, side, sorted({q for o in ops for q in (o[0], o[2], *([(o[0] + o[2]) / 2] if len(o) > 4 else []))}))
-                    for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < 9), room=L / (k + 1) / 2, floor=None if inside else int(b / sh) * sh)
+                    for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < 9), room=L / (k + 1) / 2, floor=None if inside else int(b / sh) * sh, broken=np.random.default_rng(int(abs(a * 977 + b * 131)) + seed * 7 + side) if inside else None)
                     if dx is not None:
                         q0 = dx - .58
                         for sx in (-1, 1): m.box((.24, 2.1, .22 if inside else .42), STN, STONE, pos=(dx + sx * .66, 1.02, 0 if inside else -.10), solid=False)          # four centimetres into the opening, like the arch, so the plaster behind never shows, not even from far off
@@ -1898,8 +1900,13 @@ def lite(built):
             within = np.zeros(len(src.P), int)
             for t, i, e in src.tags: within[i:e] += t not in ('bakery', 'school', 'mill')
             mid = P.mean(1); room = np.any([(np.abs(mid[:, 0] - x) < u - .9) & (np.abs(mid[:, 2] - z) < v - .9) for x, z, u, v in HALLS[:5]], 0) & (n[:2] == 'h_') & (within[piece] > 1)          # nobody sees the chairs from a pool in the street
-            least = np.where(room, 1e9, np.where(np.isin(K, (PLASTER, STONE, ASHLAR, PAINT, GLASS)) & (n != 'boathouse'), .09, .45)); k = (K != WEED) & (K != TILE) & ((size > least) | stout[piece] & (size > .012)) & (~stout[piece] | (a > 4e-5))
-            q = np.flatnonzero(k & ~stout[piece]); q = np.concatenate([(np.arange(i * 3, e * 3) if e - i < 12 else i * 3 + plainer(P[i:e], N[i:e], .015)) for i, e in zip(*(lambda s: (q[s], q[np.append(s[1:], len(q)) - 1] + 1))(np.flatnonzero(np.diff(piece[q], prepend=-1))))])          # never a face alone: that leaves a slit
+            pane = (K == WEED) & (n == 'civic') & (np.abs(S).max(1) == 0)          # stained glass, thin as a leaf and painted as one
+            least = np.where(room, 1e9, np.where(pane | (K == PLASTER), .012, np.where(np.isin(K, (STONE, ASHLAR, PAINT, GLASS)) & (n != 'boathouse'), .09, .45))); k = ((K != WEED) | pane) & (K != TILE) & ((size > least) | stout[piece] & (size > .012)) & (~stout[piece] | (a > 4e-5))
+            # never a face alone: that leaves a slit. And a wall is one, though it was built in strips between its windows: each made plainer by itself, they part
+            of = np.arange(len(src.P)); tint_ = np.round(np.array([c_[0, 0] if len(c_) else (0, 0, 0) for c_ in src.C]) * 40).astype(int); inn = np.zeros(len(src.P), int)
+            for h_, (t, i, e) in enumerate(src.tags): inn[i:e] = np.where((inn[i:e] == 0) & t.startswith('house'), h_ + 1, inn[i:e])
+            wall = np.array([bool(len(k_)) and k_[0] == PLASTER for k_ in src.K]); _, g_ = np.unique(np.c_[inn, tint_], axis=0, return_inverse=True); of = np.where(wall, len(src.P) + g_.reshape(-1), of)
+            q = np.flatnonzero(k & ~stout[piece]); q = q[np.argsort(of[piece[q]], kind='stable')]; q = np.concatenate([(j[:, None] * 3 + np.arange(3)).reshape(-1) if len(j) < 12 else (lambda c_: j[c_ // 3] * 3 + c_ % 3)(plainer(P[j], N[j], .015)) for j in np.split(q, np.flatnonzero(np.diff(of[piece[q]])) + 1)])
             m.K.append(K[q[::3] // 3])
             for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(m, l).append(x[q // 3, q % 3].reshape(-1, *x.shape[1:]))
             for i, e, fine in ((i, e, STOUT[t]) for t, i, e in src.tags if t in STOUT):          # those in few faces: a pool shows no more
@@ -2009,6 +2016,7 @@ def bake_(job):
     # small pieces go in meshes of their own, which game/world.gd stops drawing once they'd be a few pixels
     k = np.array([3 if q[0] in (WEED, GLOW) or name in ('ground', 'shore', 'meadow') else int(np.searchsorted(SMALL, np.linalg.norm(np.ptp(p.reshape(-1, 3), 0)))) for p, q in zip(m.P, m.K)]); out = {}
     for t_, a, b in m.tags:                                   # and so does furniture indoors: nobody sees that from two streets away
+        if t_ == 'dial': k[a:b] = 3                           # but a clock is there to be read from the quay
         if name[:2] == 'h_' and not t_.startswith('house'):
             for i in range(a, b): c = (m.P[i].min((0, 1)) + m.P[i].max((0, 1))) / 2; k[i] = 4 if k[i] == 3 and any(abs(c[0] - x) < u - .5 and abs(c[2] - z) < v - .5 for x, z, u, v in HALLS) else k[i]
     for b in range(5):

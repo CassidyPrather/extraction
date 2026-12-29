@@ -67,9 +67,9 @@ def skin(j, p, l, m):
     T = j.reshape(-1, 3); return np.bincount(l[T[:, 0]], np.linalg.norm(np.cross(p[T[:, 1]] - p[T[:, 0]], p[T[:, 2]] - p[T[:, 0]]), axis=1), m)
 
 
-def mended(j, was, p, l, first, long, e, small=2.5):
+def mended(j, was, p, l, first, long, e, small=2.5, left=.66):
     """A plainer body that has lost a third of its skin is not plainer, it is a ruin: a post become wires, a shutter without slats. It stays as it was one step nearer."""
-    bad = (skin(j, p, l, len(first)) < first * .66) & (long > e * small)
+    bad = (skin(j, p, l, len(first)) < first * left) & (long > e * small)
     return np.r_[j.reshape(-1, 3)[~bad[l[j[::3]]]], was.reshape(-1, 3)[bad[l[was[::3]]]]].reshape(-1).astype(np.uint32)
 
 
@@ -168,20 +168,21 @@ def thin(job):
         CAP = .16 if far else .024; lods, more = [], {}; ink = drawn; i = np.r_[i, drawn]
         if len(i) > 900:
             last = len(i); i_ = i; i = i[:len(i) - len(drawn)]; kind = np.floor(a[i[::3], 9] + .5); rod = slender(i, p) if part != 'ground' and not far else kind == 14; over = far and p[:, 2].mean() > 150; crown = (kind == WEED) & (a[i[::3], 9] % 1 > .2); flank = far & (kind == 2) & (a[i[::3], 9] % 1 > .05) & (a[i[::3], 9] % 1 < .2); body = ((kind != WEED) | over | crown) & (kind != TILE); part_g = a[i[::3], 9] % 1; sprig = (kind == WEED) & (part_g > .02) & (part_g < .07); near_ = i.reshape(-1, 3)[sprig].reshape(-1)          # a spray of leaves: seven of them near by, one blade that size from further off (trees.py)
-            twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over) & ~crown & ~sprig, kind == TILE, body & rod, body & ~rod & ~crown & ~flank)); r = leaves(twig, p) if len(twig) else None; skins, sides = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (crown & ~rod, flank & ~rod))
-            small_ = 7 if part.startswith('cast') else 2.5; whole_ = part not in ('ground', 'meadow') and not far; was_ = [rest, rods]
-            if whole_: lab = bodies(i, p); m = lab.max() + 1; first = [skin(k, p, lab, m) for k in was_]; lo_, hi_ = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo_, lab, p); np.maximum.at(hi_, lab, p); long = np.linalg.norm(hi_ - lo_, axis=1)
+            glass = (kind == WEED) & (a[i[::3], 10] == 0) & part.startswith(('civic', 'lite')); panes = i.reshape(-1, 3)[glass].reshape(-1)          # stained: painted as leaves are, but it doesn't thin out
+            twig, roof, rods, rest = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in ((kind == WEED) & (not over) & ~crown & ~sprig & ~glass, kind == TILE, body & rod, body & ~rod & ~crown & ~flank)); r = leaves(twig, p) if len(twig) else None; skins, sides = (i.reshape(-1, 3)[k].reshape(-1).copy() for k in (crown & ~rod, flank & ~rod))
+            small_ = 7 if part.startswith('cast') else 1.3 if part.startswith('lite') else 2.5; left = .85 if part.startswith('lite') else .66; whole_ = part not in ('ground', 'meadow') and not far; was_ = [rest, rods]
+            if whole_: lab = bodies(i, p); m = lab.max() + 1; first = [skin(k, p, lab, m) for k in was_]; lo_, hi_ = np.full((m, 3), 9e9), np.full((m, 3), -9e9); np.minimum.at(lo_, lab, p); np.maximum.at(hi_, lab, p); long = np.linalg.norm(hi_ - lo_, axis=1); slat = (np.bincount(lab[i[::3]], minlength=m) <= 4) & (np.bincount(lab[i[::3]], kind == 13, m) > 0) & (long > .12); long[slat] = np.maximum(long[slat], 1.3)          # a slat goes when its shutter goes, or the shutter is an empty frame
             for e, part_ in list(zip(STEPS, CROWNS if far else LEAVES))[true_ > .001:3 if small else 4 if part.startswith('cast') else None]:          # what stops the sun may not be a hand out, or it comes in at the corners of rooms
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
-                if len(rest) and whole_: j = was_[0] = mended(j, was_[0], p, lab, first[0], long, e, small_)
+                if len(rest) and whole_: j = was_[0] = mended(j, was_[0], p, lab, first[0], long, e, small_, left)
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
                 if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=firm if e < .003 else held); j = np.r_[j, ink]
-                if len(rods): thin_ = e * (.8 if part.startswith('cast') else .3); k_ = fewer(rods, p, a, w(thin_, .5, .12), thin_, True, held=held); k_ = was_[1] = mended(k_, was_[1], p, lab, first[1], long, e, small_) if whole_ else k_; j = np.r_[j, k_]          # a rope a pixel wide is still a rope: it stays three times as far
+                if len(rods): thin_ = e * (.8 if part.startswith('cast') else .3); k_ = fewer(rods, p, a, w(thin_, .5, .12), thin_, True, held=held); k_ = was_[1] = mended(k_, was_[1], p, lab, first[1], long, e, small_, left) if whole_ else k_; j = np.r_[j, k_]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e * .6, CAP), .3, .04), min(e * .6, CAP), held=held)]          # tiles get plainer, half as fast as the rest, being all edges, but never go, or there'd be holes
                 if len(skins): e_ = min(e * .7, .3); j = np.r_[j, fewer(skins, p, a, w(e_, 1.2, 1.2), e_, True, held=held)]          # boughs are lumps of leaves, and nobody knows their right shape: but past a foot or so they tear, and a crown is an umbrella blown inside out
                 if len(sides) and e < FLANKS: j = np.r_[j, fewer(sides, p, a, w(e, .2 + e * .5, .03 + e * .1), e, True, held=held)]          # the sides of the stones in a field wall: five centimetres at most, and then only the fronts are left
                 if len(twig): g_ = a[twig[::3], 9] % 1; j = np.r_[j, twig.reshape(-1, 3)[(r < part_) & ((e > .04) | (g_ < .07) | (g_ > .13))].reshape(-1), near_ if e < .04 else near_[:0]]
-                j = j.astype(np.uint32)
+                j = np.r_[j, panes].astype(np.uint32)
                 if len(j) < last * (.95 if part.startswith('cast') else .8) and len(j): lods.append((e * .96, j)); last = len(j)
             i = i_
         i = i.reshape(-1, 3)[(np.abs(a[i[::3], 9] - 6.10) > .03)].reshape(-1)

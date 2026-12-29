@@ -39,8 +39,15 @@ if __name__ == '__main__':
         for cx, cz, lv in LOFTS: ok |= (abs(c[:, 0] - cx) < 5.5) & (abs(c[:, 2] - cz) < 5.5) & (q[..., 1].min(1) < lv + 4.4)
         keep.append(q[ok]); thing.append(t[ok])
     thing = np.concatenate(thing); on = np.zeros(base.shape, bool); low = np.concatenate(keep); print('faces', len(low), flush=True); ALL = scene(low); HIGH = np.empty_like(base)
-    for w, (_, _, lv) in zip(patch, LOFTS): h = down(ALL, x[w], z[w], np.full(x[w].shape, lv + 4.3))[0]; h = h[(h > lv + 2) & (h < lv + 4.2)]; n, e = np.histogram(h, 440); f = e[n.argmax()]; start[w] = f + .30; print('loft at', round(float(f - lv), 2))
-    for c in range(0, H, 200): h, p = down(ALL, x[c:c + 200], z[c:c + 200], start[c:c + 200]); on[c:c + 200] = (p >= 0) & thing[p]; HIGH[c:c + 200] = np.where(np.isnan(h), base[c:c + 200], h)
+    for w, (_, _, lv) in zip(patch, LOFTS): h = down(ALL, x[w], z[w], np.full(x[w].shape, lv + 4.3))[0]; h = h[(h > lv + 2) & (h < lv + 4.2)]; n, e = np.histogram(h, 440); f = e[n.argmax()]; start[w] = f + .30; base[w] = f; print('loft at', round(float(f - lv), 2))
+    under = np.cross(low[:, 1] - low[:, 0], low[:, 2] - low[:, 0])[:, 1] < 0
+    for c in range(0, H, 200):
+        w = slice(c, c + 200); h, p = down(ALL, x[w], z[w], start[w]); h0, first = h, (p >= 0) & thing[p]
+        for _ in range(4):                                    # it began inside something, a bed's rail say, and came to the underside of that: on down to what is stood on
+            go = (p >= 0) & under[p] & (h > base[w] + .02 if h is h0 else True)
+            if not go.any(): break
+            h2, p2 = down(ALL, x[w], z[w], np.where(go, h - .002, start[w])); ok = go & (p2 >= 0) & (h2 > base[w] - .1); h, p = np.where(ok, h2, h), np.where(ok, p2, -1)
+        on[w] = first & (np.abs(h - h0) < .06); HIGH[w] = np.where(np.isnan(h), base[w], h)
     c = low.reshape(-1, 3, 3); e = np.linalg.norm(c - c[:, [1, 2, 0]], axis=2).max(1); NEAR = np.zeros(base.shape, bool)          # and only where something stands is there any need to look
     for k in range(1, 60):
         q = c[(np.ceil(e / .10).clip(1, 59) == k)]

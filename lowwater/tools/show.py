@@ -67,6 +67,11 @@ def hung(what, w, h, **q):
 SHOW.update(oil1=(hung('valley', .55, .42), .9), oil2=(hung('boat', .5, .38), .9), oil3=(hung('flowers', .40, .50), .9), oil4=(hung('cat', .30, .38), .9), oil5=(hung('bread', .46, .36), .9), oil6=(hung('elder', .40, .50), .9))
 def askew(m, r): m.quad((-1, 0, -.001), (1, 0, -.001), (1, 1.3, -.001), (-1, 1.3, -.001), '#cfdde0', town.PLASTER, solid=False); m.at((0, .6, 0)).__enter__(); p.picture(m, r, .55, .42, crooked=-8, wall='#cfdde0'); m.stack.pop()
 SHOW.update(askew=(askew, 1.3))
+def sash(n):
+    def f(m, r):
+        with m.at((0, .8, 0)): town.window(m, -.525, 0, 1.05, 1.4, None, r, glass=False, broken=np.random.default_rng(n))
+    return f
+SHOW.update(sash1=(sash(1), 2.3), sash2=(sash(2), 2.3), sash3=(sash(3), 2.3))
 SHOW.update(fallen=(patch(.5, .32, '#d9a441'), 2.2), fallen2=(patch(.34, .22, '#c9c0ae'), 1.8))
 def door_(m, r):
     m.wall(2.4, 3, [(.62, 0, 1.78, 2.3, .4)], .35, '#d9a441', town.CHALK); p.arch(m, 1.2, 1.9, .58, .4, 7, .235, -.12, .12, STN, town.CHALK, r)

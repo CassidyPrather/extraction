@@ -168,7 +168,7 @@ def growing(m, w, y, rng):
 
 def vine(m, x0, x1, top, ground, rng, on):
     """An old grape, trained up by the corner and along over the door on a wire. Sixty years under water left the wood and took the leaves."""
-    s = np.sign(x1 - x0); y0 = ground(x0, .12); W = curve([(x0 - s * .02, y0 - .08, .16), (x0 + s * .03, y0 + .5, .085), (x0 - s * .04, 1.25, .075), (x0 + s * .02, top - .45, .075), (x0 + s * .16, top - .10, .075), (x0 + s * .55, top + .01, .070)] + [(x, top + rng.normal(0, .018), .068) for x in np.arange(x0 + s * 1.05, x1, s * .55)], 4)
+    s = np.sign(x1 - x0); y0 = ground(x0, .24); W = curve([(x0 - s * .02, y0 - .08, .23), *([(x0 + s * .01, -.06, .205)] if y0 < -.12 else []), (x0 + s * .03, max(y0, -.10) + .5, .100), (x0 - s * .04, 1.25, .075), (x0 + s * .02, top - .45, .075), (x0 + s * .16, top - .10, .075), (x0 + s * .55, top + .01, .070)] + [(x, top + rng.normal(0, .018), .068) for x in np.arange(x0 + s * 1.05, x1, s * .55)], 4)
     far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(W, axis=0), axis=1))]; u = far / far[-1]; T = norm(np.gradient(W, axis=0)); A = norm(np.cross(T, (0, 0, 1.))); c = rgb(VINE)
     for ph, r, k in ((0., .033, 1.), (2.5, .023, .8)):          # two stems that grew round each other
         a = far * 5.2 + ph; o = (A * np.cos(a)[:, None] + np.array([0, 0, 1.]) * np.sin(a)[:, None]) * (.025 * (1 - .6 * u))[:, None]; R = r * (1 - .72 * u) * (1 + .13 * np.sin(far * 23 + ph)); R[-1] = .002
