@@ -206,5 +206,5 @@ func window(a: Dictionary) -> void:
 	var lit_: Array[Rect2] = [Rect2(-0.54, -0.66, 1.08, 1.33), Rect2(over - 0.54, -0.66, 1.08, 1.33), Rect2(over * 0.5 - 0.56, -2.14, 1.12, 2.46)]          # one window, or both, or the door as well, standing open
 	for r in lit_.slice(0, 1 + k % 3):
 		for q in [Vector2(0, 0), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 1), Vector2(1, 1)]: st.set_color(warm); st.set_normal(Vector3.BACK); st.set_uv(Vector2.ONE); st.set_uv2(Vector2(8, 0)); st.add_vertex(Vector3(r.position.x + r.size.x * q.x, r.position.y + r.size.y * q.y, 0.10))
-	var mesh := st.commit(); var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = World.it.paint; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); World.it.reflect(mesh, n).set_instance_shader_parameter("front", 1.02)
-	var glow := Life.halo(Color(1.0, 0.60, 0.22), 24.0, 0.8); glow.position.z = 1.6; n.add_child(glow)
+	var mesh := st.commit(); var m := MeshInstance3D.new(); m.mesh = mesh; m.material_override = World.it.paint; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); World.it.reflect(mesh, n).set_instance_shader_parameter("front", 1.4)
+	var glow := Life.halo(Color(1.0, 0.60, 0.22), 24.0, 0.8); glow.position.z = 1.6; glow.material_override.use_z_clip_scale = true; glow.material_override.z_clip_scale = 0.22; glow.material_override.render_priority = 2; n.add_child(glow)          # it hangs in the air this side of the grass: nothing cuts it off flat, not even the lake

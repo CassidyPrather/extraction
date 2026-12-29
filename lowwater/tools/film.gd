@@ -18,6 +18,7 @@ func _ready() -> void:
 		m.clock = shot.clock - shot.get("pre", 2.0)
 	if shot.has("peer"):            # one at a window, looking for whoever has the camera
 		var h := Heron.new(["N", "O"]); m.add_child(h); h.start("N"); m.herons.append(h); var w: Array = shot.peer; r.busy = false; h.last_seen = Vector3(w[0] + 3.0, w[1] - 1.7, w[2]); h.pane = Vector3(w[0], w[1], w[2]); h.enter(Heron.HUNT)
+	if shot.has("walks"): var h := Heron.new(shot.walks); m.add_child(h); h.start(shot.walks[0]); m.herons.append(h)          # one that comes by when it's wanted
 	m.haste = 0.0; var n := 0; for q in m.letters.windows.values(): q.visible = n < int(shot.get("lit", 0)); n += 1
 	m.world.which = int(shot.get("sky", 0))
 	if shot.has("evening"): m.world.set_evening(shot.evening)

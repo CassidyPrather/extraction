@@ -10,7 +10,7 @@ uniform bool pools = false;            // reflect in the pools on a street at he
 instance uniform float level = 0.0;
 instance uniform float there = 1.0;     // fades in and out with the water
 instance uniform float flooded = 0.0;      // 1: a flooded room in its own floor of water
-instance uniform float front = 1.0;     // 1.02: as if it stood a fiftieth nearer, to win from what it is set in. A slice this thin can't tell a window from its wall
+instance uniform float front = 1.0;     // more: as if it stood that much nearer, to win from what it is set in. A slice this thin can't tell a window from its wall
 global uniform vec3 g_sunlight;
 // How thick a slice of depth reflections get. The same for all, or the far would cover the near; more, and they creep over what stands in the water: by this much of the way to you, so a pool, with things standing all about in it, gets less
 const float room = 0.05, room_pool = 0.010;

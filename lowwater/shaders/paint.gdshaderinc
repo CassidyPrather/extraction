@@ -253,7 +253,7 @@ struct Paint { vec3 albedo; vec3 normal; float rough; vec3 emit; float wet; };
 // op, on: where the pattern is read. Things that move carry theirs with them, and finer.
 Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked, vec2 kind, bool lake) {
 	Paint o; int k = int(kind.x + 0.5);
-	col = clamp(col, 0.0, 1.0); baked = clamp(baked, 0.0, 2.0);          // the same rim can overshoot what was baked
+	col = clamp(col, 0.0, 1.0); baked = clamp(baked - 0.5 * fwidth(baked), 0.0, 2.0); col.a = max(col.a - 0.5 * fwidth(col.a), 0.0);          // the same rim can overshoot what was baked
 	vec3 c = col.rgb * col.rgb; float lamp = col.a * col.a * 4.0;
 	vec4 broad = tri(g_noise, op * 0.11, on), fine = tri(g_noise, op * 0.63, on);
 	float tint = 1.0, buried = 0.0; o.rough = 0.9; o.normal = n;
@@ -418,7 +418,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	float sk = baked.x; 
 	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.42 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
 	vec3 v = normalize(eye - wp);
-	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0);
+	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0) * smoothstep(0.7, 0.2, length(fwidth(n)));          // an edge thinner than a pixel is no mirror
 	vec3 r = reflect(-v, o.normal); float down = smoothstep(0.30, -0.25, r.y); r.y = k == 7 && lake ? max(r.y, 0.0) : abs(r.y);
 	if (behind) { vec3 within = parlour(wp, n, eye, col.rgb, kind.y, amb * sk * 1.25 + g_bounce * baked.y * 0.8, glass, film); film *= glass; o.albedo *= film; e = e * film + within * (1.0 - film) * (1.0 - fr * glass); }
 	float shine = behind ? glass * (0.045 + 0.90 * fr) * mix(0.30, 1.0, smoothstep(0.05, 0.40, r.y)) : k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
