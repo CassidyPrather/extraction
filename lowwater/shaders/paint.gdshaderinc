@@ -112,6 +112,7 @@ vec3 silt(vec3 c, vec3 wp, vec4 broad, vec4 fine, vec3 n, out vec3 nn) {
 		vec4 md = texture(g_mud, p / 2.4), wide = texture(g_mud, p / 7.3 + 0.4); float dry = smoothstep(0.42, 0.56, mid.a * 0.6 + broad.r * 0.4) * smoothstep(0.6, 0.0, grown) * (1.0 - lawn) * smoothstep(0.02, 0.30, wp.y - g_water), k = smoothstep(0.10, 0.03, px); vec2 g = mix(wide.rg, md.rg, k) - 0.5;
 		bed = mix(bed, bed * vec3(1.22, 1.24, 1.26) * (1.0 + (mix(wide.a, md.a, k) - 0.5) * 0.5) * (1.0 - 0.65 * (1.0 - mix(wide.b, md.b, k))), dry); nn = normalize(nn + vec3(g.x, 0.0, g.y) * 1.3 * dry);
 	}
+	bed *= mix(vec3(1.0), vec3(0.62, 0.64, 0.66), smoothstep(-17.0, -28.0, wp.y));          // the lower, the longer under, and the wetter still
 	bed = mix(bed, green, grown); nn = normalize(nn + vec3(a.b - 0.5, 0.0, b.b - 0.5) * 0.5 * grown);
 	float t0 = smoothstep(0.53 - e, 0.53 + e, far.g * 0.6 + mid.b * 0.28 + a.r * 0.12), t2_ = smoothstep(0.62 - e, 0.62 + e, far.r * 0.64 + mid.g * 0.24 + a.g * 0.12);
 	vec3 turf = c * mix(mix(vec3(0.96, 0.94, 0.80), vec3(0.72, 0.77, 0.66), t0), vec3(1.18, 0.86, 0.56), t2_) * (0.86 + 0.28 * broad.r);
@@ -267,7 +268,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 		vec2 q = cut_end(vec2(kind.y, (kind.x - float(k)) * 10.0)); vec3 g = grain(q, max(fwidth(q.x), fwidth(q.y)));
 		tint = g.x * (1.0 - 0.6 * g.z); o.rough = 0.78;
 		if (k == 13) {                                   // paint: brush marks, then flaking off along the grain
-float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still paints the boathouse
+			float kept = lake && wp.y > 0.6 ? 0.040 + 0.045 * smoothstep(1.5, 2.1, wp.y) * smoothstep(4.4, 3.5, wp.y) : 0.0;             // somebody still paints the boathouse, but not down where the brooms go, nor up a ladder
 			// it goes where rain sits, where boots reach and where the lake has been at it: a few big places, each with a rim of primer. The rest is whole
 			vec4 patch_ = texture(g_noise, q * 0.11), spot = texture(g_noise, q * 0.63);          // each board flakes by itself: a bare place stops at the joint
 			float worn = patch_.r * 0.46 + spot.r * 0.30 + texture(g_noise, vec2(q.x * 0.42, q.y * 1.5)).r * 0.20 + (0.5 - g.y) * 0.03 + 0.045 * up - kept, e = 0.003 + min(fwidth(worn), 0.03);
@@ -290,16 +291,22 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 		o.normal = normalize(n + g * near * (a * 2.3 + yarn * 0.22 * fine_));
 		tint = mix(0.80, (0.22 + 0.88 * smoothstep(0.5, 0.26, abs(a))) * (1.0 + 0.16 * yarn * fine_), near) * (0.78 + 0.44 * broad.g); o.rough = 0.95;
 	}
-	else if (k == 4) { tint = 0.82 + 0.36 * broad.b; o.rough = 0.8; }
+	else if (k == 4) {                               // tiles from more than one kiln and more than one century: brown, bleached or red, and lichen where the sun is seldom
+		tint = 0.82 + 0.36 * broad.b; o.rough = 0.8;
+		if (lake && c.r > c.b * 1.5) {
+			vec4 old = textureLod(g_noise, wp.xz * 0.0145 + 0.21, 0.0); float g = dot(c, vec3(0.33)); c = mix(c, g * vec3(1.55, 0.86, 0.60), 0.60 * smoothstep(0.56, 0.68, old.r)); c = mix(c, g * vec3(1.62, 1.12, 0.76) + 0.045, 0.55 * smoothstep(0.55, 0.66, old.g));
+			float grey = broad.r * 0.42 + texture(g_noise, wp.xz * 0.33 + wp.y * 0.21).g * 0.36 + fine.g * 0.22 + 0.10 * smoothstep(0.2, -0.5, dot(n.xz, g_sun.xz)) + 0.14 * (old.b - 0.5); c = mix(c, mix(vec3(0.36, 0.34, 0.25), vec3(0.43, 0.36, 0.16), smoothstep(0.5, 0.6, fine.b)) * (0.8 + 0.4 * fine.r), 0.50 * smoothstep(0.625, 0.665, grey));
+		}
+	}
 	else if (k == 5) {
 		c = silt(c, wp, broad, fine, n, o.normal);
 		float drowned = smoothstep(0.7, -0.3, wp.y) * max(max(smoothstep(58.0, 74.0, wp.z), smoothstep(-60.0, -68.0, wp.z)), max(smoothstep(46.0, 62.0, wp.x), smoothstep(-60.0, -70.0, wp.x)));
 		if (drowned > 0.0) {                             // every level the lake ever stood at cut its own small step, and left a line of shells on the lip
 			c = mix(c, fields(c, wp.xz, 1.0), 0.62 * drowned * smoothstep(58.0, 74.0, wp.z));
-			drowned *= smoothstep(0.05, 0.13, length(n.xz)); float ty = (wp.y + (broad.r - 0.5) * 0.05 + (textureLod(g_noise, wp.xz * 0.008, 3.0).g - 0.5) * 1.1) / 1.25, id = fract(floor(ty) * 0.618), f = fract(ty), fw = fwidth(ty), near = smoothstep(0.55, 0.15, fw) * drowned * (0.45 + 0.55 * id);
+			drowned *= smoothstep(0.05, 0.13, length(n.xz)); float ty = (wp.y + (broad.r - 0.5) * 0.05 + (textureLod(g_noise, wp.xz * 0.008, 3.0).g - 0.5) * 1.1) / 1.25, id = fract(floor(ty) * 0.618), f = fract(ty), fw = fwidth(ty), near = smoothstep(0.9, 0.3, fw) * drowned * (0.45 + 0.55 * id);
 			vec3 down = vec3(n.x, 0.0, n.z) / max(length(n.xz), 0.02); float riser = smoothstep(0.0, 0.14 + fw, f) * smoothstep(0.32 + fw, 0.20, f), lip = smoothstep(0.24, 0.30, f) * smoothstep(0.46 + fw, 0.32, f) * smoothstep(0.30, 0.55, fine.g * 0.6 + broad.b * 0.4);
 			o.normal = normalize(o.normal + (down * 0.5 - vec3(0.0, 0.2, 0.0)) * riser * near);
-			c *= 1.0 - 0.24 * riser * near; c = mix(c, vec3(0.60, 0.53, 0.40), 0.50 * lip * near);
+			c *= 1.0 - 0.24 * riser * near; c = mix(c, vec3(0.64, 0.57, 0.44), 0.72 * lip * near);
 		}
 		c = mix(c, fields(c, wp.xz, smoothstep(60.0, 220.0, distance(wp, eye))), smoothstep(1.2, 2.6, wp.y + broad.g) * smoothstep(110.0, 130.0, abs(wp.z - 55.0)));
 	} else if (k == 10) {
@@ -391,7 +398,7 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 			float moss = below * smoothstep(-1.6, -3.4, edge) * (1.0 - smoothstep(-13.0, -18.0, wp.y) * 0.5);
 			float grow = smoothstep(0.42, 0.92, broad.r * 0.55 + broad.b * 0.25 + fine.g * 0.20 + 0.12 * n.y + 0.22 * (1.0 - baked.x));
 			float damp = smoothstep(0.70, 0.25, baked.x) * smoothstep(0.03, 0.14, baked.x);                       // corners out of doors; a dark room isn't one
-			if (k == 1 || k == 2 || k == 3 || k == 13) grow = smoothstep(0.66, 0.70, broad.r * 0.66 + fine.g * 0.16 + 0.30 * damp - (k == 1 ? 0.10 : 0.0)) * 0.8;                // on plaster it keeps to the damp, and has an edge
+			if (k == 1 || k == 2 || k == 3 || k == 13) grow = smoothstep(0.66, 0.70, broad.r * 0.66 + fine.g * 0.16 + 0.30 * damp - (k == 1 ? 0.10 + 0.07 * smoothstep(1.3, 2.6, wp.y - (wp.x < -35.9 ? -99.0 : wp.z > 35.6 ? -25.0 : wp.z > 16.4 ? -21.5 : wp.z > -23.5 ? -17.5 : -10.5)) : 0.0)) * 0.8;                // on plaster it keeps to the damp and low down, and has an edge
 			if (k != 5 && k != 10) grow *= smoothstep(0.05, 0.24, baked.x);                       // nothing green grows in the dark: not under floorboards, not behind a cupboard
 			c = mix(c, vec3(0.085, 0.120, 0.052) * (0.6 + fine.r), moss * grow * (k == 1 ? 0.58 : k == 11 ? 0.20 : k == 10 ? 0.30 * buried : k == 5 ? 0.30 * (1.0 - buried) : 0.72));
 			if (k != 0 || kind.y < 0.5) c = mix(c, c * vec3(0.62, 0.90, 0.92), smoothstep(-5.0, -26.0, wp.y) * 0.62);   // colour tells you depth

@@ -48,7 +48,7 @@ var beam_mat: ShaderMaterial
 var alarm := 0.0                 # 0..1, how sure it is that it sees you
 var sees := false
 var last_seen := Vector3.ZERO
-var lost := 0.0
+var lost := 0.0; var sulk := 0.0          # it has given you up in there, for now
 var strike_at := Vector3.ZERO
 var struck := false
 var rush := false                # too far to reach from where it stands
@@ -232,7 +232,7 @@ func rock(p: Vector3, hard: float) -> void:
 	var v := (p - Main.it.rig.head()).normalized() * hard; sway_v += v; v = v * global_basis; tilt_v += Vector2(v.z, -v.x) * 1.4
 
 func shot(z: String, p: Vector3) -> void:
-	Fx.spark(p, (Main.it.rig.head() - p).normalized())
+	sulk = 0.0; Fx.spark(p, (Main.it.rig.head() - p).normalized())
 	if state == DOWN: Sound.at("hit_metal", p, 0, 1, 8); return
 	if z == "eye" and not blind and (Main.it.rig.head() - head.global_position).normalized().dot(-head.global_basis.z) > 0.0:          # not through the back of its skull
 		blind = true; lens.visible = false; dead_lens.visible = true; Sound.at("glass", p, 2, 0.8, 12); enter(BLIND); rock(p, 1.2); hold_v += (p - Main.it.rig.head()).normalized() * 6.0 + Vector3.UP * 3.0
@@ -266,8 +266,8 @@ func reached(rig: Rig) -> bool:
 	var a := head.global_transform * Vector3(0, -0.30, -0.4); var b := head.global_transform * BEAK; var q := Geometry3D.get_closest_points_between_segments(a, b, rig.global_position + Vector3.UP * 0.2, rig.head() + Vector3.UP * 0.1); return q[0].distance_to(q[1]) < 0.55
 
 func look_for(d: float) -> void:
-	sees = false
-	if blind or state in [DOWN, LEAVE] or Main.it.rig.busy or Main.it.boat.aboard:       # they leave the boat alone
+	sees = false; sulk -= d
+	if blind or state in [DOWN, LEAVE] or sulk > 0.0 and not open_air() or Main.it.rig.busy or Main.it.boat.aboard:       # they leave the boat alone
 		alarm = move_toward(alarm, 0, d); if state == HUNT and Main.it.boat.aboard: enter(SEARCH)
 		return
 	var rig := Main.it.rig; var eye := lamp.global_position; var f := -lamp.global_basis.z
@@ -331,7 +331,7 @@ func _physics_process(d: float) -> void:
 					if jab > 0.55 and jab < 1.0 and not struck and reached(rig): struck = true; Main.it.hurt(self)
 					if jab > 2.4: jab = 0.0; fuss += 7.0
 				elif alarm >= 1.0 and sees and bow > 0.95 and flat.call(last_seen, pane) < 3.4: jab = 0.001; struck = false; Sound.at("heron_see", head.global_position, -7, 1, 14); Sound.at("servo", head.global_position, -2, 0.7, 10)
-			if (stare > 8.5 or fuss > 40.0 or (fuss > 12.0 and stare == 0.0)) and jab == 0.0: alarm = 0.0; if not peep(): path = []; tried.clear(); enter(WALK)
+			if (stare > 8.5 or fuss > 26.0 or (fuss > 12.0 and stare == 0.0)) and jab == 0.0: alarm = 0.0; if not peep(): path = []; tried.clear(); enter(WALK); sulk = 25.0
 			if Main.it.rig.busy: path = []; tried.clear(); enter(WALK)
 			elif sees and alarm > 0.5 and open_air(): enter(HUNT)          # you came out
 		STRIKE:

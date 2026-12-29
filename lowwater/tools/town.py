@@ -4,6 +4,7 @@ import gc, sys, math, json, os, copy, re
 from multiprocessing import Pool
 import numpy as np
 from embreex import rtcore_scene as rs
+from scipy.spatial import cKDTree
 from embreex.mesh_construction import TriangleMesh
 from kit import *
 import places
@@ -271,12 +272,18 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     for f in range(1, n): m.box((L + .06, .11, .09), STN, STONE, .025, pos=(L / 2, f * sh, .02), solid=False)
                     # stains of bare brick where plaster has gone
                     got, bald = [], []
+                    luck = np.random.default_rng(seed * 31 + 7).random(); own_ = np.random.default_rng(seed * 31 + side); many = 0 if luck < .34 else 2 if luck < .72 else 4; took = 0          # a third of the houses are sound. The rest have lost it where the wet gets in: from the ground up, and under the eaves
                     for _ in range(14):                       # clear of the corners, the windows, the ledges and one another
                         a, b = rng.uniform(.30, .62), rng.uniform(.20, .36); px, py = rng.uniform(.75 + a * 1.4, max(L - .75 - a * 1.4, .76 + a * 1.4)), rng.uniform(.75 + b * 1.4, H - .3 - b * 1.4); A, B = a * 1.4 + .1, b * 1.4 + .1
                         if px > L - .75 - a * 1.4 or any(o[0] - A - .55 < px < o[2] + A + .55 and o[1] - B - .15 < py < o[3] + B + .25 for o in ops) or any(abs(py - f * sh) < B for f in range(1, n)) or any(abs(px - x_) < 1.6 and abs(py - y_) < 1.0 for x_, y_ in got) or side == 2 and ad and py > sh: continue
-                        got.append((px, py)); bald.append((px, py, A, B))
-                        with m.at((px, py, 0)): pr.fallen(m, wall, rng, a, b)
+                        got.append((px, py)); pr.fallen(Mesh(), wall, rng, a, b)
                         if len(got) == 2: break
+                    for _ in range(60 if many else 0):
+                        low = own_.random() < .72; a, b = own_.uniform(.42, .95) if low else own_.uniform(.35, .70), own_.uniform(.18, .34) if low else own_.uniform(.14, .24); A, B = a * 1.4 + .1, b * 1.4 + .1; px, py = own_.uniform(.75 + a * 1.4, max(L - .75 - a * 1.4, .76 + a * 1.4)), own_.uniform(.75, 1.15) + b * 1.4 if low else H - .3 - b * 1.4 - own_.uniform(0, .15)
+                        if px > L - .75 - a * 1.4 or any(o[0] - A - .55 < px < o[2] + A + .55 and o[1] - B - .15 < py < o[3] + B + .25 for o in ops) or any(abs(py - f * sh) < B for f in range(1, n)) or any(abs(px - x_) < A + A_ + .1 and abs(py - y_) < B + B_ for x_, y_, A_, B_ in bald) or side == 2 and ad and py > sh: continue
+                        bald.append((px, py, A, B)); took += 1
+                        with m.at((px, py, 0)): pr.fallen(m, wall, own_, a, b)
+                        if took == many: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
                     if side == 0 and name: pr.house_name(m, L, sh, wall, name)
                     put = len(m.P); fronts.dress(m, side, L, H, n, sh, seed, ops, wins, dx, wall, lambda x_, z_: float(lies(*m.point((x_, 0, z_))[[0, 2]], False)) - base, lambda p, k_, l_, r_: weeds(m, p, r_, k_, l_, .03, hang=True), ridge, inside, balcony, sign, ad, name)
@@ -1566,7 +1573,9 @@ def woods(m, rng, kinds, cols):
     nu, nv = 8, 5; u, v = np.meshgrid(np.arange(nu + 1) / nu * 2 * math.pi, np.linspace(-.28, 1, nv + 1) * math.pi / 2, indexing='ij'); d = np.stack([np.cos(u) * np.cos(v), np.sin(v), np.sin(u) * np.cos(v)], -1)          # one dome, for all of them
     s = rng.uniform(2.9, 4.6, n) * np.where(tall, .72, 1); up = s * np.where(tall, rng.uniform(2.3, 3.2, n), rng.uniform(.95, 1.35, n)); lump = 1 + .56 * (noise((d[None] * 2.3 + rng.uniform(0, 90, (n, 1, 1, 3))).reshape(-1, 3)).reshape(n, nu + 1, nv + 1) - .5); lump[:, -1] = lump[:, 0]
     r = np.where(tall[:, None, None], (1 - .55 * np.clip(d[None, ..., 1], 0, 1)), 1) * lump; V = np.stack([x[:, None, None] + d[None, ..., 0] * r * s[:, None, None], y[:, None, None] + s[:, None, None] * .55 + d[None, ..., 1] * lump * up[:, None, None], z[:, None, None] + d[None, ..., 2] * r * s[:, None, None]], -1)
-    N = norm(d[None] * np.stack([1 / s, 1 / up, 1 / s], -1)[:, None, None]); base = np.array([rgb(cols[a][int(b)]) for a, b in zip(k, rng.integers(0, 3, n))]) * rng.uniform(.80, 1.10, n)[:, None]; C = base[:, None, None] * (.50 + .55 * np.clip(d[None, ..., 1:2] * .8 + .25 + .5 * (lump[..., None] - 1), 0, 1))
+    N = norm(d[None] * np.stack([1 / s, 1 / up, 1 / s], -1)[:, None, None]); base = np.array([rgb(cols[a][int(b)]) for a, b in zip(k, rng.integers(0, 3, n))]) * rng.uniform(.80, 1.10, n)[:, None]
+    red = (base[:, 0] > base[:, 1] * 1.9) & (np.random.default_rng(12).random(n) < .30); near = [np.asarray(q) for q in cKDTree(np.c_[x, z]).query_ball_point(np.c_[x, z], 24.)]; base = np.where(red[:, None], base, base * .34 + .66 * np.array([base[q].mean(0) for q in near]))          # a wood turns together, slope by slope, and here and there one tree is ahead of it
+    C = base[:, None, None] * (.30 + .78 * np.clip(d[None, ..., 1:2] * .8 + .25 + .5 * (lump[..., None] - 1), 0, 1))
     cut = lambda A: np.concatenate([np.stack([A[:, :-1, :-1], A[:, 1:, 1:], A[:, 1:, :-1]], 3), np.stack([A[:, :-1, :-1], A[:, :-1, 1:], A[:, 1:, 1:]], 3)]).reshape(-1, 3, 3)
     m.tris(cut(V), cut(N), '#7f8c45', WEED, solid=False); m.C[-1] = cut(C); print('woods', n, 'trees', len(m.P[-1]))
 

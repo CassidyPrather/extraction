@@ -316,7 +316,7 @@ func _process(d: float) -> void:
 	if Engine.get_process_frames() % 7 == 0 or eye.distance_squared_to(eye_was) > 4.0: world.drown(eye)      # at once, when something has carried you off
 	eye_was = eye
 	if not vr:
-		var mv := Vector2(Input.get_axis("ui_left", "ui_right"), 0) if false else Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
+		var mv := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
 		if DisplayServer.get_name() != "headless" and rig.aim_at == Vector3.INF and not "--bot" in OS.get_cmdline_user_args():
 			rig.low = Input.is_physical_key_pressed(KEY_C) or Input.is_physical_key_pressed(KEY_CTRL); rig.move_in = mv * (0.55 if rig.low else 1.0); rig.run_in = Input.is_physical_key_pressed(KEY_SHIFT) and not rig.low; boat.pull_in = (1.0 if Input.is_physical_key_pressed(KEY_SPACE) else 0.0) * (1.0 if clock < 0.0 and rig.cam.global_basis.z.z < 0.3 else -1.0)      # out, unless you look back at the jetty
 			if at_bed() and late() and Input.is_physical_key_pressed(KEY_B): sleep()
