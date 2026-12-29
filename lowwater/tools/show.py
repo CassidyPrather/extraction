@@ -169,6 +169,17 @@ SHOW.update(heron_lit=(lambda m, r: heron(m, r, look=(-.05, -.62, -1), gape=.12,
 import underfoot as uf
 SHOW.update(broom_near=(lambda m, r: p.broom(m, r), 1.6, [((.55, .75, .75), (0, .28, 0), 40), ((.28, .22, .34), (0, .14, 0), 42)]), nook=(lambda m, r: p.nook(m, r, 'blue'), 1.8, [((.25, .95, 1.5), (0, .3, .2), 48)]), well_near=(p.well, 2.6, [((1.9, .9, 1.5), (0, .45, 0), 40), ((.0, .35, 1.75), (0, .3, 0), 36)]),
             grating=(lambda m, r: uf.grating(m, r), 1.4, [((.45, .55, .75), (0, 0, 0), 46)]), cover=(lambda m, r: uf.cover(m, r), 1.4, [((.45, .55, .75), (0, 0, 0), 46)]), flaps=(lambda m, r: uf.flaps(m, r), 1.9, [((.9, .8, 1.1), (0, 0, 0), 56)]), pew_back=(p.pew, 2.2, [((1.6, 1.4, -1.1), (.3, .65, -.2), 46), ((-.9, .5, -1.4), (-.5, .7, -.2), 40)]))
+def front(seed, peep=False):                                            # a whole house as it stands in its street, turned to face you
+    h = next(h for r in town.plots().values() for h in r if h['seed'] == seed); cam = lambda e, at, f: (e, at, f); g = float(town.lies(h['x'], h['z'])) - h['base']
+    def f(m, r):
+        q = Mesh(); town.house(q, **h); R, t = m.stack[-1]; W = town.rot(-h['yaw']); o = np.array((h['x'], h['base'], h['z']))
+        for i in range(len(q.P)): m.P.append((q.P[i] - o) @ W.T @ R.T + t); m.N.append(q.N[i] @ W.T @ R.T); [getattr(m, k).append(getattr(q, k)[i]) for k in 'CKSG']
+    d = h['d'] / 2; u = ((h.get('door') or .5) - .5) * h['w']; H = h['n'] * h.get('sh', 2.9)
+    if peep:                                                    # nose to a window, by day and with a lantern
+        L, k = h['w'], max(1, int((h['w'] - .9) // 2.05)); k -= k > 1 and L / (k + 1) < 2.16; X = [L * (i + 1) / (k + 1) - L / 2 for i in range(k)]; x = max(X, key=lambda q: abs(q - u))
+        return f, 12., [cam((x + .15, 1.65, d + 1.3), (x, 1.55, d), 60), cam((x - .45, 1.6, d + .55), (x + .1, 1.4, d - 1.2), 70), (*cam((x - .15, 1.62, d + .75), (x + .05, 1.35, d - 1.2), 70), (x + .28, 1.45, d + .45)), (*cam((x - .15, 1.62, d + .75), (x + .05, 1.35, d - 1.2), 70), (x - .30, 1.75, d + .30))]
+    return f, 12., [cam((0, 1.7, d + 7.5), (0, H * .5, d), 62), cam((-h['w'] * .75, 1.7, d + 4.5), (0, H * .55, d), 62), cam((u + .6, 1.65, d + 2.0), (u, 1.6, d), 66), cam((h['w'] * .22, H - 1.6, d + 2.4), (h['w'] * .22, H - 1.2, d), 60)]
+SHOW.update({f'front{s}': front(s) for s in (1, 4, 5, 8, 22, 34, 44, 46)}); SHOW.update({f'peep{s}': front(s, True) for s in (1, 4, 5, 8, 22, 34, 35, 44, 46)})
 if __name__ == '__main__':
     names = sys.argv[1:] or list(SHOW); res, meta = {}, {}
     for i, n in enumerate(names):

@@ -119,7 +119,7 @@ class Mesh:
         if len(P) == 0: return
         R, t = self.stack[-1]
         N = np.asarray(N, float).reshape(-1, 3, 3)
-        c = rgb(color) if isinstance(color, str) else np.asarray(color, float)
+        c = rgb(color) if isinstance(color, str) else np.asarray(color(np.asarray(P, float)) if callable(color) else color, float)
         G = np.zeros(P.shape[:2])
         if kind in GRAINED:
             if kind == WOOD and not bare(c): kind = PAINT
@@ -355,7 +355,7 @@ class Mesh:
             tint = base * (1 + rng.normal(0, var)) * (1 + np.array([.05, 0, -.05]) * rng.normal())
             for j in range(6):
                 P += [[R0[j], R0[j + 1], R1[j + 1]], [R0[j], R1[j + 1], R1[j]], [I0[j], I0[j + 1], R0[j + 1]], [I0[j], R0[j + 1], R0[j]]]; N += [[D[j], D[j + 1], D[j + 1]], [D[j], D[j + 1], D[j]]] + [[-t] * 3] * 2; C += [[tint] * 3] * 2 + [[tint * .7] * 3] * 2
-            if under: q = R0[0], R1[0], R1[6], R0[6]; P += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]; N += [[-norm(D[0] + D[6])] * 3] * 2; C += [[tint * .5] * 3] * 2      # seen from below, hanging over a gable
+            if under: q = R0[0], R1[0], R1[6], R0[6]; P += [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]; N += [[-D[3]] * 3] * 2; C += [[tint * .5] * 3] * 2      # seen from below, hanging over a gable
         self.tris(P, N, np.array(C), TILE, 0, False)
         if close:                                       # mortar in the open ends
             for p, s, q in ((a - t * .041, -1, .010), (b - t * .01, 1, .017)):          # flush with the first tile's lip: set back, you'd see sky between the two

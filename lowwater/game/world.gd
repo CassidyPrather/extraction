@@ -70,7 +70,7 @@ static func thing(part: String, parent: Node = null, at := Vector3.ZERO) -> Mesh
 	if parent: parent.add_child(m); m.position = at
 	return m
 
-const SMALL := [12.0, 28.0, 55.0, 0.0, 26.0]        # how far off a 5 cm, a 13 cm and a 35 cm thing are drawn, and furniture indoors
+const SMALL := [12.0, 28.0, 55.0, 0.0, 20.0]        # how far off a 5 cm, a 13 cm and a 35 cm thing are drawn, and furniture indoors
 
 func _init() -> void: name = "World"
 
@@ -197,7 +197,7 @@ func adapt(at: Vector3, dt: float, facing := Vector3.ZERO) -> void:
 	var want := lerpf(EYES, 1.0, smoothstep(0.02, 0.34, s))
 	eyes = want if dt <= 0.0 else lerpf(eyes, want, 1.0 - exp(-dt * (1.1 if want > eyes else 3.8))); RenderingServer.global_shader_parameter_set("g_eyes", eyes); var out := pow(eyes, 0.55); RenderingServer.global_shader_parameter_set("g_out", out); sun.light_energy = sun_power * out          # what's outside brightens less, or a window is a white hole
 	for m: StandardMaterial3D in glows: m.albedo_color.a = glows[m] * out
-	var flame := Main.it.lamp.global_position if Main.it.lamp.is_inside_tree() else Vector3.ZERO; RenderingServer.global_shader_parameter_set("g_flame", Vector4(flame.x, flame.y, flame.z, float(Main.it.lamp.visible)))
+	var flame := Main.it.lamp.global_position if Main.it.lamp.is_inside_tree() else Vector3.ZERO; RenderingServer.global_shader_parameter_set("g_flame", Vector4(flame.x, flame.y, flame.z, float(Main.it.lamp.visible) * (1.0 + Main.it.lamp.light_energy)))
 	var near := 0.7          # held up to a wall it would burn a white hole in it: eyes draw in
 	if Main.it.lamp.visible: for q: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.UP, Vector3.DOWN]: var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(flame, flame + q * 0.7, 1)); if h: near = minf(near, flame.distance_to(h.position))
 	squint = lerpf(squint, maxf(near / 0.7, 0.28), 1.0 if dt <= 0.0 else 1.0 - exp(-dt * 7.0)); Main.it.lamp.light_energy = 1.55 * squint * maxf(minf(eyes, 1.9), 1.0 + 1.2 * smoothstep(0.62, 0.95, evening))            # the lantern shouldn't dazzle eyes that are used to the dark

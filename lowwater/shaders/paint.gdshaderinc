@@ -14,7 +14,7 @@ global uniform sampler2D g_leaf : repeat_enable, filter_linear_mipmap_anisotropi
 global uniform sampler2D g_ashlar : repeat_enable, filter_linear_mipmap_anisotropic;
 
 global uniform vec4 g_boat;
-global uniform vec4 g_flame;                              // your lantern, and whether it burns
+global uniform vec4 g_flame;                              // your lantern, and whether it burns: then 1, and as much again as it is bright
 
 // Inside the ferry's hull: the lake stays out of it. Same curve as hull() in tools/town.py.
 bool in_boat(vec3 p) {
@@ -192,6 +192,62 @@ vec3 drowned(vec3 c, vec3 wp, vec3 n, int i, vec4 fine, inout vec3 nn) {
 	return c * stain;
 }
 
+// Behind the glass of a house nobody opens there is no room: the pane works out what you would see in one. All in the wall's own metres: x along it from the middle
+// of the window, y up from the floor, z into the house. id: how far across the pane, whose house, and how wide the window is.
+void block(vec3 o, vec3 d, vec3 lo, vec3 hi, vec3 tone, inout float q, inout vec3 m, inout vec3 c) {
+	vec3 a = (lo - o) / d, b = (hi - o) / d, u = min(a, b), w = max(a, b); float i = max(u.x, max(u.y, u.z));
+	if (i > min(w.x, min(w.y, w.z)) || i < 0.0 || i > q) return;
+	q = i; m = i == u.x ? vec3(-sign(d.x), 0.0, 0.0) : i == u.y ? vec3(0.0, -sign(d.y), 0.0) : vec3(0.0, 0.0, -1.0); c = tone;
+}
+vec3 parlour(vec3 wp, vec3 n, vec3 eye, vec3 id, float h, vec3 sky, inout float glass, inout float film) {
+	vec3 to = normalize(vec3(n.x, 0.0, n.z)), t = vec3(to.z, 0.0, -to.x), ray = wp - eye; float far = length(ray), px = 0.0012 * far; ray /= far;
+	float w = id.b * 2.0, no = floor(id.g * 255.0 + 0.5), s1 = fract(no * 0.618), s2 = fract(no * 0.3819 + 0.2), s3 = fract(no * 0.7549 + 0.6), high = w < 0.9 ? 1.05 : w > 0.98 ? 2.05 : 1.35, sill = w < 0.9 ? 1.0 : w > 0.98 ? 0.08 : 0.95;
+	vec3 o = vec3((id.r - 0.5) * w, h, 0.0), d = vec3(dot(ray, t), ray.y, max(-dot(ray, to), 0.03)); d.xy += (step(0.0, d.xy) - 0.5) * 2e-4;
+	vec2 pane = vec2(step(0.0, o.x), (h - sill) / high); float up = step(0.36, pane.y) + step(0.70, pane.y), luck = fract(sin(no * 7.1 + pane.x * 3.7 + up * 11.3) * 43.7);          // here and there a pane has gone, but for what the putty held
+	vec2 e = vec2(min(abs(o.x), w * 0.5 - abs(o.x)), high * min(abs(pane.y - 0.36), min(abs(pane.y - 0.70), min(pane.y, 1.0 - pane.y)))); vec2 tooth = texture(g_noise, vec2(o.x, h) * 0.9 + s1).rg;
+	if (luck < 0.17) {                               // it broke in points, straight from one to the next
+		vec2 mid = vec2((pane.x - 0.5) * w * 0.5, (up < 0.5 ? 0.18 : up < 1.5 ? 0.53 : 0.85) * high), z = (vec2(o.x, h - sill) - mid) / vec2(w * 0.25, high * 0.17); float a = (atan(z.y, z.x) / 6.2832 + 0.5) * 11.0, i = floor(a);
+		vec2 l = fract(sin(vec2(i, mod(i + 1.0, 11.0)) * 12.99 + luck * 91.0) * 437.5) * 0.85 + 0.30; vec2 c0 = l.x * cos(vec2(0.0, 1.5708) - i * 0.5712), c1 = l.y * cos(vec2(0.0, 1.5708) - (i + 1.0) * 0.5712); z = -z; vec2 s = c1 - c0; float side = (s.x * (z.y - c0.y) - s.y * (z.x - c0.x)) / length(s) * w * 0.25;
+		glass *= 1.0 - smoothstep(-px * 0.3 - 0.001, px * 0.3 + 0.001, side);
+	}
+	film += 0.26 * smoothstep(0.02, 0.085, length(max(vec2(0.085) - e, 0.0))) + 0.16 * smoothstep(0.30, 0.0, pane.y + 0.25 * (tooth.x - 0.5));          // thickest in the corners and along the bottom
+	vec3 lo = vec3(-1.0 - 1.4 * s1, 0.0, 0.0), hi = vec3(1.0 + 1.4 * s2, 2.72, 2.7 + 1.5 * s3), wall = (mix(lo, hi, step(0.0, d)) - o) / d; float q = min(wall.x, min(wall.y, wall.z));
+	vec3 m = q == wall.x ? vec3(-sign(d.x), 0.0, 0.0) : q == wall.y ? vec3(0.0, -sign(d.y), 0.0) : vec3(0.0, 0.0, -1.0), p = o + d * q, c; px = 0.0012 * (far + q) + 0.002;
+	vec4 stain = textureLod(g_noise, (abs(m.y) > 0.5 ? p.xz : p.xy + p.z * vec2(1.0, 0.0)) * 0.23 + s2, 1.0), grit = textureLod(g_noise, (abs(m.y) > 0.5 ? p.xz : p.xy + p.z * vec2(1.0, 0.0)) * 1.3 + s1, 1.0);
+	if (m.y > 0.5) c = mix(vec3(0.20, 0.135, 0.085) * (0.8 + 0.4 * fract(floor(p.x / 0.19) * 0.618)) * smoothstep(0.0, 0.008 + px, abs(fract(p.x / 0.19) - 0.5) * -0.19 + 0.095), vec3(0.30, 0.245, 0.165), smoothstep(0.40, 0.56, stain.r * 0.7 + grit.g * 0.3));          // boards, and what settled on them
+	else if (m.y < -0.5) c = mix(vec3(0.46, 0.43, 0.36) * (0.70 + 0.6 * stain.g), vec3(0.15, 0.10, 0.065), smoothstep(px, -px, abs(fract(p.z / 0.62) - 0.5) * 0.62 - 0.05));
+	else {
+		vec2 a = m.z < -0.5 ? p.xy : vec2(p.z, p.y);
+		vec3 paper = s1 < 0.2 ? vec3(0.52, 0.47, 0.34) : s1 < 0.4 ? vec3(0.27, 0.36, 0.34) : s1 < 0.6 ? vec3(0.46, 0.26, 0.20) : s1 < 0.8 ? vec3(0.28, 0.34, 0.45) : vec3(0.42, 0.40, 0.22);
+		c = paper * (1.0 - 0.22 * smoothstep(px, -px, abs(fract(a.x / 0.17) - 0.5) * 0.17 - 0.028)); c = mix(c, vec3(0.50, 0.46, 0.38), smoothstep(0.60, 0.62, stain.b * 0.75 + grit.r * 0.25));
+		c = mix(c, vec3(0.17, 0.12, 0.08), smoothstep(px, -px, a.y - 0.12)); c = mix(c, vec3(0.33, 0.25, 0.16), smoothstep(px, -px, abs(a.y - 0.95) - 0.022));
+		if (m.z < -0.5) {
+			float at = mix(lo.x + 0.75, hi.x - 0.75, s3 > 0.5 ? 0.0 : 1.0), x = a.x - at, leaf = max(abs(x) - 0.42, a.y - 2.02);          // a door that leads on into the house, and something in a frame
+			c = mix(c, vec3(0.44, 0.38, 0.28), smoothstep(px, -px, leaf - 0.085)); vec2 b = abs(vec2(abs(x) - 0.20, abs(a.y - 1.05) - 0.45)) - vec2(0.13, 0.34); c = mix(c, vec3(0.19, 0.125, 0.075) * (1.0 + 0.35 * smoothstep(px, -px, abs(max(b.x, b.y)) - 0.012)), smoothstep(px, -px, leaf));
+			vec2 f = abs(vec2(a.x - (at > 0.0 ? lo.x + 0.72 : hi.x - 0.72), a.y - 1.62)) - (s2 > 0.5 ? vec2(0.27, 0.19) : vec2(0.17, 0.23)); float g = max(f.x, f.y); c = mix(c, vec3(0.27, 0.18, 0.09), smoothstep(px, -px, g)); c = mix(c, mix(vec3(0.20, 0.22, 0.13), vec3(0.42, 0.42, 0.36), smoothstep(1.55, 1.68, a.y + 0.06 * grit.r)), smoothstep(px, -px, g + 0.045));
+		}
+		c *= mix(vec3(1.0), vec3(0.60, 0.56, 0.43), smoothstep(px, -px, a.y - 1.06 - 0.03 * grit.g)) * (1.0 - 0.25 * smoothstep(0.014 + px, 0.0, abs(a.y - 1.10)));          // the mud stood as high in here
+	}
+	vec3 oak = vec3(0.21, 0.135, 0.08) * (0.75 + 0.6 * s2); float x0 = (s1 - 0.5) * 0.9;
+	if (s3 < 0.62) { block(o, d, vec3(x0 - 0.62, 0.71, 1.15), vec3(x0 + 0.62, 0.755, 1.92), oak * 1.25, q, m, c); for (int i = 0; i < 4; i++) { vec2 b = vec2(x0 + (float(i & 1) - 0.5) * 1.08, 1.21 + float(i >> 1) * 0.61); block(o, d, vec3(b.x - 0.032, 0.0, b.y), vec3(b.x + 0.032, 0.71, b.y + 0.065), oak, q, m, c); }
+		block(o, d, vec3(x0 + 0.10, 0.755, 1.42), vec3(x0 + 0.21, 0.93, 1.53), vec3(0.42, 0.37, 0.28), q, m, c); }
+	else { block(o, d, vec3(x0 - 0.55, 0.0, hi.z - 0.48), vec3(x0 + 0.55, 0.98, hi.z), oak, q, m, c); block(o, d, vec3(x0 - 0.58, 0.98, hi.z - 0.51), vec3(x0 + 0.58, 1.02, hi.z), oak * 1.3, q, m, c); block(o, d, vec3(x0 + 0.16, 1.02, hi.z - 0.32), vec3(x0 + 0.36, 1.34, hi.z - 0.16), vec3(0.24, 0.15, 0.08), q, m, c); }
+	p = o + d * q; vec3 r = vec3(0.0, sill + high * 0.5, 0.0) - p; float r2 = dot(r, r); r /= sqrt(r2);
+	vec3 lit = sky * (0.045 + 2.2 * w * high * max(dot(m, r), 0.0) * max(-r.z, 0.0) / (r2 * 1.3 + 0.7)), flame = vec3(0.0), g = g_flame.xyz - wp, f = vec3(dot(g, t) + o.x, g.y + h, -dot(g, to)); bool burns = g_flame.w > 0.5 && f.z < 0.0 && dot(g, g) < 60.0;
+	if (burns) {                                    // held up to the window, your lantern throws the light of it across the room, bars and all
+		vec3 z = f - p; float l = length(z); vec3 s = p + z * (p.z / (p.z - f.z)); float v = (s.y - sill) / high, k = 0.010 + 0.022 * p.z; vec2 in_ = vec2(w * 0.5 - 0.05 - abs(s.x), (0.5 - abs(v - 0.5)) * high - 0.05), bar = vec2(abs(s.x) - 0.025, high * min(abs(v - 0.36), abs(v - 0.70)) - 0.022);
+		float open = smoothstep(-k, k, min(in_.x, in_.y)) * smoothstep(-k, k, min(bar.x, bar.y)); flame = vec3(1.0, 0.45, 0.12) * 1.35 * (g_flame.w - 1.0) * open * max(dot(m, z / l), 0.0) * pow(max(1.0 - pow(l / 9.0, 4.0), 0.0), 2.0) * pow(l, -0.85);
+	}
+	c *= lit + flame;
+	if (s2 < 0.6) {                                    // what is left of the curtains
+		vec3 a = o + d * (0.06 / d.z); float side = a.x > 0.0 ? s1 : s3, rag = texture(g_noise, vec2(a.x * 0.8 + s1, a.y * 0.30)).g, in_ = w * 0.5 - abs(a.x) - w * (0.10 + 0.24 * side) * (0.75 + 0.5 * rag + 0.25 * smoothstep(sill, sill + high, a.y)), foot = sill + high * (0.05 + 0.75 * fract(side * 5.3)) + 0.7 * (textureLod(g_noise, vec2(a.x * 0.42, s2), 0.0).r - 0.5) + 0.05 * (textureLod(g_noise, vec2(a.x * 2.1, s2), 0.0).g - 0.5) - a.y;
+		float there = smoothstep(px, -px, max(in_, foot)); vec3 cl = (s3 < 0.35 ? vec3(0.40, 0.17, 0.12) : s3 < 0.7 ? vec3(0.44, 0.40, 0.30) : vec3(0.18, 0.26, 0.30)) * (0.62 + 0.38 * sin(a.x * 95.0 + 5.0 * rag)) * (0.8 + 0.4 * rag);
+		vec3 lamp = vec3(0.0); if (burns) { float l = length(g); lamp = vec3(1.0, 0.45, 0.12) * (g_flame.w - 1.0) * max(-f.z / l, 0.0) * pow(max(1.0 - pow(l / 9.0, 4.0), 0.0), 2.0) * pow(max(l, 0.2), -0.85); }
+		c = mix(c, cl * (sky * 0.42 + lamp), there);
+	}
+	return c;
+}
+
 struct Paint { vec3 albedo; vec3 normal; float rough; vec3 emit; float wet; };
 
 // op, on: where the pattern is read. Things that move carry theirs with them, and finer.
@@ -201,7 +257,8 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 	vec3 c = col.rgb * col.rgb; float lamp = col.a * col.a * 4.0;
 	vec4 broad = tri(g_noise, op * 0.11, on), fine = tri(g_noise, op * 0.63, on);
 	float tint = 1.0, buried = 0.0; o.rough = 0.9; o.normal = n;
-	float up = smoothstep(0.55, 0.9, n.y);
+	float up = smoothstep(0.55, 0.9, n.y), film = 1.0, glass = 1.0; bool behind = k == 9 && kind.x > 9.15;
+	if (behind) { film = 0.03 + 0.17 * smoothstep(0.40, 0.85, broad.r * 0.55 + fine.g * 0.45) + 0.03 * fine.b; c = vec3(0.34, 0.29, 0.205); }
 	if (k == 1) {                                   // plaster: clouded, streaked by rain
 		tint = 0.93 + 0.10 * (broad.r - 0.5) + 0.035 * smoothstep(0.52, 0.55, broad.b * 0.75 + fine.g * 0.25) - 0.05 * smoothstep(0.60, 0.63, broad.a * 0.7 + fine.r * 0.3);
 		float deep; int in_ = lake && abs(n.y) < 0.75 ? hall(wp, n, deep) : -1; if (in_ >= 0) { vec3 b = n; float w = smoothstep(0.70, 0.50, abs(n.y)) * smoothstep(0.0, 0.04, deep); c = mix(c, drowned(c, wp, n, in_, fine, b), w); o.normal = normalize(mix(n, b, w)); }          // begun at a stroke, round the head of a door, it would show a row of dots
@@ -362,7 +419,8 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	vec3 v = normalize(eye - wp);
 	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0);
 	vec3 r = reflect(-v, o.normal); float down = smoothstep(0.30, -0.25, r.y); r.y = k == 7 && lake ? max(r.y, 0.0) : abs(r.y);
-	float shine = k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
+	if (behind) { vec3 within = parlour(wp, n, eye, col.rgb, kind.y, amb * sk * 1.25 + g_bounce * baked.y * 0.8, glass, film); film *= glass; o.albedo *= film; e = e * film + within * (1.0 - film) * (1.0 - fr * glass); }
+	float shine = behind ? glass * (0.045 + 0.90 * fr) * mix(0.30, 1.0, smoothstep(0.05, 0.40, r.y)) : k == 9 ? 0.16 + 0.84 * fr : k == 7 ? 0.16 + 0.5 * fr : o.wet * mix(0.02 + 0.22 * fr, 0.05 + 0.85 * fr, puddle);
 	float gleam = k == 7 ? smoothstep(2.0, 3.2, c.g / max(c.b, 0.004)) * smoothstep(2.6, 2.1, c.r / max(c.g, 0.004)) : 0.0;                  // brass and gilt: bare, not enamelled
 	if (k == 6) shine *= 0.28;          // weed is slimy, not glazed
 	shine = mix(shine, (0.62 + 0.45 * fr) * (1.0 - 0.80 * down), gleam); e *= 1.0 - 0.35 * gleam;

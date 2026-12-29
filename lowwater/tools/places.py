@@ -132,7 +132,7 @@ def linen(m, r, W, D, h, c, wob=60):
 def washplace(m, rng, W=2.44, D=1.08):
     """An arch under the street where the row did its washing: a copper in brick to boil it, tubs to rinse it. Its middle on the floor in the wall's face, going back to -D."""
     r = own(rng); wt = wet(m)
-    m.box((W, .12, D + .30), STN2, STONE, .012, pos=(0, -.035, -D / 2 + .16)); m.grid(lambda u, v: np.stack([(u - .5) * (W - .02), .02 + v * 1.62, 0 * u - D + .006], -1), 12, 8, lambda V: mix('#8d8573', '#d3c9ae', np.clip(1.7 * (fbm(V * 2.4 + 5, 3) - .28), 0, 1)[..., None] * np.clip((1.62 - V[..., 1:2]) * 4, .2, 1)), PLASTER, solid=False)          # limewashed as high as anyone reached
+    m.box((W, .12, D + .30), STN2, STONE, .012, pos=(0, -.035, -D / 2 + .16)); m.grid(lambda u, v: np.stack([(u - .5) * (W - .02), .02 + v * (1.90 + 1.1 * np.sqrt(np.clip(1 - ((u - .5) * (W - .02) / 1.25) ** 2, 0, 1)) - .01), 0 * u - D + .006], -1), 24, 26, lambda V: mix('#5d5548', mix('#8d8573', '#d3c9ae', np.clip(1.7 * (fbm(V * 2.4 + 5, 3) - .28), 0, 1)[..., None]), (np.clip((2.35 - V[..., 1] + 1.1 * (fbm(V * 3.1 + 9, 3) - .5)) * 1.6, .06, 1) * (1 - .62 * np.exp(-((V[..., 0] + .98) / .30) ** 2 - (np.clip(1.95 - V[..., 1], 0, 9) / .5) ** 2)))[..., None]), PLASTER, solid=False)          # limewashed as high as a brush would reach, and sooted where the pipe goes in
     x0, B, H = -.72, .86, .78; bz = -D + .02 + B / 2         # the copper
     m.box((B - .03, H - .02, B - .03), '#7d7160', STONE, 0, pos=(x0, H / 2, bz), solid=True); n = 10; bh = H / n
     for i in range(n):
@@ -164,12 +164,15 @@ def washplace(m, rng, W=2.44, D=1.08):
         m.grid(lambda u, v: np.stack([(u - .5) * .31, .215 + v * .33, .004 + .0065 * np.sin(v * TAU * 14)], -1), 1, 84, '#8f979a', METAL, True, solid=False)
     with m.at((.95, .025, -.88)): pr.basket(m, r, .25, .20)
     with m.at((.95, .165, -.88)): j = len(m.P); linen(m, r, .43, .43, .16, '#d8cfb8'); m.woven(j)
-    sy = 1.42; m.box((1.02, .026, .20), tint(PINE, r, .8, .95), WOOD, .005, pos=(.62, sy, -D + .11), solid=False, fine=True)
+    sy = 1.42; m.box((1.02, .026, .20), tint(PINE, r, .8, .95), WOOD, .005, pos=(.62, sy, -D + .11), solid=True, fine=True)
     for x in (.26, .98): m.box((.024, .17, .024), IRONB, METAL, .003, pos=(x, sy - .095, -D + .020), solid=False); beam(m, (x, sy - .16, -D + .03), (x, sy - .02, -D + .17), .020, .020, IRONB, None, .003, kind=METAL)
     for i, (x, a) in enumerate(((.20, 8), (.285, -14), (.24, 40))): 
         with m.at((x, sy + .013 + (.036 if i == 2 else 0), -D + .10), yaw=a): m.box((.075, .034, .048), ['#c9b57e', '#b7a56f', '#cdbd8a'][i], PLAIN, .008, pos=(0, .017, 0), solid=False, fine=True)          # hard yellow soap, by the bar
     for x in (.50, .60, .86):
+        j = len(m.P)
         with m.at((x, sy + .013, -D + .10)): pr.jar(m, r, 1.15)
+        if x == .60:
+            for l in 'PNCKSG': del getattr(m, l)[j:]          # that one can be taken: see retaining()
     with m.at((1.0, 1.30, -D + .012)): nail(m, (0, 0, 0), 2, 1, .006, IRONB)
     if wt: silt(m, -.24, -D + .02, W / 2, -D + .55, r, .05, 'br', 12, .3, y=.026)
 

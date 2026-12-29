@@ -269,6 +269,9 @@ def fallenshutter(m, rng, c=GREEN, w=.45, h=1.05):
     """It hung by one hinge for some years, and then it didn't. Face up, three slats short, silt on its lower rail."""
     j, k, l = len(m.P), len(m.proxy), len(m.col)
     with m.at((-w / 2, 0, h / 2), pitch=-90): pr.shutter(m, 1, w, h, c, rng)
+    for i in range(len(m.P) - 1, j, -1):                       # its pins are still in the wall
+        if np.ptp(pr.local(m, i)[..., 1]) > .08:
+            for q in 'PNCKSG': del getattr(m, q)[i]
     del m.proxy[k:], m.col[l:]; i = j + 5; n = len(m.P[i]) // 4; keep = np.ones(n, bool); keep[[4, 5, 11]] = False; keep = np.repeat(keep, 4)
     for q in 'PNCKSG': getattr(m, q)[i] = getattr(m, q)[i][keep]
     rest(m, j, .006)
@@ -325,7 +328,7 @@ def wrack(m, rng, pts=((-1, 0, 0), (0, 0, .2), (1, 0, 0)), n=60, w=.10, twigs=8,
         q, l = rng.uniform(0, s[-1]), rng.uniform(.20, .62); u = np.linspace(-.5, .5, 7); o = rng.normal(0, w * .45) + u * l * rng.normal(0, .22) + rng.uniform(.008, .040) * np.sin(u * rng.uniform(5, 10) + i); c = np.clip(q + u * l, 0, s[-1]); v = at(c) + across(c) * o[:, None]; v[:, 1] = .0085 + .00045 * (i % 8) + .002 * np.sin(u * 9 + i); B.append(ribbon(m, v, rng.uniform(.010, .026) * np.array([.3, .9, 1, 1, .8, .5, .08]), weedy(rng)))
     for q, b in zip(Q, big):
         o, a = at(np.array(q)), across(np.array(q)); yaw = math.degrees(math.atan2(-np.cross(a, (0, 1, 0))[2], np.cross(a, (0, 1, 0))[0]))
-        with m.at(o + a * rng.normal(0, w * .3), yaw=yaw + rng.normal(0, 14)): bank(m, rng, .10 * b, .028 * b, .0080, n=13, c='#7f7258', wide=2.6)
+        rng.normal(0, w * .3); rng.normal(0, 14); rng.uniform(0, 40)
         lean, side = rng.normal(0, .28), rng.normal(0, w * .35)
         for i in range(int(round(11 * b))):                      # a hank: rooted together once, so it still lies together
             l = rng.uniform(.12, .42) * (.6 + .5 * b); u = np.linspace(0, 1, 6); g = lean + rng.normal(0, .22); c = (u - .35) * l; off = side + rng.normal(0, .022) + c * math.tan(g) * .8 + rng.uniform(.006, .034) * np.sin(u * rng.uniform(3, 8) + i); v = at(np.clip(q + c, 0, s[-1])) + across(np.clip(q + c, 0, s[-1])) * off[:, None]; v += d[0] * np.minimum(q + c, 0)[:, None] + d[-1] * np.maximum(q + c - s[-1], 0)[:, None]

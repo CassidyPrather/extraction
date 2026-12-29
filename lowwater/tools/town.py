@@ -9,7 +9,7 @@ from kit import *
 import places
 import props as pr
 from boats import hull
-import church, dam, fields
+import church, dam, fields, fronts
 import rooms as dressing
 import underfoot
 from props import lamp_post, plank_door
@@ -33,6 +33,14 @@ def terrace(z):
     return y
 
 
+def banked(x, z, t):
+    """Past the end of a wall there is nothing to hold the ground up: it lies as a bank, steepest at the wall's own corner, and some of it has come round to the front."""
+    for z0, hi, lo in ((-23.2, UPPER, SQUARE), (16.6, SQUARE, LOWER), (35.8, LOWER, QUAY)):
+        w = np.maximum(x - 45.0, 0); up, dn = np.minimum(w * 1.2, 1.25 * (hi - lo)) + .05, np.minimum(w * .6, .5 * (hi - lo)) + .05
+        t = np.where((x > 45) & (np.abs(z - z0) < 11), hi + (lo - hi) * smooth(z0 - up, z0 + dn, z), t); t = np.where((z > z0) & (z < z0 + 6), np.maximum(t, lo + .40 * (hi - lo) * smooth(1, 0, np.hypot((x - 45) / 2.6, (z - z0) / 2.6))), t)
+    return t
+
+
 def smooth(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
@@ -53,7 +61,7 @@ def height(x, z):
     y = wild
     town = (x > RAMP[0] - 14) & (x < EAST + 0.5) & (z > -62) & (z < 50.5)
     r = hill(z)
-    t = terrace(z)
+    t = banked(x, z, terrace(z))
     # the ramp eases level where it meets each terrace
     for zc, yc in ((-40, UPPER), (0.5, SQUARE), (23.7, LOWER), (44, QUAY)):
         r = np.where(np.abs(z - zc) < 5, yc + (r - yc) * smooth(1.5, 5, np.abs(z - zc)), r)
@@ -69,8 +77,8 @@ def height(x, z):
 
 
 # ------------------------------------------------------------------ parts ---
-def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK, room=9.):
-    """In a wall's local frame; the opening's lower left is (x, y)."""
+def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK, room=9., floor=None):
+    """In a wall's local frame; the opening's lower left is (x, y). floor: how high the floor is behind it, if the shader is to show you the room."""
     with m.at((x + w / 2, y, 0)):
         s = m.solid; m.solid = False
         m.box((w + 0.34, 0.12, 0.30), STN, STONE, pos=(0, -0.05, 0.04))
@@ -83,8 +91,10 @@ def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK, room=9.)
             for sx in (-1, 1): m.box((w / 2 - .05, .46, .040), frame, WOOD, .006, pos=(sx * w / 4, .28, -.2)); m.box((w / 2 - .17, .30, .012), frame, WOOD, .004, pos=(sx * w / 4, .29, -.176))
             m.ball(.022, pr.BRASS, METAL, (.045, 1.02, -.145), .8, 9, 6)
         for q in (0.03, h - 0.03): m.box((w, 0.06, 0.064), frame, WOOD, 0.01, pos=(0, q, -0.2))
-        if glass:
-            m.quad((-w / 2, 0, -0.21), (w / 2, 0, -0.21), (w / 2, h, -0.21), (-w / 2, h, -0.21), '#26363c', GLASS, (0, 0, 1))
+        if glass and floor is None: m.quad((-w / 2, 0, -0.21), (w / 2, 0, -0.21), (w / 2, h, -0.21), (-w / 2, h, -0.21), '#26363c', GLASS, (0, 0, 1))
+        elif glass:                                          # its colour isn't one: how far across, whose house, how wide (see parlour() in shaders/paint.gdshaderinc)
+            q = np.array([(-w / 2, 0, -.21), (w / 2, 0, -.21), (w / 2, h, -.21), (-w / 2, h, -.21)]); no = 10 + int(abs(m.point((0, 0, 0)) @ (37.1, 53.3, 71.7))) % 230; c = np.array([(u, (no / 255) ** 2, (w / 2) ** 2) for u in (0, 1, 1, 0)]); i = np.array([(0, 1, 2), (0, 2, 3)])
+            m.tris(q[i], np.tile((0., 0., 1.), (2, 3, 1)), c[i], GLASS, (q[:, 1] + y - floor)[i]); m.G[-1] = m.G[-1] + .3
         if shut:
             for sx in (-1, 1):
                 if rng.random() < 0.08: continue
@@ -239,7 +249,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     tops[side] = [m.point((q, H, 0)) for q in sorted({0., L, *(q for o in ops for q in (o[0], o[2], *([(o[0] + o[2]) / 2] if len(o) > 4 else [])))})]
                     WINS[side] = [(a - L / 2, a + ww - L / 2) for a, b, ww, wh in wins if b < sh]
                     if dado: skirt(m, L, T, [o for o in ops if o[1] < .5], lime, dado, line, (n > 1) * sh, side, sorted({q for o in ops for q in (o[0], o[2], *([(o[0] + o[2]) / 2] if len(o) > 4 else []))}))
-                    for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8), room=L / (k + 1) / 2)
+                    for (a, b, ww, wh) in wins: window(m, a, b, ww, wh, shut if rng.random() < .85 else None, rng, glass=not (inside and rng.random() < .8), room=L / (k + 1) / 2, floor=None if inside else int(b / sh) * sh)
                     if dx is not None:
                         q0 = dx - .58
                         for sx in (-1, 1): m.box((.24, 2.1, .22 if inside else .42), STN, STONE, pos=(dx + sx * .66, 1.02, 0 if inside else -.10), solid=False)          # four centimetres into the opening, like the arch, so the plaster behind never shows, not even from far off
@@ -268,6 +278,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         if len(got) == 2: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
                     if side == 0 and name: pr.house_name(m, L, sh, wall, name)
+                    fronts.dress(m, side, L, H, n, sh, seed, ops, wins, dx, wall, lambda x_, z_: float(lies(*m.point((x_, 0, z_))[[0, 2]], False)) - base, lambda p, k_, l_, r_: weeds(m, p, r_, k_, l_, .03, hang=True), ridge, inside, balcony, sign, ad, name)
         m.box((w + .30, 3.4, d + .30), STN2, ASHLAR, .02, pos=(0, -1.712, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
@@ -310,6 +321,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 A_, U_, V_ = np.array(a), np.array(b) - a, np.array(e) - a; k = np.linalg.norm(V_) / np.linalg.norm(U_)          # sheathing under the tiles, all round any hole
                 for (u0, v0, u1, v1) in ([(0, 0, 1, 1)] if not hs else [r_ for hu, hv, hr, _ in hs[:1] for r_ in ((0, 0, 1, hv - hr * 1.15), (0, hv + hr * 1.15, 1, 1), (0, hv - hr * 1.15, hu - hr * 1.2 * k, hv + hr * 1.15), (hu + hr * 1.2 * k, hv - hr * 1.15, 1, hv + hr * 1.15))]):
                     q = [A_ + U_ * u + V_ * v for u, v in ((u1, v0), (u0, v0), (u0, v1), (u1, v1))]; m.quad(q[1], q[0], q[3], q[2], np.asarray(rgb(roof)) * .7, WOOD, nrm); q = [x_ - np.array(nrm) * .1 for x_ in q]
+                    if not v0: e_ = [A_ + U_ * u + (0, .012, 0) for u in (u0, u1)]; f_ = (q[1], q[0]) if np.dot(q[0] - q[1], U_) > 0 else (q[0], q[1]); m.quad(e_[0], e_[1], f_[1], f_[0], WOODC, WOOD, (0, -1, 0), solid=False)          # and shut behind the board along the eave
                     if inside: boards(m, *q, max(2, round(12 * (v1 - v0))), rng, back=.044)
                     else: m.quad(*q, WOODC, WOOD, -np.array(nrm), solid=False)
                 k = int(L // .75)
@@ -687,7 +699,7 @@ def ground():
         if paved(x, z) > .05 or (-60 < x < 46 and -60 < z < 50): continue
         s = rng.uniform(.3, 1.6) * (1.6 if rng.random() < .1 else 1)
         i0 = len(m.P); sunk = s * rng.uniform(.08, .30)
-        if abs(x + 41) < 2.5 + s and 50 < z < 100: continue          # nobody left one on the road
+        if abs(x + 41) < 2.5 + s and 50 < z < 100 or abs(x - 51) < 6 and -27 < z < 38: continue          # nobody left one on the road, nor in a bank
         rock(m, x, float(lies(x, z)) - sunk, z, s, i)
         if s > .6: m.tags.append(('shades', i0, len(m.P)))
     return m
@@ -714,15 +726,18 @@ def silted(m, rng, col):
             if q[:2] != (own or (0, 0))[:2]: clear &= (np.abs(p[:, 0] - q[0]) > q[2] + .05) | (np.abs(p[:, 1] - q[1]) > q[3] + .05)
         for what, x, z, *_ in underfoot.PLACES: clear &= np.hypot(p[:, 0] - x, p[:, 1] - z) > {'tilefall': 1.35, 'grating': .55}.get(what.__name__, .8)          # nothing thin is to be drowned in it
         for x, z in doors: clear &= np.hypot(p[:, 0] - x, p[:, 1] - z) > 1.3
+        for z, *_ in STEPS: clear &= (p[:, 1] < z - .95) | (p[:, 1] > z + .3)          # nor over the kerb of a terrace
+        for x, z, a, b in lots:                      # between two houses each bank has its own half
+            if own and (x, z) != own[:2]: q = p + o * .5; wide = np.where((np.abs(q[:, 0] + o[:, 0] * .9 - x) < a) & (np.abs(q[:, 1] + o[:, 1] * .9 - z) < b), np.minimum(wide, .28), wide)
         on = (deep > .05) & clear & (np.maximum(np.abs(p[:, 0] - 14.2) < 2.6, 0) == 0); e = np.flatnonzero(np.diff(np.r_[0, on, 0]))
         for a, b in zip(e[::2], e[1::2]):
             if b - a < 5: continue
             i = np.arange(a, b); end = np.minimum(1, np.minimum(i - a, b - 1 - i) / 4.) ** .7; h = .150 * deep[i] * end; w = (.17 + wide[i].clip(.03)) * end + .10
             Q = np.array([0, .30, .52, .74, 1.]); rise = np.array([1.05, .86, .42, .13, 0])          # as mud lies: hollow towards its foot
             def f(u, v):
-                k = np.round(u * (len(i) - 1)).astype(int); q = np.round(v * 4).astype(int); g = p[i][k] + o[i][k] * np.where(q == 0, -.10, w[k] * Q[q] + .03)[..., None]; y = lies(g[..., 0], g[..., 1], False)          # and well in under the wall, or the foot of it is thought to be the old ground
+                k = np.round(u * (len(i) - 1)).astype(int); q = np.round(v * 4).astype(int); g = p[i][k] + o[i][k] * np.where(q == 0, -.10, w[k] * Q[q] + .03)[..., None]; r = p[i][k] + o[i][k] * np.where(q == 0, .03, w[k] * Q[q] + .03)[..., None]; y = lies(r[..., 0], r[..., 1], False)          # and well in under the wall, at the height it met it, or the foot of it is thought to be the old ground
                 return np.stack([g[..., 0], y + h[k] * rise[q] * (.80 + .4 * noise(np.stack([g[..., 0] * 9, q * 1., g[..., 1] * 9], -1))) + np.where(q == 4, -.006, .002), g[..., 1]], -1)
-            j = len(m.P); m.grid(f, len(i) - 1, 4, lambda V: col(V), GROUND, solid=False); q_ = np.linalg.norm(m.P[-1][..., None, [0, 2]] - p[i][None, None], axis=-1).min(-1); m.G[-1] = m.G[-1] + .10 + .39 * np.clip(1 - q_ / (.12 + .75 * wide[i].mean()), 0, 1); m.N[-1] = m.N[-1] * np.where(m.N[-1][..., 1:2] < 0, -1, 1)
+            j = len(m.P); m.grid(f, len(i) - 1, 4, lambda V: col(V), GROUND, solid=False); q_ = np.linalg.norm(m.P[-1][..., None, [0, 2]] - p[i][None, None], axis=-1).min(-1); k_ = np.abs(m.P[-1][..., None, [0, 2]] - p[i][None, None]).sum(-1).argmin(-1); m.G[-1] = m.G[-1] + .10 + .39 * np.clip(1 - q_ / (.12 + .75 * wide[i].mean()), 0, 1) * smooth(0, 1, np.minimum(i - a, b - 1 - i) / 5.)[k_]; m.N[-1] = m.N[-1] * np.where(m.N[-1][..., 1:2] < 0, -1, 1)
             for _ in range(int(rng.poisson(len(i) * .19 * .8))):          # and what was heavy enough to stay: pebbles, a mussel here and there
                 k = int(rng.integers(len(i))); q = rng.uniform(.35, .95); g = p[i][k] + o[i][k] * (w[k] * q + .03); y = float(lies(g[0], g[1], False)) + h[k] * float(np.interp(q, Q, rise))
                 with m.at((g[0], y, g[1]), yaw=rng.uniform(0, 360)):
@@ -837,7 +852,7 @@ def retaining(m, x0, x1, z, lo, hi, rng, gaps=(), parapet=True, arches=False, pr
                 m.quad((o[0], 0, -1.1), (o[2], 0, -1.1), (o[2], o[3], -1.1), (o[0], o[3], -1.1), '#4a443c', STONE, (0, 0, 1))
                 r3 = np.random.default_rng(int(abs(a) * 10 + o[0] * 100)); hw_, sp = (o[2] - o[0]) / 2, o[3] - 1.1
                 if abs(a + c + 4.67) < .1:                   # where the row did its washing
-                    with m.at((c, 0, 0)): places.washplace(m, r3)
+                    with m.at((c, 0, 0)): places.washplace(m, r3); mark(m, 'odds', 'balsam~wash~0', (.61, 1.4335, -.98), 30); mark(m, 'odds', 'flask~wash~1', (.70, 1.4335, -.96), 200)
                 elif r3.random() < .7:                         # a store: two square leaves, and the round of the arch boarded in above them, or they'd never open
                     dc = rng.choice(['#5d8790', '#7f9a72', '#b5735a', '#b9a57a']); leaves(m, c, hw_, .02, sp - .10, -.36, dc, 0, r3)
                     m.box((2 * hw_, .17, .16), WOODD, WOOD, .014, pos=(c, sp + .01, -.36), solid=False); boarded(m, c, hw_, sp, 1.1, -.36, dc, r3)
