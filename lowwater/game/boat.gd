@@ -56,7 +56,7 @@ func _ready() -> void:
 	mm.mesh = load("res://build/things.cork.0.res"); mm.instance_count = 30; corks.multimesh = mm; corks.material_override = World.it.held; corks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; get_parent().add_child(corks)
 	for i in 11: var to := lines if i < 9 else stays; to.append(World.thing("line", get_parent()))
 	mooring = World.thing("line", get_parent())
-	World.it.reflect(World.coarse(load("res://build/things.boat.0.res"), 0.011), visual); pools = World.it.dip([visual.get_child(0)])
+	World.it.reflect(World.coarse(load("res://build/things.boat.0.res"), 0.011), visual); pools = World.it.dip([visual.get_child(0), buoy])
 	lap = Sound.loop("hull", self, -14.0, 3.0); place()
 
 static func flat(c: Color) -> StandardMaterial3D:

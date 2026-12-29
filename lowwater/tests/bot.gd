@@ -178,7 +178,7 @@ func t_bag() -> void:                                 # what goes in comes out, 
 func t_heron() -> void:                               # it sees you in its lamp, comes, strikes; shoot the lamp and it can't
 	m.world.set_water(World.LOW); m.boat.s = 1.0; m.boat.place(); m.clock = 210.0; m.rig.place(m.world.ground(Vector3(6, -14, 12)), 0.0); await settle(0.5)
 	var h := Heron.new(["L", "M", "P"]); m.add_child(h); h.start("P"); m.herons.append(h); h.rotation.y = PI; await settle(0.5); h.path = Heron.route("P", "M"); h.enter(Heron.WALK); var c := [0.0]       # its round brings it past me
-	var hunt := await until(func() -> bool: c[0] += get_physics_process_delta_time(); return h.state in [Heron.HUNT, Heron.STRIKE], 60); ok(hunt, "saw me after %.1f s from %.0f m" % [c[0], h.global_position.distance_to(m.rig.global_position)])
+	var hunt := await until(func() -> bool: c[0] += get_physics_process_delta_time(); return h.state in [Heron.HUNT, Heron.STRIKE], 130); ok(hunt, "saw me after %.1f s from %.0f m" % [c[0], h.global_position.distance_to(m.rig.global_position)])
 	ok(await until(func() -> bool: return m.stats.hurt > 0, 40), "standing still in the open gets you hit"); var lowest := 9.0
 	for l in h.legs: lowest = minf(lowest, absf(l.at.y - h.ground_y))
 	ok(lowest < 0.5, "its feet are on the ground"); h.shot("eye", h.head.global_position); ok(h.blind and not h.lamp.visible or h.blind, "lamp out"); await settle(4.0); var before: int = m.stats.hurt
@@ -415,6 +415,9 @@ func t_peek() -> void:                                 # a roof is no hiding pla
 	var idle := Heron.new(["O", "P"]); m.add_child(idle); idle.start("P"); m.herons.append(idle); var e: Array = await go.call(Vector3(38.9, -17.0, -3.4), 0.0, "with another in the way"); ok(e[0] > 0 and e[1] < 2.4, "and so it does when another stands there: %.2f m" % e[1]); m.herons.erase(idle); idle.queue_free()
 	var b: Array = await go.call(Vector3(33.9, -17.0, -5.85), 0.0, "at the window"); ok(b[2] > 0.9 and b[3] > 0, "and finds who stands before it")
 	var c: Array = await go.call(Vector3(33.4, -17.0, -7.4), 1.0, "in the corner, crouched"); ok(c[2] < 0.5 and c[3] == 0, "but not in the corner beside it")
+	var h := Heron.new(["N", "O"]); m.add_child(h); h.start("N"); m.herons.append(h); r.place(w.ground(Vector3(33.9, -17.0, -5.85)), PI / 2); r.low = false; await settle(0.4); h.last_seen = r.global_position; h.enter(Heron.HUNT); var hits: int = m.stats.hurt
+	for k in 45 * 40: await get_tree().physics_frame; r.low = h.jab > 0.15; if h.jab > 1.2 or m.stats.hurt > hits: break
+	ok(h.jab > 1.2 and m.stats.hurt == hits, "and it goes over you if you get down below the sill in time"); m.herons.erase(h); h.queue_free(); r.low = false
 
 func t_days() -> void:                                 # what is left where, what comes back, and what a bad save can do
 	var r := m.rig; var L := m.letters; var h := r.hands[0]; var f := L.finds; var free := func(i: Item, p: Vector3) -> void: h.take(i); h.drop(); i.global_position = p

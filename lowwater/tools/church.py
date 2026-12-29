@@ -115,16 +115,19 @@ def vessel(m, rng, hull):
     """A model boat hung up in thanks, as they do in churches by the water. Hangs from the origin."""
     ring = rot(78, 0, 3) @ np.array([0, 1.08, 0]) - (0, 2.62, 0); m.tube([(0, 0, 0), tuple(ring)], .006, IRONB, METAL, 5, solid=False); m.ball(.013, IRONB, METAL, tuple(ring), seg=8, rings=5, solid=False)
     with m.at((0, -2.62, 0), yaw=78, roll=3):
-        for z in (-.42, .42): m.tube([(0, 1.08, 0), (0, .34, z)], .004, '#8a7a5c', CLOTH, 5, solid=False)
+        for z, x, y in ((-.40, .163, .262), (.40, .128, .288)):            # slung by both sides, from eyes in the rail
+            for s in (-1, 1): m.tube([(0, 1.08, 0), (s * x, y + .022, z)], .0028, '#8a7a5c', CLOTH, 5, solid=False); m.tube([(s * x, y + .012 + .009 * C(a), z + .009 * Sn(a)) for a in np.linspace(0, TAU, 11)], .0020, IRONB, METAL, 5, solid=False); m.ball(.0055, '#8a7a5c', CLOTH, (s * x, y + .024, z), seg=6, rings=4, solid=False)
         hull(m, 1.15, .40, .24, '#a8433a', rng)
         m.box((.012, .10, .74), '#3a3029', WOOD, .003, pos=(0, .00, 0), solid=False)
         m.lathe([(.016, .05), (.010, .98), (0, 1.0)], WOODL, WOOD, 8, solid=False); m.tube([(0, .30, .56), (0, .42, .86)], .008, WOODL, WOOD, 6, solid=False)
         for y, w in ((.40, .50), (.84, .36)): m.tube([(-w / 2, y, .02), (w / 2, y, .02)], .007, WOODL, WOOD, 6, solid=False)
         m.grid(lambda u, v: np.stack([(u - .5) * (.48 - .13 * v), .41 + .42 * v, .03 + .075 * np.sin(v * math.pi) * (1 - .5 * (2 * u - 1) ** 2)], -1), 8, 7, '#e3d8bd', CLOTH, True, solid=False)
-        m.grid(lambda u, v: np.stack([.004 * np.sin(v * 9), .32 + (.62 * (1 - u)) * v + .10 * u, .05 + .78 * u + .001 * v], -1), 7, 5, '#e3d8bd', CLOTH, True, solid=False)
+        stay = lambda t: np.array([0, .973 - .565 * t, .004 + .852 * t]); m.tube([stay(0), stay(1)], .0025, '#5c4a34', CLOTH, 4, solid=False)
+        def jib(u, v): return np.stack([.050 * np.sin(u * math.pi) ** .8 * np.sin(v * math.pi) + 0 * u, .325 + .085 * u + (h_(u) - .325 - .085 * u) * v, .045 + .775 * u + .012 * np.sin(v * math.pi)], -1)          # its luff runs on the stay, its belly is to leeward
+        h_ = lambda u: .973 - .565 * (.055 + .905 * u); m.grid(jib, 10, 8, '#e3d8bd', CLOTH, True, solid=False)
         for s in (-1, 1):
-            for z in (-.14, .02, .16): m.tube([(s * .19, .24, z), (0, .92, 0)], .0025, '#5c4a34', CLOTH, 4, solid=False)
-        m.tris([[(0, .98, 0), (0, .91, 0), (0, .94, -.16)], [(0, .91, 0), (0, .98, 0), (0, .94, -.16)]], [[(1, 0, 0)] * 3, [(-1, 0, 0)] * 3], '#3f6f8f', CLOTH, solid=False)
+            for z in (-.06, -.15, -.24): m.tube([(s * (.197 - .06 * max(0, -z - .15)), .245, z), (0, .92, -.006)], .0022, '#5c4a34', CLOTH, 4, solid=False); m.box((.010, .016, .012), WOODD, WOOD, .002, pos=(s * (.199 - .06 * max(0, -z - .15)), .250, z), solid=False)          # shrouds stand behind the mast, and leave the sail alone
+        m.grid(lambda u, v: np.stack([.014 * np.sin(u * 7) * u, .945 + (v - .5) * .055 * (1 - .92 * u), .012 + .17 * u], -1), 8, 2, '#3f6f8f', CLOTH, True, solid=False)          # one wind for sail and pennant
 
 
 def skin(m, V, color, kind=STONE, crease=40, wrap=True, ends=(0, 0), across=True):

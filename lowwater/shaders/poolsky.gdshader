@@ -12,7 +12,7 @@ void vertex() {
 void fragment() {
 	vec3 eye = (INV_VIEW_MATRIX * vec4(EYE_OFFSET, 1.0)).xyz, v = normalize(eye - at), wp = at - v * 0.027 / max(v.y, 0.01);          // the sheet lies a little above the stones; the pool is on them
 	vec2 q = (wp.xz + vec2(62.0, 98.0)) / vec2(124.0, 162.0); vec2 h = texelFetch(g_touch, ivec2(q * vec2(2480.0, 3240.0)), 0).ba;
-	float on = smoothstep(0.06, 0.04, abs(wp.y + 30.0 - dot(h, vec2(65280.0, 255.0)) * 40.0 / 65535.0)) * smoothstep(0.35, -0.1, wp.y - g_wet) * smoothstep(0.0, -0.12, g_water - wp.y);          // only where there is a street to lie on
+	float on = smoothstep(0.06, 0.04, abs(wp.y + 30.0 - dot(h, vec2(65280.0, 255.0)) * 40.0 / 65535.0)) * smoothstep(0.0, -0.12, g_water - wp.y) * street(wp);          // only where there is a street to lie on. A street that has dried keeps its pools
 	on *= smoothstep(0.35, 0.80, texture(g_touch, q).r);          // a wall's own foot is a little too low to be mirrored
 	float low = basin(wp.xz, wp.y), fw = min(distance(eye, wp) * 0.0005 / max(v.y, 0.02), 0.05); on *= smoothstep(-0.001, -0.009 - fw, low);          // a finger's breadth inside the reflections' own edge
 	if (on < 0.004) discard;

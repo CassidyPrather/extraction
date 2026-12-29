@@ -289,7 +289,7 @@ func _physics_process(d: float) -> void:
 func lake(d: float) -> void:
 	if rig.busy or boat.aboard: swim = 0.0; return
 	var deep := world.water - rig.global_position.y
-	swim = swim + d if deep > rig.draught() - 0.1 else maxf(swim - d, 0.0)
+	swim = swim + d if deep > rig.draught() - 0.1 else maxf(swim - d, 0.0); if swim > 2.5 and fmod(swim, 2.1) < d: Sound.at("strain", rig.head(), swim - 11.0); Sound.at("dip", rig.head(), swim - 9.0); for h in rig.hands: h.buzz(0.05 * swim, 0.12)          # you hear yourself tire
 	if swim > 0.3 and rig.global_position.distance_to(boat.global_position) < 4.6 and boat.floats(): haul()
 	elif swim > 9.0:
 		if clock < 0.0 or clock > 730: wait = -1.0; boat.go_home(); pulled_out(self, Vector3(0, 1.3, -86), PI, 2.0)      # washed up at home, and the boat with you

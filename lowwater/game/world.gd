@@ -105,9 +105,9 @@ func _ready() -> void:
 		var x_ := a[0].direction_to(a[1]); var y_ := a[0].direction_to(a[3]); g_.transform = Transform3D(Basis(x_, y_, x_.cross(y_)), (a[0] + a[2]) * 0.5)
 	mirror = ShaderMaterial.new(); mirror.shader = load("res://shaders/mirror.gdshader"); mirror.render_priority = 2; mirror.set_shader_parameter("depth_only", false)
 	for y: float in STREETS:          # and the sky in the pools, wherever none of the town is
-		var o := MeshInstance3D.new(); var f := PlaneMesh.new(); var z: Vector2 = STREETS[y]; f.size = Vector2(83.0, z.y - z.x); o.mesh = f; o.position = Vector3(5.5, y + 0.03, (z.x + z.y) * 0.5); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var o := MeshInstance3D.new(); var f := PlaneMesh.new(); var z: Vector2 = STREETS[y]; f.size = Vector2(84.0, z.y - z.x + 1.0); o.mesh = f; o.position = Vector3(5.5, y + 0.03, (z.x + z.y) * 0.5); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var s_ := ShaderMaterial.new(); s_.shader = load("res://shaders/poolsky.gdshader"); s_.render_priority = 2; o.material_override = s_; add_child(o)
-	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = -1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
+	depth = ShaderMaterial.new(); depth.shader = load("res://shaders/mirror_depth.gdshader"); depth.render_priority = -1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
 	var both := StandardMaterial3D.new(); both.cull_mode = BaseMaterial3D.CULL_DISABLED; both.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; var film := ShaderMaterial.new(); film.shader = load("res://shaders/sits.gdshader"); film.set_shader_parameter("taken", load("res://build/sits.res")); film.render_priority = -2          # before the lake and what is mirrored in it
 	for f in ResourceLoader.list_directory("res://build"):
 		if f.begins_with("sits.") and f != "sits.res": var q := MeshInstance3D.new(); q.mesh = load("res://build/" + f); q.material_override = film; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visibility_range_end = 17.0; add_child(q); q.name = f.replace(".", "_"); continue

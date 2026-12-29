@@ -79,7 +79,8 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
 
 
 def toy(m, L, B, H, color, trim=WOODL):
-    """The same lines, plainly: the little ship in the church."""
+    """The same lines, plainly: the little ship in the church, its timbers as thin as it is short."""
+    k = L * .14
     def sec(u, v, o=0.0):
         s = u * 2 - 1
         beam = (B / 2 - o) * np.power(np.clip(1 - np.abs(s) ** 2.4 * np.where(s > 0, 1, .55), 0, 1), .75)
@@ -89,22 +90,22 @@ def toy(m, L, B, H, color, trim=WOODL):
         y = keel + o + (sheer - keel - o) * np.abs(th) ** 2.3
         return np.stack([x, y, s * (L / 2 - o)], -1)
     m.grid(lambda u, v: sec(u, v), 20, 14, color, WOOD)
-    m.grid(lambda u, v: sec(u, 1 - v, .05), 20, 14, lambda V: rgb(WOODL) * (.80 + .34 * ((np.floor(V[..., 1:2] / .1) * .381) % 1)), WOOD)
+    m.grid(lambda u, v: sec(u, 1 - v, .05 * k), 20, 14, lambda V: rgb(WOODL) * (.80 + .34 * ((np.floor(V[..., 1:2] / .1 / k) * .381) % 1)), WOOD)
     for i, s in ((-2, 1), (-1, -1)):                 # planking faces out, lining faces in
         c = m.point((0, H * .9, 0)); R = m.stack[-1][0]; q = (m.P[i] - c) @ R * (1, 1, .05)
         m.N[i] = m.N[i] * np.sign(((m.N[i] @ R) * q).sum(-1, keepdims=True) + 1e-9) * s
     for v in (0.0, 1.0):
-        u = np.linspace(0, 1, 21); p = sec(u, np.full(21, v)); m.tube(p, .05, trim, WOOD, 6, solid=False)
+        u = np.linspace(0, 1, 21); p = sec(u, np.full(21, v)); m.tube(p, .05 * k, trim, WOOD, 8, solid=False)
     e = sec(np.zeros(17), np.linspace(0, 1, 17)); e[:, 1] = np.minimum(e[:, 1], H * 1.03); w = [q for q in e if q[1] < H * 1.02]        # the stern board
-    for dz, c, s in ((0, color, -1), (.05, WOODL, 1)):
+    for dz, c, s in ((0, color, -1), (.05 * k, WOODL, 1)):
         for a, b in zip(e, e[1:]): m.tris([[a + (0, 0, dz), b + (0, 0, dz), (0, H * 1.03, e[0][2] + dz)]], [[(0, 0, s)] * 3], c, WOOD, solid=False)
-    m.box((e[:, 0].max() * 2, .06, .11), trim, WOOD, .015, pos=(0, H * 1.04, e[0][2] + .025), solid=False)
+    m.box((e[:, 0].max() * 2, .06 * k, .11 * k), trim, WOOD, .015 * k, pos=(0, H * 1.04, e[0][2] + .025 * k), solid=False)
     for (v0) in (.1, .2, .8, .9):
-        u = np.linspace(.02, .98, 21); p = sec(u, np.full(21, v0), -.01); m.tube(p, .022, color, WOOD, 5, solid=False)
+        u = np.linspace(.02, .98, 21); p = sec(u, np.full(21, v0), -.002); m.tube(p, .022 * k, color, WOOD, 5, solid=False)
     for z, y in ((-L * .27, .62), (L * .06, .62), (L * .3, .72)):
         hw = B / 2 * (1 - abs(2 * z / L) ** 2.4) ** .75
-        m.box((hw * 1.75, .05, .28), trim, WOOD, .015, pos=(0, H * y, z))
-    for i in range(7):
-        z = -L * .36 + i * L * .115; s = 2 * z / L; hw = (B / 2 - .06) * (1 - abs(s) ** 2.4 * (1 if s > 0 else .55)) ** .75
+        m.box((hw * 1.75, .05 * k, .28 * k), trim, WOOD, .015 * k, pos=(0, H * y, z))
+    for i in range(11):
+        z = -L * .39 + i * L * .076; s = 2 * z / L; hw = (B / 2 - .06 * k) * (1 - abs(s) ** 2.4 * (1 if s > 0 else .55)) ** .75
         a = np.linspace(-1, 1, 9)
-        m.tube([(hw * np.sign(q) * abs(q) ** .75, .06 + .1 * s * s * H + (H * .97) * abs(q) ** 2.3, z) for q in a], .025, WOODC, WOOD, 5, solid=False)
+        m.tube([(hw * np.sign(q) * abs(q) ** .75, .06 * k + .1 * s * s * H + (H * .97) * abs(q) ** 2.3, z) for q in a], .025 * k, WOODC, WOOD, 6, solid=False)

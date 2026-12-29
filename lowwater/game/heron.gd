@@ -262,8 +262,8 @@ func off(p: Vector3) -> float: return absf(wrapf(atan2(global_position.x - p.x, 
 func strike(p: Vector3) -> void: due = Vector3.INF; strike_at = p; enter(STRIKE); rush = Vector2(p.x - global_position.x, p.z - global_position.z).length() > 4.8 and clear_to(p)
 
 ## Did the beak touch? You are as wide as your shoulders, and as tall as you stand.
-func reached(rig: Rig) -> bool:
-	var a := head.global_transform * Vector3(0, -0.30, -0.4); var b := head.global_transform * BEAK; var q := Geometry3D.get_closest_points_between_segments(a, b, rig.global_position + Vector3.UP * 0.2, rig.head() + Vector3.UP * 0.1); return q[0].distance_to(q[1]) < 0.55
+func reached(rig: Rig) -> bool:          # through a window it goes over the head of whoever is down below the sill
+	var a := head.global_transform * Vector3(0, -0.30, -0.4); var b := head.global_transform * BEAK; var q := Geometry3D.get_closest_points_between_segments(a, b, rig.global_position + Vector3.UP * 0.2, rig.head() + Vector3.UP * (-0.2 if state == PEEK else 0.1)); return q[0].distance_to(q[1]) < 0.55
 
 func look_for(d: float) -> void:
 	sees = false; sulk -= d

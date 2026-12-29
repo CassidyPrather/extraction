@@ -177,7 +177,7 @@ func follow() -> void:
 var shove := 0.0
 func step_up(from: Vector3, go: Vector3, d: float) -> void:
 	var on := go.normalized(); if (global_position - from).dot(on) > go.length() * d * 0.4 or absf(global_position.y - from.y) > 0.02: shove = 0.0; return
-	shove += d if d < 1.0 else 0.0; var at := global_transform; var b := Main.it.boat; var up := Vector3.UP * (0.92 if shove > 0.3 and b.aground and global_position.distance_to(b.global_position) < 3.2 else 0.30); if test_move(at, up): return
+	shove += d if d < 1.0 else 0.0; var at := global_transform; var b := Main.it.boat; var up := Vector3.UP * (0.92 if shove > 0.3 and b.aground and global_position.distance_to(b.global_position) < 3.2 else 0.30); if not is_on_wall() or get_wall_normal().dot(on) > -0.2 or test_move(at, up): return          # with nothing in the way you are only setting off uphill
 	at.origin += up; var fwd := on * 0.13; if test_move(at, fwd): return
 	at.origin += fwd; var hit := KinematicCollision3D.new(); if not test_move(at, -up, hit): return
 	var rise := at.origin.y + hit.get_travel().y - global_position.y; if rise < 0.03 or hit.get_normal().y < 0.7: return

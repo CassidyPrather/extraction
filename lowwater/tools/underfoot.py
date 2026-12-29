@@ -309,7 +309,7 @@ def drawer(m, rng):
 
 def dish(m, rng, r=.115, c='#dcd6c6', rim='#3a5f73'):
     """An enamel plate, as in props, for a street: a coloured edge, a lip and a well."""
-    for a, k in (([(r * .60, .001), (r * .72, .0125), (r * .97, .0195)], c), ([(r * .965, .0192), (r * 1.004, .0212), (r * .935, .0212)], rim), ([(r * .935, .0208), (r * .70, .0120), (r * .60, .0070), (0, .0066)], c)): m.lathe(a, k, METAL, 20, arc=359.99, flip=True if a[0][0] > a[-1][0] else None)
+    for a, k in (([(r * .60, .001), (r * .72, .0125), (r * .97, .0195)], c), ([(r * .965, .0192), (r * 1.004, .0212), (r * .935, .0212)], rim), ([(r * .935, .0208), (r * .70, .0120), (r * .60, .0070), (0, .0066)], c)): m.lathe(a, k, METAL, 20, arc=359.99, flip=False if a[0][0] > a[-1][0] else None)
 
 def spoon(m, rng, bent=0):
     """A tinned spoon lying in its hollow; or one that has been under a wheel."""

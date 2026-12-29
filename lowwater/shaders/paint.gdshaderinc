@@ -475,3 +475,23 @@ vec4 air(vec3 wp, vec3 eye) {
 	float t = 1.0 - (1.0 - w) * (1.0 - f);
 	return vec4((wc * w * (1.0 - f) + fc * f) / max(t, 1e-4) * g_out, t);
 }
+
+// The lake's face: how it heaves, and what it gives back of the sky. One for the lake itself and for the gaps in what is mirrored in it, or the gaps would show.
+vec2 lake_swell(vec3 wp, float L) {
+	vec2 at = wp.xz - vec2(0.6, 0.0) * TIME * smoothstep(-24.0, -26.5, g_water);          // when it is only a river again, it runs, and to the dam
+	vec2 a = texture(g_noise, at * 0.021 + TIME * vec2(0.004, 0.002)).rg + texture(g_noise, at * 0.083 - TIME * vec2(0.007, 0.010)).gb - 1.0;
+	a += (texture(g_noise, at * 0.41 + TIME * vec2(0.02, -0.013)).rg - 0.5) * 0.9 * exp(-L * 0.03);
+	return a;
+}
+vec4 lake_face(vec3 wp, vec3 v, float L) {
+	vec2 a = lake_swell(wp, L);
+	float calm = texture(g_noise, wp.xz * 0.0035 + 0.2).r;
+	vec3 n = normalize(vec3(a.x, 1.0 / (0.35 * mix(0.05, 0.20, smoothstep(0.35, 0.8, calm)) / (1.0 + L * 0.004)), a.y));
+	float nv = clamp(abs(dot(n, v)), 0.0, 1.0);
+	float f = 0.03 + 0.97 * pow(1.0 - nv, 4.2);
+	vec3 r = reflect(-v, n); r.y = abs(r.y);
+	vec3 c = sky_color(r, 1.0);
+	c += g_glow * pow(max(dot(r, g_sun), 0.0), 420.0) * 5.0;
+	vec4 fg = air(wp + vec3(0.0, 0.01, 0.0), wp + v * L);
+	return vec4(mix(c * g_out, fg.rgb, fg.a), clamp(f + 0.05, 0.0, 1.0));
+}

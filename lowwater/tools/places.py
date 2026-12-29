@@ -107,20 +107,26 @@ def timetable(m, rng, w=.40, h=.55):
 def trough(m, rng, W=2.0, D=.60, H=.55):
     """Cut from one stone. The lip is worn where the horses' necks went, and it still catches what the wall lets go."""
     r = own(rng); t, c = .10, tint(STN, r, .9, 1.0); lip = lambda x: -.030 * np.exp(-((x + .35) / .30) ** 2) - .020 * np.exp(-((x - .50) / .26) ** 2)
-    def side(L, sag):
-        def f(u, v): q = np.array([(-t / 2, .22), (-t / 2, H - .03), (-t / 2 + .022, H), (t / 2 - .022, H), (t / 2, H - .03), (t / 2, .0)])[np.round(v * 5).astype(int)]; x = (u - .5) * L; return np.stack([x, q[..., 1] + (sag * lip(x) * (q[..., 1] > H * .8)), q[..., 0]], -1)
-        m.grid(f, 24, 5, lambda V: c * (.86 + .28 * fbm(V * 5, 3))[..., None], STONE, solid=False); pr.point_out(m, (0, H / 2, 0))
-    for yaw, L, off, sag in ((0, W, D / 2 - t / 2, 1), (180, W, D / 2 - t / 2, 0), (90, D, W / 2 - t / 2, 0), (-90, D, W / 2 - t / 2, 0)):
-        with m.at(yaw=yaw), m.at((0, 0, off)): side(L, sag)
+    prof = np.array([(0, .070), (0, H * .5), (0, H - .03), (.022, H), (t - .022, H), (t, H - .03), (t, .22)])          # how far in from the outside, how high
+    for yaw, L, B, sag in ((0, W, D, 1), (180, W, D, 0), (90, D, W, 0), (-90, D, W, 0)):          # one stone: each side runs into the next along the mitre
+        cy, sy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        def f(u, v):
+            q = prof[np.round(v * 6).astype(int)]; x = (np.sin((u - .5) * math.pi) * .5) * (L - 2 * q[..., 0]); z = B / 2 - q[..., 0]; y = q[..., 1]; up = np.clip((y - H * .8) / (H * .12), 0, 1); X, Z = x * cy + z * sy, z * cy - x * sy
+            y = y + up * (sag * lip(x) * (1 - np.clip(np.abs(2 * x / L), 0, 1) ** 8) - .052 * np.clip(1.25 - np.hypot(X - W / 2, Z - D / 2) / .080 - .5 * noise(np.stack([X * 40, y * 40, Z * 40], -1)), 0, 1)); return np.stack([x, y, z], -1)          # and one corner a cart has been at
+        with m.at(yaw=yaw): m.grid(f, 34, 6, lambda V: c * (.86 + .28 * fbm(V * 5, 3))[..., None], STONE, solid=False)
+        if m.N[-1].mean((0, 1)) @ (m.stack[-1][0] @ np.array([0, 1, 0])) < 0: m.N[-1] = -m.N[-1]          # the rim at least looks up
+    m.quad((-W / 2, .070, -D / 2), (W / 2, .070, -D / 2), (W / 2, .070, D / 2), (-W / 2, .070, D / 2), c * .6, STONE, (0, -1, 0), solid=False)
     m.box((W, H, D), c, STONE, pos=(0, H / 2, 0)); pr.drop(m, .02); m.quad((-W / 2 + t, .23, D / 2 - t), (W / 2 - t, .23, D / 2 - t), (W / 2 - t, .23, -D / 2 + t), (-W / 2 + t, .23, -D / 2 + t), c * .5, STONE, (0, 1, 0), solid=False)
+    with m.at((W / 2 - .001, .262, -.09), roll=-90): m.lathe([(.034, 0), (.034, .003), (.026, .005)], c * .42, STONE, 16, solid=False); pr.turned(m, [(.0215, 0), (.0215, .030), (.0190, .036), (0, .037)], pr.OAK, 14, solid=False)          # the plug it was emptied by
     silt(m, -W / 2 + t, -D / 2 + t, W / 2 - t, D / 2 - t, r, .05, 'lb', 14, .0, y=.24)
     for x in (-W / 2 + .30, W / 2 - .30): m.box((.26, .10, D + .10), tint(STN2, r), STONE, .025, pos=(x, .02, 0), solid=False)
 
 
 def tub(m, rng, s=2.1):
     with m.at(scale=s): pr.bucket(m, rng, bail=False)
-    for a in (0, math.pi):                                    # two staves left long, and a hole through each to lift it by
-        with m.at((math.cos(a) * .1330 * s, .24 * s, math.sin(a) * .1330 * s), yaw=-math.degrees(a) + 90): m.box((.105, .085, .020), tint(OAK, rng, .85, 1.05), WOOD, .008, pos=(0, .036, 0), solid=False, fine=True); [m.quad((-.024, .028, q * .0106), (.024, .028, q * .0106), (.024, .054, q * .0106), (-.024, .054, q * .0106), '#1d1712', PLAIN, (0, 0, q), solid=False) for q in (-1, 1)]
+    R = lambda y: (.105 + .035 * y / .24) * s; w, y0, y1, k = .0345 * s, .2360 * s, .2850 * s, .0095 * s; arc = lambda x, y, a: [(x + k * math.cos(q), y + k * math.sin(q)) for q in np.linspace(a, a + math.pi / 2, 5)]
+    for i in (0, 6):                                          # two staves left long, and a hole through each to lift it by
+        a = (i + .5) * TAU / 12; pr.holed(m, [(-w, y0), (w, y0), *arc(w - k, y1 - k, 0), *arc(-w + k, y1 - k, math.pi / 2)], (0, .2625 * s), .0205 * s, .0070 * s, lambda x, y, q, a=a: ((R(y) - .007 * s + q * .007 * s) * np.cos(a - x / R(y)), y, (R(y) - .007 * s + q * .007 * s) * np.sin(a - x / R(y))), tint(OAK, rng, .85, 1.05), WOOD, True)
 
 
 def linen(m, r, W, D, h, c, wob=60):
@@ -186,9 +192,14 @@ def lantern_wheel(m, L=.35, c=WOODC):
 
 def crown(m):
     """The wheel at the top of a mill's great shaft, pegs upward, for whatever else wants turning."""
-    m.lathe([(.66, 0), (.81, 0), (.81, .12), (.66, .12), (.66, 0)], WOODL, WOOD, 40, solid=False)
+    for k in range(2):                                        # the rim: two layers of sawn felloes, each across the other's joints, pegged together
+        for i in range(6):
+            a = (i + .5 * k) * TAU / 6
+            with m.at((0, .030 + .060 * k, 0)): pr.felloe(m, .66, .81, .0592, a + .0025, a + TAU / 6 - .0025, tint(WOODL, np.random.default_rng(40 + i + 6 * k), .84, 1.06), kind=WOOD)
+            for q in (-.055, .055):
+                for r_ in (.695, .785): m.lathe([(.0095, .1195), (.0095, .1218), (.0070, .1228), (0, .1228)], WOODD, WOOD, 8, solid=False) if k else m.lathe([(.0095, .0005), (.0095, -.0022), (0, -.0024)], WOODD, WOOD, 8, solid=False); m.P[-1] = m.P[-1] + m.stack[-1][0] @ np.array([r_ * math.cos(a + q), 0, r_ * math.sin(a + q)])
     for i in range(37):
-        with m.at(yaw=(i + .5) * 360 / 37): m.box((.10, .26, .055), WOODD, WOOD, .010, pos=(.74, .165, 0), solid=False, fine=True)
+        with m.at(yaw=(i + .5) * 360 / 37): m.box((.10, .175, .055), WOODD, WOOD, .010, pos=(.74, .2075, 0), solid=False, fine=True); m.box((.062, .034, .036), WOODD, WOOD, .003, pos=(.74, -.0165, 0), solid=False, fine=True); m.box((.088, .010, .010), WOODL, WOOD, .002, pos=(.74, -.0062, 0), solid=False, fine=True)          # a peg, its tail through the rim, and a pin across that
     for i in range(3):
         with m.at(yaw=i * 60 + 20): m.box((1.42, .09, .11), WOODC, WOOD, .012, pos=(0, .06, 0), solid=False, fine=True)
     m.lathe([(.10, -.03), (.17, -.02), (.17, .15), (.10, .16)], IRONB, METAL, 16, solid=False)
@@ -242,8 +253,10 @@ def globes(m, rng, W=1.0, cs=('#a8402f', '#2f7d5a')):
 def trestle(m, rng, W=1.62, H=.62):
     r = own(rng); c = '#8f7b63'; m.box((W, .10, .09), tint(c, r), WOOD, .010, pos=(0, H - .05, 0), solid=True, fine=True)
     for x in (-W / 2 + .10, W / 2 - .10):
-        for s in (-1, 1): beam(m, (x * 1.10, 0, s * .23), (x, H - .03, s * .035), .055, .055, c, r)
-        beam(m, (x * 1.06, .22, -.17), (x * 1.06, .22, .17), .030, .05, c, r)
+        for s in (-1, 1):                                     # let into the side of the beam and bolted; cut level where it stands
+            h = H - .012; kx, kz = -x * .10 / h, -s * .171 / h; m.box((.055, h, .058), tint(c, r), WOOD, .006, pos=(0, h / 2, 0), solid=False, fine=True); Rm = m.stack[-1][0]; q = pr.local(m, len(m.P) - 1); m.P[-1] = m.P[-1] + np.stack([x * 1.10 + kx * q[..., 1], 0 * q[..., 1], s * .230 + kz * q[..., 1]], -1) @ Rm.T
+            n = m.N[-1] @ Rm; n = np.stack([n[..., 0], n[..., 1] - kx * n[..., 0] - kz * n[..., 2], n[..., 2]], -1); m.N[-1] = norm(n) @ Rm.T; pr.nail(m, (x * 1.008, H - .052, s * .0905), 2, s, .012, '#5c6266')
+        beam(m, (x * 1.06, .22, -.172), (x * 1.06, .22, .172), .030, .05, c, r)
 
 
 def upturned(m, rng, L, B, H, color, hull):

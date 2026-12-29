@@ -104,7 +104,7 @@ def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK, room=9.,
                 ang = rng.choice([4, 9, 16, 38]) if rng.random() < 0.8 else 150
                 with m.at((sx * (w / 2 + 0.06), 0, 0.09), yaw=-sx * ang, roll=rng.normal(0, 1.2)):
                     sw = min(w / 2 + .05, room - w / 2 - .075)          # wide enough to meet when they're shut
-                    pr.shutter(m, sx, sw, h, shut, rng)
+                    j = len(m.P); pr.shutter(m, sx, sw, h, shut, rng); STIFF.append((m, j, len(m.P), m.point((0, 0, 0)), m.point((0, h, 0))))
         m.solid = s
 
 
@@ -419,7 +419,9 @@ def cling(m, start, fitted, bend):
     thin = [i for i in np.flatnonzero(on) if len(m.P[i]) and m.K[i][0] not in (WEED,)]; near = {i: behind(i)[1] for i in thin}
     for i in thin:
         if near[i].max() < .07: q = Mesh(); [getattr(q, k).append(getattr(m, k)[i]) for k in 'PNCKSG']; q.refine(0, lambda k: .30); [getattr(m, k).__setitem__(i, getattr(q, k)[0]) for k in 'PNCKSG']
-    got = {i: behind(i) for i in thin}; m.warp(bend, start); B = np.concatenate([m.P[i] for i in base])[keep]; A = A[keep]
+    got = {i: behind(i) for i in thin}; firm = [(m.P[i], i, a, b) for w, j, e, a, b in STIFF if w is m and j >= start for i in range(j, e)]; m.warp(bend, start)
+    for p, i, a, b in firm: t = np.clip((p[..., 1] - a[1]) / (b[1] - a[1]), 0, 1)[..., None]; q = bend(np.array([a, b])) - (a, b); m.P[i] = p + q[0] * (1 - t) + q[1] * t          # a shutter hangs from its hinges and stays flat: bent slat by slat, they part from its posts
+    B = np.concatenate([m.P[i] for i in base])[keep]; A = A[keep]
     for i, (p, d, t) in got.items():
         ok = t >= 0
         if not ok.any(): continue
@@ -427,6 +429,7 @@ def cling(m, start, fitted, bend):
         off = np.zeros((len(p), 3)); off[ok] = f[:, 0] * (1 - v - w)[:, None] + f[:, 1] * v[:, None] + f[:, 2] * w[:, None] - bend(q); off[~ok] = off[ok].mean(0); m.P[i] = m.P[i] + off.reshape(m.P[i].shape)
 
 
+STIFF = []               # shutters: whose, which pieces, and the two ends of the hinge
 WINS = {}                # of the house being built: where along each side the ground floor's windows are
 MARKS = {'cupboards': [], 'finds': {}, 'lamps': [], 'rooms': {}, 'odds': {}}
 LOOSE = {'plate': 'dish', 'tinplate': 'loaftin', 'balsam': 'balsam', 'mug': 'cup2'}          # what isn't fixed to the table: the game makes these, and you can have them
@@ -1882,7 +1885,7 @@ def plainer(P, N, err):
     return first[fewer(i, np.ascontiguousarray(p[first], np.float32), np.ascontiguousarray(n[first], np.float32), np.full(3, .004), err).astype(int)]
 
 
-STOUT = dict(lamp=.005, barrel=.02, well=.02, crate=.02, trestle=.02, sign=.02, dial=.003)          # and how plain it may get there, in metres
+STOUT = dict(lamp=.005, barrel=.02, well=.02, crate=.008, trestle=.02, sign=.02, dial=.003)          # and how plain it may get there, in metres
 
 def lite(built):
     """The town twice more, without weed or trim: `lite` shows in the pools, `cast` is shape alone and stops the sun."""
