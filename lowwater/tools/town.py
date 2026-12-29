@@ -216,7 +216,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
           ridge='x', holes=(), chimney=True, balcony=False, sign=None, sh=2.9, door_color=None, back=True, ad=None, name=None):
     """Front faces local +z. `door` is where along the front, 0..1, or None."""
     rng = np.random.default_rng(seed)
-    start = len(m.P)
+    start = len(m.P); fitted = []
     c0 = len(m.col); old = {k: {n: list(v) for n, v in MARKS[k].items()} for k in ('finds', 'rooms', 'odds')}
     MARKS.setdefault('lots', []).append([x, z, base, w, d, yaw, seed])
     H = n * sh; T = .35
@@ -279,8 +279,8 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                         if len(got) == 2: break
                     if side == 2 and ad: ad(m, L, sh, H, wall)
                     if side == 0 and name: pr.house_name(m, L, sh, wall, name)
-                    fronts.dress(m, side, L, H, n, sh, seed, ops, wins, dx, wall, lambda x_, z_: float(lies(*m.point((x_, 0, z_))[[0, 2]], False)) - base, lambda p, k_, l_, r_: weeds(m, p, r_, k_, l_, .03, hang=True), ridge, inside, balcony, sign, ad, name)
-                    gables.dress(m, side, L, H, n, sh, seed, ops, xs, bald, ridge, back, inside, ad, wall)
+                    put = len(m.P); fronts.dress(m, side, L, H, n, sh, seed, ops, wins, dx, wall, lambda x_, z_: float(lies(*m.point((x_, 0, z_))[[0, 2]], False)) - base, lambda p, k_, l_, r_: weeds(m, p, r_, k_, l_, .03, hang=True), ridge, inside, balcony, sign, ad, name)
+                    gables.dress(m, side, L, H, n, sh, seed, ops, xs, bald, ridge, back, inside, ad, wall); fitted.append((put, len(m.P)))
         m.box((w + .30, 3.4, d + .30), STN2, ASHLAR, .02, pos=(0, -1.712, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
         quoins(m, w, d, H)
         # floors and what is in them
@@ -292,7 +292,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
             if inside:
                 pr.drop(m)
                 if inside in ('bakery', 'apothecary'): boards(Mesh(), *q, int(d / .21), rng, WOODL); m.quad(*(np.array(q) - (0, .008, 0)), '#5d4c36', STONE, (0, 1, 0), solid=False); tiled(m, inside, 2 * u, 2 * v, f * sh + .03)          # an oven stands on no boards, and a chemist wants a floor to be washed
-                else: boards(m, *q, int(d / .21), rng, WOODL)
+                else: boards(m, *q, int(d / .21), rng, WOODL, .0055)          # the ground under it comes within a finger of the boards
         if inside and roof:                              # a plate on the wall head, up to the tiles, so no daylight comes in under the eaves
             for s in (-1, 1): m.box(((w - .1, .17, .21) if ridge == 'x' else (.21, .17, d - .1)), WOODD, WOOD, .015, pos=((0, H + .035, s * (d / 2 - .305)) if ridge == 'x' else (s * (w / 2 - .305), H + .035, 0)), solid=False)          # no taller, or it comes out through the tiles
             with m.at((0, H, 0), yaw=0 if ridge == 'x' else 90):        # and a timber up each rake
@@ -380,11 +380,34 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
         q += w1 * np.clip(hh / 1.5, 0, 1)[:, None]
         q[:, 0] += lean[0] * hh; q[:, 2] += lean[1] * hh
         return q
-    m.refine(start, lambda k: {PLASTER: .6 if inside else 1.3, STONE: 1.4, WOOD: 2. if inside else None, PLAIN: 1. if inside else None}.get(int(k)), DARK); m.warp(bend, start)
+    m.refine(start, lambda k: {PLASTER: .6 if inside else 1.3, STONE: 1.4, WOOD: 2. if inside else None, PLAIN: 1. if inside else None}.get(int(k)), DARK); cling(m, start, fitted, bend)
     for k in old:
         for n, v in MARKS[k].items():
             if old[k].get(n) != v: v[:3] = map(float, bend(np.array([v[:3]]))[0])
     for i in range(c0, len(m.col)): m.col[i] = bend(m.col[i].reshape(-1, 3)).reshape(-1, 3, 3)
+
+
+def cling(m, start, fitted, bend):
+    """Bend a house, and see that what is screwed to its walls stays on them. Between two of its corners a bent wall is drawn straight, up to a centimetre off
+    the true curve, and a street sign that follows the curve goes half under. So each corner of a fitting moves as the wall behind it does."""
+    on = np.zeros(len(m.P), bool)
+    for a, b in fitted: on[a:b] = True
+    base = [i for i in range(start, len(m.P)) if not on[i] and len(m.P[i]) and int(m.K[i][0]) in (PLASTER, STONE, ASHLAR)]; n = [len(m.P[i]) for i in base]; A = np.concatenate([m.P[i] for i in base]); N = np.concatenate([m.N[i] for i in base]).mean(1)
+    keep = (np.linalg.norm(np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]), axis=1) > .02) & (np.abs(N[:, 1]) < .3); A32 = A[keep].astype('f4'); s = rs.EmbreeScene(); TriangleMesh(s, A32)
+    def behind(i):          # for each corner: which piece of wall, where on it, and how far
+        p = m.P[i].reshape(-1, 3); best = np.full(len(p), .30); tri = np.full(len(p), -1)
+        for d in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)):
+            h = s.run((p - np.array(d) * .002).astype('f4'), np.tile(np.array(d, 'f4'), (len(p), 1)), output=1); k = (h['primID'] >= 0) & (h['tfar'] < best); best[k], tri[k] = h['tfar'][k], h['primID'][k]
+        return p, best, tri
+    thin = [i for i in np.flatnonzero(on) if len(m.P[i]) and m.K[i][0] not in (WEED,)]; near = {i: behind(i)[1] for i in thin}
+    for i in thin:
+        if near[i].max() < .07: q = Mesh(); [getattr(q, k).append(getattr(m, k)[i]) for k in 'PNCKSG']; q.refine(0, lambda k: .30); [getattr(m, k).__setitem__(i, getattr(q, k)[0]) for k in 'PNCKSG']
+    got = {i: behind(i) for i in thin}; m.warp(bend, start); B = np.concatenate([m.P[i] for i in base])[keep]; A = A[keep]
+    for i, (p, d, t) in got.items():
+        ok = t >= 0
+        if not ok.any(): continue
+        a, b, c = A[t[ok]].transpose(1, 0, 2); n_ = np.cross(b - a, c - a); L = (n_ * n_).sum(1); q = p[ok] - n_ * (((p[ok] - a) * n_).sum(1) / L)[:, None]; v = np.clip((np.cross(c - a, q - a) * -n_).sum(1) / L, 0, 1); w = np.clip((np.cross(b - a, q - a) * n_).sum(1) / L, 0, 1); f = B[t[ok]]
+        off = np.zeros((len(p), 3)); off[ok] = f[:, 0] * (1 - v - w)[:, None] + f[:, 1] * v[:, None] + f[:, 2] * w[:, None] - bend(q); off[~ok] = off[ok].mean(0); m.P[i] = m.P[i] + off.reshape(m.P[i].shape)
 
 
 WINS = {}                # of the house being built: where along each side the ground floor's windows are
@@ -1869,7 +1892,7 @@ def lite(built):
                 for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(m, l).append(x[w].reshape(-1, *x.shape[1:]))
             # for the sun, what is made of many small faces is drawn with fewer: only leave some out and light gets in
             ends = np.cumsum([0] + [len(p) for p in src.P]); keep = []
-            no = getattr(src, 'shadeless', ()); thin = {j for t, i, e in src.tags if t == 'chair' and n == 'props' for j in range(i, e)}          # these stand in the sun
+            no = getattr(src, 'shadeless', ()); thin = {j for t, i, e in src.tags if t in ('chair', 'lamp') and n == 'props' for j in range(i, e) if t != 'lamp' or a[ends[j]:ends[j + 1]].sum() > .004}          # these stand in the sun; and a lamp's hood stands on its sooty glass
             for j, (i, e) in enumerate(zip(ends, ends[1:])):
                 if j not in thin and (j in no and (K[i] != PLASTER or a[i:e].sum() < .5) or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16)): continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))

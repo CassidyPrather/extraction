@@ -9,6 +9,7 @@ uniform bool depth_only = false;
 uniform bool pools = false;            // reflect in the pools on a street at height `level`, not in the lake
 instance uniform float level = 0.0;
 instance uniform float there = 1.0;     // fades in and out with the water
+instance uniform float flooded = 0.0;      // 1: a flooded room in its own floor of water
 instance uniform float front = 1.0;     // 1.02: as if it stood a fiftieth nearer, to win from what it is set in. A slice this thin can't tell a window from its wall
 global uniform vec3 g_sunlight;
 // How thick a slice of depth reflections get. The same for all, or the far would cover the near; more, and they creep over what stands in the water: by this much of the way to you, so a pool, with things standing all about in it, gets less
@@ -47,8 +48,14 @@ void fragment() {
 	vec4 fg = air(wp, eye);
 	float f = 0.03 + 0.97 * pow(1.0 - clamp(v.y, 0.0, 1.0), 4.2);
 	float shim = texture(g_noise, s.xz * vec2(0.5) + TIME * 0.03).r;
-	ALBEDO = mix(c * g_out, fg.rgb, fg.a) * (pools ? 0.80 : 1.0); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0) * smoothstep(0.2, 0.42, shim + 0.12);
+	ALBEDO = mix(c * (flooded > 0.5 ? seen(c, smoothstep(0.10, 0.42, lit.x)) : g_out), fg.rgb, fg.a) * (pools ? 0.80 : 1.0); ALPHA = pools ? clamp(0.10 + 0.88 * pow(1.0 - clamp(v.y, 0.0, 1.0), 3.0), 0.0, 1.0) * hold : clamp(f + 0.05, 0.0, 1.0);
+	float whole = there * (1.0 - min(g_haze * 1.5, 1.0) * smoothstep(0.55, 0.93, fg.a));          // what the mist hides it hides here too
 	ALPHA = mix(ALPHA, hold, smoothstep(0.90, 0.99, dot(reflect(-v, vec3(0.0, 1.0, 0.0)), g_sun)));          // what stands before the sun hides it here too
-	ALPHA *= there * (1.0 - min(g_haze * 1.5, 1.0) * smoothstep(0.55, 0.93, fg.a)); FOG = vec4(0.0);          // what the mist hides it hides here too
+	if (pools) ALPHA *= whole;
+	else {          // the lake itself isn't drawn where this is, or its sky would shine through the houses. So between the ripples, the sky is put in here
+		whole *= max(smoothstep(0.2, 0.42, shim + 0.12), flooded);
+		if (whole < 0.999) { vec3 r = reflect(-v, vec3(0.0, 1.0, 0.0)); vec4 w = air(s + vec3(0.0, 0.01, 0.0), eye); ALBEDO = mix(mix(sky_color(r, 1.0) * g_out, w.rgb, w.a), ALBEDO, whole); }
+	}
+	FOG = vec4(0.0);
 	}
 }

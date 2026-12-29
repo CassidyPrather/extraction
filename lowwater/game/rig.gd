@@ -140,9 +140,9 @@ func _physics_process(d: float) -> void:
 	var deep := clampf(depth / draught(), 0.0, 1.0) if not Main.it.boat.aboard else 0.0          # the water takes your weight, and your speed
 	velocity.y = 0.0 if is_on_floor() else (velocity.y - 9.8 * (1.0 - deep) * d) * exp(-2.5 * deep * d)
 	if deep > 0.0 and dry and velocity.y < -2.2: Sound.at("splash", global_position, clampf(-velocity.y * 1.2 - 12.0, -9, 0)); Fx.splash(Vector3(global_position.x, World.it.water, global_position.z), clampf(-velocity.y * 0.3, 1.0, 2.6))
-	dry = deep <= 0.0
-	if deep >= 1.0: velocity.y = lerpf(velocity.y, clampf((depth - draught()) * 2.0, -1.0, 1.4), 1.0 - exp(-4.0 * d))     # afloat
+	dry = deep <= 0.0; if deep >= 1.0: velocity.y = lerpf(velocity.y, clampf((depth - draught()) * 2.0, -1.0, 1.4), 1.0 - exp(-4.0 * d))     # afloat
 	var from := global_position; var stood := is_on_floor(); var fell := -velocity.y; move_and_slide(); if fell > 2.6 and is_on_floor(): Sound.at("land", global_position, clampf(fell * 1.6 - 13.0, -9, 0))
+	if vr and stood and go.length() < 0.05: var off := global_position - from - velocity * d; origin.global_position -= Vector3(off.x, 0, off.z); lag += off.y          # a wall you lean into shoves your body back, not your eyes
 	if stood and go.length() > 0.3: step_up(from, go, d)
 	var met := false                                      # what you walk into, you hear, or you'd wonder what holds you: it may well be below where you look
 	for k in get_slide_collision_count(): var c := get_slide_collision(k); if absf(c.get_normal().y) < 0.5 and go.length() > 0.8 and -c.get_normal().dot(go.normalized()) > 0.5: met = true; if touched <= 0.0: Sound.at("cloth", c.get_position(), -15); Sound.at(stuff(c.get_collider(), c.get_position()), c.get_position(), -21, 0.8); touched = 0.6
@@ -299,7 +299,7 @@ func pointed() -> Item:
 		var v := i.global_position - cam.global_position; var l := v.length()
 		if l > 2.4: continue
 		var off := (v - -cam.global_basis.z * v.dot(-cam.global_basis.z)).length()
-		if v.dot(-cam.global_basis.z) > 0 and off / l * (1.7 if i is Odd else 1.0) < score: score = off / l * (1.7 if i is Odd else 1.0); best = i          # what somebody asked for comes first
+		if v.dot(-cam.global_basis.z) > 0 and off / l * (2.4 if i is Odd else 1.0) < score: score = off / l * (2.4 if i is Odd else 1.0); best = i          # what somebody asked for comes first
 	return best
 
 ## At a desk: the bell rope in front of you, near enough to take. Vector3.INF when it isn't.

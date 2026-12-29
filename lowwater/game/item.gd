@@ -93,6 +93,6 @@ func lies() -> void:
 		var e := Basis(Quaternion(Vector3.UP, h.normal)) * Basis(Vector3.UP, k * PI / 24.0); var lo := Vector2.INF; var hi := -lo; var a := lo; var b := hi
 		for q in pts: var p: Vector3 = (to_global(q) - h.position) * e; var v := Vector2(p.x, p.z); lo = lo.min(v); hi = hi.max(v); if p.y < 0.025: a = a.min(v); b = b.max(v)
 		var s := (hi - lo) * 0.5; if a.x < INF and s.x * s.y < best: best = s.x * s.y; var m := (lo + hi) * 0.5; box = Vector4((b.x - a.x) * 0.5, (b.y - a.y) * 0.5, s.x, s.y); off = (a + b) * 0.5 - m; at = Transform3D(e * Basis.from_scale(Vector3(s.x + 0.08, 1, s.y + 0.08)), h.position + e * Vector3(m.x, 0.003, m.y))
-	if blot == null and best < INF: dark.shader = load("res://shaders/lies.gdshader"); blot = MeshInstance3D.new(); blot.mesh = PlaneMesh.new(); blot.material_override = dark; blot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(blot)
+	if blot == null and best < INF: dark.shader = load("res://shaders/lies.gdshader"); dark.render_priority = -2; blot = MeshInstance3D.new(); blot.mesh = PlaneMesh.new(); blot.material_override = dark; blot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(blot)
 	if best < INF: blot.visible = true; blot.global_transform = at; blot.set_instance_shader_parameter("box", box); blot.set_instance_shader_parameter("off", off)
 func can_bag() -> bool: return not heavy and part not in ["lantern", "cartridge_box"]

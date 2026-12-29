@@ -366,11 +366,12 @@ float kept = lake && wp.y > 0.6 ? 0.055 : 0.0;             // somebody still pai
 	// with your nose to it: tool marks, pits and sand
 	float rasp = k == 2 || k == 12 ? 1.0 : k == 10 ? 0.7 * (1.0 - buried) : k == 1 ? 0.42 : k == 4 ? 0.34 : 0.0;
 	float close = rasp > 0.0 ? smoothstep(6.0, 1.5, distance(wp, eye)) : 0.0;
+	float worn = smoothstep(2.5, 9.0, length(fwidth(on)) / max(length(fwidth(wp)), 1e-5));          // how tightly it curves, per metre
 	if (close > 0.0) {
 		vec3 w = pow(abs(on), vec3(6.0)); w /= w.x + w.y + w.z; vec3 g = op * 1.25;
 		vec4 a = texture(g_grit, g.zy), b = texture(g_grit, g.xz), d = texture(g_grit, g.xy + 0.4), all = a * w.x + b * w.y + d * w.z;
 		vec3 dent = (vec3(0.0, a.g - 0.5, a.r - 0.5) * w.x + vec3(b.r - 0.5, 0.0, b.g - 0.5) * w.y + vec3(d.r - 0.5, d.g - 0.5, 0.0) * w.z) * 1.5 * rasp * close;
-		dent *= mix(0.2, 1.0, smoothstep(0.03, 0.38, abs(dot(n, normalize(eye - wp)))));          // seen edge-on, bumps hide one another
+		dent *= mix(0.2, 1.0, smoothstep(0.03, 0.38, abs(dot(n, normalize(eye - wp))))) * mix(1.0, 0.08, worn);          // seen edge-on, bumps hide one another; and a rounded edge has been worn smooth, or the marks stand along it like fur
 		o.normal = normalize(o.normal + dent * inversesqrt(1.0 + dot(dent, dent) * 5.0));          // never so steep that a wall in shadow glints
 		c *= mix(1.0, (k == 1 ? 1.0 : 0.45 + 0.90 * all.b) * (0.70 + 0.60 * all.a), sqrt(rasp) * close);
 	}

@@ -2022,12 +2022,13 @@ def chimney(m, wall, stone, slope, rng):
         with m.at((q, H + .285, 0), roll=rng.normal(0, 1.5)):
             m.lathe([(.15, 0), (.135, .035), (.10, .05)], '#8d7e6a', STONE, 18, solid=False); m.lathe([(.104, .0), (.090, .30), (.098, .31), (.118, .325), (.118, .355), (.100, .365), (.080, .365), (.078, .10), (0, .10)], '#a5583d', TILE, 20, solid=False)
     P, N = [], []; C_ = [(-1, 1), (1, 1), (1, -1), (-1, -1)]                                # mortar
+    k = 4; mix_ = lambda A, B, t: np.array(A) * (1 - t) + np.array(B) * t; rings = ((.002, .165), (.058, .128), (.104, .080), (.116, -.030))          # out over the tops of the tiles, and down between them
     for (a, b), (c, d) in zip(C_, C_[1:] + C_[:1]):
-        n_ = norm(np.array([a + c, 1.6, b + d], float)); I = lambda e, f: (e * (W + .002), y(f * D) + .15, f * D); O = lambda e, f: (e * (W + .10), y(f * (D + .10)) + .015, f * (D + .10))
-        k = 4; mix_ = lambda A, B, t: tuple(np.array(A) * (1 - t) + np.array(B) * t); r_ = rng.uniform(-.014, .014, k + 1); r_[[0, -1]] = 0
-        for i in range(k):
-            t0, t1 = i / k, (i + 1) / k; A, B = mix_(I(a, b), I(c, d), t0), mix_(I(a, b), I(c, d), t1); E_, F_ = mix_(O(a, b), O(c, d), t0), mix_(O(a, b), O(c, d), t1); A, B = (A[0], A[1] + r_[i], A[2]), (B[0], B[1] + r_[i + 1], B[2])
-            P += [[A, E_, F_], [A, F_, B]]; N += [[n_] * 3] * 2
+        out = np.array([a + c, 0, b + d], float) / 2; r_ = rng.uniform(-.012, .012, (k + 1, 4)); r_[[0, -1]] = 0
+        for (o0, h0), (o1, h1), q in zip(rings, rings[1:], range(3)):
+            n_ = norm(out * (h0 - h1) + np.array([0, o1 - o0, 0])); at = lambda o, h, t, e: mix_((a * (W + o), y(b * (D + o)) + h, b * (D + o)), (c * (W + o), y(d * (D + o)) + h, d * (D + o)), t) + (0, e, 0)
+            for i in range(k):
+                A, B = at(o0, h0, i / k, r_[i, q]), at(o0, h0, (i + 1) / k, r_[i + 1, q]); E_, F_ = at(o1, h1, i / k, r_[i, q + 1]), at(o1, h1, (i + 1) / k, r_[i + 1, q + 1]); P += [[A, E_, F_], [A, F_, B]]; N += [[n_] * 3] * 2
     m.tris(np.array(P), np.array(N), '#a59a86', STONE, solid=False)
 
 

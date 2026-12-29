@@ -107,8 +107,8 @@ func _ready() -> void:
 	for y: float in STREETS:          # and the sky in the pools, wherever none of the town is
 		var o := MeshInstance3D.new(); var f := PlaneMesh.new(); var z: Vector2 = STREETS[y]; f.size = Vector2(83.0, z.y - z.x); o.mesh = f; o.position = Vector3(5.5, y + 0.03, (z.x + z.y) * 0.5); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var s_ := ShaderMaterial.new(); s_.shader = load("res://shaders/poolsky.gdshader"); s_.render_priority = 2; o.material_override = s_; add_child(o)
-	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = 1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
-	var both := StandardMaterial3D.new(); both.cull_mode = BaseMaterial3D.CULL_DISABLED; both.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; var film := ShaderMaterial.new(); film.shader = load("res://shaders/sits.gdshader"); film.set_shader_parameter("taken", load("res://build/sits.res"))
+	depth = ShaderMaterial.new(); depth.shader = mirror.shader; depth.render_priority = -1; depth.set_shader_parameter("depth_only", true); depth.next_pass = mirror
+	var both := StandardMaterial3D.new(); both.cull_mode = BaseMaterial3D.CULL_DISABLED; both.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; var film := ShaderMaterial.new(); film.shader = load("res://shaders/sits.gdshader"); film.set_shader_parameter("taken", load("res://build/sits.res")); film.render_priority = -2          # before the lake and what is mirrored in it
 	for f in ResourceLoader.list_directory("res://build"):
 		if f.begins_with("sits.") and f != "sits.res": var q := MeshInstance3D.new(); q.mesh = load("res://build/" + f); q.material_override = film; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.visibility_range_end = 17.0; add_child(q); q.name = f.replace(".", "_"); continue
 		if not f.begins_with("town.") or not f.ends_with(".res"): continue
@@ -118,7 +118,7 @@ func _ready() -> void:
 		else:
 			var part: String = f.split(".")[1]
 			var m := MeshInstance3D.new(); m.mesh = r; m.material_override = rings[6 if part == "ground" else 7 if part == "shore" else 0]; m.name = part; add_child(m, true)
-			if part not in ["ground", "shore", "shade"] and not part.begins_with("lite"): town.append(m)
+			if part not in ["ground", "shore", "shade"] and not part.begins_with("lite"): town.append(m); hall(r, part)
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if "~" in part: var k := int(part.right(1)); m.visibility_range_end = SMALL[k] + (14.0 if k == 2 else 8.5)       # its middle may be that much further off than its edge
 			if part == "meadow": m.visibility_range_end = 95.0; m.visibility_range_end_margin = 6.0
@@ -136,20 +136,17 @@ func _ready() -> void:
 	sun = DirectionalLight3D.new(); sun.shadow_enabled = true; sun.shadow_caster_mask = 0xFFFFF & ~(TOWN | LANTERN)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 130.0; sun.directional_shadow_split_1 = 0.07; sun.directional_shadow_blend_splits = true          # or a line goes over the street as you turn your head
-	sun.shadow_blur = 1.0; sun.shadow_normal_bias = 3.0; sun.shadow_bias = 0.045          # any less and a low sun stripes every board and page with its own shadow; it's the short first split that keeps shadows at the feet that cast them
-	add_child(sun)
+	add_child(sun); sun.shadow_blur = 1.0; sun.shadow_normal_bias = 3.0; sun.shadow_bias = 0.045          # any less and a low sun stripes every board and page with its own shadow; it's the short first split that keeps shadows at the feet that cast them
 	env = Environment.new(); env.background_mode = Environment.BG_SKY; env.sky = Sky.new()
 	env.sky.radiance_size = Sky.RADIANCE_SIZE_32; env.sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sky.gdshader"); env.sky.sky_material = sm
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC; env.tonemap_white = 2.6; env.tonemap_exposure = 1.0
 	env.glow_enabled = true; env.glow_intensity = 0.5; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.1
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	lake = MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(1800, 1800); lake.mesh = pm
 	var wm := ShaderMaterial.new(); wm.shader = load("res://shaders/water.gdshader"); lake.material_override = wm
-	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(lake)
-	set_evening(0.0); set_water(FULL)
+	lake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(lake); set_evening(0.0); set_water(FULL)
 
 # How much baked light there is in the air at a point.
 func lit(at: Vector3) -> float:
@@ -219,11 +216,14 @@ func reflect(m: Mesh, at: Node3D = null) -> MeshInstance3D:
 func pool(m: Mesh, street: float) -> void:
 	if pool_mat == null:
 		var b: ShaderMaterial = mirror.duplicate(); b.set_shader_parameter("pools", true)
-		pool_mat = depth.duplicate(); pool_mat.set_shader_parameter("pools", true); pool_mat.next_pass = b
+		pool_mat = depth.duplicate(); pool_mat.render_priority = 1; pool_mat.set_shader_parameter("pools", true); pool_mat.next_pass = b
 	var r := MeshInstance3D.new(); r.mesh = m; r.material_override = pool_mat; r.lod_bias = 0.17
 	r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.extra_cull_margin = 30.0
 	add_child(r); r.set_instance_shader_parameter("level", street + 0.05); pooled.append([r, street])
 
+## A flooded room has itself in its water, not the sky. In all it has, and only while you are in it or at its door.
+var halls := []
+func hall(m: Mesh, part: String) -> void: for r in indoors: if not part.begins_with("cast") and r.grow(0.4).intersects(m.get_aabb()) and m.get_aabb().size.length() < 40.0: var q := reflect(m); mirrored.pop_back(); q.visible = false; q.set_instance_shader_parameter("front", 1.04); q.set_instance_shader_parameter("flooded", 1.0); halls.append([q, r]); break
 ## The same for something that moves: its parts, each mirrored in whatever street it stands on. Say where it is, and they show or don't.
 func dip(parts: Array) -> Array:
 	var out := []
@@ -254,7 +254,7 @@ func set_water(y: float) -> void:
 	RenderingServer.global_shader_parameter_set("g_water", y); RenderingServer.global_shader_parameter_set("g_wet", wet)
 
 func drown(eye: Vector3) -> void:       # looking along the lake you see the sky in it, not the streets below: don't draw them
-	var up := maxf(eye.y - water, 0.0)
+	var up := maxf(eye.y - water, 0.0); for h: Array in halls: h[0].visible = up > 0.0 and water > h[1].position.y + 0.1 and h[1].grow(2.5).has_point(eye) and h[0].mesh.get_aabb().end.y > water
 	for p in pooled: p[0].visible = water < p[1] and eye.y > p[1] and lands(p[0].mesh.get_aabb(), p[1], eye)          # a pool overhead can't be seen, nor what it would mirror
 	for m in town:
 		var b := m.get_aabb(); var p := Vector2(clampf(eye.x, b.position.x, b.end.x) - eye.x, clampf(eye.z, b.position.z, b.end.z) - eye.z)

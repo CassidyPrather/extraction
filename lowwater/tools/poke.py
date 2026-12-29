@@ -6,10 +6,10 @@ import numpy as np
 from embreex import rtcore_scene as rs
 from embreex.mesh_construction import TriangleMesh
 from kit import *
-here = os.path.dirname(os.path.abspath(__file__)); names = sys.argv[1:] or sorted(os.path.basename(f)[:-5] for f in glob.glob(here + '/../build/cache/*.mesh'))
+here = os.path.dirname(os.path.abspath(__file__)); cache = os.environ.get('CACHE', here + '/../build/cache'); names = sys.argv[1:] or sorted(os.path.basename(f)[:-5] for f in glob.glob(cache + '/*.mesh'))
 rng = np.random.default_rng(1); FAR = .035
 for name in names:
-    m = pickle.load(open(f'{here}/../build/cache/{name}.mesh', 'rb'))[1]; T = np.concatenate(m.P); N = np.concatenate(m.N).mean(1); K = np.concatenate(m.K); C = np.concatenate(m.C).mean(1); I = np.repeat(np.arange(len(m.P)), [len(p) for p in m.P])
+    m = pickle.load(open(f'{cache}/{name}.mesh', 'rb'))[1]; T = np.concatenate(m.P); N = np.concatenate(m.N).mean(1); K = np.concatenate(m.K); C = np.concatenate(m.C).mean(1); I = np.repeat(np.arange(len(m.P)), [len(p) for p in m.P])
     ok = (K != WEED) & (K != TILE) & (K != CLOTH); T, N, I, C = T[ok], N[ok], I[ok], C[ok]; N = norm(N)
     area = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2
     s = rs.EmbreeScene(); TriangleMesh(s, T.astype('f4'))
