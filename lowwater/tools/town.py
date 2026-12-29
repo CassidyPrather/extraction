@@ -106,12 +106,20 @@ def window(m, x, y, w, h, shut, rng, glass=True, arch=0.0, frame=CHALK, room=9.,
         m.solid = s
 
 
-def quoins(m, w, d, h, sides=((-1, 1), (1, 1), (-1, -1), (1, -1))):
+KILNS = {4: '#8c5e47', 10: '#8c5e47', 14: '#9a5a40', 30: '#8c5e47', 43: '#9a5a40', 47: '#8c5e47', 13: SLATE, 40: SLATE}          # by house: whose tiles came from where
+CORNERS = {**dict.fromkeys((3, 8, 14, 22, 31, 34, 41, 45), 'limed'), **dict.fromkeys((5, 10, 12, 20, 32, 43, 46), 'band')}          # and who left the corner stones bare, limewashed over them, or had a mason who drew a plain band
+
+
+def quoins(m, w, d, h, sides=((-1, 1), (1, 1), (-1, -1), (1, -1)), way=None, wall=None):
     for sx, sz in sides:
         y, k = 0.6, 0
+        if way == 'band':
+            c = np.asarray(rgb(wall)) * .45 + np.asarray(rgb(CHALK)) * .55; a = .44
+            m.box((a, h - .85, .30), c, PLASTER, .02, pos=(sx * (w / 2 - a / 2 + .04), .6 + (h - .85) / 2, sz * (d / 2 - .11)), solid=False); m.box((.30, h - .85, a - .02), c, PLASTER, .02, pos=(sx * (w / 2 - .112), .6 + (h - .85) / 2, sz * (d / 2 - a / 2 + .028)), solid=False); continue
         while y < h - 0.2:
             a, b = (0.62, 0.36) if k % 2 else (0.36, 0.62)
             c = STN if k % 3 else STN2                      # two flat stones to a corner: one solid block would come out inside the room
+            if way: c = np.asarray(rgb(wall)) * (.80 + .05 * (k * 7 % 3)) + np.asarray(rgb(c)) * .16
             m.box((a, .36, .30), c, STONE, .035, pos=(sx * (w / 2 - a / 2 + .05), y + .19, sz * (d / 2 - .10)), solid=False); m.box((.30, .36, b - .02), c, STONE, .035, pos=(sx * (w / 2 - .102), y + .19, sz * (d / 2 - b / 2 + .038)), solid=False)
             y += 0.40; k += 1
 
@@ -216,7 +224,7 @@ def skirt(m, L, T, doors, lime, dado, line, up, side, cuts=()):
 def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, door=0.5, inside=None,
           ridge='x', holes=(), chimney=True, balcony=False, sign=None, sh=2.9, door_color=None, back=True, ad=None, name=None):
     """Front faces local +z. `door` is where along the front, 0..1, or None."""
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(seed); roof = KILNS.get(seed, roof)
     start = len(m.P); fitted = []
     c0 = len(m.col); old = {k: {n: list(v) for n, v in MARKS[k].items()} for k in ('finds', 'rooms', 'odds')}
     MARKS.setdefault('lots', []).append([x, z, base, w, d, yaw, seed])
@@ -289,7 +297,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                     put = len(m.P); fronts.dress(m, side, L, H, n, sh, seed, ops, wins, dx, wall, lambda x_, z_: float(lies(*m.point((x_, 0, z_))[[0, 2]], False)) - base, lambda p, k_, l_, r_: weeds(m, p, r_, k_, l_, .03, hang=True), ridge, inside, balcony, sign, ad, name)
                     gables.dress(m, side, L, H, n, sh, seed, ops, xs, bald, ridge, back, inside, ad, wall); fitted.append((put, len(m.P)))
         m.box((w + .30, 3.4, d + .30), STN2, ASHLAR, .02, pos=(0, -1.712, 0))      # footings, a little wider than the plinth they carry, clear of the dark under the floorboards, for where the ground falls away
-        quoins(m, w, d, H)
+        quoins(m, w, d, H, way=CORNERS.get(seed), wall=wall)
         # floors and what is in them
         for f in range(n + (0 if inside else 1)):
             if inside and f > 0: continue

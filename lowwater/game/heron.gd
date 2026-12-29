@@ -85,7 +85,7 @@ var toes: MultiMeshInstance3D
 var yokes: MultiMeshInstance3D
 var barrels: MultiMeshInstance3D   # the rams that work hips and knees, and the rods that slide in them
 var rods: MultiMeshInstance3D
-var far := PackedFloat32Array()  # how far the light gets, eight ways round the edge of it
+var far := PackedFloat32Array()  # how far the light gets, all the way round the edge of it
 var due := Vector3.INF           # blind, and turning towards a noise to strike at it
 var image := []                  # itself, in the pools
 var bed := Vector3.ZERO          # what it lies on: how high, and how it slopes
@@ -142,13 +142,13 @@ func _ready() -> void:
 	lamp.spot_range = 34.0; lamp.spot_angle = 17.0; lamp.spot_attenuation = 0.7; lamp.light_color = Color(1.0, 0.80, 0.48); lamp.position = Vector3(0, 0.02, -0.5); lamp.shadow_enabled = true; lamp.shadow_blur = 1.5; head.add_child(lamp)
 	beam = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.24; c.bottom_radius = 7.2; c.height = 24.0; c.radial_segments = 28; c.rings = 6; c.cap_top = false; c.cap_bottom = false; beam.mesh = c
 	beam_mat = ShaderMaterial.new(); beam_mat.shader = load("res://shaders/beam.gdshader"); beam.material_override = beam_mat; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beam.rotation.x = PI / 2; beam.position = Vector3(0, 0.02, -12.45); head.add_child(beam)
+	beam.rotation.x = PI / 2; beam.position = Vector3(0, 0.02, -12.45); head.add_child(beam); var core := beam.duplicate() as MeshInstance3D; beam.add_child(core); core.transform = Transform3D(Basis.from_scale(Vector3(0.42, 1, 0.42)))
 	for q in find_children("*", "MeshInstance3D", true, false): q.layers = 2        # its own beak must not shade its lamp
 	lamp.shadow_caster_mask = 0xFFFFF & ~(2 | World.TOWN); lamp.shadow_normal_bias = 1.5
 	glare = Life.halo(Color.WHITE, 4.4, 0.0); glare.position = Vector3(0, 0.02, -0.95); head.add_child(glare)          # what a lamp is when it's pointed at you
 	prize = Life.halo(Color(1.0, 0.62, 0.25), 1.5, 0.55); prize.position = Vector3(0, -0.42, -1.15); prize.visible = false; head.add_child(prize)
 	whine = Sound.loop("lens", head, -80, 5.0)
-	lens.set_instance_shader_parameter("glow", Color(1, 0.75, 0.4, 1)); far.resize(8); far.fill(24.0)
+	lens.set_instance_shader_parameter("glow", Color(1, 0.75, 0.4, 1)); far.resize(24); far.fill(24.0)
 	image = World.it.dip([body.get_child(0), legs[0].thigh, legs[1].thigh, legs[2].thigh, legs[0].shin, legs[1].shin, legs[2].shin, neck[1], neck[3]]) if World.it.pool_mat else []
 	yokes = many("h_yoke", 3); barrels = many("h_barrel", 6); rods = many("h_rod", 6)
 	set_physics_process(true)
@@ -605,8 +605,8 @@ func carry(d: float) -> void:
 	if head.global_position.y < World.it.water + 0.1: on = 0.0          # a lamp doesn't burn under water
 	var c := Color(1.0, 0.70, 0.32).lerp(Color(1.0, 0.25, 0.08), hot); var to_you := Main.it.rig.head() - lamp.global_position; var at_you := to_you.normalized().dot(-head.global_basis.z); var within := smoothstep(0.935, 0.975, at_you) * smoothstep(27.0, 21.0, to_you.length()); lamp.light_color = c; var shut := smoothstep(-0.55, 0.05, lift) * (0.45 if state == LEAVE else 1.0); lamp.light_energy = lerpf(1.0, 0.4, bow) * World.it.eyes * on * shut * lerpf(9.0, 23.0, smoothstep(0.3, 0.8, e)); lamp.visible = on > 0; lens.visible = on > 0; dark_lens.visible = on == 0.0 and not blind
 	if on > 0.0:                                          # a wall stops the haze as it stops the light
-		var i := tick % 8; var a := i * TAU / 8.0; var o := lamp.global_position; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + head.global_basis * Vector3(cos(a) * 0.2, -sin(a) * 0.2, -1.0) * 24.0, 1)); far[i] = o.distance_to(r.position) if r else 24.0; beam_mat.set_shader_parameter("far", far)
-	beam.visible = on > 0; beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot) * shut * lerpf(1.0, 0.28, within) * (1.0 - 0.9 * bow));          # from inside it you see the lamp, not the haze
+		var o := lamp.global_position; for j in 3: var i := (tick % 8) + 8 * j; var a := i * TAU / 24.0; var r := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + head.global_basis * Vector3(cos(a) * 0.2, -sin(a) * 0.2, -1.0) * 24.0, 1)); far[i] = o.distance_to(r.position) / 1.02 if r else 24.0
+	beam.visible = on > 0; beam_mat.set_shader_parameter("far", far); beam_mat.set_shader_parameter("floor_y", ground_y); beam_mat.set_shader_parameter("tint", Vector3(c.r, c.g, c.b) * lerpf(0.20, 0.55, smoothstep(0.1, 0.8, e)) * (1.0 + hot) * shut * lerpf(1.0, 0.28, within) * (1.0 - 0.9 * bow));          # from inside it you see the lamp, not the haze
 	glare.visible = on > 0.0 and at_you > 0.80; glare.scale = Vector3.ONE * lerpf(1.0, 0.3, bow); if glare.visible: (glare.material_override as StandardMaterial3D).albedo_color = Color(c.r, c.g * 1.15, c.b * 1.3, 0.95 * shut * World.it.eyes * pow(smoothstep(0.80, 0.99, at_you), 2.0))
 	lens.set_instance_shader_parameter("glow", Color(c.r, c.g * 0.9, c.b * 0.7, 1.35))
 	if whine: whine.volume_db = lerpf(-60.0, -8.0, sqrt(alarm)) if on > 0 else -80.0; whine.pitch_scale = 0.7 + alarm * 0.7

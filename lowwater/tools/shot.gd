@@ -33,6 +33,7 @@ func _ready() -> void:
 		if v.get("stand", false): p = w.ground(p) + Vector3.UP * 1.65
 		if v.has("down"): t = p + Vector3(t.x - p.x, -v.down, t.z - p.z)
 		if not OS.has_environment("ALL"): w.drown(p)
+		w.dipped(m.boat.pools, Vector3(m.boat.global_position.x, w.marks_y if m.boat.aground else 99.0, m.boat.global_position.z), p)
 		w.adapt(p, 0.0, (t - p).normalized()); lit.light_energy = m.lamp.light_energy; lit.visible = v.get("lantern", false); lit.position = p + (t - p).normalized() * 0.35 + (t - p).cross(Vector3.UP).normalized() * 0.3 - Vector3.UP * 0.35
 		RenderingServer.global_shader_parameter_set("g_flame", Vector4(lit.position.x, lit.position.y, lit.position.z, float(lit.visible)))
 		cam.fov = v.get("fov", 62.0); cam.look_at_from_position(p, t)

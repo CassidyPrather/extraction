@@ -303,10 +303,14 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 		float drowned = smoothstep(0.7, -0.3, wp.y) * max(max(smoothstep(58.0, 74.0, wp.z), smoothstep(-60.0, -68.0, wp.z)), max(smoothstep(46.0, 62.0, wp.x), smoothstep(-60.0, -70.0, wp.x)));
 		if (drowned > 0.0) {                             // every level the lake ever stood at cut its own small step, and left a line of shells on the lip
 			c = mix(c, fields(c, wp.xz, 1.0), 0.62 * drowned * smoothstep(58.0, 74.0, wp.z));
-			drowned *= smoothstep(0.05, 0.13, length(n.xz)); float ty = (wp.y + (broad.r - 0.5) * 0.05 + (textureLod(g_noise, wp.xz * 0.008, 3.0).g - 0.5) * 1.1) / 1.25, id = fract(floor(ty) * 0.618), f = fract(ty), fw = fwidth(ty), near = smoothstep(0.9, 0.3, fw) * drowned * (0.45 + 0.55 * id);
+			drowned *= smoothstep(0.05, 0.13, length(n.xz)); float ty = (wp.y + (broad.r - 0.5) * 0.05 + (textureLod(g_noise, wp.xz * 0.008, 3.0).g - 0.5) * 1.1) / 1.25, id = fract(floor(ty) * 0.618), f = fract(ty), fw = fwidth(ty), away = distance(wp, eye), near = smoothstep(0.9, 0.3, fw) * drowned * (0.45 + 0.55 * id) * mix(1.0, 0.35, smoothstep(35.0, 100.0, away));          // far off they are only a tone, or the whole bed is planks
 			vec3 down = vec3(n.x, 0.0, n.z) / max(length(n.xz), 0.02); float riser = smoothstep(0.0, 0.14 + fw, f) * smoothstep(0.32 + fw, 0.20, f), lip = smoothstep(0.24, 0.30, f) * smoothstep(0.46 + fw, 0.32, f) * smoothstep(0.30, 0.55, fine.g * 0.6 + broad.b * 0.4);
 			o.normal = normalize(o.normal + (down * 0.5 - vec3(0.0, 0.2, 0.0)) * riser * near);
 			c *= 1.0 - 0.24 * riser * near; c = mix(c, vec3(0.64, 0.57, 0.44), 0.72 * lip * near);
+			// and what ran out of it when it fell, cut its way down to the river: runnels that join as they go
+			vec2 dn = smoothstep(58.0, 74.0, abs(wp.z)) + 0.001 > smoothstep(46.0, 62.0, abs(wp.x)) ? wp.xz : wp.zx; vec2 wv = textureLod(g_noise, vec2(dn.x * 0.006, dn.y * 0.011), 2.0).rg - 0.5; float u = dn.x + wv.x * 26.0 + (textureLod(g_noise, dn * 0.05, 1.0).g - 0.5) * 3.0;
+			float r1 = abs(fract(u / 21.0) - 0.5) * 21.0, r2 = abs(fract((u + wv.y * 40.0) / 13.0 + 0.3) - 0.5) * 13.0, cut = max(smoothstep(0.75 + fwidth(u), 0.25, r1), 0.7 * smoothstep(0.45 + fwidth(u), 0.12, r2)) * drowned;
+			c *= 1.0 - 0.42 * cut;
 		}
 		c = mix(c, fields(c, wp.xz, smoothstep(60.0, 220.0, distance(wp, eye))), smoothstep(1.2, 2.6, wp.y + broad.g) * smoothstep(110.0, 130.0, abs(wp.z - 55.0)));
 	} else if (k == 10) {
@@ -423,7 +427,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 	// light that doesn't come straight from the sun
 	vec3 side = sky_base(normalize(vec3(o.normal.x, max(o.normal.y, 0.12), o.normal.z)));
 	vec3 amb = mix(g_amb, side, 0.42) * (0.80 + 0.20 * o.normal.y);
-	float sk = baked.x, deep_ = smoothstep(-16.0, -24.0, wp.y) * smoothstep(0.08, 0.35, sk); amb *= mix(vec3(1.0), vec3(0.68, 0.98, 1.08), deep_);          // the further down, the more of the lake there is in the shade
+	float sk = baked.x, deep_ = smoothstep(-16.0, -24.0, wp.y) * smoothstep(0.08, 0.35, sk); amb *= mix(vec3(1.0), vec3(0.68, 0.98, 1.08), deep_) * mix(vec3(1.0), vec3(0.76, 0.96, 1.18), smoothstep(0.24, 0.08, g_sun.y) * (1.0 - 0.6 * g_night));          // the further down, the more of the lake there is in the shade; and the lower the sun, the bluer
 	vec3 e = c * (amb * (sk * (0.55 + 0.45 * sk) + 0.42 * sqrt(sk) * (1.0 - sk) * (1.0 - sk)) * 1.25 + g_bounce * baked.y * 1.9 * (1.0 - 0.5 * deep_) + vec3(1.0, 0.56, 0.23) * lamp * g_lamp);
 	vec3 v = normalize(eye - wp);
 	float fr = pow(1.0 - clamp(dot(o.normal, v), 0.0, 1.0), 4.0) * smoothstep(0.7, 0.2, length(fwidth(n)));          // an edge thinner than a pixel is no mirror
