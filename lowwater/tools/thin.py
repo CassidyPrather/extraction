@@ -175,7 +175,7 @@ def thin(job):
                 j = fewer(rest, p, a, w(e, .2 + e * .5, .03 + e * .1) if e > .004 else w(e, .06, .015), e, part != 'ground', part == 'ground', held) if len(rest) else rest
                 if len(rest) and whole_: j = was_[0] = mended(j, was_[0], p, lab, first[0], long, e, small_)
                 if len(j) and part not in ('ground', 'meadow') and not far: j = recorner(j, p, a, more)
-                if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=firm if e < .01 else held); j = np.r_[j, ink]
+                if len(ink): ink = fewer(ink, p, a, w(e, .2 + e * .5, e * .25), e, held=firm if e < .003 else held); j = np.r_[j, ink]
                 if len(rods): thin_ = e * (.8 if part.startswith('cast') else .3); k_ = fewer(rods, p, a, w(thin_, .5, .12), thin_, True, held=held); k_ = was_[1] = mended(k_, was_[1], p, lab, first[1], long, e, small_) if whole_ else k_; j = np.r_[j, k_]          # a rope a pixel wide is still a rope: it stays three times as far
                 if len(roof): j = np.r_[j, fewer(roof, p, a, w(min(e * .6, CAP), .3, .04), min(e * .6, CAP), held=held)]          # tiles get plainer, half as fast as the rest, being all edges, but never go, or there'd be holes
                 if len(skins): j = np.r_[j, fewer(skins, p, a, w(e, .16 + e * .5, .06 + e * .2), e, True, held=held)]          # boughs are lumps of leaves, and nobody knows their right shape

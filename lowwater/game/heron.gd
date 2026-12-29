@@ -136,7 +136,7 @@ func _ready() -> void:
 	jaw_a = World.thing("h_beak", head, Vector3(0, -0.28, -0.30)); jaw_b = World.thing("h_beak", head, Vector3(0, -0.32, -0.30)); jaw_b.scale.y = -1.0
 	for i in 3:
 		var l := {thigh = World.thing("h_thigh", self), shin = World.thing("h_shin", self), foot = World.thing("h_foot", self), at = Vector3.ZERO, from = Vector3.ZERO, to = Vector3.ZERO, k = 1.0, turn = Basis.IDENTITY, was = Basis.IDENTITY, knee = null, hurt = false, buck = 0.0, load = 1.0, bend = [0.0, 0.0, 0.0], fit = [0.0, 0.0, 0.0], miss = 0.0, tries = 9, top = 0.0, tall = 0.75, spot = Vector3.ZERO, now = Basis.IDENTITY, old = [0.0, 0.0, 0.0], base = 0.0, high = 0.0, fold = 1.0, up = Vector3.UP, blob = blot()}
-		l.knee = zone("knee%d" % i, 0.34); l.bar = tubes("leg", 2, 0.12, L1); (l.bar.get_child(1).shape as CapsuleShape3D).height = L2; legs.append(l)
+		l.knee = zone("knee%d" % i, 0.42); l.bar = tubes("leg", 2, 0.12, L1); (l.bar.get_child(1).shape as CapsuleShape3D).height = L2; legs.append(l)
 	toes = many("h_toe", 9)
 	zone("eye", 0.36, head, Vector3(0, 0.02, -0.38)); zone("body", 0.75, body); hull = tubes("body", 1, 0.48, 2.9, body); hull.get_child(0).transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.05, 0.35)); throat = tubes("neck", 5, 0.12, NECK / 5.0)
 	lamp.spot_range = 34.0; lamp.spot_angle = 17.0; lamp.spot_attenuation = 0.7; lamp.light_color = Color(1.0, 0.80, 0.48); lamp.position = Vector3(0, 0.02, -0.5); lamp.shadow_enabled = true; lamp.shadow_blur = 1.5; head.add_child(lamp)

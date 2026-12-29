@@ -358,9 +358,8 @@ def toyboat(m, rng):
     bank(m, rng, .13, .050, .010, n=20)
 
 def lostboot(m, rng, c='#55573a'):
-    """The mud wanted it more than he did: gone over on its side, and silted along the back of it."""
+    """The mud wanted it more than he did: gone over on its side, with weed caught round it."""
     with m.at((-.02, -.010, 0), pitch=-2): pr.boot(m, c, tip=90)
-    with m.at((-.10, 0, .05), yaw=12): bank(m, rng, .15, .075, .020, n=48, wide=1.9)
     B = [ribbon(m, np.column_stack([.10 * np.cos(t + u) * k, u * 0 + .026 + .001 * i, .06 + .16 * np.sin(t + u) * k]), .016 * np.array([.4, 1, 1, .9, .6, .1]), weedy(rng)) for i, (t, k) in enumerate(zip(rng.uniform(2.6, 4.4, 7), rng.uniform(.95, 1.35, 7))) for u in [np.linspace(0, .9, 6)]]; blades(m, B)
 
 def mussels(m, rng, n=11, r=.17):
@@ -409,7 +408,7 @@ def mooring(m, rng):
 
 def flaps(m, rng, W=1.24, D=.92):
     """The way down to a cellar, shut: two leaves in a stone rim, with a ring to each."""
-    joint(m, W, D, .02); slab(m, W, D, .02, [(0, -.004), (.003, .010), (.014, .0165), (.082, .0165), (.090, .0050)], tint(STN2, rng), STONE, fill=False); w, d = W - .18, D - .18; j = len(m.P)
+    joint(m, W, D, .02); slab(m, W, D, .02, [(0, -.004), (.003, .010), (.014, .0165), (.082, .0165), (.090, .0050)], tint(STN2, rng), STONE, fill=False); w, d = W - .18, D - .18; m.box((w, .002, d), '#120e0a', DEAD, 0, pos=(0, .0036, 0), solid=False); j = len(m.P)          # the dark of the cellar, between the boards
     for s in (-1, 1):
         n = 3; b = (w / 2 - .005) / n
         for i in range(n): pr.plank(m, (b - .005, .014, d - .008), '#8b7357', (s * (.006 + b * (i + .5)), .0085, 0), rng, .003, .12)
