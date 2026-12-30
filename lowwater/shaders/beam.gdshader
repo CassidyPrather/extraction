@@ -13,6 +13,6 @@ void fragment() {
 	float n = texture(g_noise, wp.xz * 0.05 + vec2(TIME * 0.01, wp.y * 0.06)).r;
 	float near = smoothstep(0.5, 9.0, distance(eye, wp));
 	float beside = 1.0 - abs(dot(v, along));          // look up along it and the lamp is all there is to see: it would only hide the bird
-	float thick = mix(0.07, 0.46, smoothstep(0.0, 0.55, beside)) * (1.0 + 1.3 * g_haze) * rim * smoothstep(0.004, 0.018, k) * mix(1.0, pow(1.0 - k, 1.6), 0.8) * (0.70 + 0.6 * n) * near * smoothstep(0.0, 0.25, wp.y - floor_y) * smoothstep(stop + 0.15, stop - 0.45, k * 24.0);
+	float thick = mix(0.07, 0.46, smoothstep(0.0, 0.55, beside)) * (1.0 + 1.3 * g_haze) * rim * smoothstep(0.004, 0.018, k) * mix(1.0, pow(1.0 - k, 1.6), 0.8) * (0.70 + 0.6 * n) * near * smoothstep(-0.02, 0.05, wp.y - floor_y) * smoothstep(stop + 0.25, stop + 0.05, k * 24.0);
 	ALBEDO = tint * g_out * thick * vec3(1.15, 0.80, 0.42); ALPHA = clamp(thick * dot(tint, vec3(0.5)), 0.0, 0.4);
 }
