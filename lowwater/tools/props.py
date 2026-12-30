@@ -2,6 +2,7 @@
 Every one stands on y = 0, faces +z and takes (m, rng)."""
 import math
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from kit import *
 
 IRONB, IRONL, BRASS, ROPE, INK = '#3d4246', '#5c6266', '#96703a', '#a08a62', '#2b2f33'
@@ -62,13 +63,13 @@ def stood(m, j, h=.09, by=.62, color='#5d5443'):
 
 def silt(m, x0, z0, x1, z1, rng, h=.020, against='lb', n=16, cut=.42, c=MUD, y=0.0):
     """What the lake left on a board at y = 0: a drift, deepest against its walls (l, r, b, f), thinning to a ragged edge; or with none, a crust with its edges gone."""
-    s = rng.uniform(0, 40, 3); W, D_ = x1 - x0, z1 - z0; L = min(W, D_)
+    s = rng.uniform(0, 40, 3); W, D_ = x1 - x0, z1 - z0; L = min(W, D_); n = n * 2 if L > .15 else n
     def H(x, z):
         d = dict(l=x - x0, r=x1 - x, b=z - z0, f=z1 - z); a = sum(np.exp(-np.abs(d[k] / (L * .42)) ** 1.5) for k in against) / len(against) ** .7 if against else 1.05 - 1.5 * np.hypot((x - x0) / W - .5, (z - z0) / D_ - .5) ** 1.5
-        a = a + (.46 if against else 1.5) * (fbm(np.stack([x * 3.4 / L, x * 0, z * 3.4 / L], -1) + s, 3) - .5) - cut
+        a = a + (.46 if against else 1.5) * (fbm(np.stack([x * 3.4 / L, x * 0, z * 3.4 / L], -1) + s, 3) - .5) + .34 * (fbm(np.stack([x * 34, x * 0, z * 34], -1) + s, 3) - .5) * (L > .15) - cut          # the second: how it crumbles at the rim
         for k in 'lrbf':
             if k not in against: a = a - .9 * np.exp(-(d[k] / (L * .10)) ** 2)
-        return h * np.where(a > 0, 1 - np.exp(-(a * 2.9) ** 1.7), np.maximum(a * 3, -.3))          # it thins to nothing, or it would lie there like a mat
+        return h * np.where(a > 0, 1 - np.exp(-(np.maximum(a, 0) * 2.9) ** 1.7), np.maximum(a * 3, -.3))          # it thins to nothing, or it would lie there like a mat
     R_, t_ = m.stack[-1]; deep = lambda V: ((V - t_) @ R_ / (R_[:, 0] @ R_[:, 0]))[..., 1:2] - y          # at its edge it is the film the water left on everything
     m.grid(lambda u, v: (lambda x, z: np.stack([x, y + H(x, z), z], -1))(x0 + W * v, z0 + D_ * u), n, n, lambda V: mix(rgb('#a79a84'), rgb(c), np.clip(deep(V) / (h * .45), 0, 1)) * (.86 + .24 * np.clip(deep(V) / (h * .5), 0, 1) + .24 * (noise(V * 60 + s) - .5)[..., None]), PLAIN, sway=lambda u, v: 0 * u + 1.0, solid=False)          # `sway` tells the shader it's mud
     k = local(m, -1)[..., 1].max(1) > y + 2e-4
@@ -571,7 +572,6 @@ def table(m, rng, w=1.5, d=.8, h=.795, wood=None, drawer=None):
                 with m.at((0, .016, 0)): silt(m, -e + .02, -.20, e - .02, -.010, r, .022, 'f', 8, .30)
     if wt:
         stood(m, j0, r.uniform(.07, .11))
-        with m.at((0, h, 0)): silt(m, w / 2 - .44, -d / 2 + .012, w / 2 - .010, -d / 2 + .32, r, .009, '', 14, .42)
 
 def rush(m, c4, ridge, sh, rng, sag=.016, old=1.0, torn=False):
     """A rush seat: cord over each rail and in to the mitre, where it turns the corner. c4: its corners, going round; ridge: half the length of the seam in the middle."""
@@ -2105,12 +2105,14 @@ def yard_lamp(m, rng, h=2.75, down=1.6):
 
 
 # ---- what people left ----
+SACK = PchipInterpolator([0, .03, .09, .22, .42, .62, .74, .81, .855, .88, .92, 1], np.column_stack([[0, .150, .208, .232, .224, .204, .170, .104, .056, .054, .080, .112], [0, .004, .035, .125, .270, .410, .480, .520, .556, .572, .604, .655]]))          # half its outline: nothing about flour has a corner
+
 def sack(m, rng, c='#a59779', s=1.0, lying=False):
     """Flour sack: settled on its corners, gathered hard at the neck, a blue band woven in."""
     a = rng.uniform(0, 6); c = tint(c, rng, .92, 1.05); lean = rng.normal(0, .018, 2); g = np.random.default_rng(int(a * 1e6)); j0 = len(m.P)
     with m.at((0, .17 * s if lying else 0, 0), roll=90 if lying else 0, scale=s):
         def f(u, v):
-            t = u * TAU; r = np.interp(v, [0, .03, .09, .22, .42, .62, .74, .81, .855, .88, .92, 1], [0, .150, .208, .232, .224, .204, .170, .104, .056, .054, .080, .112]); y = np.interp(v, [0, .03, .09, .22, .42, .62, .74, .81, .855, .88, .92, 1], [0, .004, .035, .125, .270, .410, .480, .520, .556, .572, .604, .655])
+            t = u * TAU; r, y = SACK(np.clip(v, 0, 1))[..., 0], SACK(np.clip(v, 0, 1))[..., 1]
             flat = 1 - np.exp(-(((t - TAU / 4 + math.pi) % TAU - math.pi) / .82) ** 4 - ((v - .33) / .17) ** 4)          # full and tight where the mark goes
             up = np.clip((v - .5) / .34, 0, 1) * (v < .87); pl = np.abs(np.sin(t * 6.5 + a + .8 * np.sin(t * 2))) - .5; r = r * (1 + .045 * np.sin(t * 3 + a + v * 5) + .085 * np.cos(t * 2) * (v < .8) * (1 - up) + .055 * np.cos(t * 4) * np.exp(-((v - .09) / .10) ** 2) + .24 * pl * up ** 1.5 + (.20 * np.sin(t * 7 + a) + .08 * np.sin(t * 13)) * (v > .87) * (v - .84) * 6)
             y = y - .016 * flat * np.sin(t * 5 + a * 2) * np.exp(-((v - .30) / .12) ** 2) + .020 * np.sin(t * 7 + a * 3) * (v > .95); r = r - .012 * flat * np.maximum(0, np.sin(v * 26 + 3 * np.sin(t * 2 + a))) ** 3 * (v > .1) * (v < .6)
@@ -2418,12 +2420,9 @@ def smashed(m, w, h, frame, rng):
 
 def mortar(m, rng):
     """Turned stone, its lip worn smooth and pinched to pour."""
-    def bowl(prof, c, out):
-        prof = np.array(prof)
-        def f(u, v): k = v * (len(prof) - 1); i = np.minimum(k.astype(int), len(prof) - 2); q = prof[i] + (prof[i + 1] - prof[i]) * (k - i)[..., None]; t = u * TAU; e = np.exp(-((t - math.pi) / .30) ** 2) * np.clip((q[..., 1] - .075) / .04, 0, 1); r = q[..., 0] * (1 + .16 * e); return np.stack([r * np.cos(t), q[..., 1] - .006 * e, r * np.sin(t)], -1)
-        m.grid(f, 36, len(prof) - 1, c, STONE, solid=False); point_out(m, (0, .06, 0)); out or inward(m)
-    bowl([(0, 0), (.054, 0), (.059, .004), (.059, .012), (.050, .020), (.043, .029), (.047, .042), (.062, .064), (.075, .088), (.082, .107), (.0845, .117), (.0830, .1215), (.0785, .1225)], '#cfc8b8', True)
-    bowl([(.0785, .1225), (.0745, .1185), (.0700, .104), (.0600, .082), (.0440, .062), (.0240, .052), (0, .050)], '#c3bba9', False)
+    prof = [curve([(*q, 0) for q in p], 2) for p in ([(0, 0), (.054, 0), (.059, .004), (.059, .012), (.050, .020), (.043, .029), (.047, .042), (.062, .064), (.075, .088), (.082, .107), (.0845, .117), (.0830, .1215), (.0785, .1225)], [(.0785, .1225), (.0745, .1185), (.0700, .104), (.0600, .082), (.0440, .062), (.0240, .052), (0, .050)])]; prof = np.concatenate([prof[0], prof[1][1:]])[:, :2]
+    def f(u, v): q = prof[np.round(v * (len(prof) - 1)).astype(int)]; t = u * TAU; e = np.exp(-((t - math.pi) / .30) ** 2) * np.clip((q[..., 1] - .075) / .04, 0, 1); r = q[..., 0] * (1 + .16 * e); return np.stack([r * np.cos(t), q[..., 1] - .006 * e, r * np.sin(t)], -1)
+    m.grid(f, 60, len(prof) - 1, '#cbc4b4', STONE, solid=False); q = local(m, -1); k = q[..., 1] < .003; m.N[-1] = m.N[-1] * (-1 if (m.N[-1] @ m.stack[-1][0])[k][:, 1].mean() > 0 else 1)          # in one piece, foot to lip to bowl
     with m.at((.012, .062, .004), roll=-34, yaw=20): m.lathe([(0, 0), (.012, .001), (.0185, .007), (.0200, .016), (.0170, .028), (.0115, .044), (.0098, .080), (.0105, .125), (.0140, .138), (.0148, .148), (.0120, .157), (.006, .161), (0, .162)], '#d3ccbc', STONE, 22, solid=False)
 
 def ladder(m, rng, h=2.6, w=.42):
@@ -2671,6 +2670,7 @@ def oven(m, rng, W=2.2, H=1.9, D=1.25, up=2.87, lit=False):
     rings = [(z - .06, mw / 2 - .008, mr - .008, .30), (z - .20, mw / 2 - .02, mr - .015, .15), (z - .33, mw / 2 - .02, mr - .02, .09), (z - .335, mw / 2 + .05, mr + .05, .05), (z - .60, .60, mr + .10, .035), (z - .95, .50, mr + .05, .028), (z - 1.12, .30, mr - .08, .022)]; V = np.stack([np.column_stack([sec(a, b, my), np.full(17, zz)]) for zz, a, b, _ in rings]); sh = np.array([q[3] for q in rings])[:, None, None]
     m.grid(lambda u, v: V, 6, 16, lambda V: rgb('#a8765a') * sh * (.8 + .5 * noise(V * 8))[..., None], STONE, solid=False); point_out(m, (0, my + .12, z - .5)); m.N[-1] = -m.N[-1]
     m.tris([[(0, my + .15, z - 1.12), V[-1][i], V[-1][i + 1]] for i in range(16)], np.tile((0., 0., 1.), (16, 3, 1)), rgb('#a8765a') * .02, PLAIN, solid=False); m.tris([[(0, my + .15, z - 1.12), V[-1][-1], V[-1][0]]], [[(0., 0., 1.)] * 3], rgb('#a8765a') * .02, PLAIN, solid=False)
+    m.quad((-.5, my - .05, z - 1.10), (.5, my - .05, z - 1.10), (.5, my + .06, z - 1.10), (-.5, my + .06, z - 1.10), rgb('#a8765a') * .02, PLAIN, (0, 0, 1), solid=False)          # and shut where that meets the floor
     m.grid(lambda u, v: np.stack([(u - .5) * 1.16, my + .002 + 0 * u, z + .02 - v * 1.10], -1), 6, 6, lambda V: rgb('#a3907a') * (.10 + .62 * np.clip((V[..., 2:] - z + .42) / .44, 0, 1)), STONE, solid=False); m.N[-1] = np.abs(m.N[-1])
     m.grid(lambda u, v: (lambda x, d: np.stack([x, my + .004 + np.clip(.075 * (1 - (x / .40) ** 2 - ((d - .56) / .27) ** 2), -.01, 1) + .012 * noise(np.stack([x * 30, d * 30, x * 0], -1)), z - d], -1))((u - .5) * .9, .24 + v * .62), 12, 10, lambda V: rgb('#8f877a') * (.16 + .55 * noise(V * 34))[..., None], PLAIN, solid=False); m.N[-1] = m.N[-1] * np.sign(m.N[-1][..., 1:2] + 1e-9)          # ash, and what was left of the last fire
     for i in range(26):

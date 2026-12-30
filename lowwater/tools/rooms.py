@@ -335,11 +335,11 @@ def sheaf(m, r):
     z = .025; j1 = len(m.P)
     def slab(u, v):                                          # the bed it all lies on: broad at the head, waisted, spread at the foot
         y = -.295 + v * .55; w = np.interp(y, [-.295, -.27, -.17, -.075, -.02, .06, .15, .225, .255], [.150, .152, .112, .062, .078, .150, .195, .165, .02]); x = (u * 2 - 1); return np.stack([x * w, y, z + .030 * np.sqrt(np.clip(1 - np.abs(x) ** 2.4, 0, 1)) * np.interp(y, [-.295, -.28, .2, .255], [.3, 1, 1, .2])], -1)
-    m.grid(slab, 8, 12, golden, CLOTH, **O)
+    m.grid(slab, 16, 22, golden, CLOTH, **O)
     for i in range(13):                                      # stalks
-        q = (i - 6) / 6; x0, x1 = q * .148, q * .052; w = r.uniform(.0048, .0068); lay = .0275 * math.sqrt(1 - q * q * .72); y0 = -.300 - r.uniform(-.004, .018); m.tube([(x0 * 1.03, y0, z + lay + .001), (x0 * .72 + x1 * .28, -.200, z + lay + .003), (x1, -.085, z + lay + .003)], [w, w * .95, w * .8], mix('#a86a2c', '#e0ae60', r.random()), CLOTH, 3, **O)
+        q = (i - 6) / 6; x0, x1 = q * .148, q * .052; w = r.uniform(.0048, .0068); lay = .0275 * math.sqrt(1 - q * q * .72); y0 = -.300 - r.uniform(-.004, .018); m.tube([(x0 * 1.03, y0, z + lay + .001), (x0 * .72 + x1 * .28, -.200, z + lay + .003), (x1, -.085, z + lay + .003)], [w, w * .95, w * .8], mix('#a86a2c', '#e0ae60', r.random()), CLOTH, 7, **O)
     for q, y in ((0, -.088), (1, -.070)):                    # the plait that ties it
-        t = np.linspace(0, 1, 15); m.tube(np.stack([-.070 + t * .140, y + .0045 * np.sin(t * TAU * 3.5 + q * math.pi), z + .012 + .030 * np.sqrt(1 - (2 * t - 1) ** 2 * .88) + .0035 * np.cos(t * TAU * 3.5 + q * math.pi)], 1), .0082, mix('#b87a34', '#e6b768', .35 + .4 * q), CLOTH, 5, **O)
+        t = np.linspace(0, 1, 43); m.tube(np.stack([-.070 + t * .140, y + .0045 * np.sin(t * TAU * 3.5 + q * math.pi), z + .012 + .030 * np.sqrt(1 - (2 * t - 1) ** 2 * .88) + .0035 * np.cos(t * TAU * 3.5 + q * math.pi) - .010 * np.abs(2 * t - 1) ** 8], 1), .0082 * np.clip(1.02 - np.abs(2 * t - 1) ** 14, .15, 1) ** .5, mix('#b87a34', '#e6b768', .35 + .4 * q), CLOTH, 10, **O)
     ears = [(row_, q, a_) for row_, n, sp in ((0, 11, 74), (1, 10, 66), (2, 8, 54), (3, 3, 26)) for i in range(n) for a_ in [(-sp + 2 * sp * i / (n - 1))] for q in [(.205, .150, .095, .040)[row_] + r.normal(0, .006)]]
     for i, (row_, q, a_) in enumerate(ears):                  # and the ears, laid from the outside in, each row over the feet of the last
         x, y = q * 1.02 * Sn(math.radians(a_)), .020 + q * .92 * C(math.radians(a_)); lift = z + (.0125, .022, .034, .041)[row_]
@@ -348,10 +348,10 @@ def sheaf(m, r):
         L = r.uniform(.104, .120); prof = [(0, 0)]; n = 4 if row_ > 1 else 3
         for k in range(n): t = k / n; w = .0195 * math.sin((.22 + .72 * t) * math.pi) ** .7; prof += [(w, L * (t + .50 / n)), (w * .55, L * (t + .98 / n))]
         prof += [(0, L * 1.06)]; roll = -a_ * .90 + r.normal(0, 4)
-        with m.at((x, y, lift), roll=roll), m.at(pitch=7): m.lathe(prof, '#ffffff', CLOTH, 4, crease=30, arc=180, **O); e = pr.local(m, -1); m.C[-1] = mix('#5f3210', '#e9b75c', np.clip(e[..., 2:] / .0195 * .95 + .16 * np.sin(e[..., 1:2] * n / L * TAU), 0, 1)) * r.uniform(.78, 1.12) * (1 - .30 * np.clip(e[..., 1:2] / L - .55, 0, 1))
+        with m.at((x, y, lift), roll=roll), m.at(pitch=7): m.lathe(prof, '#ffffff', CLOTH, 10, crease=50, arc=180, **O); e = pr.local(m, -1); m.C[-1] = mix('#5f3210', '#e9b75c', np.clip(e[..., 2:] / .0195 * .95 + .16 * np.sin(e[..., 1:2] * n / L * TAU), 0, 1)) * r.uniform(.78, 1.12) * (1 - .30 * np.clip(e[..., 1:2] / L - .55, 0, 1))
         with m.at((x, y, lift + .003), roll=roll), m.at(pitch=7): m.tube([(0, L * .9, 0), (.003, L * 1.34, .002)], [.0015, .0006], '#c98f3c', CLOTH, 3, **O) if row_ < 1 else None
     with m.at((.040, -.140, z + .036), roll=58):              # the mouse, for luck
-        m.ball(.0135, '#b87a34', CLOTH, (0, 0, .004), 1.5, 9, 6, **O); m.ball(.0092, '#c98a40', CLOTH, (0, .022, .005), 1.15, 8, 5, **O); [m.ball(.0050, '#d99c50', CLOTH, (s * .0065, .021, .0135), .9, 6, 4, **O) for s in (-1, 1)]; [disc(m, s * .0040, .0275, .0011, .0142, '#1d120a', 5) for s in (-1, 1)]; m.tube(curve([(0, -.016, .003), (.006, -.034, .001), (-.004, -.050, .001), (.003, -.066, .001)], 3), [.0026] * 4 + [.0020] * 3 + [.0014] * 3, '#b87a34', CLOTH, 4, **O)
+        m.ball(.0135, '#b87a34', CLOTH, (0, 0, .004), 1.5, 16, 10, **O); m.ball(.0092, '#c98a40', CLOTH, (0, .022, .005), 1.15, 14, 9, **O); [m.ball(.0050, '#d99c50', CLOTH, (s * .0065, .021, .0135), .9, 10, 6, **O) for s in (-1, 1)]; [disc(m, s * .0040, .0275, .0011, .0142, '#1d120a', 5) for s in (-1, 1)]; m.tube(curve([(0, -.016, .003), (.006, -.034, .001), (-.004, -.050, .001), (.003, -.066, .001)], 3), [.0026] * 4 + [.0020] * 3 + [.0014] * 3, '#b87a34', CLOTH, 4, **O)
 
 
 def irons(m, r, L=1.92):

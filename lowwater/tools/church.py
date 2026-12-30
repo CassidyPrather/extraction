@@ -1,5 +1,5 @@
 """What is inside the church, and the gate at the head of the great stair."""
-import math
+import copy, math
 import numpy as np
 from kit import *
 import props as pr
@@ -389,12 +389,29 @@ def stair(m, cs, T, w=.29, go=.185, up=.186):
 
 def fallen(m, rng, r=1.9):
     """Where a piece of roof came down: tiles, a snapped rafter, laths."""
+    T = []
     for i in range(74):
-        a, d = rng.uniform(0, TAU), r * abs(rng.normal(0, .42)); y = max(.0, .20 - d * .16) * rng.random(); whole = rng.random() < .45; l = .38 if whole else rng.uniform(.12, .26)
-        with m.at((d * C(a), y + .055, d * Sn(a) * .8), yaw=rng.uniform(0, 360), pitch=rng.normal(90, 13), roll=rng.normal(0, 16) + (180 if rng.random() < .3 else 0)):
-            j = len(m.P); m.lathe([(.085, 0), (.098, l), (.086, l), (.073, 0), (.085, 0)], tint(TERRA2, rng, .62, 1.12), WOOD if False else STONE, 7, arc=165, solid=False)
+        a, d = rng.uniform(0, TAU), r * abs(rng.normal(0, .42)); rng.random(); whole = rng.random() < .45; l = .38 if whole else rng.uniform(.12, .26)
+        T.append((d, (d * C(a), 0, d * Sn(a) * .8), rng.uniform(0, 360), 90 + (rng.normal(90, 13) - 90) * .35, rng.normal(0, 16) * .35, rng.random() < .55, l, tint(TERRA2, rng, .62, 1.12)))
+    j0 = len(m.P)
     pr.beam(m, (-1.5, .075, -.7), (.75, .253, .55), .15, .17, WOODD, rng); pr.beam(m, (.2, .08, 1.0), (1.55, .10, -.55), .13, .15, WOODD, rng)
     for i in range(7): a = rng.uniform(0, TAU); q = np.array([rng.normal(0, .8), .012, rng.normal(0, .6)]); pr.beam(m, q - (.5 * C(a), 0, .5 * Sn(a)), q + (.5 * C(a), rng.uniform(.0, .20) * (rng.random() < .6), .5 * Sn(a)), .035, .018, WOODL, rng)
+    # the tiles are let fall one by one, and each lies on whatever it meets first: the timbers, or those before it
+    b = np.array([(x, y, 14 - x - y) for x in range(15) for y in range(15 - x)], float) / 14; o = m.point((0, -.04, 0)); top = np.full((400, 400), o[1])
+    def under(P, b=b):
+        q = np.einsum('qk,tkj->tqj', b, P).reshape(-1, 3); k = np.clip(((q[:, [0, 2]] - o[[0, 2]]) / .02 + 200).astype(int), 0, 399); lo, hi = np.full((400, 400), 9e9), np.full((400, 400), -9e9); np.minimum.at(lo, (k[:, 0], k[:, 1]), q[:, 1]); np.maximum.at(hi, (k[:, 0], k[:, 1]), q[:, 1]); return lo, hi
+    near = np.concatenate([p for p in m.P if len(p) and (np.abs(p.reshape(-1, 3).mean(0) - o) < (5, 3, 5)).all()]); near = near[(near[..., [0, 2]].max(1) > o[[0, 2]] - 3).all(1) & (near[..., [0, 2]].min(1) < o[[0, 2]] + 3).all(1) & (near[..., 1].max(1) > o[1] + .012) & (near[..., 1].max(1) < o[1] + 1.8)]
+    s = np.linalg.norm(near - np.roll(near, 1, 1), axis=2).max(1); fine = np.array([(x, y, 90 - x - y) for x in range(91) for y in range(91 - x)], float) / 90
+    for q in [near[s <= .2], *near[s > .2][:, None]]: top = np.maximum(top, under(q, b if len(q) != 1 else fine)[1]) if len(q) else top
+    g = np.random.default_rng(74)
+    for d, at, yaw, pitch, roll, back, l, c in T:
+        with m.at(at, yaw=yaw, pitch=-pitch if back else pitch, roll=roll): m.lathe([(.087, 0), (.100, l), (.084, l), (.071, 0), (.087, 0)], c, STONE, 9, arc=165, solid=False)
+        best = 9e9
+        for x, z in [(0, 0), *g.normal(0, .22, (14, 2))]:          # it slides about till it hovers over nothing much
+            P = m.P[-1] + (x, 0, z); a, b_ = under(P); w = a < 9e8; u = (top - a)[w].max() - .003; k = u + a[w].mean() + 2 * (a[w] + u - top[w]).mean() + .12 * math.hypot(x, z)
+            if k < best: best, up, lo, hi, Q = k, u, a, b_, P
+        if up + hi.max() > o[1] + .30: [getattr(m, k).pop() for k in 'PNCKSG']; continue          # that one rolled away
+        m.P[-1] = Q + (0, up, 0); top = np.maximum(top, np.where(hi > -9e8, hi + up, -9e9))
 
 
 def door_leaf(m, w, spring, r, rng, color, side):
@@ -596,7 +613,7 @@ def inside(m, L, D, H, rise, wins, rng, hull, T=.5):
     with m.at((-L / 2 + .372, -.25, 0), yaw=90, scale=1.45): reredos(m, rng)
     with m.at((-L / 2 + 3.6, .04, -3.1), yaw=8): pulpit(m, rng)
     with m.at((0, H + .02, 0)): vessel(m, rng, hull)
-    with m.at((.0, .04, 1.9), yaw=62): fallen(m, rng, 1.6)
+    m.fall = copy.deepcopy(rng); fallen(Mesh(), rng, 1.6)          # it falls when the pews are in: see town.py
     with m.at((-L / 2 + 4.7, 2.35, -D / 2 + .53)):                                                       # the numbers of the last hymns
         m.box((.52, .92, .035), '#33291f', WOOD, .008, solid=False, fine=True); pr.frame(m, .56, .96, WOODC, .05, .045); m.box((.62, .08, .06), WOODC, WOOD, .015, pos=(0, .53, .01), solid=False)
         for k, t in enumerate(('217', '40', '88')):

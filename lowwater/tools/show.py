@@ -29,7 +29,7 @@ def up(y, f):                    # hung on a wall of its own
         m.box((2.6, 2.4, .1), '#dfe3cc', PLASTER, 0, pos=(0, 1.2, -.05))
         with m.at((0, y, 0)): f(m, r)
     return g
-SHOW.update(busstop=(pl.busstop, 3.4), timetable=(up(1.2, pl.timetable), 1.1), trough=(wetly(pl.trough), 2.8), washplace=(wetly(pl.washplace), 3.4), heights=(up(0, pl.heights), 2.0), tub=(pl.tub, 1.6), trestle=(pl.trestle, 1.8), woodpile=(pl.woodpile, 1.6), crown=(lambda m, r: pl.crown(m), 2.6),
+SHOW.update(rooffall=(lambda m, r: m.at((0, .04, 0)).__enter__() and (church.fallen(m, r, 1.6), m.stack.pop()), 2.4), harvest=(up(1.2, __import__('rooms').sheaf), .95), busstop=(pl.busstop, 3.4), timetable=(up(1.2, pl.timetable), 1.1), trough=(wetly(pl.trough), 2.8), washplace=(wetly(pl.washplace), 3.4), heights=(up(0, pl.heights), 2.0), tub=(pl.tub, 1.6), trestle=(pl.trestle, 1.8), woodpile=(pl.woodpile, 1.6), crown=(lambda m, r: pl.crown(m), 2.6),
             names=(up(1.4, lambda m, r: pl.boatname(m, r, 'OLD TOM')), 2.6), ghost=(up(1.2, lambda m, r: p.ghost(m, .5, .9, '#cfdde0')), 3.0), curtain=(up(2.2, lambda m, r: p.curtain(m, r, 1.05, 1.5, MUST)), 2.6),
             pictures=(up(1.2, lambda m, r: [m.at((-.38 + i % 3 * .38, .30 - i // 3 * .28, 0)).__enter__() and (pl.drawing(m, r, k), m.stack.pop()) for i, k in enumerate(('house', 'boat', 'bus', 'cat', 'tree', 'fish', 'family', 'church'))]), 1.5),
             skiff=(lambda m, r: pl.upturned(m, r, 4.2, 1.45, .58, '#4f7488', town.hull), 4.6), keepsb=(lambda m, r: m.at(yaw=180).__enter__() and (p.counter(m, r, '#c08a4a', keeps='bread'), m.stack.pop()), 3.2), keepsk=(lambda m, r: m.at(yaw=180).__enter__() and (p.counter(m, r, p.OAK, keeps='books'), m.stack.pop()), 3.2))

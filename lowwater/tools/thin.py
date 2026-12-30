@@ -103,7 +103,7 @@ BARY = np.array([(a, b, 6 - a - b) for a in range(7) for b in range(7 - a)], flo
 
 def true_colours(lists, p, a, P0, T0, A0):
     """A simplified triangle hangs on whatever corners were left, and one left in a dark joint would darken the whole stone.
-    So look at the real surface under each triangle, and give its corners the colour and light that fit it best. Only colour can call for it: light changes gently, and is right already.
+    So look at the real surface under each triangle, and give its corners the colour and light that fit it best. Only colour can call for it, and over a good part of the triangle: a rail that covers its foot is no reason. Light changes gently, and is right already.
     lists: (triangles, how far off they may be). Returns them over p and a with the new corners added."""
     s = EmbreeScene(); TriangleMesh(s, P0[T0].astype(np.float32)); f0 = np.cross(P0[T0[:, 2]] - P0[T0[:, 0]], P0[T0[:, 1]] - P0[T0[:, 0]]); f0 /= np.linalg.norm(f0, axis=1, keepdims=True) + 1e-12; k0 = np.floor(A0[T0[:, 0], 9] + .5); out, P_, A_, count = [], [p], [a], len(p)
     for I, e in lists:
@@ -113,7 +113,7 @@ def true_colours(lists, p, a, P0, T0, A0):
             n = f[w] / L[w, None]; c = p[T[w]]; x = np.einsum('qk,tkj->tqj', BARY, c); have = a[T[w], 3:9]; now = np.einsum('qk,tkj->tqj', BARY, have); d = np.repeat(-n, len(BARY), 0); h = .0025 + e; o = x.reshape(-1, 3) - d * h
             hit = s.run(o.astype(np.float32), d.astype(np.float32), output=1); j = hit['primID']; ok = (j >= 0) & (hit['tfar'] < 2 * h); j = np.where(ok, j, 0); ok &= ((f0[j] * -d).sum(1) > .8) & (k0[j] == np.repeat(kind[w], len(BARY)))
             u, v = hit['u'][:, None], hit['v'][:, None]; real = A0[T0[j, 0], 3:9] * (1 - u - v) + A0[T0[j, 1], 3:9] * u + A0[T0[j, 2], 3:9] * v; ok = ok.reshape(len(w), -1); real = np.where(ok[..., None], real.reshape(now.shape), now)
-            fit = np.clip(np.einsum('kq,tqj->tkj', FIT, real), real.min(1)[:, None], real.max(1)[:, None]); off = (np.abs(fit - have)[..., :3].max(2) > .06) & (ok.sum(1) > len(BARY) * .6)[:, None]; i_, k_ = np.nonzero(off)
+            fit = np.clip(np.einsum('kq,tqj->tkj', FIT, real), real.min(1)[:, None], real.max(1)[:, None]); off = (np.abs(fit - have)[..., :3].max(2) > .06) & (ok.sum(1) > len(BARY) * .6)[:, None] & ((np.abs(real - now)[..., :3].max(2) > .06).mean(1) > .35)[:, None]; i_, k_ = np.nonzero(off)
             hung.append((w[i_], k_, fit[i_, k_]))
         if not hung or not sum(len(q[0]) for q in hung): continue
         i_, k_, c = (np.concatenate(q) for q in zip(*hung)); v = T[i_, k_]; g = c[:, :3].mean(1) + c[:, 4:].sum(1) * .5; low = np.full(len(p), 9.); np.minimum.at(low, v, g)          # corners at one point that agree share one, so a stone's face stays smooth

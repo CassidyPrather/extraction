@@ -167,7 +167,7 @@ def cover(m, rng, R=.165, look='rose', stone=.56, c=STN, weed=0):
     elif look == 'studs':
         for i, k in ((i, k) for i in range(-3, 4) for k in range(-3, 4) if (i + k) % 2 == 0 and math.hypot(i, k) < 3.3): pad(m, [np.array((i, k)) * q * .285 + at(q * .17, b * TAU / 4) for b in range(4)], y0, y1, '#6d7476', .005)
     else:                                                      # 'valve': two bars to lift it by, and rings
-        for r in (.92, .66): m.lathe([(q * r, y0), (q * r - .003, y1), (q * r - .012, y1), (q * r - .015, y0)], '#8b9193', METAL, 20)
+        for r in (.92, .66): m.lathe([(q * r + .002, y0), (q * r - .003, y1 - .0014), (q * r - .0075, y1), (q * r - .012, y1 - .0014), (q * r - .017, y0)], '#8b9193', METAL, 28, crease=180)
         for s in (-1, 1): pad(m, [(s * .030 + x, z) for x, z in ((-.008, -q * .42), (.008, -q * .42), (.008, q * .42), (-.008, q * .42))], y0, y1, '#8b9193')
         for t in np.arange(12) * TAU / 12: pad(m, [np.array(at(q * .765, t)) + at(.009, t + b * TAU / 4) for b in range(4)], y0, y1, '#8b9193', .002)
     foul(m, j, -.25, -.05, .0105)

@@ -413,7 +413,7 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 		o.wet = smoothstep(0.35, -0.35, wp.y - g_wet + (broad.r - 0.5) * 1.4);
 		if (k == 5 || k == 10) {                         // pools lie where the ground is low, and shrink for a while after the lake goes
 			float low = basin(wp.xz, wp.y);
-			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.004 + fw, -0.004 - fw, low) * below * smoothstep(k == 5 ? 0.995 : 0.997, 0.9993, n.y);          // none on a slope: water runs down it
+			float fw = min(fwidth(low), 0.05); pool = smoothstep(0.004 + fw, -0.004 - fw, low) * below * smoothstep(-0.03, 0.0, wp.y - g_water) * smoothstep(k == 5 ? 0.995 : 0.997, 0.9993, n.y);          // none on a slope: water runs down it; and none under water
 			o.wet = max(o.wet * 0.85, max(pool, below * max(smoothstep(0.034, 0.022, low) * 0.95, smoothstep(0.11, 0.0, low) * 0.5)));
 		}
 	}

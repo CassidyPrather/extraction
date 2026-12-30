@@ -467,7 +467,7 @@ def rooms(m, w, d, n, sh, kind, rng):
         for x, e in ((x0 + .02, .05), (iw + .02, .062)): pr.beam(m, (x, -.10, bot + .02), (x, sh - .21, top + .10), e, .30, WOODC, rng)          # strings carry the treads, one of them against the wall
         m.col.append(np.array([[m.point(q) for q in t] for t in (((iw - 1.02, sh + .08, top), (iw, sh + .08, top), (iw, 0, bot)), ((iw - 1.02, sh + .08, top), (iw, 0, bot), (iw - 1.02, 0, bot)))]))
         def newel(x, y, z, h=1.08):
-            with m.at((x, y, z)): m.box((.09, h, .09), WOODC, WOOD, .010, pos=(0, h / 2, 0), solid=False, fine=True); pr.turned(m, [(.030, h), (.040, h + .02), (.046, h + .05), (.036, h + .085), (0, h + .10)], WOODC, 12, solid=False)
+            with m.at((x, y, z)): m.box((.09, h, .09), WOODC, WOOD, .010, pos=(0, h / 2, 0), solid=False, fine=True); pr.turned(m, [(.027, h), (.0275, h + .006), (.036, h + .016), (.0435, h + .030), (.0465, h + .046), (.0455, h + .062), (.0405, h + .077), (.031, h + .089), (.017, h + .097), (0, h + .100)], WOODC, 24, solid=False, crease=70)
         def baluster(x, y, z, h):                    # square where it's let in, turned between: ring, vase, a long taper, ring
             with m.tag('spindle'), m.at((x, y, z)):
                 a, b = .115, h - .125; q = lambda f: a + (b - a) * f
@@ -1113,7 +1113,7 @@ def tower(m, x, z, rng):
                 m.box((.395, .070, 1.10), pr.tint(STN, rng, .88, 1.08), STONE, .016, pos=(-1.05 + (j + .5) * .35 - .012, -.035, -1.585), solid=False, fine=True)           # a tread with a lip, and the riser under it set back
                 m.box((.36, .25, 1.06), pr.tint(STN2, rng, .86, 1.0), STONE, .006, pos=(-1.05 + (j + .5) * .35 + .012, -.185, -1.592), solid=False)
                 if j == 5:
-                    m.box((1.08, .24, 1.08), STN2, STONE, .012, pos=(1.59, -.182, -1.59), solid=False)          # landing: both its walls carry it
+                    m.box((1.08, .27, 1.08), STN2, STONE, .012, pos=(1.59, -.197, -1.59), solid=False)          # landing: both its walls carry it
                     for a_, b_, c_, d_ in ((-.02, .466, -.08, 1.02), (.464, 1.08, -.08, .506), (.464, 1.08, .504, 1.02)): m.box((b_ - a_, .070, d_ - c_), pr.tint(STN, rng, .88, 1.08), STONE, .014, pos=(1.05 + (a_ + b_) / 2, -.030, -2.05 + (c_ + d_) / 2), solid=False, fine=True)
                 if j == 5:                                    # pointed with mortar
                     for a_, b_, c_, d_ in ((.449, .481, -.08, 1.0), (.47, 1.06, .489, .521)): m.box((b_ - a_, .012, d_ - c_), '#6a6152', STONE, 0, pos=(1.05 + (a_ + b_) / 2, -.0115, -2.05 + (c_ + d_) / 2), solid=False)
@@ -1213,6 +1213,7 @@ def nave(m, x, z, rng):
             for s in (-1, 1):
                 if (i, s) == (2, 1): continue
                 with m.at((L / 2 - 4.6 - i * 1.5, .042, s * 2.35), yaw=-90 + rng.normal(0, 3)): furniture(m, 'pew', rng)
+        with m.at((0, .04, 1.9), yaw=62): church.fallen(m, m.fall, 1.6)          # and the tiles on and round them
         with m.at((-L / 2 + 1.6, 0, 0)):
             m.box((2.4, .2, 5), STN, STONE, .04, pos=(0, .1, 0)); church.altar(m, rng)
             for z_ in (-.85, .85):
@@ -1893,7 +1894,7 @@ def plainer(P, N, err):
     return first[fewer(i, np.ascontiguousarray(p[first], np.float32), np.ascontiguousarray(n[first], np.float32), np.full(3, .004), err).astype(int)]
 
 
-STOUT = dict(lamp=.005, barrel=.02, well=.02, crate=.008, trestle=.02, sign=.02, dial=.003, cart=.03, stall=.03, bench=.03, treebench=.03)          # and how plain it may get there, in metres
+STOUT = dict(lamp=.005, barrel=.02, well=.02, crate=.008, trestle=.02, sign=.02, dial=.003, wash_pole=.02, crane=.02, cart=.03, stall=.03, bench=.03, treebench=.03)          # and how plain it may get there, in metres
 
 def lite(built):
     """The town twice more, without weed or trim: `lite` shows in the pools, `cast` is shape alone and stops the sun."""
