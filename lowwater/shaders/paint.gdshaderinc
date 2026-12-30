@@ -281,7 +281,8 @@ Paint paint_at(vec3 wp, vec3 n, vec3 op, vec3 on, vec3 eye, vec4 col, vec2 baked
 		vec2 q = cut_end(vec2(kind.y, (kind.x - 14.0) * 10.0)); vec4 w = texture(g_drift, q / vec2(2.4, 0.6));
 		vec3 px = dFdx(wp), py = dFdy(wp); vec2 qx = dFdx(q), qy = dFdy(q); float det = sign(qx.x * qy.y - qy.x * qx.y);          // which way the grain runs on this facet
 		vec3 al = (px * qy.y - py * qx.y) * det, ac = (py * qx.x - px * qy.x) * det; al -= n * dot(al, n); ac -= n * dot(ac, n);
-		vec3 cut = al / max(length(al), 1e-9) * (w.r - 0.5) * 2.0 + ac / max(length(ac), 1e-9) * (w.g - 0.5) * 3.1; cut *= smoothstep(0.009, 0.0024, length(vec2(qx.y, qy.y))); o.normal = normalize(n + cut * inversesqrt(1.0 + dot(cut, cut) * 1.6));          // never so steep that the far side of a crack catches a lamp
+		vec3 cut = al / max(length(al), 1e-9) * (w.r - 0.5) * 2.0 + ac / max(length(ac), 1e-9) * (w.g - 0.5) * 3.1; cut *= smoothstep(0.009, 0.0024, length(vec2(qx.y, qy.y))) * smoothstep(1.5e-5, 5e-5, length(vec2(qx.y, qy.y)));          // on a board's thin edge there is no across, only rounding, and its sign flips from dot to dot
+		 o.normal = normalize(n + cut * inversesqrt(1.0 + dot(cut, cut) * 1.6));          // never so steep that the far side of a crack catches a lamp
 		c = mix(c, vec3(dot(c, vec3(0.34))) * vec3(1.16, 1.12, 1.04), 0.62 * smoothstep(0.30, 0.62, texture(g_noise, vec2(q.x * 0.16, q.y * 0.55)).b));       // silver, but not everywhere
 		tint = (0.62 + 0.62 * w.a + 0.36 * (broad.g - 0.5)) * (0.16 + 0.84 * w.b); o.rough = 0.96;
 	}
