@@ -37,7 +37,7 @@ right hip and the bag on the left, whichever hand you use.
     godot --headless --path . -s tools/pack.gd
     godot --headless --path . --export-release Windows export/LowWater.exe
 
-Everything in `build/` is made by those scripts, in about fifteen minutes on four cores.
+Everything in `build/` is made by those scripts, in about three quarters of an hour on four cores.
 
 The words of the letters are in `game/letters.gd`. After changing any, run `python3 hand.py` in `tools/` and then
 `godot --headless --path . -s tools/pack.gd -- ink`; until you do, that letter is shown typed. `python3 hand.py look.png`
@@ -45,7 +45,7 @@ draws all twelve side by side instead.
 
 ## Check
 
-    tests/run.sh             bots play whole evenings, about a minute
+    tests/run.sh             bots play whole evenings, three or four minutes
     tests/vr.sh out.png      the headset path, under Monado's pretend headset
     tools/shoot.sh out/      the fixed views in tools/views.json
     godot --path . res://tools/birds.tscn     what gulls must not do (tools/walk.tscn: the same for a Heron, and tools/walk.sh out_dir films it)

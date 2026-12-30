@@ -634,7 +634,7 @@ def gate(m, W, D, rng, tiles=True):
     m.box((T * 2 + .28, .16, D + .34), STN, STONE, .05, pos=(0, top + .06, 0), solid=False); m.box((T * 2 + .14, .10, D + .18), STN2, STONE, .03, pos=(0, top - .06, 0), solid=False)
     rh = (D / 2 + .34) * .62; hw = T + .22; e = D / 2 + .34; y0 = top + .14
     for s in (1, -1):
-        a, b, c, d = (-hw * s, y0, s * e), (hw * s, y0, s * e), (hw * s, y0 + rh, 0), (-hw * s, y0 + rh, 0); m.tiles(a, b, c, d, TERRA2, rng, .30, .42); m.quad(a, b, c, d, '#5a3226', WOOD); m.quad(*(np.array(x) - (0, .03, 0) for x in (b, a, d, c)), '#5a3226', WOOD, (0, -.85, -.52 * s), solid=False)
+        a, b, c, d = (-hw * s, y0, s * e), (hw * s, y0, s * e), (hw * s, y0 + rh, 0), (-hw * s, y0 + rh, 0); m.tiles(a, b, c, d, TERRA2, rng, .30, .42); m.quad(a, b, c, d, '#5a3226', WOOD); m.under(TERRA2); m.quad(*(np.array(x) - (0, .03, 0) for x in (b, a, d, c)), '#5a3226', WOOD, (0, -.85, -.52 * s), solid=False)
         m.tris([[(s * (hw - .08), y0, e - .1), (s * (hw - .08), y0, -e + .1), (s * (hw - .08), y0 + rh - .06, 0)][::s]], [[(s, 0, 0)] * 3], '#c98a72', PLASTER)
     m.barrels((-hw - .04, y0 + rh + .02, 0), (hw + .04, y0 + rh + .02, 0), np.array((0, 0, 1.)), np.array((0, 1., 0)), TERRA2, rng, .15, .38, (-14, 194))
     for z, s in ((D / 2 + .012, 1), (-D / 2 - .012, -1)):                                              # a carved fish on the keystone's shoulders

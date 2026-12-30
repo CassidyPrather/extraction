@@ -22,7 +22,7 @@ def hull(m, L, B, H, color, rng, trim=WOODL):
     t = np.linspace(0, 1, 200); g = at(np.zeros(200), t, 1); g = np.r_[0, np.cumsum(np.linalg.norm(np.diff(g, axis=0), axis=1))]; knots = np.interp(np.linspace(0, g[-1], N + 1), g, t); knots[0] = 0
     along = lambda u: 1 - 2 * (1 - u) ** 1.5      # closer together where the bow turns
     bottom = pr.tint('#7a3d31', rng); two = lambda V: np.broadcast_to(np.where((np.abs(np.linspace(-1, 1, V.shape[1])) < knots[2])[None, :, None], bottom, rgb(color) if isinstance(color, str) else color), V.shape)
-    m.grid(lambda u, v: at(u * 2 - 1, np.abs(v * 2 - 1), np.sign(v - .5) + (v == .5)), 20, 14, two, WOOD); pr.drop(m); j0 = len(m.P)          # to bump into, and all a puddle shows of the planks
+    m.grid(lambda u, v: at(u * 2 - 1, np.abs(v * 2 - 1), np.sign(v - .5) + (v == .5)), 20, 14, two, WOOD); pr.drop(m); e_ = at(np.full(15, -1.), np.abs(np.linspace(-1, 1, 15)), np.sign(np.linspace(-1, 1, 15)) + (np.arange(15) == 7)); m.tris(np.stack([np.tile([[0, H, -L / 2]], (14, 1)), e_[:-1], e_[1:]], 1), np.tile((0., 0., -1.), (14, 3, 1)), color, WOOD, solid=False); pr.drop(m); j0 = len(m.P)          # to bump into, and all a puddle shows of the planks
     for side in (-1, 1):
         for i in range(N):
             a, b = knots[i], knots[i + 1]; c = pr.tint(bottom if i < 2 else color, rng, .9, 1.08); w = pr.tint(WOODL, rng, .86, 1.04) * [.30, .42, .62, .82, .96, 1.04, 1.06][i]          # oiled at the top, black with bilge at the bottom

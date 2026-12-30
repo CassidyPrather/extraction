@@ -97,7 +97,7 @@ mist hides you a little better.)
    headset's own sharpness, counting shadows and reflections, until a headset says otherwise. If a frame takes
    too long the game drops street reflections, then resolution, by itself.
 5. **It's small.** The game itself is under 3,000 lines; the modelling, painting and tests may grow with the town
-   (about 12,000 lines in all by December). These goals stay on two pages.
+   (about 18,000 lines in all by December). These goals stay on two pages.
 
 ## Rules for the work
 

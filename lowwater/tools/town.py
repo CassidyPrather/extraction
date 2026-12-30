@@ -339,7 +339,7 @@ def house(m, x, z, base, w, d, n, yaw, wall, roof=TERRA, shut=GREEN, seed=0, doo
                 nrm = (0, math.cos(pitch), sz * math.sin(pitch))
                 A_, U_, V_ = np.array(a), np.array(b) - a, np.array(e) - a; k = np.linalg.norm(V_) / np.linalg.norm(U_)          # sheathing under the tiles, all round any hole
                 for (u0, v0, u1, v1) in ([(0, 0, 1, 1)] if not hs else [r_ for hu, hv, hr, _ in hs[:1] for r_ in ((0, 0, 1, hv - hr * 1.15), (0, hv + hr * 1.15, 1, 1), (0, hv - hr * 1.15, hu - hr * 1.2 * k, hv + hr * 1.15), (hu + hr * 1.2 * k, hv - hr * 1.15, 1, hv + hr * 1.15))]):
-                    q = [A_ + U_ * u + V_ * v for u, v in ((u1, v0), (u0, v0), (u0, v1), (u1, v1))]; m.quad(q[1], q[0], q[3], q[2], np.asarray(rgb(roof)) * .7, WOOD, nrm); q = [x_ - np.array(nrm) * .1 for x_ in q]
+                    q = [A_ + U_ * u + V_ * v for u, v in ((u1, v0), (u0, v0), (u0, v1), (u1, v1))]; m.quad(q[1], q[0], q[3], q[2], np.asarray(rgb(roof)) * .7, WOOD, nrm); m.under(roof); q = [x_ - np.array(nrm) * .1 for x_ in q]
                     if not v0: e_ = [A_ + U_ * u + (0, .012, 0) for u in (u0, u1)]; f_ = (q[1], q[0]) if np.dot(q[0] - q[1], U_) > 0 else (q[0], q[1]); m.quad(e_[0], e_[1], f_[1], f_[0], WOODC, WOOD, (0, -1, 0), solid=False)          # and shut behind the board along the eave
                     if inside: boards(m, *q, max(2, round(12 * (v1 - v0))), rng, back=.044)
                     else: m.quad(*q, WOODC, WOOD, -np.array(nrm), solid=False)
@@ -1073,7 +1073,7 @@ def tower(m, x, z, rng):
         for i in range(8):
             a, b = cs[i], cs[i + 1]; r0, r1 = s0 * 1.05, .28
             m.tiles((b[0] * r0, 22.2, b[1] * r0), (a[0] * r0, 22.2, a[1] * r0), (a[0] * r1, 22.2 + sh, a[1] * r1), (b[0] * r1, 22.2 + sh, b[1] * r1), SLATE if i % 2 else '#66747d', rng, .42, .5)
-            m.quad((b[0] * r0, 22.2, b[1] * r0), (a[0] * r0, 22.2, a[1] * r0), (a[0] * r1, 22.2 + sh, a[1] * r1), (b[0] * r1, 22.2 + sh, b[1] * r1), '#3d4348', WOOD)
+            m.quad((b[0] * r0, 22.2, b[1] * r0), (a[0] * r0, 22.2, a[1] * r0), (a[0] * r1, 22.2 + sh, a[1] * r1), (b[0] * r1, 22.2 + sh, b[1] * r1), '#3d4348', WOOD); m.under(SLATE if i % 2 else '#66747d')
         m.quad((-s0, 22.25, s0), (s0, 22.25, s0), (s0, 22.25, -s0), (-s0, 22.25, -s0), WOODD, WOOD, (0, -1, 0))
         with m.at((0, 22.2 + sh, 0)):
             m.lathe([(.3, -.3), (.3, 0), (.12, .15), (.06, .4), (.05, .7), (.24, .9), (.24, 1.1), (.05, 1.3), (.03, 2.4), (0, 2.45)], MUST, METAL, 10, solid=False)
@@ -1190,7 +1190,7 @@ def nave(m, x, z, rng):
             a, b, c, e = (-L / 2, H - .4, sz * (D / 2 + .6)), (L / 2 + .4, H - .4, sz * (D / 2 + .6)), (L / 2 + .4, H + rise + .05, 0), (-L / 2, H + rise + .05, 0)
             if sz < 0: a, b, c, e = b, a, e, c
             m.tiles(a, b, c, e, TERRA2, rng, .34, .46, holes=hs)
-            if not hs: m.quad(a, b, c, e, np.asarray(rgb(TERRA2)) * .7, WOOD); m.quad(*(np.asarray(q, float) - (0, .07, 0) for q in (b, a, e, c)), WOODC, WOOD)          # below the lowest corner of any tile
+            if not hs: m.quad(a, b, c, e, np.asarray(rgb(TERRA2)) * .7, WOOD); m.under(TERRA2); m.quad(*(np.asarray(q, float) - (0, .07, 0) for q in (b, a, e, c)), WOODC, WOOD)          # below the lowest corner of any tile
             else:                                                  # boards under the tiles, but for where it all came down
                 A, B, D_, E_ = (np.asarray(q, float) for q in (a, b, c, e)); at = lambda u, v: (0, -.07, 0) + (A + (B - A) * u) * (1 - v) + (E_ + (D_ - E_) * u) * v; n = 40
                 for k in range(n):
@@ -1893,11 +1893,11 @@ def plainer(P, N, err):
     return first[fewer(i, np.ascontiguousarray(p[first], np.float32), np.ascontiguousarray(n[first], np.float32), np.full(3, .004), err).astype(int)]
 
 
-STOUT = dict(lamp=.005, barrel=.02, well=.02, crate=.008, trestle=.02, sign=.02, dial=.003)          # and how plain it may get there, in metres
+STOUT = dict(lamp=.005, barrel=.02, well=.02, crate=.008, trestle=.02, sign=.02, dial=.003, cart=.03, stall=.03, bench=.03, treebench=.03)          # and how plain it may get there, in metres
 
 def lite(built):
     """The town twice more, without weed or trim: `lite` shows in the pools, `cast` is shape alone and stops the sun."""
-    small = Mesh()          # what stands about in the rooms, for the sun that comes in at the door: drawn only when you are near
+    small = Mesh()          # what stands about in rooms and streets and is too small to be worth a shadow from afar: drawn only when you are near
     for part, names in dict(square=('civic', 'h_square', 'h_middle', 'props', 'walls'), low=('h_lower', 'h_quay', 'h_upper', 'h_west', 'boathouse')).items():
         m, c = Mesh(), Mesh()
         for n, src, _ in built:
@@ -1908,19 +1908,22 @@ def lite(built):
             piece = np.repeat(np.arange(len(src.P)), [len(p) for p in src.P])
             size = np.bincount(piece, a)[piece]
             stout = np.zeros(len(src.P), bool)
-            for t, i, e in src.tags: stout[i:e] |= t in STOUT          # what stands in a pool is small, and still has to be in it
+            tiny = np.full(len(src.P), .012)
+            for t, i, e in src.tags: stout[i:e] |= t in STOUT; tiny[i:e] = .06 if STOUT.get(t, 0) > .025 else tiny[i:e]          # what stands in a pool is small, and still has to be in it
             within = np.zeros(len(src.P), int)
             for t, i, e in src.tags: within[i:e] += t not in ('bakery', 'school', 'mill')
-            mid = P.mean(1); room = np.any([(np.abs(mid[:, 0] - x) < u - .9) & (np.abs(mid[:, 2] - z) < v - .9) for x, z, u, v in HALLS[:5]], 0) & (n[:2] == 'h_') & (within[piece] > 1)          # nobody sees the chairs from a pool in the street
+            lift_ = np.zeros(len(P)); mid = P.mean(1); room = np.any([(np.abs(mid[:, 0] - x) < u - .9) & (np.abs(mid[:, 2] - z) < v - .9) for x, z, u, v in HALLS[:5]], 0) & (n[:2] == 'h_') & (within[piece] > 1)          # nobody sees the chairs from a pool in the street
             pane = (K == WEED) & (n == 'civic') & (np.abs(S).max(1) == 0)          # stained glass, thin as a leaf and painted as one
-            least = np.where(room, 1e9, np.where(pane | (K == PLASTER), .012, np.where(np.isin(K, (STONE, ASHLAR, PAINT, GLASS)) & (n != 'boathouse'), .09, .45))); k = ((K != WEED) | pane) & (K != TILE) & ((size > least) | stout[piece] & (size > .012)) & (~stout[piece] | (a > 4e-5)) & ~np.isin(piece, list(getattr(src, 'unmirrored', ())))
+            least = np.where(room, 1e9, np.where(pane | (K == PLASTER), .012, np.where(np.isin(K, (STONE, ASHLAR, PAINT, GLASS)) & (n != 'boathouse'), .09, .45))); k = ((K != WEED) | pane) & (K != TILE) & ((size > least) | stout[piece] & (size > tiny[piece])) & (~stout[piece] | (a > 4e-5)) & ~np.isin(piece, list(getattr(src, 'unmirrored', ())))
+            for i, c_ in getattr(src, 'sheath', {}).items(): K[piece == i] = TILE; C[piece == i] = c_          # the roofs, as they look from above
+            for i, o_ in getattr(src, 'proud', {}).items(): j_ = piece == i; lift_[j_] = o_
             # never a face alone: that leaves a slit. And a wall is one, though it was built in strips between its windows: each made plainer by itself, they part
             of = np.arange(len(src.P)); tint_ = np.round(np.array([c_[0, 0] if len(c_) else (0, 0, 0) for c_ in src.C]) * 40).astype(int); inn = np.zeros(len(src.P), int)
             for h_, (t, i, e) in enumerate(src.tags): inn[i:e] = np.where((inn[i:e] == 0) & t.startswith('house'), h_ + 1, inn[i:e])
             wall = np.array([bool(len(k_)) and k_[0] == PLASTER for k_ in src.K]); _, g_ = np.unique(np.c_[inn, tint_], axis=0, return_inverse=True); of = np.where(wall, len(src.P) + g_.reshape(-1), of)
             q = np.flatnonzero(k & ~stout[piece]); q = q[np.argsort(of[piece[q]], kind='stable')]; q = np.concatenate([(j[:, None] * 3 + np.arange(3)).reshape(-1) if len(j) < 12 else (lambda c_: j[c_ // 3] * 3 + c_ % 3)(plainer(P[j], N[j], .015)) for j in np.split(q, np.flatnonzero(np.diff(of[piece[q]])) + 1)])
             m.K.append(K[q[::3] // 3])
-            for l, x in (('P', P), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(m, l).append(x[q // 3, q % 3].reshape(-1, *x.shape[1:]))
+            for l, x in (('P', P + N * lift_[:, None, None]), ('N', N), ('C', C), ('S', S), ('G', G)): getattr(m, l).append(x[q // 3, q % 3].reshape(-1, *x.shape[1:]))
             for i, e, fine in ((i, e, STOUT[t]) for t, i, e in src.tags if t in STOUT):          # those in few faces: a pool shows no more
                 q = np.flatnonzero(k & (piece >= i) & (piece < e) & stout[piece])
                 if len(q) == 0: continue
@@ -1932,7 +1935,7 @@ def lite(built):
             for j, (i, e) in enumerate(zip(ends, ends[1:])):
                 if j and K[i:e].size and e - i == i - ends[j - 1] and K[i] == CLOTH and np.allclose(mid[i:e].mean(0), mid[ends[j - 1]:i].mean(0), atol=1e-4): continue          # the other side of the same cloth: with both, its edge is no edge, and it gets eaten away
                 if j not in thin and (j in no and (K[i] != PLASTER or a[i:e].sum() < .5) or K[i] == WEED or K[i] == TILE and e - i > 1500 or a[i:e].sum() < (.07 if K[i] in (PAINT, PLASTER) else .05 if K[i] == STONE and n == 'civic' else .45 if n[0] == 'h' or n == 'civic' else .16)):
-                    if e > i and a[i:e].sum() > .010 and K[i] not in (WEED, TILE, PLASTER) and (n == 'boathouse' or n[0] in 'hc' and any(abs(mid[i:e, 0].mean() - x) < u - .3 and abs(mid[i:e, 2].mean() - z) < v - .3 for x, z, u, v in HALLS[:6])): few.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .012))
+                    if e > i and j not in no and a[i:e].sum() > (.010 if n[0] in 'hb' else .03) and K[i] not in (WEED, TILE, PLASTER) and (n in ('boathouse', 'props', 'walls', 'civic') or n[0] == 'h' and any(abs(mid[i:e, 0].mean() - x) < u - .3 and abs(mid[i:e, 2].mean() - z) < v - .3 for x, z, u, v in HALLS[:6])): few.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .012))
                     continue          # slats shut out the sun together
                 keep.append(np.arange(i * 3, e * 3) if e - i < 60 else i * 3 + plainer(P[i:e], N[i:e], .03 if K[i] == TILE else .012))
             back = np.array([.88, -.10, -.39]) * (.13 if n[0] == 'h' or n in ('civic', 'walls') else 0)          # a hand behind its own walls, straight along the light: no shadow moves, and no wall is in its own. Not a door or a chair, thinner than that: the sun would get in between them and their shadows
@@ -2029,7 +2032,7 @@ def bake_(job):
     if name[:4] in ('lite', 'cast'):
         d = finish(m, sc, 6.0, 12)
         if name[:4] == 'lite':                                # so few corners, and most of them buried in the street or in the next wall: they take the light of the middles of their faces
-            T = d['i']; c = d['p'][T].mean(1); n = norm(d['n'][T].mean(1)); a = np.linalg.norm(np.cross(d['p'][T[:, 1]] - d['p'][T[:, 0]], d['p'][T[:, 2]] - d['p'][T[:, 0]]), axis=1) + 1e-6; mid = sc.bake(c + n * .01, n, 24)
+            T = d['i']; c = d['p'][T].mean(1); n = norm(d['n'][T].mean(1)); a = np.linalg.norm(np.cross(d['p'][T[:, 1]] - d['p'][T[:, 0]], d['p'][T[:, 2]] - d['p'][T[:, 0]]), axis=1) + 1e-6; mid = sc.bake(c + n * np.where(np.floor(d['k'][T[:, 0]] + .5) == TILE, .20, .01)[:, None], n, 24)          # a roof's light is what falls on its tiles, not on the boards under them
             for k, g in zip(('sky', 'bounce'), mid): w = np.repeat(a, 3); d[k] = np.maximum(d[k], np.bincount(T.reshape(-1), np.repeat(g, 3) * w, len(d['p'])) / np.maximum(np.bincount(T.reshape(-1), w, len(d['p'])), 1e-9)).astype(np.float32)
         return name, {name: d}
     lim = (lambda q: np.where((q[..., 0] > 235) & (np.abs(q[..., 2] - 58) < 40) & (q[..., 1] > 6), 2.6, np.interp(np.linalg.norm(q[..., [0, 2]], axis=-1), [60, 90, 300], [1.5, 4, 40]))) if name in ('ground', 'shore', 'meadow') else .45 if name == 'boathouse' else (lambda q: np.where(np.any([(np.abs(q[..., 0] - x) < a) & (np.abs(q[..., 2] - z) < b) for x, z, a, b in HALLS], 0), .6, 1.5)) if name not in ('ground', 'shore', 'walls', 'props') else 1.5

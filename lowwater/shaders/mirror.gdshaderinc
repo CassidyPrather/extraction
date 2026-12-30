@@ -41,7 +41,7 @@ void fragment() {
 	if (pools) {
 		vec2 street = level > -12.0 ? vec2(-59.0, -36.5) : level > -20.0 ? vec2(-22.9, 16.6) : level > -24.0 ? vec2(16.6, 35.6) : vec2(35.6, 51.0);          // a street's water stops where the street does, or it would hang in the air over the one below
 		if (s.x < -36.0 || s.x > 47.0 || s.z < street.x || s.z > street.y) discard;
-		vec2 on = eye.xz + (s.xz - eye.xz) * (he + 0.047) / he; float low = basin(on, level), fw = min(fwidth(low), 0.05); hold = smoothstep(-36.0, -33.5, s.x) * smoothstep(47.0, 44.5, s.x) * smoothstep(0.004 + fw, -0.004 - fw, low) * smoothstep(0.0, -0.12, g_water - level) * textureLod(g_touch, (on + vec2(62.0, 98.0)) / vec2(124.0, 162.0), 0.0).g; float foot = textureLod(g_touch, (s.xz + vec2(62.0, 98.0)) / vec2(124.0, 162.0), 0.0).r; hold *= smoothstep(0.20, 0.60, foot);          // the lake has to have left before what it leaves can shine
+		vec2 on = eye.xz + (s.xz - eye.xz) * (he + 0.047) / he; float low = basin(on, level), fw = min(fwidth(low), 0.05); hold = smoothstep(-36.0, -33.5, s.x) * smoothstep(47.0, 44.5, s.x) * smoothstep(0.004 + fw, -0.004 - fw, low) * smoothstep(0.0, -0.12, g_water - level) * textureLod(g_touch, (on + vec2(62.0, 98.0)) / vec2(124.0, 162.0), 0.0).g * smoothstep(0.20, 0.60, textureLod(g_touch, (on + vec2(62.0, 98.0)) / vec2(124.0, 162.0), 0.0).r);          // the lake has to have left before what it leaves can shine
 		if (hold < 0.02 || g_water > level) discard;
 	}
 	if (depth_only) { ALBEDO = vec3(0.0); ALPHA = 0.0; FOG = vec4(0.0); } else {

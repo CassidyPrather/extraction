@@ -151,6 +151,10 @@ class Mesh:
         self.S.append(np.broadcast_to(np.asarray(sway, float), P.shape[:2]).copy()); self.G.append(G)
         if self.solid if solid is None else solid: self.col.append(P)
 
+    def under(self, color):
+        """The last piece is the boards under a roof's tiles: a puddle, which has no room for tiles, shows it in their colour and their light."""
+        self.sheath = {**getattr(self, 'sheath', {}), len(self.P) - 1: rgb(color) if isinstance(color, str) else np.asarray(color, float)}
+
     def quad(self, a, b, c, d, color, kind=PLAIN, n=None, sway=(0, 0, 0, 0), solid=None):
         a, b, c, d = (np.asarray(v, float) for v in (a, b, c, d))
         if n is None: n = np.cross(b - a, d - a)
@@ -417,7 +421,7 @@ class Mesh:
                 for j in range(l):
                     if any(((i + .5) / k - hu) ** 2 * (L / H) ** 2 + ((j + .5) / l - hv) ** 2 < hr ** 2 for hu, hv, hr in holes): continue
                     q = [a + (b - a) * u + (d - a) * v - n * .02 for u, v in ((i / k, j / l), ((i + 1) / k, j / l), ((i + 1) / k, (j + 1) / l), (i / k, (j + 1) / l))]
-                    self.quad(*q, base * .7, WOOD, n, solid=False); self.quad(*(x - n * .03 for x in q[::-1]), '#7c5a3e', WOOD, -n, solid=False)
+                    self.quad(*q, base * .7, WOOD, n, solid=False); self.under(base); self.quad(*(x - n * .03 for x in q[::-1]), '#7c5a3e', WOOD, -n, solid=False)
 
     # ---- shaping ----
     def refine(self, start, limit, skip=None):

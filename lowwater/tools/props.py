@@ -394,6 +394,7 @@ def painted(m, L, y0, y1, wall, seed, ground, ink, lines, picture):
         if h > .5: lettered(m, text, x + h * .055, y - h * .055, h, paint(ground * .42, .08), .0120, wide=wide, kind=PLASTER)          # and its shadow, as signwriters do
         lettered(m, text, x, y, h, paint(ink), .0155, wide=wide, kind=PLASTER)
     picture(flat, disc, paint, ink, ground); m.shadeless = getattr(m, 'shadeless', set()) | set(range(first, len(m.P)))
+    m.proud = {**getattr(m, 'proud', {}), **{i: 2.2 * float(local(m, i)[..., 2].mean()) for i in range(first, len(m.P))}}          # in a puddle walls are drawn too roughly for coats of paint this thin, so there each stands further off
 
 
 # a sign reaches from .78 to L - .78 and from sh + .22 to H - .30; house() leaves the wall off behind it
@@ -1577,7 +1578,7 @@ def well(m, rng):
         a, b, c, e = (-1.5, 2.45, sz * .98), (1.5, 2.45, sz * .98), (1.5, 3.12, 0), (-1.5, 3.12, 0)
         if sz < 0: a, b, c, e = b, a, e, c
         m.tiles(a, b, c, e, TERRA, rng, .24, .32)
-        n = np.array((0, .82, sz * .57)); m.quad(b, a, e, c, WOODD, WOOD, -n, solid=False); m.quad(a, b, c, e, WOODD, WOOD, n)
+        n = np.array((0, .82, sz * .57)); m.quad(b, a, e, c, WOODD, WOOD, -n, solid=False); m.quad(a, b, c, e, WOODD, WOOD, n); m.under(TERRA)
         for x in (-1.45, -.5, .5, 1.45):
             beam(m, (x, 2.395, sz * .98), (x, 3.06, 0), .06, .07)
         m.box((3.0, .10, .03), WOODC, WOOD, .008, pos=(0, 2.43, sz * .985), fine=True, solid=False)
@@ -2975,7 +2976,7 @@ def curtain(m, rng, w, h, c):
         m.grid(f, 62, 18, hem, CLOTH, True, sway=lambda u, v: v * .10, solid=False)
         for q in at: x = float(X(np.array(q), np.array(0.))); m.tube([(x + .0015 * Sn(3 * b), .0045 + .0170 * C(b) - .0050, Z + .0170 * Sn(b)) for b in np.linspace(0, TAU, 17)], .0018, BRASS, METAL, 5, solid=False); m.tube([(x, -.0165, Z), (x, top - .006, Z - .004 + .008)], .0016, BRASS, METAL, 4, solid=False)
         v0 = .59; y0 = top - v0 * (h - .042 + top); b = np.linspace(0, TAU, 25); xo, xi = (float(X(np.array(q), np.array(v0))) for q in (0., 1.)); mid, hw = (xo + xi) / 2, abs(xo - xi) / 2 + .010; hook = xo + s * .055          # a band round all of it, and back to a hook in the wall
-        strap(m, [(mid + hw * C(q), y0 + .010 * C(q) * s - .012 * Sn(q), Z - .004 + .034 * Sn(q)) for q in b[:-1:2]] + [(mid + hw, y0 + .010 * s, Z - .004)], .030, (0, 1, 0), tied, .003, CLOTH, 3); strap(m, [(xo + s * .008, y0 + .010, Z - .008), (xo + s * .034, y0 + .016, .040), (hook, y0 + .020, .022)], .014, (0, 1, 0), tied, .003, CLOTH, 3)
+        strap(m, [(mid + hw * C(q), y0 + .010 * C(q) * s - .012 * Sn(q), Z - .004 + .034 * Sn(q)) for q in b[:-1]] + [(mid + hw, y0 + .010 * s, Z - .004)], .030, (0, 1, 0), tied, .003, CLOTH, 3); strap(m, [(xo + s * .008, y0 + .010, Z - .008), (xo + s * .034, y0 + .016, .040), (hook, y0 + .020, .022)], .014, (0, 1, 0), tied, .003, CLOTH, 3)
         m.tube([(hook, y0 + .020, 0), (hook, y0 + .020, .026), (hook, y0 + .034, .030)], .0032, BRASS, METAL, 6, solid=False), m.box((.020, .030, .003), BRASS, METAL, .001, pos=(hook, y0 + .020, .0015), solid=False)
     m.sheer = getattr(m, 'sheer', set()) | {i for i in range(j0, len(m.P)) if len(m.K[i]) and int(m.K[i][0]) == CLOTH}
 
