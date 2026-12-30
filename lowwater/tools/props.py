@@ -954,7 +954,7 @@ def counter(m, rng, color=None, W=2.6, D=.55, H=.945, top=None, keeps='jars'):
             else: [(m.at((q * .004, k * .032, 0), yaw=q * 5 + 90 * (i == 1)).__enter__(), bookflat(m, r, .23, .030, .16), m.stack.pop()) for k, q in enumerate(r.integers(-2, 3, int(r.integers(2, 6))))]
     for i in range(4): m.box((.30, .012, .21), tint('#cdbf9c', r, .85, 1.05), PLAIN, 0, pos=(-W / 3 + .12 + r.normal(0, .004), .537 + i * .0125, -.06 + r.normal(0, .004)), solid=False)          # paper for wrapping, and string
     with m.at((W / 3 - .30, .531 + .035, -.10)): m.ball(.040, '#c2a873', CLOTH, squash=.88, seg=12, rings=8, solid=False)
-    if wt: stood(m, j0, r.uniform(.09, .10)); [silt(m, x0, -D / 2 + .03, x0 + W / 3 - .04, D / 2 - .05, r, .040, 'f' + q, 9, .26, y=.151) for x0, q in ((-W / 2 + .04, 'l'), (-W / 6 + .02, 'r'), (W / 6 + .02, 'r'))]
+    if wt: stood(m, j0, r.uniform(.09, .10)); [silt(m, x0, -D / 2 + .03, x0 + W / 3 - .04, D / 2 - .034, r, .040, 'f' + q, 9, .26, y=.151) for x0, q in ((-W / 2 + .04, 'l'), (-W / 6 + .02, 'r'), (W / 6 + .02, 'r'))]
 
 def scales(m, rng):
     """A shop balance, with one of its weights left in the pan."""
